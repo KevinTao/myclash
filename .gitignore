@@ -1,0 +1,74 @@
+# ---- macOS ----
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ---- 编辑器 / IDE ----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ---- Go ----
+# 编译产物
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+# 测试与性能分析产物
+*.test
+*.out
+coverage.*
+*.prof
+*.pprof
+# 依赖：若将来决定 vendor 以锁定内核版本，请删除下面这行
+vendor/
+
+# ---- MyGo ----
+# `mygo dev` 的开发期产物
+.mygo/
+# `mygo build` 的输出目录（macOS/Windows/Linux 各平台子目录）
+/build/
+/dist/
+# 打包中间产物
+*.dmg
+*.pkg
+*.msi
+*.nsis
+*.AppImage
+*.snap
+*.deb
+*.rpm
+*.pkg.tar.zst
+# 本地签名材料（绝不入库）
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*mygo-update.key
+*.entitlements.local
+
+# ---- 运行时 ----
+*.log
+logs/
+*.pid
+*.sock
+/tmp/
+/local/
+
+# ---- 密钥与环境（绝不入库）----
+.env
+.env.*
+*.secret
+*.token
+
+# ---- 工具/代理本地状态 ----
+# DSH（DeepSeek Harness）本地技能与运行状态，不属于项目源码
+.dsh/
+# AI 助手的本地缓存
+.claude/
+.cursor/

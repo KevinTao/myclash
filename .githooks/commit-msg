@@ -1,0 +1,72 @@
+#!/bin/sh
+# 校验提交信息：docs/03-development-rules.md §4
+# 启用：git config core.hooksPath .githooks
+# 绕过：git commit --no-verify（CI 仍会校验，绕过无效）
+
+msg_file="$1"
+[ -f "$msg_file" ] || exit 0
+
+# 去掉注释行与空行，得到有效内容
+clean=$(sed '/^#/d' "$msg_file")
+subject=$(printf '%s\n' "$clean" | sed -n '1p')
+
+# 允许的自动提交（rebase / merge / revert）
+case "$subject" in
+  "Merge "*|"Revert "*|fixup!*|squash!*|amend!*) exit 0 ;;
+esac
+
+fail() {
+  printf '\n✗ 提交信息不符合规范：%s\n\n' "$1" >&2
+  printf '  规则见 docs/03-development-rules.md §4\n' >&2
+  printf '  模板：git config commit.template .gitmessage\n\n' >&2
+  exit 1
+}
+
+[ -n "$subject" ] || fail "提交信息为空"
+
+# 1) 标题格式：<type>(<scope>): <subject>
+types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
+scopes='ui/shell|ui/home|ui/proxies|ui/profiles|ui/connections|ui/rules|ui/logs|ui/unlock|ui/settings|ui/widget|ui/dialog|core|config|enhance|mihomo|sysproxy|privilege|net|profile|backup|unlock|updater|i18n|tray|build|ci|deps|docs|release'
+
+printf '%s' "$subject" | grep -Eq "^($types)\(($scopes)\): .{4,60}$" || {
+  if printf '%s' "$subject" | grep -Eq "^($types): "; then
+    fail "缺少 scope，格式应为 <type>(<scope>): <subject>"
+  elif printf '%s' "$subject" | grep -Eq "^($types)\([^)]*\): "; then
+    fail "type 或 scope 不在允许列表内（见开发规则 §4.2 / §4.3）"
+  else
+    fail "格式应为 <type>(<scope>): <subject>（type 见 §4.2，scope 见 §4.3）"
+  fi
+}
+
+# 2) 标题长度与标点
+len=$(printf '%s' "$subject" | LC_ALL=C wc -c | tr -d ' ')
+[ "$len" -le 72 ] || fail "标题过长（$len 字符，上限 72）"
+case "$subject" in
+  *.) fail "标题末尾不要加句号" ;;
+  *。) fail "标题末尾不要加句号" ;;
+esac
+printf '%s' "$subject" | grep -Eq '^(✨|🐛|🎨|⚡|🔥|💄|📝|✅|🔧) ' && fail "标题不要加 emoji 前缀"
+
+# 3) 正文长度（除 docs/chore/ci/build）
+type=$(printf '%s' "$subject" | sed -E 's/^([a-z]+)\(.*/\1/')
+case "$type" in
+  docs|chore|ci) : ;;
+  *)
+    body=$(printf '%s\n' "$clean" | sed '1d' | sed '/^$/d')
+    body_lines=$(printf '%s\n' "$body" | grep -c .)
+    body_bytes=$(printf '%s' "$body" | LC_ALL=C wc -c | tr -d ' ')
+    if [ "$body_lines" -lt 3 ] || [ "$body_bytes" -lt 80 ]; then
+      fail "正文过于简单（需 ≥3 行 / ≥80 字符，回答：问题、方案、影响面、验证）"
+    fi
+    printf '%s\n' "$clean" | grep -Eq '^Refs: *[A-Z]{2,3}-[0-9]+' \
+      || fail "缺少 Refs（如 'Refs: ST-30'），且编号必须存在于 docs/01-product-requirements.md"
+    ;;
+esac
+
+# 4) 禁止的跳过标记
+printf '%s\n' "$clean" | grep -Eq '\[(skip ci|ci skip|no ci)\]' \
+  && fail "提交信息中禁止出现 [skip ci] 之类的跳过标记"
+printf '%s\n' "$clean" | grep -Eqi '^[[:space:]]*(wip|tmp|temp|update|fix bug|test)[[:space:]]*$' \
+  && fail "标题信息量不足（如 wip / update / fix bug）"
+
+exit 0

@@ -1,0 +1,41 @@
+
+# <type>(<scope>): <subject 4-60 字，动词开头，不加句号>
+#
+# ─────────────────────────────────────────────────────────────
+# 正文必填（docs/chore/ci 除外），至少 3 行 / 80 字符，回答四个问题：
+#
+# ① 问题/需求：什么现象、什么触发条件、影响谁
+# ② 方案与权衡：为什么这样做、为什么不是别的做法
+# ③ 影响面：平台 / 模块 / 配置 / 兼容性 / 用户可见变化
+# ④ 验证方式：自动化测试、手动验证、性能数据
+#
+# 示例：
+#
+#   feat(sysproxy): 支持 Linux KDE 桌面下的代理写入
+#
+#   GNOME 的 gsettings 在 KDE 会话中不存在，导致开关无反应且报无权限，
+#   用户无法判断是环境问题还是权限问题。
+#
+#   改为按桌面环境探测并回退：gsettings -> kwriteconfig6 -> 环境变量文件，
+#   全部失败时给出可操作的提示文案。
+#
+#   影响面：仅 Linux；系统代理状态新增 desktopEnvironment 字段，旧配置无需迁移。
+#
+#   验证：新增单测覆盖三种环境的命令构造；Plasma 6 手动验证开关与守卫；
+#   go test ./internal/net/sysproxy/... 通过。
+#
+#   Refs: ST-30
+# ─────────────────────────────────────────────────────────────
+#
+# type : feat | fix | perf | refactor | test | docs | build | ci | chore | revert
+# scope: ui/shell ui/home ui/proxies ui/profiles ui/connections ui/rules ui/logs
+#        ui/unlock ui/settings ui/widget ui/dialog core config enhance mihomo
+#        sysproxy privilege net profile backup unlock updater i18n tray
+#        build ci deps docs release
+#
+# footer（在正文之后、空一行）：
+#   Refs: ST-30, BG-02        ← 必填（docs/chore/ci/build 除外），编号须存在于需求文档
+#   Fixes: #123
+#   BREAKING CHANGE: <迁移说明>
+#
+# 规则与反例见 docs/03-development-rules.md §4

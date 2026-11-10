@@ -1,0 +1,868 @@
+# MyClash 技术架构（mygo 原生 UI + Go 内核）
+
+| 项 | 内容 |
+|---|---|
+| 文档编号 | MYCLASH-ARCH-001 |
+| 版本 | **v0.2**（v0.1 的「保留 React 前端」方案作废，见 §0.1） |
+| 状态 | Draft，待评审 |
+| 输入 | `docs/01-product-requirements.md` v0.2 |
+| 现状基线 | clash-verge-rev v2.6.0 @ `389dddf5`（Tauri 2.12 + Rust + React 19） |
+| 目标基线 | mygo v0.8.3 @ `fececd37`（Go 1.27.3，纯 Go 无 cgo，MIT） |
+| 内核 | mihomo `github.com/metacubex/mihomo` v1.19.33（GPL-3.0），已验证可进程内嵌入 |
+
+---
+
+## 0. 结论摘要
+
+### 0.1 v0.1 → v0.2 的更正
+
+| 项 | v0.1（错误） | v0.2（确定） |
+|---|---|---|
+| UI 形态 | 保留 React 19 + MUI + Vite 网页前端 | **用 mygo 原生 UI（package `ui`）整体重写** |
+| UI 与后端通信 | `mygo.Bind` + 生成 TS 客户端（跨进程桥） | **无桥、无 IPC**：视图与业务同进程，直接读 Go 状态 |
+| 前端构建链 | Vite + pnpm + TypeScript + vitest | **无前端构建链**：纯 `go build`，可选 `mygo.json` |
+| 主题定制 | 复用 MUI 主题 + CSS 注入 | mygo `ui.Theme`（色板/字体/间距/圆角/滚动条），CSS 注入不再可能 |
+| 运行时依赖 | WebKitGTK / WebView2 | 不再需要（仅「内置 Web 面板」功能需要） |
+
+### 0.2 方案要点
+
+1. **UI 全部用 Go 写**：8 个页面、约 40 个对话框/面板，用 `ui` 的行列/网格布局 + 原生控件实现；`ui.Router` 管路由与历史，`ui.Sidebar` 做左侧导航。
+2. **状态即视图**：`ui.View(fn)` 每帧由 Go 状态重建，画布只在 `Invalidate`/`Update`/输入/动画时重绘（`docs/ui/performance.md:24-30`）；后台 goroutine 通过 `Window.Update` / `RunOnMain` + `Invalidate` 推状态，**没有事件总线、没有序列化、没有跨桥开销**。
+3. **壳层用 mygo**：窗口、托盘（含速度标题与动态菜单）、全局热键、单实例、深链、自启、通知、轻量模式、自动更新。
+4. **内核默认进程内嵌入**：实测 `CGO_ENABLED=0` 可编译，49MB 产物，`executor.ParseWithBytes` + `route.ReCreateServer` 可跑通 REST；TUN 需 root，故保留「服务 + sidecar」路径。
+5. **三项自研系统能力**：系统代理写入、提权守护进程、代理守卫（mygo 不提供，Clash Verge 靠 Rust 生态）。
+6. **可测性大幅提升**：`ui.NewTester` 可在无窗口环境下渲染帧、点击、输入、断言（`docs/ui/testing.md:1-30`），替代原 vitest + Testing Library。
+7. **代价**：UI 工作量显著上升（原可复用 React 资产变为全量重写），工期从 12–16 周调整为 **18–22 周（单人）/ 11–13 周（双人并行）**，见 §12。
+
+---
+
+## 1. 现状架构剖析（Clash Verge Rev）
+
+> 本节的目的是提取「必须保留的业务语义」，而不是「必须保留的技术栈」。UI 层整体替换，但进程模型、配置管道、内核集成、系统集成的**行为契约**要一致。
+
+### 1.1 进程与线程模型
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Clash Verge 主进程 (Tauri, Rust)                              │
+│                                                              │
+│  ┌────────────────┐   IPC (tauri::invoke)   ┌──────────────┐ │
+│  │ WebView (React)│ ──────────────────────> │ #[tauri::command] │
+│  │  MUI + SWR     │ <────────────────────── │  91 个命令     │ │
+│  └────────────────┘   events (verge://*)    └──────┬───────┘ │
+│                                                    │         │
+│                     tokio 多线程 runtime           │         │
+│                                                    ▼         │
+│                                        Config/Handle 全局单例 │
+└───────────────┬──────────────────────────────┬───────────────┘
+                │ 本机 HTTP 通道(warp)          │ 子进程
+                ▼                              ▼
+      ┌───────────────────┐          ┌────────────────────┐
+      │ /commands/visible  │          │ verge-mihomo (sidecar)│
+      │ /commands/scheme   │          │ 或 由 Service 托管    │
+      │ /commands/pac      │          │ external-controller   │
+      └───────────────────┘          │ = unix socket / pipe  │
+                                     └────────────────────┘
+                                                ▲
+                              ┌─────────────────┴──────────────┐
+                              │ clash-verge-service (root 守护) │
+                              └────────────────────────────────┘
+```
+
+关键事实（保留为本项目的语义基准）：
+
+- 入口流程：单实例检查 → 平台 workaround → 插件注册 → `setup()`（工作目录/日志 → 自启 → 深链 → 窗口状态 → 异步/同步启动）→ 事件循环（`src-tauri/src/lib.rs:155-240`）。
+- 退出三级：`ExitRequested`（拦截、清理、真退出）/ `Exit`（会话结束兜底）/ `CloseRequested`（隐藏到托盘）（`lib.rs:386-434`）。
+- 8 个前端事件：`refresh-clash-config`、`refresh-verge-config`、`refresh-profiles`、`refresh-proxy-config`、`notice-message`、`timer-updated`、`run-state-changed`、`pending-failures-changed`（`core/notify/notification.rs:383-411`）。
+- 91 个命令（`src-tauri/src/ipc.rs:6-98`），由 `tauri-specta` 生成 `bindings.ts`。
+
+> **对 v0.2 的意义**：命令与事件是「业务能力清单」，在原生 UI 里它们变成**普通 Go 方法 + 状态字段**，但功能集合必须一一覆盖（附录 A）。
+
+### 1.2 内核集成
+
+- 独立进程 sidecar（`tauri.conf.json:17`），前端通过 `local socket` 访问（`lib.rs:64-69`）。
+- 运行模式 `RunningMode { Service, Sidecar, NotRunning }`（`core/manager/mod.rs:61-65`）；服务不可用自动降级并通知。
+- 内核 CORS 放行 Tauri 来源与 yacd/metacubexd（`config/clash.rs:96-109`）；`unified-delay` 默认开（`config/clash.rs:112`）。
+- 生命周期/就绪等待/健康探测在 `core/manager/lifecycle.rs`、`core/runstate/*`。
+
+### 1.3 配置管道（业务核心，必须原样保留）
+
+`enhance/mod.rs:801-899` 的固定顺序：
+
+```
+原始 YAML → 可视化编辑产物(seq) → 默认配置合并 → 内置脚本 → TUN → DNS 覆写
+→ 记录权威字段 → 全局 merge → 全局 script → 本配置 merge → 本配置 script
+→ 恢复权威字段(告知丢弃键) → bind-address 规范化 → 清理空组 → 排序 → 写运行配置 → 热重载
+```
+
+配套：YAML 深合并、goja/boa JS 脚本、生效前校验 + 回滚、300ms 防抖（`constants.rs:27`）、写锁串行化。
+
+### 1.4 系统集成（能力清单）
+
+| 能力 | 上游实现 | 语义要求 |
+|---|---|---|
+| 系统代理 | `sysproxy` crate + `core/proxy_control.rs` | 写/清/读 + 守卫循环 + 失败分类 |
+| PAC | warp `/commands/pac`，替换 `%mixed-port%`（`utils/server.rs:197-218`） | 仅本机可读，端口变化即更新 |
+| TUN | 写内核配置，需 root（`feat/tun.rs:20-40`） | 服务缺失时自动关闭并通知 |
+| 提权服务 | `clash-verge-service-ipc` v2.7.7 | 安装/卸载/重装/修复/降级 sidecar |
+| 单实例 | warp + 随机 token + instance record（`utils/server.rs:49-160`） | 第二实例转交深链后退出 |
+| 深链 | `tauri-plugin-deep-link` + `resolve_scheme` | `clash://install-config?url=` |
+| 托盘 | tauri tray + 自研菜单（`core/tray/menu_def.rs`） | 模式单选、组子菜单、状态勾选、速度标题 |
+| 轻量模式 | 销毁主窗口、保留内核（`core/lightweight.rs:150-190`） | 托盘恢复 |
+| 更新 | tauri updater（minisign + GitHub + 镜像） | 可取消、经代理重试 |
+
+---
+
+## 2. 目标架构总览
+
+### 2.1 分层
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ 表现层 package ui（Go，GPU 绘制）                                     │
+│  Router(8 页) · Sidebar · 对话框 · Toast · Toolbar · 主题 · i18n        │
+│  每个页面 = 一个 Go 函数：func (a *App) viewProxies(c *ui.Context)     │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │ 同进程直接调用（无 IPC / 无序列化）
+┌───────────────────────────────▼──────────────────────────────────────┐
+│ 应用层 internal/app（状态与用例）                                     │
+│  App{ snap Snapshot; win *mygo.Window; ... }                          │
+│  Usecase: 切节点 / 切模式 / 导入订阅 / 开关代理 / 装服务 / 测速 …      │
+│  Publisher: 主线程合并推送（Window.Update + Invalidate）               │
+└───────────────────────────────┬──────────────────────────────────────┘
+┌───────────────────────────────▼──────────────────────────────────────┐
+│ 领域层 internal/*                                                     │
+│  config(verge/profiles/runtime/dns) · enhance(管道) · core(manager/   │
+│  runstate/timer/tray/hotkey/logger) · mihomo(client/embed/sidecar) ·  │
+│  net(sysproxy/pac/ports/guard) · privilege(service) · backup ·         │
+│  profile · unlock · updater                                           │
+└───────────────────────────────┬──────────────────────────────────────┘
+┌───────────────────────────────▼──────────────────────────────────────┐
+│ 内核层 mihomo（进程内 或 sidecar，统一 Engine 接口）                   │
+└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ 系统层 mygo（窗口/托盘/热键/深链/单实例/通知/更新）+ 自研系统代理/       │
+│ 提权服务/TUN                                                          │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+**与 v0.1 的本质差别**：中间那条 IPC 线消失了。UI 与业务在同一地址空间，`App` 结构体既是状态持有者也是用例入口，视图函数直接读它。
+
+### 2.2 运行时拓扑
+
+```
+主线程（mygo 事件循环）
+ ├── 视图函数（每帧重建，只读 Snapshot，禁止 I/O）
+ ├── 输入处理（点击/键盘/滚动/拖拽）
+ ├── 托盘菜单回调
+ └── 定时器（c.After / AfterFunc）
+
+后台 goroutine
+ ├── mihomo WS：logs / traffic / memory / connections 轮询
+ ├── 订阅更新定时器、自动测速、自动备份、日志清理
+ ├── 代理守卫循环
+ ├── 提权服务客户端（状态订阅）
+ └── 内核进程监管（sidecar 模式）
+        │
+        └── 结果 → mygo.RunOnMain(比较) → win.Invalidate()  （合并到下一帧）
+           或 → win.Update(func(){ 改状态 })（需要主线程改状态时）
+```
+
+规则（来自 mygo 的线程模型，`AGENTS.md:32-34`、`docs/ui/views.md:183-215`）：
+
+- 视图只在主线程跑，读状态无需加锁；**跨 goroutine 改 UI 状态必须经 `Window.Update` 或 `RunOnMain`**。
+- 视图里禁止：网络、文件 I/O、大数组排序、复杂字符串格式化、加锁。这些都在 publisher 里预计算成 ViewModel。
+- 帧只在需要时绘制：改状态后调 `Invalidate`；不要每帧无条件刷新。
+
+---
+
+## 3. 技术选型与替代映射
+
+### 3.1 整体替代表
+
+| 领域 | Clash Verge | MyClash（v0.2） | 说明 |
+|---|---|---|---|
+| 应用外壳 | Tauri 2.12（Rust） | **mygo v0.8.3（Go）** | MIT、纯 Go、无 cgo |
+| UI 技术 | React 19 + MUI 9 + emotion | **`ui` 原生控件 + 布局** | 无 HTML/CSS/JS |
+| 路由 | react-router 8 | `ui.Router`（页面 + 历史 + `{param}` 匹配） | `docs/ui/navigation.md:1-40` |
+| 侧边导航 | MUI Drawer/List | `ui.Sidebar` | 支持分组、选中态 |
+| 状态管理 | Zustand/Context + SWR | **App 结构体 + Snapshot** | 单进程，无需缓存层 |
+| 数据获取 | SWR（重验证/去重） | 用例方法 + 主动 push | 无网络往返 |
+| 图表 | 自研 canvas/echarts 类 | `ui.Chart`（线/面积/柱/堆叠/环 + 实时数据） | `docs/ui/chart.md:185-222` |
+| 大表格 | MUI DataGrid + tanstack-virtual | `ui.Table`（只建可见行、列排序/调宽/拖动） | `docs/ui/table.md:1-30` |
+| 大列表 | 虚拟滚动 | `ui.List`（任意行数，只建可见） | `docs/ui/list.md:1-20` |
+| 树/大纲 | 自研 | `ui.Tree` / `ui.Outline` | 规则提供者、DNS 分组 |
+| 代码编辑器 | Monaco + monaco-yaml | `ui/editor`（Go 写；支持 YAML 高亮、折叠、补全、诊断、大文件） | `ui/editor`、`docs/ui/code-editor.md:241-285` |
+| Diff | 自研 | `ui/editor` 的 Diff viewer | 备份对比、配置对比 |
+| Markdown | react-markdown + rehype | `ui/markdown` | 更新日志、帮助 |
+| 图标 | MUI icons + SVG sprite | `ui.Icon`（SVG，随文字着色）+ 内置图标集 | 需从 MUI 图标迁移为 SVG 资源 |
+| 拖拽排序 | dnd-kit | `ui.List` 行重排、`ui.Drag` | `docs/ui/list.md:282-300` |
+| 弹窗 | MUI Dialog/Modal | `ui.Dialog`、`ui.AlertDialog`、`ui.Popover` | |
+| 通知 | 自研 toast | `ui.Toast` + 容器定位（四角） | `docs/ui/toast.md:79-83` |
+| 表单 | react-hook-form + MUI | `ui.Form` + 输入控件 + 自研校验 | |
+| 主题 | MUI theme + CSS 变量 | **`ui.Theme`**（色板/字体/间距/圆角/滚动条/焦点环） | `ui/theme.go:10-80` |
+| i18n | i18next（嵌套 JSON，14 语言） | **mygo i18n**（ARB/ICU，扁平键，类型化 Go 函数） | `docs/i18n.md:25-90` |
+| 本地存储 | localStorage | Go 侧 `ui_state.json` | 无浏览器存储 |
+| 前端测试 | vitest + RTL | **`ui.NewTester`**（无窗口渲染 + 点击/输入/断言） | `docs/ui/testing.md:1-30` |
+| 视觉调试 | 浏览器 DevTools | `ui.Inspector`（F12 打开：元素树、盒模型、样式、帧耗时） | `docs/ui/inspector.md` |
+| 异步 | tokio | goroutine + channel + context | |
+| HTTP | reqwest | `net/http` + `netproxy.Transport()` | 自动遵循系统代理 |
+| YAML | serde_yaml_ng | `gopkg.in/yaml.v3`（Node 保真） | 保注释与键序 |
+| JS 脚本 | boa_engine | `github.com/dop251/goja` | 纯 Go |
+| 系统代理 | sysproxy-rs | **自研** `internal/net/sysproxy` | 三平台 |
+| 提权服务 | clash-verge-service（Rust） | **自研 Go helper + 自定义 IPC** | §5.6 |
+| 内核 | sidecar 进程 | 进程内嵌入（默认）/ sidecar（TUN、崩溃隔离） | §5.5 |
+| 单实例/深链/自启/托盘/热键/更新 | 各 Tauri 插件 | mygo 原生 API | 直接可用 |
+
+### 3.2 UI 组件的具体映射（MUI → ui）
+
+| 界面元素 | MUI/React | mygo `ui` |
+|---|---|---|
+| 主容器 | `Box` | `ui.Row/Column/Grid` |
+| 侧边栏 | `Drawer` + `List` | `ui.Sidebar` |
+| 顶部工具栏 | `AppBar` + `Toolbar` | `ui.Toolbar` / `ui.Row` |
+| 标签页 | `Tabs` | `ui.Tabs` |
+| 按钮 | `Button` / `IconButton` | `ui.Button` / `ui.PrimaryButton` / 图标按钮 |
+| 分段选择 | `ToggleButtonGroup` | `ui.Segmented` / `ui.Toggle` |
+| 开关 | `Switch` | `ui.Switch` |
+| 复选 | `Checkbox` | `ui.Checkbox` |
+| 单选 | `RadioGroup` | `ui.Radio` |
+| 下拉 | `Select` / `Autocomplete` | `ui.Select` / `ui.Combobox` / `ui.Autocomplete` |
+| 输入框 | `TextField` | `ui.Input` / `ui.TextArea` / `ui.NumberInput` |
+| 搜索 | `TextField + SearchIcon` | `ui.SearchField`（Esc 清空） |
+| 标签输入（绕过列表/DNS） | `Chip` 数组 | `ui.TokenField` |
+| 滑杆 | `Slider` | `ui.Slider` / `ui.RangeSlider` |
+| 进度 | `LinearProgress` / `CircularProgress` | `ui.Progress` / `ui.Spinner` |
+| 徽标 | `Chip` / `Badge` | `ui.Badge` |
+| 状态条 | 自研 | `ui.Meter`（按等级着色） |
+| 卡片 | `Card` + `Paper` | `ui.Column` + 主题 Surface + `ui.Styling` 圆角/阴影 |
+| 手风琴（设置分组） | `Accordion` | `ui.Accordion` |
+| 折叠面板 | `Collapse` | `ui.Collapsible` |
+| 分割面板（设置左树右内容） | `Grid` | `ui.Split` |
+| 悬浮提示 | `Tooltip` | `ui.Tooltip` |
+| 右键菜单 | `Menu` | `ui.ContextMenu`（系统菜单或自绘） |
+| 下拉菜单按钮 | `Menu` + `Button` | `ui.MenuButton` / `ui.SplitButton` |
+| 面包屑 | `Breadcrumbs` | `ui.Breadcrumbs` |
+| 日期/时间（订阅到期） | `DatePicker` | `ui.DateInput` / `ui.TimeInput` |
+| 颜色选择（主题色） | `ColorPicker` | `ui.ColorPicker` |
+| 图标 | `@mui/icons-material` | `ui.Icon(svg)` + 资源目录 |
+| 图片/头像（订阅图标） | `Avatar` / `img` | `ui.Avatar` / `ui.Image` |
+| 骨架屏 | `Skeleton` | `ui.Progress`/占位块（自绘） |
+| 虚拟列表 | `react-virtual` | `ui.List` / `ui.Table` / `ui.Outline` |
+| 树 | 自研 | `ui.Tree` |
+| 复制粘贴 | `navigator.clipboard` | `mygo.Clipboard` |
+| 文件选择 | Tauri dialog | `mygo.Dialog.Open/Save` |
+| 打开链接 | opener | `mygo` shell open |
+| 内嵌 Web 面板 | iframe（不可用） | `ui.WebView`（原生窗口内嵌系统 WebView） |
+
+> 结论：MUI 侧用到的控件，`ui` 基本都有对应实现，**不需要自研控件库**；主要缺口是「CSS 注入」与「Monaco 的 YAML Schema 提示」，见 §10。
+
+---
+
+## 4. Go 包结构
+
+```
+myclash/
+├── main.go                      # 组装：App 构造 → 窗口 → 托盘 → 热键 → Run
+├── mygo.json                    # 应用元信息（urlSchemes/updates/resources/bundle）
+├── go.mod                       # go 1.27.3 + tool mygo
+├── resources/                   # 图标、helper 二进制、Geo 数据、内置脚本、图标 SVG
+├── locales/                     # ARB/ICU 目录（14 语言）+ 生成的 Go 包
+├── internal/
+│   ├── app/                     # ★ 应用层：状态、用例、发布器
+│   │   ├── app.go               # App 结构体、构造、生命周期
+│   │   ├── snapshot.go          # 视图状态（Snapshot/ViewModel）
+│   │   ├── publish.go           # 合并推送：RunOnMain + Invalidate
+│   │   ├── usecase_*.go         # 按领域拆分的用例方法
+│   │   └── lifecycle.go         # 启动顺序、退出清理、单实例、深链分发
+│   ├── ui/                      # ★ 表现层
+│   │   ├── shell.go             # 窗口骨架：Sidebar + Router + Toast 容器
+│   │   ├── router.go            # 路由表、页面标题、返回栈
+│   │   ├── theme/               # 亮暗主题、用户主题应用、预设
+│   │   ├── page_home.go         # 首页（卡片网格）
+│   │   ├── page_proxies.go      # 代理页
+│   │   ├── page_profiles.go     # 配置页
+│   │   ├── page_connections.go  # 连接页
+│   │   ├── page_rules.go        # 规则页
+│   │   ├── page_logs.go         # 日志页
+│   │   ├── page_unlock.go       # 解锁检测页
+│   │   ├── page_settings.go     # 设置页（左树 + 分组表单）
+│   │   ├── widget/              # 业务组件：节点行、组卡片、测速徽标、流量卡…
+│   │   ├── dialog/              # 全部对话框（端口/TUN/DNS/热键/备份/更新…）
+│   │   └── icons/               # 内置 SVG 图标
+│   ├── config/                  # verge / profiles / runtime / dns / store(原子写)
+│   ├── enhance/                 # 配置管道（seq/merge/script/tun/dns/authoritative）
+│   ├── core/                    # manager / runstate / timer / tray / hotkey / logger
+│   ├── mihomo/                  # client(REST+WS) / embed / sidecar / Engine 接口
+│   ├── net/                     # sysproxy / pac / ports / guard
+│   ├── privilege/               # proto / client / server / install
+│   ├── singleinstance/          # 唤醒通道（如需自建 PAC 之外的 HTTP）
+│   ├── profile/ backup/ unlock/ updater/ i18n/
+├── cmd/myclash-helper/          # 提权服务二进制（由 mygo build 打包并签名）
+└── testdata/                    # 配置样例、快照测试基线
+```
+
+依赖方向（严格单向）：
+
+```
+ui → app → (config, enhance, core, mihomo, net, privilege, backup, profile, unlock)
+app → ui 仅通过「状态结构体」交互，ui 不反向调用 app 的内部字段
+```
+
+**为什么把 `app` 与 `ui` 分开**：`ui` 要能在 `ui.Tester` 里独立渲染（测试不需要真实内核），输入是纯 Snapshot；`app` 负责把内核/文件/系统事件变成 Snapshot。这条边界让 80% 的 UI 逻辑可用无窗口测试覆盖。
+
+---
+
+## 5. 关键子系统设计
+
+### 5.1 原生 UI 架构
+
+#### 5.1.1 视图与状态
+
+```go
+// App 是应用状态与用例的唯一入口。
+type App struct {
+    win    *mygo.Window
+    router *ui.Router
+
+    mu   sync.RWMutex   // 仅保护被后台 goroutine 写入的字段
+    snap Snapshot       // 视图读取的快照（publisher 在主线程替换）
+
+    core   *core.Manager
+    cfg    *config.Store
+    mihomo mihomo.Engine
+    proxy  sysproxy.Manager
+    // ...
+}
+
+// Snapshot 是视图需要的一切，只在主线程写。
+type Snapshot struct {
+    Run      core.State
+    Traffic  TrafficVM        // 环形缓冲 + 当前速率 + 累计
+    Home     HomeVM           // 各卡片数据
+    Proxies  ProxiesVM        // 组、节点、延时、测速进度
+    Profiles ProfileVM        // 列表、当前项、更新状态
+    Conns    ConnVM           // 可见行 + 统计 + 排序列
+    Rules    RulesVM
+    Logs     LogsVM           // 环形缓冲（5000 行）
+    Unlock   UnlockVM
+    Verge    verge.Config     // 设置页直接读
+    Dialogs  DialogState
+    Notices  []Notice
+}
+
+func main() {
+    a := app.New()
+    mygo.App.WhenReady(func() {
+        a.win = mygo.NewWindow(mygo.WindowOptions{
+            Title: "MyClash", Width: 1180, Height: 760,
+            MinWidth: 900, MinHeight: 600,
+            StateKey: "main",
+            Content:  ui.View(a.View),   // ★ 原生 UI
+        })
+        a.setupTray()
+        a.setupHotkeys()
+        a.startBackground()
+    })
+    mygo.App.Run()
+}
+```
+
+#### 5.1.2 页面骨架
+
+```go
+func (a *App) View(c *ui.Context) {
+    a.applyTheme(c)                        // 跟随系统亮暗 + 用户主题
+    ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+        a.sidebar(c)                       // 左侧导航（可折叠）
+        ui.Column(c).Grow(1).Children(func() {
+            a.toolbar(c)                   // 页面标题 + 右侧动作
+            a.router.View(c, func(r *ui.Route) {
+                switch {
+                case r.Match("/"):           r.Title("首页");      a.home(c)
+                case r.Match("/proxies"):    r.Title("代理");      a.proxies(c)
+                case r.Match("/profiles"):   r.Title("配置");      a.profiles(c)
+                case r.Match("/connections"):r.Title("连接");      a.connections(c)
+                case r.Match("/rules"):      r.Title("规则");      a.rules(c)
+                case r.Match("/logs"):       r.Title("日志");      a.logs(c)
+                case r.Match("/unlock"):     r.Title("解锁");      a.unlock(c)
+                case r.Match("/settings/{section}"): a.settings(c, r.Param("section"))
+                }
+            })
+        })
+    })
+    a.overlay(c)                           // Toast、模态、Popover 层
+}
+```
+
+- 路由：`ui.NewRouter("/")`，`r.Match` 支持 `{name}` 与 `{name...}`（`docs/ui/navigation.md:1-40`）。
+- 导航顺序可定制（`menu_order`）：因为导航是 Go 数据驱动的，直接重排切片即可。
+- 折叠侧栏：用一个 `collapsed bool` 状态 + `ui.Transition` 做宽度动画。
+
+#### 5.1.3 刷新模型
+
+| 触发源 | 方式 | 说明 |
+|---|---|---|
+| 用户输入 | 框架自动 | 点击/键盘/滚动后自动重绘 |
+| 定时动画 | `c.After(d)` / `ui.Motion` | 测速进度、Toast 淡出 |
+| 后台数据 | `mygo.RunOnMain(比较) → win.Invalidate()` | 只在值变化时重绘（`docs/ui/views.md:200-215`） |
+| 结构性变化 | `win.Update(func(){...})` | 在正确线程修改状态后重绘 |
+
+合并策略（避免 1Hz 流量 + 500 条连接把 UI 拖垮）：
+
+```go
+// 所有后台推送都走 publish，内部合并到最多 10Hz 一帧。
+func (a *App) publish(kind EventKind, apply func(*Snapshot)) {
+    a.pendingMu.Lock()
+    a.pending = append(a.pending, apply)
+    if !a.scheduled {
+        a.scheduled = true
+        a.win.Update(func() { /* 25ms 后统一 apply + 重绘 */ })
+    }
+    a.pendingMu.Unlock()
+}
+```
+
+- **日志**：环形缓冲 + 200ms 批量，视图只画可见窗口（`ui.List` 虚拟化）。
+- **连接**：500ms 拉取 + 差异合并；表格只画可见行。
+- **流量**：1Hz 采样进环形缓冲（容量 = 图表时间窗），`ui.Chart` 用实时数据接口。
+
+#### 5.1.4 主题
+
+```go
+func (a *App) applyTheme(c *ui.Context) {
+    t := *c.Theme()                       // 跟随系统亮暗
+    switch a.snap.Verge.ThemeMode {
+    case "light": t = *ui.LightTheme()
+    case "dark":  t = *ui.DarkTheme()
+    }
+    t = *t.WithAccent(ui.Hex(a.snap.Verge.Theme.PrimaryColor))
+    t.Radius, t.Spacing = a.snap.Verge.Theme.Radius, a.snap.Verge.Theme.Spacing
+    t.Font = a.snap.Verge.Theme.FontFamily
+    c.SetTheme(&t)
+}
+```
+
+- 对应需求 ST-21/ST-22：亮/暗/跟随系统、主色、字体、圆角、密度、滚动条（`ui/theme.go:10-80`）。
+- **CSS 注入不再支持**（OUT-08），改为内置主题预设 + 上述参数。
+
+#### 5.1.5 i18n
+
+- 目录：`locales/<tag>.json`（ARB/ICU），14 种语言，与 Clash Verge 一一对应。
+- 生成：`mygo generate` 产出类型化 Go 函数（`locales.ProxiesPageTitle()`），参数带类型、复数走 `plural`（`docs/i18n.md:25-90`）。
+- 迁移脚本：把上游嵌套 i18next JSON 拍平为扁平键，`{{var}}` → `{var}`，`_one/_other` 后缀 → ICU `plural`，`settings.*` 等命名空间改驼峰前缀（`settingsSystemTitle`）。
+- 切换语言：`mygo.App.SetLanguages(...)`，视图下一帧即生效（`ui.Context.Locale()`）。
+- RTL：`ui` 提供逻辑边与镜像（`docs/ui/right-to-left.md`），布局用 `Start/End` 而不是 `Left/Right`。
+
+#### 5.1.6 键盘与可访问性
+
+- 全局：`ui` 的快捷键机制（`Mod+K` 打开设置搜索、`Mod+F` 日志查找、`Esc` 关弹窗）。
+- 焦点：对话框/弹层自动聚焦与 Esc 关闭（`docs/ui/overlays.md`）。
+- 无障碍：图标按钮必须给 `Label`；表格/图表提供摘要（`docs/ui/table.md:234`、`chart.md:295`、`accessibility.md`）。这直接决定 NFR-12 能否验收。
+
+### 5.2 页面级设计
+
+逐页的控件选择与交互（对应需求 §5）：
+
+| 页面 | 布局 | 关键控件 | 难点与对策 |
+|---|---|---|---|
+| 首页 | `Grid` 卡片网格（按 `home_cards` 显隐） | `Chart`（流量）、`Meter`（用量）、`Badge`（运行模式）、`Switch`（系统代理/TUN） | 卡片高度自适应：`Grid` + `AlignItems(Stretch)`；图表 1Hz 更新用实时数据 |
+| 代理 | 竖向 `List` 分组卡片 | 组头（`Toggle` 折叠、`MenuButton` 排序/测速）、节点行（延时 `Badge` + `Meter`）、`TokenField` 过滤 | 500 节点组：`List` 虚拟化 + 节点行固定高；测速结果批量合并，避免每节点一次重绘 |
+| 配置 | `List`（可拖动排序）+ 顶部动作条 | 卡片（名称/用量/到期/状态徽标）、`ContextMenu`（编辑/更新/删除）、`CodeEditor`（YAML）、`DiffViewer` | 编辑器用 `ui/editor`（YAML 高亮、折叠、诊断）；`CodeEditor` 打开大配置不阻塞（其 tokenizer 按帧预算处理，`code-editor.md:262-270`） |
+| 连接 | `Table` + `Toolbar` | 列：host/类型/规则/链/进程/源/目的/速率/时长；列管理用 `MenuButton` + 列开关；`Tabs`（活动/已关闭） | 列顺序/显隐映射 `connections.columns` 到 `[]ui.TableColumn`；实时刷新只替换 Snapshot 里已排序的切片 |
+| 规则 | `List` 或 `Outline` | 序号/类型/内容/策略；`SearchField` 过滤；提供者 `Accordion` | 万级规则：`Outline`（"a tree of any size, as a list or a table"） |
+| 日志 | `Column` | `Tabs`（级别）、`FindBar`、`List` 虚拟化 | 高频日志 200ms 批量 + 环形缓冲；`FindBar` 高亮命中（`find-bar.md`） |
+| 解锁 | `Grid` 卡片 | 每服务卡片（图标 + 状态 `Badge` + 地区） | 检测并发（errgroup，上限 4），结果回填 |
+| 设置 | `Split`（左树右内容） | `Accordion` 分组 + `Form` 字段 + `SearchField`（设置搜索） | 40+ 字段与 12 个对话框；用「字段描述表」数据驱动渲染，减少样板代码（见 5.2.1） |
+
+#### 5.2.1 设置页的数据驱动
+
+设置项有 75 个字段 + 12 个弹窗，手写 40 个表单函数会失控。用声明式字段表：
+
+```go
+type Field struct {
+    Key      string            // verge.yaml 字段名
+    Kind     FieldKind         // switch | select | text | number | path | token...
+    Section  SectionID
+    Label    func() string     // i18n 函数
+    Help     func() string
+    Options  []Option
+    Validate func(any) error
+    Visible  func(*verge.Config) bool   // 平台/前置条件
+}
+
+var settingsSchema = []Field{ /* … 75 条 … */ }
+```
+
+渲染器遍历 schema 生成 `ui.Form`，复用同一张表生成设置搜索索引（对应 `settings-catalog.ts`），也便于写快照测试。
+
+### 5.3 编辑器与文档能力
+
+| 用途 | 控件 | 说明 |
+|---|---|---|
+| 订阅 YAML 编辑 | `ui/editor` | YAML 高亮（`docs/ui/code-editor.md:241-260`）、折叠、多光标、诊断列表；可挂自定义 `Language` 做 Clash 键补全 |
+| Merge/Script 编辑 | `ui/editor` | Script 用 JS 高亮；诊断走 goja 语法检查结果 |
+| 运行时配置查看 | `ui/editor`（只读） | 与 `clash-verge.yaml` 内容一致 |
+| 备份差异 | `ui/editor` Diff viewer | 恢复前预览 |
+| 更新日志 | `ui/markdown` | 支持流式（`markdown.md`），可显示版本说明中的告警块 |
+| 帮助/关于 | `ui/markdown` | 内置文档渲染 |
+
+### 5.4 配置管道（Go 实现）
+
+与上游同序（需求 DM-09），阶段化 + 不可变节点：
+
+```go
+type Stage struct {
+    Name string
+    Run  func(ctx context.Context, in *Input) (*yaml.Node, error)
+}
+
+func Pipeline() []Stage {
+    return []Stage{
+        {"seq", applySeqItems}, {"defaults", mergeDefaultConfig},
+        {"builtin", applyBuiltinScripts}, {"tun", applyTun}, {"dns", applyDNS},
+        {"authoritative", captureAuthoritative},
+        {"global-merge", mergeGlobal}, {"global-script", runGlobalScript},
+        {"profile-merge", mergeProfile}, {"profile-script", runProfileScript},
+        {"enforce", enforceAuthoritative}, {"normalize", ensureLanBindAddress},
+        {"cleanup", cleanupProxyGroups}, {"sort", useSort},
+    }
+}
+```
+
+- **YAML 保真**：`yaml.Node` 全链路，写运行配置时才展开。
+- **脚本**：goja 沙箱，3s 超时 + 内存上限；错误带阶段与行号，直接映射到 `ui` 的错误提示。
+- **校验回滚**：`executor.ParseWithBytes` 预校验；失败保留上一版并弹通知。
+- **防抖与串行**：300ms 定时器 + 互斥，避免用户连点端口设置导致多次重启。
+
+### 5.5 内核托管
+
+**实测**（macOS arm64，Go 1.27.3，`CGO_ENABLED=0`）：
+
+```
+go build -trimpath -ldflags "-s -w" → 49 MB，178 个模块
+executor.ParseWithBytes(...)        → ok
+route.ReCreateServer(...)           → RESTful API listening
+GET /version                        → {"meta":true,"version":"1.10.0"}
+GET /configs                        → 完整配置 JSON
+```
+
+统一接口：
+
+```go
+type Engine interface {
+    Start(ctx context.Context, cfg []byte) error
+    Stop(ctx context.Context) error
+    Mode() core.RunningMode
+    Client() *client.Client
+}
+```
+
+| 实现 | 适用 | 关键点 |
+|---|---|---|
+| `embed`（默认） | 无 TUN 的日常使用 | `route.SetEmbedMode(true)`，REST 只挂 unix socket/named pipe（不占端口）；需要外部面板时再开 `127.0.0.1:9097` |
+| `sidecar` | TUN、服务模式、崩溃隔离 | 由提权 helper 以 root 启动；`external-controller-unix`/`-pipe` |
+
+**切换策略**：开启 TUN → 必须有服务 → Engine 切 sidecar；用户手动选择「独立内核进程」也可切。
+
+### 5.6 系统代理（自研）
+
+mygo 的 `netproxy` 只让**本应用**的请求走系统代理（`netproxy/netproxy.go:1-35`），不提供写入。
+
+| 平台 | 写入方式 | 读取 |
+|---|---|---|
+| macOS | `networksetup -setwebproxy/-setsecurewebproxy/-setproxybypassdomains`；PAC 用 `-setautoproxyurl` | `SCDynamicStoreCopyProxies`（可复用 `netproxy/system_darwin.go` 的 CFNetwork 读取） |
+| Linux | GNOME `gsettings`；KDE `kwriteconfig6`（`kioslaverc`）；回退环境变量 | `gsettings get` / 解析 kioslaverc |
+| Windows | 注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`（`ProxyEnable`/`ProxyServer`/`ProxyOverride`/`AutoConfigURL`）+ `InternetSetOption` 通知 | 同键读取 |
+
+守卫：按 `proxy_guard_duration` 周期比对，不一致即重写；连续失败 N 次停止 + Toast + 托盘图标变化。退出与异常残留清理见 §5.11。
+
+### 5.7 提权服务（自研 Go 守护）
+
+职责：安装为系统服务、以 root 启动/停止内核、写系统代理、上报状态与版本、限制调用方。
+
+```
+应用 ──(unix socket / named pipe，帧协议)──> myclash-helper (root)
+                                              ├── 启动 sidecar 内核（可建 TUN）
+                                              ├── 写系统代理（特权路径）
+                                              └── 上报 service/status
+```
+
+协议（替代 `clash-verge-service-ipc`）：
+
+```go
+const Version = 1
+
+type Frame struct {
+    Version uint16
+    Kind    uint8    // 1=request 2=response 3=event
+    ID      uint64   // 多路复用
+    Op      string   // startCore|stopCore|setProxy|clearProxy|status|version|replaceCore
+    Body    []byte   // JSON
+}
+```
+
+| 平台 | 安装 | 鉴权 |
+|---|---|---|
+| macOS | `/Library/LaunchDaemons/<id>.plist` + `launchctl bootstrap` | unix socket `0660`，`LOCAL_PEERCRED` 校 UID |
+| Linux | `/etc/systemd/system/<id>.service` | unix socket `0660`，`SO_PEERCRED` |
+| Windows | `sc create`（`SERVICE_WIN32_OWN_PROCESS`） | 命名管道 ACL：SYSTEM + 当前用户 |
+
+打包：helper 作为 `resources/<platform>/bin/myclash-helper` 由 `mygo build` 一并签名（`docs/distribution.md:216-268`），macOS 可用 `macos.helperEntitlements` 单独授权。安装时用 `osascript`/`pkexec`/UAC 提权运行 `myclash-helper install`。
+
+### 5.8 TUN
+
+- 只暴露白名单字段（`stack`/`device`/`auto-route`/`route-exclude-address`/`strict-route`/`auto-detect-interface`/`dns-hijack`/`dns-mode`/`mtu`，Linux 另有 `auto-redirect`），默认 `stack=mips`、`dns-hijack=[any:53]`（`constants.rs:71-76`）。
+- 开关流程：校验服务 → 写设置 → 重生成配置 → 请求服务重启内核 → 等就绪 → 刷新状态；失败自动关 TUN 并通知（对齐上游 `TunModeAutoDisabled`）。
+
+### 5.9 单实例、深链、PAC
+
+- 单实例：`mygo.App.RequestSingleInstanceLock()` + `OnSecondInstance`（`docs/app.md:119-138`）；第二实例把 argv 交给首实例后退出。
+- 深链：`mygo.json` 的 `urlSchemes: ["clash","clash-verge"]` + `OnOpenURL`（`docs/app.md:140-172`）。
+- PAC：`net/http` 起仅本机可访问的 `GET /pac`，替换 `%mixed-port%`；端口/配置变化时重建；关闭 PAC 模式时返回 404/停止服务。
+
+### 5.10 托盘、热键、窗口、轻量模式
+
+```go
+tray, _ := mygo.NewTray(mygo.TrayOptions{
+    Icon: iconFor(state), IconIsTemplate: mono, ToolTip: "MyClash",
+    Menu: a.trayMenu(),          // 打开前重建，保证勾选态最新
+})
+tray.SetTitle(fmt.Sprintf("%s ↓ %s ↑", pad(down), pad(up)))  // 定宽数字
+tray.OnClick(func() { a.showWindow() })
+```
+
+- macOS 关闭窗口时 `SetActivationPolicy(Accessory)` 隐藏 Dock 图标；托盘可恢复（`docs/menus.md:479-490`）。
+- 热键：`mygo.GlobalShortcut.Register("CmdOrCtrl+Shift+M", ...)`；冲突检测 → Toast 提示。
+- 轻量模式：`win.Hide()` 不够（仍占内存），用 **销毁窗口 + 保留 App/内核**；恢复时重建窗口与路由状态（对齐上游 `destroy_main_window`，`core/lightweight.rs:150-190`）。注意重建后 `Window.Update` 的目标要换成新窗口。
+- 关闭到托盘：`win.OnClose` 里 `PreventDefault + Hide`，`App.OnBeforeQuit` 置位放行（`docs/menus.md:452-470`）。
+
+### 5.11 退出与残留清理
+
+```
+OnBeforeQuit:
+  quitting = true
+  → 停止后台 goroutine（context cancel）
+  → 停代理守卫
+  → 清系统代理（若由本应用设置）
+  → 停内核（sidecar 时通知服务停止；embed 时 Shutdown + 关 socket）
+  → flush 日志
+  → 允许退出
+```
+
+启动时检测上次异常退出：若 `verge.enable_system_proxy` 为真但当前系统代理不是本应用，说明系统代理已被外部改写 → 提示或按用户配置重设；若残留 socket/PID 文件 → 清理。
+
+### 5.12 更新
+
+- 应用更新：mygo 内置 updater（`docs/updates.md`），Ed25519 签名 + 可选增量；发布流程需从上游的 `update.json` + 镜像改为 mygo 生成的清单。
+- 内核更新：Release/Alpha 通道，下载 → sha256 校验 → 原子替换 → 重启内核；校验清单内置，避免依赖不可靠远端（§10 R1）。
+
+### 5.13 测试策略
+
+| 层次 | 手段 | 覆盖 |
+|---|---|---|
+| 纯逻辑 | `go test` | 配置管道、verge/profiles 读写、sysproxy 命令构造、协议编解码 |
+| 视图 | **`ui.NewTester`** | 每页至少一条「渲染 + 交互 + 断言」用例（如：点节点 → 状态变化；切模式 → 标题更新） |
+| 快照 | 渲染帧 → PNG 基线对比 | 主题、RTL、空态/错误态 |
+| 集成 | `MYGO_E2E=1 go test ./internal/e2e` | 真窗口、真托盘（macOS 桌面会话） |
+| 内核 | 起 embed 引擎 → 断言 REST | 配置生效、代理选择、连接查询 |
+
+`ui.Tester` 让 UI 测试从「必须开浏览器」变成「和单元测试一样快」（`docs/ui/testing.md`）。
+
+---
+
+## 6. 数据与文件布局
+
+与需求文档 §6.2 一致，新增一项：
+
+| 文件 | 用途 |
+|---|---|
+| `ui_state.json` | 界面状态（导航顺序、列宽/列显隐、折叠状态、上次页面、图表时间窗）——替代原 localStorage |
+
+其余（`verge.yaml`、`profiles.yaml`、`profiles/`、`clash-verge.yaml`、`clash-verge-check.yaml`、`dns_config.yaml`、`window_state.json`、`logs/`、`icons/`、`backups/`）保持兼容。
+
+写入一律「临时文件 + fsync + rename + .bak」。
+
+---
+
+## 7. 安全设计
+
+| 面 | 措施 | 相较 v0.1 的变化 |
+|---|---|---|
+| 攻击面 | **无 WebView、无 JS 运行时、无本地 HTTP 暴露 UI** | 显著缩小（原 CLI 需要防护 XSS/任意页面调用） |
+| 外部控制器 | 默认 unix socket；开 TCP 时强制 `127.0.0.1` + 随机 secret | 不变 |
+| 单实例 | mygo 框架实现 | 不再自建 HTTP 通道（除非 PAC 需要） |
+| 提权服务 | 对端 UID + 白名单操作，不提供任意命令执行 | 新设计 |
+| 脚本 | goja 沙箱：无文件/网络/require，超时 + 内存上限 | 不变 |
+| 内嵌 Web 面板 | 仅显示外部面板时创建；禁用绑定调用（`ui.WebView` 不 Bind，或 `PageOptions` 不信任） | 新增（原方案不存在） |
+| 凭证 | OS 密钥串（Keychain/DPAPI/libsecret） | 不变 |
+| 更新 | 签名校验 + 内核 sha256 | 不变 |
+| 隐私 | 无遥测；诊断导出脱敏 | 不变 |
+
+---
+
+## 8. 性能预算
+
+原生 UI 的帧成本已有公开基线（`docs/ui/performance.md:5-20`，Apple M5、CPU 渲染、`GOMAXPROCS=1`）：
+
+| 场景 | 上游（React/WebView） | MyClash（原生） | 目标 |
+|---|---|---|---|
+| 冷启动到可交互 | 1.5–3s | 首帧 < 300ms（无 WebView 初始化） | NFR-01 |
+| 常驻内存 | 150–300MB（含 WebView 进程） | 40–60MB | NFR-02 |
+| 百万行列表一帧 | 依赖虚拟化 + JS | **14.5µs / 帧**（官方基线） | NFR-04 |
+| 1000 静态标签 | — | 397µs / 帧 | — |
+| 50KB Markdown | — | 1.3ms（整篇）/ 0.8ms（流式） | 更新日志可接受 |
+| 二进制 | 应用 ~15MB + 内核 sidecar ~35MB | 49MB 单文件（含内核） | NFR-03 |
+
+设计要求：
+
+- 视图函数保持 O(可见元素)；不可见数据不进视图。
+- 文本格式化（速率、时间、地区）在 publisher 里算好，存进 ViewModel。
+- 图表数据用环形缓冲，避免每帧分配。
+
+---
+
+## 9. 构建、CI 与交付
+
+```bash
+# 开发（无前端构建链）
+go tool mygo dev                 # 热重载 + Inspector
+
+# 生成 i18n 代码（语言变更后）
+go tool mygo generate
+
+# 样式/布局调试：开发构建里按 F12（macOS Alt+Cmd+I）打开 Inspector
+# （元素树、盒模型、样式、帧耗时；见 docs/ui/inspector.md）
+
+# 构建三平台（纯 Go 交叉编译，无 cgo）
+go tool mygo build --platform darwin    # .app + .dmg（签名/公证）
+go tool mygo build --platform windows   # NSIS 安装器
+go tool mygo build --platform linux     # deb + rpm + 安装脚本
+
+# 测试
+go test ./...
+go test -race ./internal/...
+go test ./internal/ui/...               # ui.Tester 视图测试
+MYGO_E2E=1 go test ./internal/e2e       # 真实窗口
+```
+
+CI 流水线：
+
+1. `go vet` + `go test` + `go test -race`（三平台矩阵）；
+2. i18n 生成物一致性：`mygo generate && git diff --exit-code locales/`；
+3. 视图快照比对（主题 × 语言 × 平台）；
+4. 三平台构建 + 签名/公证 + 更新清单；
+5. 冒烟：启动 embed 内核、跑一条代理请求、断言 REST 状态。
+
+> 相比 v0.1：**没有** pnpm/Vite/TS/vitest，也没有「契约文件 diff 检查」——类型契约由编译器保证。
+
+---
+
+## 10. 风险与未决问题
+
+| ID | 风险 | 影响 | 缓解 |
+|---|---|---|---|
+| R1 | 上游 `MetaCubeX/mihomo` 仓库地址当前指向无关项目（Go 模块代理仍可拉取 v1.19.33） | 构建可复现性依赖模块代理 | 锁 `go.sum`、vendor 到私有镜像、Geo 数据可配镜像 |
+| R2 | 内核自报版本 `1.10.0` ≠ 模块 tag `v1.19.33` | 版本展示/兼容判断 | 以模块版本为准，UI 同时显示构建信息 |
+| R3 | **UI 工作量被低估**（原方案复用 React，现全量重写） | 工期延长 | 里程碑拆细（§12）、先做垂直切片（首页+代理+系统代理）、优先复用 `ui` 现成控件而不是自绘 |
+| R4 | YAML Schema 提示弱于 monaco-yaml | 配置编辑体验下降 | 用 `editor` 的补全/诊断 API + 自建 Clash 键表（首版覆盖 top-100 键） |
+| R5 | CSS 注入能力丢失 | 小众定制需求无法满足 | 主题预设 + 色板/字体/圆角/密度参数；在发布说明中明确 |
+| R6 | 图标资产需从 MUI 迁移 | 视觉不一致 | 统一用 SVG + `ui.Icon`；优先系统符号（sfsymbols 插件，仅 macOS） |
+| R7 | 系统代理三平台差异（尤其 Linux 桌面环境） | 部分用户开关无效 | 回退链 + 明确错误文案 + 「复制环境变量」兜底 |
+| R8 | 提权服务签名/ACL/安装成功率 | 功能受限 | 先 macOS/Windows，Linux 用 polkit 简化；保留「继续用 sidecar」 |
+| R9 | 嵌入内核崩溃拖垮 UI | 稳定性 | 提供 sidecar 开关；崩溃计数上报日志；必要时默认 sidecar |
+| R10 | GPL-3.0 义务 | 不能闭源 | 全量开源、附第三方许可清单 |
+| R11 | 原生 UI 的滚动性能在超大表格上未知 | 连接/规则页卡顿 | 用 `ui.Table` 官方虚拟化；实测 2000 连接 × 9 列；必要时分页 |
+| R12 | Go 1.27.3 工具链要求 | 开发环境 | CI 固定版本，本地升级 |
+
+### 待决问题
+
+1. 首版是否同时实现 embed 与 sidecar？（TUN 强制需要 sidecar，建议两份都做，但 embed 优先）
+2. 轻量模式「销毁窗口」后重建，路由与滚动位置是否要恢复？（建议恢复路由、丢弃滚动）
+3. 设置项 75 个字段是否全部首版可见？建议按 P0/P1 分批显示，P2 折叠到「高级」。
+4. 是否需要「内置 Web 面板」（`ui.WebView`）？若需要，Linux 依赖 WebKitGTK 会重新出现。
+5. 图标体系：统一自绘 SVG，还是 macOS 用 SF Symbols、其他平台用 SVG？（建议后者，视觉更原生）
+
+---
+
+## 11. 架构决策记录（ADR）
+
+| ADR | 决策 | 理由 | 否决方案 |
+|---|---|---|---|
+| ADR-001 | **UI 用 mygo 原生 UI 全量重写** | 单进程、无 WebView、内存与启动优势；符合「用 mygo 重写」的目标 | 保留 React（v0.1 方案）：违背项目前提，且需维护 Tauri→mygo 桥 |
+| ADR-002 | 用 mygo 做外壳 | 托盘速度/深链/单实例/更新/打包齐备，纯 Go 无 cgo | Wails/Electron/继续 Tauri |
+| ADR-003 | UI 与业务同进程、无 IPC | 无序列化开销、类型由编译器保证、调试简单 | `mygo.Bind` + 生成客户端（仅适合 Web 页面） |
+| ADR-004 | 视图 = 状态的纯函数，每帧重建 | 框架模型；配合 `Invalidate` 只在需要时绘制 | 手写增量 DOM 式更新（易错、无收益） |
+| ADR-005 | App 与 ui 分层，输入是 Snapshot | 让 `ui.Tester` 可无内核测试 | UI 直接调业务（测试需起内核） |
+| ADR-006 | 内核默认进程内嵌入 | 单文件、启动快、省一份 runtime；实测可行 | 仅 sidecar（两文件、冷启动慢） |
+| ADR-007 | TUN 强制 service + sidecar | 提权只能由守护进程完成 | 以 root 运行整个 GUI（不可接受） |
+| ADR-008 | 自研提权服务（Go） | 上游是 Rust 独立仓库，无法复用 | 复用旧服务（引入 Rust 链与协议不兼容） |
+| ADR-009 | 配置用 `yaml.Node` 保真 | 用户手工编辑，注释与键序重要 | map 序列化（丢注释） |
+| ADR-010 | 脚本用 goja | 纯 Go、无 cgo | otto（停更）/嵌入 Node（破坏单文件） |
+| ADR-011 | 主题用 `ui.Theme`，放弃 CSS 注入 | 原生 UI 无 CSS | 自建样式 DSL（成本高、收益低） |
+| ADR-012 | i18n 用 ARB/ICU 扁平键 | mygo 生成类型化函数、支持复数与 RTL | 禁用 i18n 内置、自研字典（丢复数/格式） |
+| ADR-013 | 设置页数据驱动（schema 表） | 75 字段 + 12 弹窗，手写不可维护 | 每字段一个函数（重复且易错） |
+| ADR-014 | 沿用上游目录与文件名 | 迁移零成本、外部工具兼容 | 自定义布局（需转换器） |
+
+---
+
+## 12. 实施里程碑（v0.2 重估）
+
+| 阶段 | 交付 | 主要工作 | 工期（单人） |
+|---|---|---|---|
+| **M0 骨架** | 窗口 + 侧栏 + 路由 + 主题 + i18n 框架 + Snapshot/Publisher | `ui` 布局、Router、主题、ARB 迁移脚本、测试脚手架 | 1.5 周 |
+| **M1 垂直切片** | 首页 + 代理页 + 系统代理开关 + 托盘 + 设置「系统」组 | embed 内核、节点选择、测速、sysproxy（三平台） | 3 周 |
+| **M2 配置与内核** | 配置页 + 编辑/可视化编辑 + 管道 + 订阅更新 | 12 阶段管道、goja、yaml.Node、`ui/editor` 接入 | 3.5 周 |
+| **M3 观测** | 连接表 + 规则 + 日志 + 流量图 | `ui.Table` 列管理、环形缓冲、批量推送 | 2.5 周 |
+| **M4 接管与提权** | 服务安装/迁移 + TUN + 守卫 + 网络监视 | helper 协议/安装器/三平台 | 3 周 |
+| **M5 设置全量** | 其余 6 组设置 + 12 个对话框 + 设置搜索 | schema 驱动渲染 | 2.5 周 |
+| **M6 备份/解锁/更新** | WebDAV + 本地备份 + 解锁检测 + 应用/内核更新 | zip、WebDAV、并发检测、updater | 2 周 |
+| **M7 打磨发布** | 无障碍、RTL、快照测试、迁移向导、签名公证、包管理器 | 验收与回归 | 2 周 |
+
+合计 **20 周（单人）**；两人并行（UI 与内核/系统分线）约 **11–13 周**。
+
+> 与 v0.1（12–16 周）的差额主要来自 UI 全量重写（约 +5 周），抵消部分来自「无前端构建链、无 IPC 契约维护、UI 测试更快」的节省。
+
+---
+
+## 附录 A：91 个 Tauri 命令 → Go 用例（不再是 IPC）
+
+> v0.2 中这些不再是「命令」，而是 `internal/app` 的用例方法或 `Snapshot` 字段；列出映射以保证功能不遗漏。
+
+| 领域 | Go 归属 | 覆盖的上游命令 |
+|---|---|---|
+| 应用 | `app/usecase_app.go` | `get_app_dir`、`open_app_dir/core_dir/logs_dir`、`restart_app`、`exit_app`、`open_devtools`、`copy_clash_env`、`get_app_uptime`、`get_system_info`、`get_system_hostname`、`get_network_interfaces(_info)`、`export_diagnostic_info`、`copy_icon_file`、`download_icon_cache` |
+| 内核 | `app/usecase_core.go` + `core/manager` | `get_clash_info`、`get_runtime_config/yaml/logs`、`patch_clash_config`、`patch/get_clash_mode`、`change_clash_core`、`upgrade_clash_core`、`restart_core`、`get_core_startup_error`、`get_proxy_view`、`get/update_runtime_proxy_chain_config`、`record_selected_node`、`switch_proxy_node`、`test_delay`、`sync_runtime_providers`、`get_clash_logs`、`get_runtime_state`、`get_pending_failures`、`get_sidecar_failure` |
+| 设置 | `app/usecase_config.go` | `get/patch_verge_config`、`set_dns_override`、`take_*_notice`（改为 Toast 队列） |
+| 订阅 | `app/usecase_profile.go` + `profile/` | `get_profiles`、`enhance_profiles`、`patch_profiles_config`、`view/patch/create/import/reorder/update/delete_profile(_file)`、`get_next_update_time` |
+| DNS | `app/usecase_dns.go` | `get/save/apply/validate_dns_config`、`get_dns_config_content` |
+| 内核数据 | `mihomo/client`（视图直接读快照） | 原由 `tauri-plugin-mihomo` 提供的 proxies/connections/rules/logs/traffic/memory/providers |
+| 系统代理 | `net/sysproxy` + `app` | `get_sys_proxy`、`get_auto_proxy`、`get_embedded_server_port`（PAC 端口） |
+| 网络 | `net/ports` | `probe_listener`、`save_proxy_ports` |
+| 服务 | `privilege/client` | `install/uninstall/reinstall/repair_service`、`continue_with_sidecar` |
+| 备份 | `backup/` | 本地 6 个 + WebDAV 5 个命令 |
+| 解锁 | `unlock/` | `get_unlock_items`、`check_media_unlock(_item)` |
+| 更新 | `updater/` | `install_update`、`cancel_update_download` |
+| UWP | `app/usecase_uwp.go` | `invoke_uwp_tool` |
+| 轻量 | `app/usecase_window.go` | `entry_lightweight_mode` |
+
+## 附录 B：与 v0.1 / 上游的能力差异清单
+
+| 能力 | Clash Verge | MyClash v0.2 | 处置 |
+|---|---|---|---|
+| CSS 注入 | ✅ | ❌ | OUT-08，改主题预设（ST-22） |
+| 自定义字体 | ✅ | ✅ `Theme.Font` | 保留 |
+| Toast 位置四角 | ✅ | ✅ 容器对齐 | 保留 |
+| 节点图标/订阅图标 | ✅ 远程下载 | ✅ `ui.Image` + 本地缓存 | 保留 |
+| 大列表虚拟化 | ✅ | ✅ `ui.List/Table/Outline` | 保留 |
+| 表格列拖动/排序 | ✅ | ✅ `ui.Table` | 保留 |
+| YAML 编辑 | ✅ Monaco | ✅ `ui/editor`（YAML） | 保留，Schema 提示降级（R4） |
+| 更新日志 Markdown | ✅ | ✅ `ui/markdown` | 保留 |
+| 内置 Web 面板 | ❌（只开浏览器） | ✅ 可选（`ui.WebView`） | 增强 |
+| 浏览器 DevTools | ✅ | ✅ `ui.Inspector` | 等价 |
+| 网页版（浏览器运行） | ❌ | 可选（`mygo build -platform web`） | 可选增强，非目标 |
+| 界面插件生态 | CSS/HTML | ❌ | OUT-08 |
+
+---
+
+*第 2 步（v0.2）产出完毕。下一步建议：用 `speckit-specify` 以「M1 垂直切片」为第一个 feature（首页 + 代理页 + 系统代理 + 托盘），把本文档 §5.1–5.2 与 §12 转成可执行任务。*
