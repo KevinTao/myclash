@@ -17,6 +17,7 @@ import (
 	"strings"
 )
 
+// main 按命令行参数扫描目录并报告缺少注释的声明。
 func main() {
 	root := flag.String("root", ".", "模块根目录")
 	minLines := flag.Int("min", 1, "注释最少行数")
@@ -84,6 +85,7 @@ func main() {
 	os.Exit(1)
 }
 
+// check 检查单个文件的声明注释，把问题追加到 problems。
 func check(fset *token.FileSet, path string, f *ast.File, minLines int, problems map[string][]string) {
 	dir := filepath.Dir(path)
 	report := func(pos token.Pos, kind, name string, doc *ast.CommentGroup) {
@@ -146,6 +148,7 @@ func check(fset *token.FileSet, path string, f *ast.File, minLines int, problems
 	}
 }
 
+// firstNonNil 返回第一个非 nil 的注释组。
 func firstNonNil(a, b *ast.CommentGroup) *ast.CommentGroup {
 	if a != nil {
 		return a
@@ -153,6 +156,7 @@ func firstNonNil(a, b *ast.CommentGroup) *ast.CommentGroup {
 	return b
 }
 
+// generated 判断文件是否由工具生成（包声明前的 DO NOT EDIT 标记）。
 func generated(f *ast.File) bool {
 	for _, cg := range f.Comments {
 		if cg.Pos() > f.Package {

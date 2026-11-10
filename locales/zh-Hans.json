@@ -16,5 +16,17 @@
   "homeImportUrl": "粘贴订阅链接",
   "homeImportFile": "选择本地文件",
   "proxiesEmptyTitle": "暂无可选节点",
-  "proxiesEmptyBody": "请先导入并启用一份配置。"
+  "proxiesEmptyBody": "请先导入并启用一份配置。",
+  "importDialogTitle": "导入订阅",
+  "importUrlPlaceholder": "https://example.com/subscription",
+  "importConfirm": "导入",
+  "importCancel": "取消",
+  "importBusy": "正在导入…",
+  "importUrlRequired": "请先填写订阅地址。",
+  "importErrorNetwork": "网络异常：请检查地址与网络连接。",
+  "importErrorTimeout": "服务器未及时响应，请重试。",
+  "importErrorInvalidConfig": "内容不是有效的配置。",
+  "importErrorUnknown": "导入失败，详情见日志。",
+  "homeProfileUpdatedAt": "更新于 {time}",
+  "homeProfileUnusable": "不可用：{reason}"
 }

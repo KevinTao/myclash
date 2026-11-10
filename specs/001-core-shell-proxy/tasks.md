@@ -110,10 +110,10 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T036 [US1] 创建 `internal/profile/fetch.go`：下载订阅（超时、UA、代理可配置），把网络/超时/认证失败映射为 `errs.Kind`
 - [x] T037 [US1] 创建 `internal/profile/fetch_test.go`：`httptest` 覆盖 200/401/超时/空内容/非配置内容（FR-010）
 - [x] T038 [US1] 实现「导入并生效」用例 `internal/app/usecase_profile.go`：写 `profiles/<id>.yaml` + 更新 `profiles.yaml`（`isCurrent` 唯一），失败时不改动原当前项
-- [ ] T039 [US1] 创建 `internal/ui/dialog/import.go`：URL 输入 + 本地文件选择 + 进行中/失败重试（FR-009）
-- [ ] T040 [US1] 在 `internal/ui/page_home.go` 接入导入引导与配置卡（名称/更新时间/可用性，FR-008）
-- [ ] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
-- [ ] T042 [US1] 视图测试 `internal/ui/dialog/import_test.go`：覆盖输入校验、失败提示、重试
+- [x] T039 [US1] 创建 `internal/ui/dialog/import.go`：URL 输入 + 本地文件选择 + 进行中/失败重试（FR-009）
+- [x] T040 [US1] 在 `internal/ui/page_home.go` 接入导入引导与配置卡（名称/更新时间/可用性，FR-008）
+- [x] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
+- [x] T042 [US1] 视图测试 `internal/ui/dialog/import_test.go`：覆盖输入校验、失败提示、重试
 - [ ] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）
 
 **Checkpoint**: US1 可独立演示——这是 MVP 的第一个可用版本。

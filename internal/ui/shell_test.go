@@ -62,6 +62,17 @@ func TestShell_HomeWithoutProfile_ShowsImportGuidance(t *testing.T) {
 	}
 }
 
+func TestShell_ClickImport_OpensDialog(t *testing.T) {
+	tt := newTester(t, app.DefaultSnapshot())
+
+	if err := tt.Click(locales.HomeImportUrl()); err != nil {
+		t.Fatalf("点击导入入口: %v", err)
+	}
+	if !tt.HasText(locales.ImportDialogTitle()) {
+		t.Fatalf("未打开导入对话框；文本 %q", tt.Texts())
+	}
+}
+
 func TestShell_HomeWithProfile_ShowsProfileName(t *testing.T) {
 	snap := app.DefaultSnapshot()
 	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}

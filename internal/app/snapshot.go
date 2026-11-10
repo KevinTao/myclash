@@ -77,10 +77,24 @@ type ProxiesView struct {
 	Filter string
 }
 
+// ImportState 是一次导入的进行状态与结果。
+type ImportState struct {
+	// Busy 表示正在拉取或写入。
+	Busy bool
+	// Kind 是失败类别；空表示没有错误。
+	Kind string
+	// Detail 是失败的技术细节，供日志与「详情」使用。
+	Detail string
+	// Done 表示最近一次导入成功。
+	Done bool
+}
+
 // HomeView 是首页的展示数据。
 type HomeView struct {
 	// Profile 是当前配置。
 	Profile ProfileView
+	// Import 是导入状态。
+	Import ImportState
 }
 
 // Snapshot 是窗口绘制所需的全部数据。

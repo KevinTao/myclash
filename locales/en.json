@@ -16,5 +16,17 @@
   "homeImportUrl": "Paste subscription URL",
   "homeImportFile": "Choose a file",
   "proxiesEmptyTitle": "Nothing to choose from",
-  "proxiesEmptyBody": "Import and activate a configuration first."
+  "proxiesEmptyBody": "Import and activate a configuration first.",
+  "importDialogTitle": "Import subscription",
+  "importUrlPlaceholder": "https://example.com/subscription",
+  "importConfirm": "Import",
+  "importCancel": "Cancel",
+  "importBusy": "Importing…",
+  "importUrlRequired": "Enter a subscription address first.",
+  "importErrorNetwork": "Network problem: check the address and your connection.",
+  "importErrorTimeout": "The server did not answer in time. Try again.",
+  "importErrorInvalidConfig": "That is not a valid configuration.",
+  "importErrorUnknown": "Import failed. See logs for details.",
+  "homeProfileUpdatedAt": "Updated {time}",
+  "homeProfileUnusable": "Unavailable: {reason}"
 }

@@ -5,11 +5,14 @@
 package app
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
+
+	"github.com/myclash/myclash/internal/config/profiles"
 )
 
 // App 是应用状态与用例的唯一入口，可被任意 goroutine 调用。
@@ -17,6 +20,9 @@ type App struct {
 	mu   sync.RWMutex
 	snap Snapshot
 	win  *mygo.Window
+
+	dir      string
+	importer importRunner
 
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
@@ -53,6 +59,29 @@ func (a *App) Attach(win *mygo.Window) {
 	a.mu.Lock()
 	a.win = win
 	a.mu.Unlock()
+}
+
+// importRunner 是导入能力的最小接口，生产实现是 *Importer。
+type importRunner interface {
+	// ImportURL 导入订阅地址并使其生效。
+	ImportURL(ctx context.Context, rawURL string) (profiles.Item, error)
+	// ImportFile 导入本地配置文件并使其生效。
+	ImportFile(ctx context.Context, path string) (profiles.Item, error)
+}
+
+// SetDataDir 设置应用数据目录，并据此创建导入器。
+func (a *App) SetDataDir(dir string) {
+	a.mu.Lock()
+	a.dir = dir
+	a.importer = NewImporter(dir)
+	a.mu.Unlock()
+}
+
+// DataDir 返回应用数据目录；未设置时为空。
+func (a *App) DataDir() string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.dir
 }
 
 // Commits 返回已提交的帧数，供测试断言合并行为。

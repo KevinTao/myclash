@@ -5,16 +5,22 @@
 package ui
 
 import (
+	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/ui/dialog"
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/locales"
 )
 
 // Shell 是主窗口的骨架：左侧导航 + 右侧页面。
 type Shell struct {
 	app    *app.App
 	router *mygoui.Router
+
+	// importDlg 是订阅导入对话框的界面状态，只在主线程读写。
+	importDlg dialog.Import
 }
 
 // New 创建外壳。
@@ -60,10 +66,38 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot) {
 	r := routeFor(s.router.Path())
 	switch r.Path {
 	case "/":
-		homePage(c, snap)
+		s.homePage(c, snap)
 	case "/proxies":
 		proxiesPage(c, snap)
 	default:
 		placeholderPage(c, r.Planned)
 	}
+	s.overlay(c, snap)
+}
+
+// overlay 绘制对话框等覆盖层。它必须在页面之后绘制，才能盖在内容之上。
+func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
+	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, dialog.ImportActions{
+		Submit: func(raw string) {
+			s.importDlg.Open = false
+			s.app.ImportURL(raw)
+		},
+		PickFile: s.pickAndImport,
+	})
+}
+
+// pickAndImport 在后台打开系统文件选择器，并把所选文件交给导入用例。
+func (s *Shell) pickAndImport() {
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title: locales.HomeImportFile(),
+			Filters: []mygo.FileFilter{
+				{Name: "YAML", Extensions: []string{"yaml", "yml"}},
+			},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		s.app.ImportFile(paths[0])
+	}()
 }

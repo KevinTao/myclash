@@ -203,3 +203,123 @@ func ProxiesEmptyBody() string { return In(i18n.Locale()).ProxiesEmptyBody() }
 func (msgs Messages) ProxiesEmptyBody() string {
 	return Catalog.Format(msgs.locale, "proxiesEmptyBody", nil)
 }
+
+// ImportDialogTitle says "Import subscription"
+// in the language the app shows.
+func ImportDialogTitle() string { return In(i18n.Locale()).ImportDialogTitle() }
+
+// ImportDialogTitle says "Import subscription"
+// in the language of msgs.
+func (msgs Messages) ImportDialogTitle() string {
+	return Catalog.Format(msgs.locale, "importDialogTitle", nil)
+}
+
+// ImportUrlPlaceholder says "https://example.com/subscription"
+// in the language the app shows.
+func ImportUrlPlaceholder() string { return In(i18n.Locale()).ImportUrlPlaceholder() }
+
+// ImportUrlPlaceholder says "https://example.com/subscription"
+// in the language of msgs.
+func (msgs Messages) ImportUrlPlaceholder() string {
+	return Catalog.Format(msgs.locale, "importUrlPlaceholder", nil)
+}
+
+// ImportConfirm says "Import"
+// in the language the app shows.
+func ImportConfirm() string { return In(i18n.Locale()).ImportConfirm() }
+
+// ImportConfirm says "Import"
+// in the language of msgs.
+func (msgs Messages) ImportConfirm() string {
+	return Catalog.Format(msgs.locale, "importConfirm", nil)
+}
+
+// ImportCancel says "Cancel"
+// in the language the app shows.
+func ImportCancel() string { return In(i18n.Locale()).ImportCancel() }
+
+// ImportCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ImportCancel() string {
+	return Catalog.Format(msgs.locale, "importCancel", nil)
+}
+
+// ImportBusy says "Importing…"
+// in the language the app shows.
+func ImportBusy() string { return In(i18n.Locale()).ImportBusy() }
+
+// ImportBusy says "Importing…"
+// in the language of msgs.
+func (msgs Messages) ImportBusy() string {
+	return Catalog.Format(msgs.locale, "importBusy", nil)
+}
+
+// ImportUrlRequired says "Enter a subscription address first."
+// in the language the app shows.
+func ImportUrlRequired() string { return In(i18n.Locale()).ImportUrlRequired() }
+
+// ImportUrlRequired says "Enter a subscription address first."
+// in the language of msgs.
+func (msgs Messages) ImportUrlRequired() string {
+	return Catalog.Format(msgs.locale, "importUrlRequired", nil)
+}
+
+// ImportErrorNetwork says "Network problem: check the address and your connection."
+// in the language the app shows.
+func ImportErrorNetwork() string { return In(i18n.Locale()).ImportErrorNetwork() }
+
+// ImportErrorNetwork says "Network problem: check the address and your connection."
+// in the language of msgs.
+func (msgs Messages) ImportErrorNetwork() string {
+	return Catalog.Format(msgs.locale, "importErrorNetwork", nil)
+}
+
+// ImportErrorTimeout says "The server did not answer in time. Try again."
+// in the language the app shows.
+func ImportErrorTimeout() string { return In(i18n.Locale()).ImportErrorTimeout() }
+
+// ImportErrorTimeout says "The server did not answer in time. Try again."
+// in the language of msgs.
+func (msgs Messages) ImportErrorTimeout() string {
+	return Catalog.Format(msgs.locale, "importErrorTimeout", nil)
+}
+
+// ImportErrorInvalidConfig says "That is not a valid configuration."
+// in the language the app shows.
+func ImportErrorInvalidConfig() string { return In(i18n.Locale()).ImportErrorInvalidConfig() }
+
+// ImportErrorInvalidConfig says "That is not a valid configuration."
+// in the language of msgs.
+func (msgs Messages) ImportErrorInvalidConfig() string {
+	return Catalog.Format(msgs.locale, "importErrorInvalidConfig", nil)
+}
+
+// ImportErrorUnknown says "Import failed. See logs for details."
+// in the language the app shows.
+func ImportErrorUnknown() string { return In(i18n.Locale()).ImportErrorUnknown() }
+
+// ImportErrorUnknown says "Import failed. See logs for details."
+// in the language of msgs.
+func (msgs Messages) ImportErrorUnknown() string {
+	return Catalog.Format(msgs.locale, "importErrorUnknown", nil)
+}
+
+// HomeProfileUpdatedAt says "Updated {time}"
+// in the language the app shows.
+func HomeProfileUpdatedAt(time_ string) string { return In(i18n.Locale()).HomeProfileUpdatedAt(time_) }
+
+// HomeProfileUpdatedAt says "Updated {time}"
+// in the language of msgs.
+func (msgs Messages) HomeProfileUpdatedAt(time_ string) string {
+	return Catalog.Format(msgs.locale, "homeProfileUpdatedAt", map[string]any{"time": time_})
+}
+
+// HomeProfileUnusable says "Unavailable: {reason}"
+// in the language the app shows.
+func HomeProfileUnusable(reason string) string { return In(i18n.Locale()).HomeProfileUnusable(reason) }
+
+// HomeProfileUnusable says "Unavailable: {reason}"
+// in the language of msgs.
+func (msgs Messages) HomeProfileUnusable(reason string) string {
+	return Catalog.Format(msgs.locale, "homeProfileUnusable", map[string]any{"reason": reason})
+}

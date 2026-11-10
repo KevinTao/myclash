@@ -5,6 +5,7 @@ package main
 
 import (
 	"log"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
@@ -16,9 +17,18 @@ import (
 	_ "github.com/myclash/myclash/locales"
 )
 
+// main 组装应用状态、界面外壳与主窗口，然后把控制权交给 mygo。
 func main() {
 	a := app.New()
 	shell := appui.New(a)
+
+	// 数据目录在窗口创建前就绪，导入与读写都依赖它。
+	if dir, err := mygo.App.Path(mygo.PathUserData); err != nil {
+		log.Printf("无法获取数据目录，导入功能不可用：%v", err)
+	} else {
+		a.SetDataDir(dir)
+		log.Printf("数据目录：%s", filepath.Clean(dir))
+	}
 
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
