@@ -1,0 +1,20 @@
+{
+  "@@locale": "zh-Hans",
+  "appTagline": "基于规则的代理客户端",
+  "navHome": "首页",
+  "navProxies": "代理",
+  "navProfiles": "配置",
+  "navConnections": "连接",
+  "navRules": "规则",
+  "navLogs": "日志",
+  "navUnlock": "解锁",
+  "navSettings": "设置",
+  "placeholderTitle": "尚未提供",
+  "placeholderBody": "此页面将在 {version} 提供。",
+  "homeEmptyTitle": "还没有配置",
+  "homeEmptyBody": "导入一份订阅即可开始使用。",
+  "homeImportUrl": "粘贴订阅链接",
+  "homeImportFile": "选择本地文件",
+  "proxiesEmptyTitle": "暂无可选节点",
+  "proxiesEmptyBody": "请先导入并启用一份配置。"
+}

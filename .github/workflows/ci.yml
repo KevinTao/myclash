@@ -1,0 +1,153 @@
+# 质量门禁。规则来源：docs/03-development-rules.md §7.1。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.3"
+
+jobs:
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "以下文件未格式化："
+            echo "$out"
+            exit 1
+          fi
+
+  vet:
+    name: vet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go vet ./...
+      - run: go vet -tags mygo_noinspector ./...
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: v2.1.0
+
+  checkdoc:
+    name: checkdoc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go run ./tools/checkdoc -root ./internal
+      - run: go run ./tools/checkdoc -root ./cmd
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go test ./...
+
+  test-race:
+    name: test-race
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go test -race ./internal/...
+
+  build:
+    name: build-${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: build
+        shell: bash
+        run: CGO_ENABLED=0 go build ./...
+
+  i18n-generated:
+    name: i18n-generated
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: regenerate
+        run: go tool mygo generate
+      - name: no diff
+        run: git diff --exit-code locales/ mygo.json
+
+  size-budget:
+    name: size-budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: build release binary
+        run: |
+          CGO_ENABLED=0 go build -trimpath -tags mygo_noinspector \
+            -ldflags "-s -w -X github.com/egoist/mygo.production=1" -o /tmp/myclash .
+          size=$(stat -c%s /tmp/myclash)
+          echo "二进制大小: $((size / 1024 / 1024)) MiB"
+          if [ "$size" -gt $((60 * 1024 * 1024)) ]; then
+            echo "超过 60 MiB 预算（NFR-03）"
+            exit 1
+          fi
+
+  commit-msg:
+    name: commit-msg
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 校验每个提交的信息
+        run: |
+          base="origin/${{ github.base_ref }}"
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          for c in $(git rev-list "$base"..HEAD); do
+            git log -1 --format=%B "$c" > /tmp/commit-msg.txt
+            sh .githooks/commit-msg /tmp/commit-msg.txt || {
+              echo "提交 $c 的信息不符合 docs/03-development-rules.md §4"
+              exit 1
+            }
+          done

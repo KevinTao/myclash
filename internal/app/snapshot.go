@@ -1,0 +1,106 @@
+package app
+
+// Phase 是内核的运行阶段。取值与界面展示一一对应。
+type Phase string
+
+// 运行阶段。
+const (
+	PhaseNotRunning Phase = "notRunning"
+	PhaseStarting   Phase = "starting"
+	PhaseReady      Phase = "ready"
+	PhaseFailed     Phase = "failed"
+)
+
+// RunState 是首页与托盘共同读取的运行状态。
+type RunState struct {
+	// Phase 是内核阶段；界面据它决定展示状态、进度还是失败原因。
+	Phase Phase
+	// Mode 是代理模式（rule/global/direct）；未知值原样展示。
+	Mode string
+	// Nodes 是当前配置的节点数量，用于空态判断。
+	Nodes int
+	// Failure 是失败原因的用户可读描述，仅 PhaseFailed 时非空。
+	Failure string
+}
+
+// Settings 是界面直接读取的偏好。
+type Settings struct {
+	// ThemeMode 取 light、dark 或 system。
+	ThemeMode string
+	// Language 是 BCP 47 标签；空表示跟随系统。
+	Language string
+	// StartPage 是启动时显示的页面路径。
+	StartPage string
+	// TrayClick 取 showWindow、menu 或 none。
+	TrayClick string
+}
+
+// ProfileView 是当前配置的展示信息。
+type ProfileView struct {
+	// HasProfile 表示是否已有生效配置。
+	HasProfile bool
+	// Name 是配置名称。
+	Name string
+	// UpdatedAt 是最近一次成功更新的时间，已格式化；未知为空。
+	UpdatedAt string
+	// Usable 表示配置是否可用；不可用时 Reason 说明原因。
+	Usable bool
+	// Reason 是不可用的原因。
+	Reason string
+}
+
+// NodeView 是一个可选出口的展示信息。
+type NodeView struct {
+	// Name 是节点名，同时用作列表的稳定 Key。
+	Name string
+	// Delay 是最近一次延迟（毫秒）；0 表示未测。
+	Delay int
+	// Available 表示最近一次测试是否成功。
+	Available bool
+}
+
+// GroupView 是一个策略组。
+type GroupView struct {
+	// Name 是组名。
+	Name string
+	// Now 是当前选中的节点名；空表示未选择。
+	Now string
+	// Nodes 是组内成员。
+	Nodes []NodeView
+}
+
+// ProxiesView 是代理页的展示数据。
+type ProxiesView struct {
+	// Groups 是已排序的策略组。
+	Groups []GroupView
+	// Filter 是当前的过滤词。
+	Filter string
+}
+
+// HomeView 是首页的展示数据。
+type HomeView struct {
+	// Profile 是当前配置。
+	Profile ProfileView
+}
+
+// Snapshot 是窗口绘制所需的全部数据。
+//
+// 它只在主线程写入；视图读取时不得修改其中的切片。
+type Snapshot struct {
+	// Run 是内核与代理的当前状态。
+	Run RunState
+	// Verge 是界面偏好。
+	Verge Settings
+	// Home 是首页的数据。
+	Home HomeView
+	// Proxies 是代理页的数据。
+	Proxies ProxiesView
+}
+
+// DefaultSnapshot 返回首次启动时的状态：无配置、未启动、跟随系统主题。
+func DefaultSnapshot() Snapshot {
+	return Snapshot{
+		Run:   RunState{Phase: PhaseNotRunning, Mode: "rule"},
+		Verge: Settings{ThemeMode: "system", StartPage: "/"},
+	}
+}

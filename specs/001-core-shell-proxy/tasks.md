@@ -34,13 +34,13 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 **Purpose**: 从空模块到「能打开窗口」的最小可运行工程
 
-- [ ] T001 验证工具链：`mise install && go version` 显示 ≥ go1.27.3；`go env GOVERSION` 在模块内一致；否则按 quickstart §0 处理（无文件变更）
-- [ ] T002 创建 `go.mod`：`module github.com/myclash/myclash`、`go 1.27.3`、`tool github.com/egoist/mygo/cmd/mygo`、`require github.com/egoist/mygo v0.8.3`
-- [ ] T003 [P] 创建 `mygo.json`：`name`、`identifier`（`io.github.myclash.myclash`）、`version 0.1.0`、`out "build"`
-- [ ] T004 [P] 放置 `resources/icon.png`（1024×1024 占位图），供 `mygo build` 打包
-- [ ] T005 创建 `main.go`：`app.New()` → `mygo.App.WhenReady` 建窗口（`Title`/`Width 1180`/`Height 760`/`MinWidth 900`/`MinHeight 600`/`StateKey "main"`/`Content: ui.View(a.View)`）→ `mygo.App.Run()`
-- [ ] T006 运行 `go build ./...` 与 `CGO_ENABLED=0 GOOS=linux/windows go build ./...`，三平台均通过
-- [ ] T007 首次提交（`feat(build): 建立可运行的 mygo 项目骨架`，含 `Refs: FR-001`）
+- [x] T001 验证工具链：`mise install && go version` 显示 ≥ go1.27.3；`go env GOVERSION` 在模块内一致；否则按 quickstart §0 处理（无文件变更）
+- [x] T002 创建 `go.mod`：`module github.com/myclash/myclash`、`go 1.27.3`、`tool github.com/egoist/mygo/cmd/mygo`、`require github.com/egoist/mygo v0.8.3`
+- [x] T003 [P] 创建 `mygo.json`：`name`、`identifier`（`io.github.myclash.myclash`）、`version 0.1.0`、`out "build"`
+- [x] T004 [P] 放置 `resources/icon.png`（1024×1024 占位图），供 `mygo build` 打包
+- [x] T005 创建 `main.go`：`app.New()` → `mygo.App.WhenReady` 建窗口（`Title`/`Width 1180`/`Height 760`/`MinWidth 900`/`MinHeight 600`/`StateKey "main"`/`Content: ui.View(a.View)`）→ `mygo.App.Run()`
+- [x] T006 运行 `go build ./...` 与 `CGO_ENABLED=0 GOOS=linux/windows go build ./...`，三平台均通过
+- [x] T007 首次提交（`feat(build): 建立可运行的 mygo 项目骨架`，含 `Refs: FR-001`）
 
 **Checkpoint**: 窗口可打开，三平台可编译。
 
@@ -54,44 +54,44 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 ### 基础设施
 
-- [ ] T008 [P] 创建 `internal/errs/errs.go`：`Kind` 9 个取值（`unknown`/`noPrivilege`/`portInUse`/`coreNotReady`/`serviceAbsent`/`invalidConfig`/`network`/`timeout`/`unsupported`）、`Wrap(kind, op, err)`、`KindOf(err)`，实现 `Unwrap`
-- [ ] T009 [P] 创建 `internal/errs/errs_test.go`：覆盖 `Wrap(nil)` 返回 nil、`KindOf` 穿透多层包装、`errors.Is` 仍可用
-- [ ] T010 [P] 创建 `internal/config/store/store.go`：`ReadYAML`/`WriteYAML`/`ReadJSON`/`WriteJSON`，写入序列为「临时文件 → fsync → rename → 保留 `.bak`」，权限 `0600`
-- [ ] T011 [P] 创建 `internal/config/store/store_test.go`：覆盖正常往返、写入中途失败时原文件不变（注入失败的 writer）、`.bak` 生成、并发写不交错
-- [ ] T012 创建 `internal/app/app.go`：`App` 结构（`win`、`snap`、`mu`、依赖字段）、`New()`、`View(c *ui.Context)` 入口、`Start/Stop` 生命周期
-- [ ] T013 创建 `internal/app/snapshot.go`：`Snapshot`（`Run`、`Verge`、`Home`、`Proxies` 四个字段，其余留空结构），字段只含展示所需数据
-- [ ] T014 创建 `internal/app/publish.go`：`publish(apply func(*Snapshot))` 合并队列（16ms 窗口）+ `mygo.RunOnMain` + `Invalidate`；值未变则不重绘
-- [ ] T015 创建 `internal/app/publish_test.go`：覆盖「多次 publish 合并为一帧」「值未变不重绘」「从 goroutine 调用不 panic」
+- [x] T008 [P] 创建 `internal/errs/errs.go`：`Kind` 9 个取值（`unknown`/`noPrivilege`/`portInUse`/`coreNotReady`/`serviceAbsent`/`invalidConfig`/`network`/`timeout`/`unsupported`）、`Wrap(kind, op, err)`、`KindOf(err)`，实现 `Unwrap`
+- [x] T009 [P] 创建 `internal/errs/errs_test.go`：覆盖 `Wrap(nil)` 返回 nil、`KindOf` 穿透多层包装、`errors.Is` 仍可用
+- [x] T010 [P] 创建 `internal/config/store/store.go`：`ReadYAML`/`WriteYAML`/`ReadJSON`/`WriteJSON`，写入序列为「临时文件 → fsync → rename → 保留 `.bak`」，权限 `0600`
+- [x] T011 [P] 创建 `internal/config/store/store_test.go`：覆盖正常往返、写入中途失败时原文件不变（注入失败的 writer）、`.bak` 生成、并发写不交错
+- [x] T012 创建 `internal/app/app.go`：`App` 结构（`win`、`snap`、`mu`、依赖字段）、`New()`、`View(c *ui.Context)` 入口、`Start/Stop` 生命周期
+- [x] T013 创建 `internal/app/snapshot.go`：`Snapshot`（`Run`、`Verge`、`Home`、`Proxies` 四个字段，其余留空结构），字段只含展示所需数据
+- [x] T014 创建 `internal/app/publish.go`：`publish(apply func(*Snapshot))` 合并队列（16ms 窗口）+ `mygo.RunOnMain` + `Invalidate`；值未变则不重绘
+- [x] T015 创建 `internal/app/publish_test.go`：覆盖「多次 publish 合并为一帧」「值未变不重绘」「从 goroutine 调用不 panic」
 
 ### 外壳与页面骨架
 
-- [ ] T016 [P] 创建 `internal/ui/theme/theme.go`：`Apply(c *ui.Context, mode Mode) *ui.Theme`，跟随系统亮暗；预留用户色板/字体/圆角接入点；本文件是唯一允许出现颜色字面量的位置
-- [ ] T017 [P] 创建 `internal/ui/router.go`：8 个路由常量与标题键的唯一来源（`home`/`proxies`/`profiles`/`connections`/`rules`/`logs`/`unlock`/`settings`）
-- [ ] T018 创建 `internal/ui/shell.go`：`ui.Row` = `ui.Sidebar`（8 项）+ 右侧（标题栏 + `ui.Router` + 覆盖层）；导航顺序取自 `router.go`
-- [ ] T019 [P] 创建 `internal/ui/page_placeholder.go`：`placeholder(c, titleKey, plannedVersion)` 渲染「尚未提供 + 预计版本」（FR-004）
-- [ ] T020 [P] 创建 `internal/ui/page_home.go`：无配置时的导入引导骨架 + 状态卡占位（FR-005/FR-006 的结构，数据后续接入）
-- [ ] T021 [P] 创建 `internal/ui/page_proxies.go`：无配置/未就绪/无节点的三态骨架（FR-017）
+- [x] T016 [P] 创建 `internal/ui/theme/theme.go`：`Apply(c *ui.Context, mode Mode) *ui.Theme`，跟随系统亮暗；预留用户色板/字体/圆角接入点；本文件是唯一允许出现颜色字面量的位置
+- [x] T017 [P] 创建 `internal/ui/router.go`：8 个路由常量与标题键的唯一来源（`home`/`proxies`/`profiles`/`connections`/`rules`/`logs`/`unlock`/`settings`）
+- [x] T018 创建 `internal/ui/shell.go`：`ui.Row` = `ui.Sidebar`（8 项）+ 右侧（标题栏 + `ui.Router` + 覆盖层）；导航顺序取自 `router.go`
+- [x] T019 [P] 创建 `internal/ui/page_placeholder.go`：`placeholder(c, titleKey, plannedVersion)` 渲染「尚未提供 + 预计版本」（FR-004）
+- [x] T020 [P] 创建 `internal/ui/page_home.go`：无配置时的导入引导骨架 + 状态卡占位（FR-005/FR-006 的结构，数据后续接入）
+- [x] T021 [P] 创建 `internal/ui/page_proxies.go`：无配置/未就绪/无节点的三态骨架（FR-017）
 
 ### 国际化
 
-- [ ] T022 [P] 创建 `locales/en.json`：8 个导航标题、占位页、首页引导、代理页空态（扁平键，命名按开发规则 §12）
-- [ ] T023 [P] 创建 `locales/zh-Hans.json`：与 `en.json` 同键，简体中文
-- [ ] T024 运行 `go tool mygo generate`，并把 `internal/ui/*.go` 中所有文案替换为生成函数；提交生成物
-- [ ] T025 验证：`grep -rn '"[^"]*[一-龥][^"]*"' internal/ui --include='*.go' | grep -v _test.go` 无输出
+- [x] T022 [P] 创建 `locales/en.json`：8 个导航标题、占位页、首页引导、代理页空态（扁平键，命名按开发规则 §12）
+- [x] T023 [P] 创建 `locales/zh-Hans.json`：与 `en.json` 同键，简体中文
+- [x] T024 运行 `go tool mygo generate`，并把 `internal/ui/*.go` 中所有文案替换为生成函数；提交生成物
+- [x] T025 验证：`grep -rn '"[^"]*[一-龥][^"]*"' internal/ui --include='*.go' | grep -v _test.go` 无输出
 
 ### 测试（先失败后实现）
 
-- [ ] T026 [P] 创建 `internal/ui/shell_test.go`：`ui.Tester` 断言 8 个导航项可点击、标题随路由变化、占位页出现「尚未提供」
-- [ ] T027 [P] 创建 `internal/ui/home_test.go`：断言无配置时出现导入引导；断言空态文案来自 i18n（切 `en` 后变化）
+- [x] T026 [P] 创建 `internal/ui/shell_test.go`：`ui.Tester` 断言 8 个导航项可点击、标题随路由变化、占位页出现「尚未提供」
+- [x] T027 [P] 创建 `internal/ui/home_test.go`：断言无配置时出现导入引导；断言空态文案来自 i18n（切 `en` 后变化）
 
 ### 门禁工具与 CI
 
-- [ ] T028 [P] 创建 `tools/checkdoc/main.go`：按开发规则 §13.6 实现（包注释、类型、接口方法、函数/方法、导出字段、导出常量/变量；跳过生成文件与 `_test.go`；退出码 1）
-- [ ] T029 [P] 创建 `tools/checkdoc/main_test.go`：用临时目录构造 5 类样本（无注释函数、接口方法缺注释、导出字段缺注释、生成文件、测试文件），断言命中与跳过
+- [x] T028 [P] 创建 `tools/checkdoc/main.go`：按开发规则 §13.6 实现（包注释、类型、接口方法、函数/方法、导出字段、导出常量/变量；跳过生成文件与 `_test.go`；退出码 1）
+- [x] T029 [P] 创建 `tools/checkdoc/main_test.go`：用临时目录构造 5 类样本（无注释函数、接口方法缺注释、导出字段缺注释、生成文件、测试文件），断言命中与跳过
 - [ ] T030 [P] 创建 `.golangci.yml`：按开发规则 §15（`funlen` 50、`gocyclo` 12、`lll` 100、`revive.exported`/`package-comments`，测试文件排除）
-- [ ] T031 [P] 创建 `.github/workflows/ci.yml`：`format`/`vet`/`lint`/`checkdoc`/`test`/`test-race`/`build-{macos,windows,linux}`/`size-budget`/`i18n-generated`/`commit-msg`，`actions/setup-go` 固定 1.27.3
-- [ ] T032 验证门禁真实生效（逐项故意失败一次）：新增无注释函数 → `checkdoc` 退出码 1；硬编码中文 → 扫描命中；`fix: 测试` → 钩子拒绝
-- [ ] T033 运行 quickstart §4 的全部门禁命令，确认全部退出码 0
+- [x] T031 [P] 创建 `.github/workflows/ci.yml`：`format`/`vet`/`lint`/`checkdoc`/`test`/`test-race`/`build-{macos,windows,linux}`/`size-budget`/`i18n-generated`/`commit-msg`，`actions/setup-go` 固定 1.27.3
+- [x] T032 验证门禁真实生效（逐项故意失败一次）：新增无注释函数 → `checkdoc` 退出码 1；硬编码中文 → 扫描命中；`fix: 测试` → 钩子拒绝
+- [x] T033 运行 quickstart §4 的全部门禁命令，确认全部退出码 0
 
 **Checkpoint**: 骨架可用、门禁可执行。此时用户故事可开始并行。
 

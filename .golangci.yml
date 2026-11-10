@@ -1,0 +1,63 @@
+# 静态检查配置。规则来源：docs/04-coding-standards.md §15。
+# 注释完整性由 tools/checkdoc 检查（golangci 只覆盖导出符号）。
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - bodyclose
+    - copyloopvar
+    - dupl
+    - errorlint
+    - funlen
+    - gocritic
+    - gocyclo
+    - gosec
+    - lll
+    - misspell
+    - nilerr
+    - nolintlint
+    - prealloc
+    - revive
+    - unconvert
+    - unparam
+    - usestdlibvars
+
+  settings:
+    funlen:
+      lines: 50
+      statements: 40
+    gocyclo:
+      min-complexity: 12
+    lll:
+      line-length: 100
+    dupl:
+      threshold: 150
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: indent-error-flow
+        - name: early-return
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - funlen
+          - dupl
+          - gocyclo
+          - lll
+          - gosec
+
+formatters:
+  enable:
+    - gofmt

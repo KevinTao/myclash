@@ -8,8 +8,15 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR | grep '\.go$' || true
 
 fail() {
   printf '\n✗ 预提交检查未通过：%s\n\n' "$1" >&2
+  printf '  跳过本次检查：MYCLASH_SKIP_PRECOMMIT=1 git commit ...（CI 仍会校验）\n\n' >&2
   exit 1
 }
+
+# 允许临时跳过（例如环境里 go 版本不对时先提交文档）。
+if [ "${MYCLASH_SKIP_PRECOMMIT:-}" = "1" ]; then
+  printf '! 已跳过预提交检查（MYCLASH_SKIP_PRECOMMIT=1）\n' >&2
+  exit 0
+fi
 
 command -v go >/dev/null 2>&1 || {
   printf '! 未找到 go，跳过静态检查\n' >&2
@@ -26,14 +33,22 @@ unformatted=$(printf '%s\n' "$staged" | xargs gofmt -l 2>/dev/null)
 # 2) 无 go.mod 时（项目尚未初始化）只做格式检查
 [ -f go.mod ] || exit 0
 
-# 3) 编译与静态检查
-go build ./... >/dev/null 2>&1 || fail "go build ./... 失败"
-go vet ./... >/dev/null 2>&1 || fail "go vet ./... 失败"
+# 3) 编译与静态检查（失败时打印真实输出，便于定位）
+if ! out=$(go build ./... 2>&1); then
+  printf '%s\n' "$out" >&2
+  fail "go build ./... 失败（当前 go: $(go version 2>/dev/null)）"
+fi
+if ! out=$(go vet ./... 2>&1); then
+  printf '%s\n' "$out" >&2
+  fail "go vet ./... 失败"
+fi
 
 # 4) 注释完整性（工具落地后生效；未落地时跳过）
 if [ -d tools/checkdoc ]; then
-  go run ./tools/checkdoc -root ./internal >/dev/null 2>&1 \
-    || fail "注释检查未通过（go run ./tools/checkdoc -root ./internal 查看详情）"
+  if ! out=$(go run ./tools/checkdoc -root ./internal 2>&1); then
+    printf '%s\n' "$out" >&2
+    fail "注释检查未通过"
+  fi
 fi
 
 exit 0

@@ -1,0 +1,20 @@
+{
+  "@@locale": "en",
+  "appTagline": "A rule-based proxy client",
+  "navHome": "Home",
+  "navProxies": "Proxies",
+  "navProfiles": "Profiles",
+  "navConnections": "Connections",
+  "navRules": "Rules",
+  "navLogs": "Logs",
+  "navUnlock": "Unlock",
+  "navSettings": "Settings",
+  "placeholderTitle": "Not available yet",
+  "placeholderBody": "This page arrives in {version}.",
+  "homeEmptyTitle": "No configuration yet",
+  "homeEmptyBody": "Import a subscription to get started.",
+  "homeImportUrl": "Paste subscription URL",
+  "homeImportFile": "Choose a file",
+  "proxiesEmptyTitle": "Nothing to choose from",
+  "proxiesEmptyBody": "Import and activate a configuration first."
+}
