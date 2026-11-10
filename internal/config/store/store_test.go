@@ -99,3 +99,46 @@ func TestReadYAML_MissingFile_ReturnsError(t *testing.T) {
 		t.Fatal("读取不存在的文件应当返回错误")
 	}
 }
+
+func TestMergeYAMLKeepingUnknown_PreservesHandWrittenKeys(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "verge.yaml")
+	original := "theme_mode: system\n# 用户手写的字段\ncustom_field: keep-me\n"
+	if err := WriteFileAtomic(path, []byte(original), 0o600); err != nil {
+		t.Fatalf("写入初始文件: %v", err)
+	}
+
+	next := map[string]any{"theme_mode": "dark"}
+	if err := MergeYAMLKeepingUnknown(path, next); err != nil {
+		t.Fatalf("MergeYAMLKeepingUnknown: %v", err)
+	}
+
+	var got map[string]any
+	if err := ReadYAML(path, &got); err != nil {
+		t.Fatalf("读回: %v", err)
+	}
+	if got["theme_mode"] != "dark" {
+		t.Fatalf("theme_mode = %v, want dark", got["theme_mode"])
+	}
+	if got["custom_field"] != "keep-me" {
+		t.Fatalf("未知字段被丢弃: %v", got)
+	}
+}
+
+func TestMergeYAMLKeepingUnknown_CreatesFileWhenMissing(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "ui_state.json.yaml")
+	if err := MergeYAMLKeepingUnknown(path, map[string]any{"language": "zh-Hans"}); err != nil {
+		t.Fatalf("MergeYAMLKeepingUnknown: %v", err)
+	}
+
+	var got map[string]any
+	if err := ReadYAML(path, &got); err != nil {
+		t.Fatalf("读回: %v", err)
+	}
+	if got["language"] != "zh-Hans" {
+		t.Fatalf("language = %v, want zh-Hans", got["language"])
+	}
+}

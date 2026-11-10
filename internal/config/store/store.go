@@ -118,3 +118,60 @@ func backup(path string) error {
 	}
 	return nil
 }
+
+// MergeYAMLKeepingUnknown 把 v 的字段写入 path，同时保留文件中 v 没有的键。
+//
+// 用于「结构体只描述已知字段、但不得丢弃用户手写字段」的配置（需求 DM-01）。
+func MergeYAMLKeepingUnknown(path string, v any) error {
+	newNode := &yaml.Node{}
+	if err := newNode.Encode(v); err != nil {
+		return fmt.Errorf("编码 %s: %w", filepath.Base(path), err)
+	}
+	if newNode.Kind == yaml.DocumentNode && len(newNode.Content) > 0 {
+		newNode = newNode.Content[0]
+	}
+	if newNode.Kind != yaml.MappingNode {
+		return fmt.Errorf("编码 %s: 顶层不是映射", filepath.Base(path))
+	}
+
+	oldNode := &yaml.Node{}
+	if data, err := os.ReadFile(path); err == nil {
+		if err := yaml.Unmarshal(data, oldNode); err != nil {
+			return fmt.Errorf("解析 %s: %w", filepath.Base(path), err)
+		}
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("读取 %s: %w", filepath.Base(path), err)
+	}
+	if oldNode.Kind == yaml.DocumentNode && len(oldNode.Content) > 0 {
+		oldNode = oldNode.Content[0]
+	}
+
+	merged := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	if oldNode.Kind == yaml.MappingNode {
+		merged.Content = append(merged.Content, oldNode.Content...)
+	}
+	for i := 0; i+1 < len(newNode.Content); i += 2 {
+		key, val := newNode.Content[i], newNode.Content[i+1]
+		if at := indexOfKey(merged, key.Value); at >= 0 {
+			merged.Content[at+1] = val
+			continue
+		}
+		merged.Content = append(merged.Content, key, val)
+	}
+
+	data, err := yaml.Marshal(merged)
+	if err != nil {
+		return fmt.Errorf("序列化 %s: %w", filepath.Base(path), err)
+	}
+	return WriteFileAtomic(path, data, 0o600)
+}
+
+// indexOfKey 返回映射节点中键为 key 的键下标；不存在时为 -1。
+func indexOfKey(m *yaml.Node, key string) int {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return i
+		}
+	}
+	return -1
+}

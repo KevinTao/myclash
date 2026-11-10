@@ -105,11 +105,11 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 > 本阶段在 Phase 2 完成后细化。以下任务覆盖 FR-005、FR-008～FR-011、FR-007。
 
-- [ ] T034 [P] [US1] 创建 `internal/config/verge/model.go` 与 `defaults.go`：`verge.yaml` 的字段子集（`theme_mode`、`language`、`start_page`、`tray_event`）+ 默认值集中定义
-- [ ] T035 [P] [US1] 创建 `internal/config/profiles/model.go`：`Subscription` 实体（`id`/`name`/`source`/`location`/`updatedAt`/`status`/`lastError`/`isCurrent`），字段与 data-model §1.2 一致
-- [ ] T036 [US1] 创建 `internal/profile/fetch.go`：下载订阅（超时、UA、代理可配置），把网络/超时/认证失败映射为 `errs.Kind`
-- [ ] T037 [US1] 创建 `internal/profile/fetch_test.go`：`httptest` 覆盖 200/401/超时/空内容/非配置内容（FR-010）
-- [ ] T038 [US1] 实现「导入并生效」用例 `internal/app/usecase_profile.go`：写 `profiles/<id>.yaml` + 更新 `profiles.yaml`（`isCurrent` 唯一），失败时不改动原当前项
+- [x] T034 [P] [US1] 创建 `internal/config/verge/model.go` 与 `defaults.go`：`verge.yaml` 的字段子集（`theme_mode`、`language`、`start_page`、`tray_event`）+ 默认值集中定义
+- [x] T035 [P] [US1] 创建 `internal/config/profiles/model.go`：`Subscription` 实体（`id`/`name`/`source`/`location`/`updatedAt`/`status`/`lastError`/`isCurrent`），字段与 data-model §1.2 一致
+- [x] T036 [US1] 创建 `internal/profile/fetch.go`：下载订阅（超时、UA、代理可配置），把网络/超时/认证失败映射为 `errs.Kind`
+- [x] T037 [US1] 创建 `internal/profile/fetch_test.go`：`httptest` 覆盖 200/401/超时/空内容/非配置内容（FR-010）
+- [x] T038 [US1] 实现「导入并生效」用例 `internal/app/usecase_profile.go`：写 `profiles/<id>.yaml` + 更新 `profiles.yaml`（`isCurrent` 唯一），失败时不改动原当前项
 - [ ] T039 [US1] 创建 `internal/ui/dialog/import.go`：URL 输入 + 本地文件选择 + 进行中/失败重试（FR-009）
 - [ ] T040 [US1] 在 `internal/ui/page_home.go` 接入导入引导与配置卡（名称/更新时间/可用性，FR-008）
 - [ ] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
