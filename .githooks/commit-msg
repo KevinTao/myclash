@@ -26,7 +26,7 @@ fail() {
 
 # 1) 标题格式：<type>(<scope>): <subject>
 types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
-scopes='ui/shell|ui/home|ui/proxies|ui/profiles|ui/connections|ui/rules|ui/logs|ui/unlock|ui/settings|ui/widget|ui/dialog|core|config|enhance|mihomo|sysproxy|privilege|net|profile|backup|unlock|updater|i18n|tray|build|ci|deps|docs|release'
+scopes='ui/shell|ui/home|ui/proxies|ui/profiles|ui/connections|ui/rules|ui/logs|ui/unlock|ui/settings|ui/widget|ui/dialog|core|config|enhance|mihomo|sysproxy|privilege|net|profile|backup|unlock|updater|i18n|tray|specs|build|ci|deps|docs|release'
 
 printf '%s' "$subject" | grep -Eq "^($types)\(($scopes)\): .{4,60}$" || {
   if printf '%s' "$subject" | grep -Eq "^($types): "; then

@@ -30,7 +30,7 @@
 # type : feat | fix | perf | refactor | test | docs | build | ci | chore | revert
 # scope: ui/shell ui/home ui/proxies ui/profiles ui/connections ui/rules ui/logs
 #        ui/unlock ui/settings ui/widget ui/dialog core config enhance mihomo
-#        sysproxy privilege net profile backup unlock updater i18n tray
+#        sysproxy privilege net profile backup unlock updater i18n tray specs
 #        build ci deps docs release
 #
 # footer（在正文之后、空一行）：

@@ -126,7 +126,7 @@
 
 ### 4.3 允许的 scope
 
-`ui/shell`、`ui/home`、`ui/proxies`、`ui/profiles`、`ui/connections`、`ui/rules`、`ui/logs`、`ui/unlock`、`ui/settings`、`ui/widget`、`ui/dialog`、`core`、`config`、`enhance`、`mihomo`、`sysproxy`、`privilege`、`net`、`profile`、`backup`、`unlock`、`updater`、`i18n`、`tray`、`build`、`ci`、`deps`、`docs`、`release`
+`ui/shell`、`ui/home`、`ui/proxies`、`ui/profiles`、`ui/connections`、`ui/rules`、`ui/logs`、`ui/unlock`、`ui/settings`、`ui/widget`、`ui/dialog`、`core`、`config`、`enhance`、`mihomo`、`sysproxy`、`privilege`、`net`、`profile`、`backup`、`unlock`、`updater`、`i18n`、`tray`、`specs`、`build`、`ci`、`deps`、`docs`、`release`
 
 跨多个 scope 时选**主要**的一个，次要的在正文里说明；不要写 `feat(multiple)`。
 
