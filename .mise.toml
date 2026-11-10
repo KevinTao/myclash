@@ -1,0 +1,14 @@
+# 本项目固定 Go 工具链版本。
+# mise 已在本机安装并在 ~/.zshrc 中激活（eval "$(mise activate zsh)"），
+# 进入本目录后会使用 go 1.27.3，而不是 Homebrew 的全局版本。
+#
+# 首次使用：
+#   mise install      # 安装 1.27.3
+#   go version        # 应显示 go1.27.3
+#
+# 未使用 mise 的协作者：go.mod 的 `go 1.27.3` 会让 Go ≥1.21 自动切换到该版本
+# （GOTOOLCHAIN=auto，默认开启），但首次构建需要联网下载工具链。
+# CI 通过 actions/setup-go 固定同一版本，见 .github/workflows/ci.yml。
+
+[tools]
+go = "1.27.3"

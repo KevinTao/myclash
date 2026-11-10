@@ -16,7 +16,65 @@
 | 网络 | 首次拉取依赖与工具链需要 | — |
 | Node/Bun | **不需要**（原生 UI 无前端构建链） | — |
 
-> 本机若为 Go 1.26.x，请先安装 1.27.3。允许临时用 `GOTOOLCHAIN=auto` 自动下载，但不要把相关设置写进仓库（避免 CI 隐式联网）。
+> **本机 Go 版本必须 ≥ 1.27.3**，否则 `go.mod` 直接报错无法继续。
+
+### 安装 Go 1.27.3（三选一）
+
+**方式 1（推荐）：mise 按项目固定版本**
+
+仓库根已有 `.mise.toml`（`go = "1.27.3"`）。若已安装并激活 mise：
+
+```bash
+mise install      # 首次安装 1.27.3
+mise current      # 应显示 go 1.27.3
+go version        # 应显示 go1.27.3 darwin/arm64
+```
+
+未激活 mise 时，可用 `mise exec -- go version` 或把 `eval "$(mise activate zsh)"` 加入 shell 配置。
+好处：版本随仓库走，切换项目不互相污染。
+
+**方式 2（零安装）：依赖 Go 的工具链自动切换**
+
+`go.mod` 写 `go 1.27.3` 后，Go ≥1.21 会自动下载并使用 go1.27.3（`GOTOOLCHAIN=auto`，默认开启）：
+
+```bash
+cd myclash
+go env GOVERSION        # 首次会触发下载，之后应显示 go1.27.3
+```
+
+代价：首次构建需联网下载约 70MB，且版本记录在模块缓存中而非系统里。
+
+**方式 3：官方版本化 SDK（不影响全局）**
+
+```bash
+go install golang.org/dl/go1.27.3@latest
+go1.27.3 download       # 安装到 ~/sdk/go1.27.3
+~/sdk/go1.27.3/bin/go version
+```
+
+需要显式用 `go1.27.3` 命令，或把 `~/sdk/go1.27.3/bin` 放到 `PATH` 前面。
+
+### 不推荐：Homebrew / 官方 pkg
+
+- `brew upgrade go` 装的是公式当前版本，不保证恰好 1.27.3；且 `/opt/homebrew/bin/go` 可能遮住 mise 的版本，导致「装了却仍用旧版」。
+- 官方 `.pkg` 安装到 `/usr/local/go`，在 Apple Silicon 上通常排在 Homebrew 之后，同样会被遮住。
+
+若已用 Homebrew 安装，先确认：
+
+```bash
+which -a go              # 看实际解析到哪一个
+go env GOVERSION
+```
+
+### 校验清单
+
+```bash
+go version                      # ≥ go1.27.3
+go env GOVERSION                # 在模块目录内应为目标版本
+CGO_ENABLED=0 go build ./...    # 无 cgo 也能构建
+```
+
+> 若出现 `go.mod requires go >= 1.27.3 (running go 1.26.1)`，说明上述三种方式都没有生效，回到本节重新选择。
 
 可选工具：
 
