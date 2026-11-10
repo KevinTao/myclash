@@ -28,7 +28,16 @@ fail() {
 types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
 scopes='ui/shell|ui/home|ui/proxies|ui/profiles|ui/connections|ui/rules|ui/logs|ui/unlock|ui/settings|ui/widget|ui/dialog|core|config|enhance|mihomo|sysproxy|privilege|net|profile|backup|unlock|updater|i18n|tray|specs|build|ci|deps|docs|release'
 
-printf '%s' "$subject" | grep -Eq "^($types)\(($scopes)\): .{4,60}$" || {
+# 按字符（而非字节）计数：中文标题不应被按字节误判
+count_chars() {
+  n=$(printf '%s' "$1" | wc -m 2>/dev/null | tr -d ' ')
+  case "$n" in
+    ''|*[!0-9]*) n=$(printf '%s' "$1" | LC_ALL=C wc -c | tr -d ' ') ;;
+  esac
+  printf '%s' "$n"
+}
+
+printf '%s' "$subject" | grep -Eq "^($types)\(($scopes)\): .{4,}$" || {
   if printf '%s' "$subject" | grep -Eq "^($types): "; then
     fail "缺少 scope，格式应为 <type>(<scope>): <subject>"
   elif printf '%s' "$subject" | grep -Eq "^($types)\([^)]*\): "; then
@@ -39,8 +48,9 @@ printf '%s' "$subject" | grep -Eq "^($types)\(($scopes)\): .{4,60}$" || {
 }
 
 # 2) 标题长度与标点
-len=$(printf '%s' "$subject" | LC_ALL=C wc -c | tr -d ' ')
+len=$(count_chars "$subject")
 [ "$len" -le 72 ] || fail "标题过长（$len 字符，上限 72）"
+[ "$len" -ge 8 ] || fail "标题过短（$len 字符，至少 8）"
 case "$subject" in
   *.) fail "标题末尾不要加句号" ;;
   *。) fail "标题末尾不要加句号" ;;
@@ -54,7 +64,7 @@ case "$type" in
   *)
     body=$(printf '%s\n' "$clean" | sed '1d' | sed '/^$/d')
     body_lines=$(printf '%s\n' "$body" | grep -c .)
-    body_bytes=$(printf '%s' "$body" | LC_ALL=C wc -c | tr -d ' ')
+    body_bytes=$(count_chars "$body")
     if [ "$body_lines" -lt 3 ] || [ "$body_bytes" -lt 80 ]; then
       fail "正文过于简单（需 ≥3 行 / ≥80 字符，回答：问题、方案、影响面、验证）"
     fi
