@@ -28,5 +28,12 @@
   "importErrorInvalidConfig": "内容不是有效的配置。",
   "importErrorUnknown": "导入失败，详情见日志。",
   "homeProfileUpdatedAt": "更新于 {time}",
-  "homeProfileUnusable": "不可用：{reason}"
+  "homeProfileUnusable": "不可用：{reason}",
+  "sysproxyLabel": "系统代理",
+  "sysproxyOn": "已开启",
+  "sysproxyOff": "已关闭",
+  "sysproxyBusy": "正在应用…",
+  "sysproxyNoPrivilege": "需要管理员权限",
+  "sysproxyUnsupported": "当前平台不支持",
+  "sysproxyFailed": "修改系统代理失败"
 }

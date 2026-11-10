@@ -21,6 +21,8 @@ type Shell struct {
 
 	// importDlg 是订阅导入对话框的界面状态，只在主线程读写。
 	importDlg dialog.Import
+	// proxyOn 是系统代理开关的编辑值，非应用期间由快照同步。
+	proxyOn bool
 }
 
 // New 创建外壳。

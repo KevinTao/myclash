@@ -12,6 +12,9 @@ func (a *App) publish(apply func(*Snapshot)) {
 	a.scheduled = true
 	a.queueMu.Unlock()
 
+	if a.onPublish != nil {
+		a.onPublish()
+	}
 	if needSchedule {
 		a.schedule(a)
 	}

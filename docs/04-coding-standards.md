@@ -835,6 +835,7 @@ func TestProxies_ClickNode_SelectsIt(t *testing.T) {
 
 规则：
 
+- **`ui.NewTester` 不得并行**：框架内部有共享的字形图集状态，多个 tester 并行渲染会触发数据竞争（实测于 v0.8.3）。UI 包的测试一律不加 `t.Parallel()`。
 - 视图测试**不启动真实内核**；用 `fake` 引擎 + 预置 Snapshot。
 - 用文本/`Label` 定位元素，不用坐标（布局变动即失效）。
 - 快照测试（PNG）只用于主题/布局回归，不做逐像素断言（字体渲染有平台差异）；用「差异比例阈值」。

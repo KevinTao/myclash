@@ -114,7 +114,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T040 [US1] 在 `internal/ui/page_home.go` 接入导入引导与配置卡（名称/更新时间/可用性，FR-008）
 - [x] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
 - [x] T042 [US1] 视图测试 `internal/ui/dialog/import_test.go`：覆盖输入校验、失败提示、重试
-- [ ] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）
+- [ ] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）（需人工执行，步骤见 [acceptance-us1.md](./acceptance-us1.md)）
 
 **Checkpoint**: US1 可独立演示——这是 MVP 的第一个可用版本。
 

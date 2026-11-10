@@ -89,6 +89,20 @@ type ImportState struct {
 	Done bool
 }
 
+// SysproxyView 是系统代理的展示状态。
+type SysproxyView struct {
+	// Enabled 是系统当前实际是否启用代理，而不是用户意图。
+	Enabled bool
+	// Host 是系统记录的代理主机。
+	Host string
+	// Port 是系统记录的代理端口。
+	Port int
+	// Busy 表示正在应用开关。
+	Busy bool
+	// Kind 是最近一次失败类别；空表示没有错误。
+	Kind string
+}
+
 // HomeView 是首页的展示数据。
 type HomeView struct {
 	// Profile 是当前配置。
@@ -109,6 +123,8 @@ type Snapshot struct {
 	Home HomeView
 	// Proxies 是代理页的数据。
 	Proxies ProxiesView
+	// Sysproxy 是系统代理的状态。
+	Sysproxy SysproxyView
 }
 
 // DefaultSnapshot 返回首次启动时的状态：无配置、未启动、跟随系统主题。

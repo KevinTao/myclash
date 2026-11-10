@@ -323,3 +323,73 @@ func HomeProfileUnusable(reason string) string { return In(i18n.Locale()).HomePr
 func (msgs Messages) HomeProfileUnusable(reason string) string {
 	return Catalog.Format(msgs.locale, "homeProfileUnusable", map[string]any{"reason": reason})
 }
+
+// SysproxyLabel says "System proxy"
+// in the language the app shows.
+func SysproxyLabel() string { return In(i18n.Locale()).SysproxyLabel() }
+
+// SysproxyLabel says "System proxy"
+// in the language of msgs.
+func (msgs Messages) SysproxyLabel() string {
+	return Catalog.Format(msgs.locale, "sysproxyLabel", nil)
+}
+
+// SysproxyOn says "On"
+// in the language the app shows.
+func SysproxyOn() string { return In(i18n.Locale()).SysproxyOn() }
+
+// SysproxyOn says "On"
+// in the language of msgs.
+func (msgs Messages) SysproxyOn() string {
+	return Catalog.Format(msgs.locale, "sysproxyOn", nil)
+}
+
+// SysproxyOff says "Off"
+// in the language the app shows.
+func SysproxyOff() string { return In(i18n.Locale()).SysproxyOff() }
+
+// SysproxyOff says "Off"
+// in the language of msgs.
+func (msgs Messages) SysproxyOff() string {
+	return Catalog.Format(msgs.locale, "sysproxyOff", nil)
+}
+
+// SysproxyBusy says "Applying…"
+// in the language the app shows.
+func SysproxyBusy() string { return In(i18n.Locale()).SysproxyBusy() }
+
+// SysproxyBusy says "Applying…"
+// in the language of msgs.
+func (msgs Messages) SysproxyBusy() string {
+	return Catalog.Format(msgs.locale, "sysproxyBusy", nil)
+}
+
+// SysproxyNoPrivilege says "Administrator rights required"
+// in the language the app shows.
+func SysproxyNoPrivilege() string { return In(i18n.Locale()).SysproxyNoPrivilege() }
+
+// SysproxyNoPrivilege says "Administrator rights required"
+// in the language of msgs.
+func (msgs Messages) SysproxyNoPrivilege() string {
+	return Catalog.Format(msgs.locale, "sysproxyNoPrivilege", nil)
+}
+
+// SysproxyUnsupported says "Not supported on this platform"
+// in the language the app shows.
+func SysproxyUnsupported() string { return In(i18n.Locale()).SysproxyUnsupported() }
+
+// SysproxyUnsupported says "Not supported on this platform"
+// in the language of msgs.
+func (msgs Messages) SysproxyUnsupported() string {
+	return Catalog.Format(msgs.locale, "sysproxyUnsupported", nil)
+}
+
+// SysproxyFailed says "Could not change the system proxy"
+// in the language the app shows.
+func SysproxyFailed() string { return In(i18n.Locale()).SysproxyFailed() }
+
+// SysproxyFailed says "Could not change the system proxy"
+// in the language of msgs.
+func (msgs Messages) SysproxyFailed() string {
+	return Catalog.Format(msgs.locale, "sysproxyFailed", nil)
+}

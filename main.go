@@ -11,6 +11,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/net/sysproxy"
 	appui "github.com/myclash/myclash/internal/ui"
 
 	// 注册译文目录，使应用拥有 en 与 zh-Hans 两种语言。
@@ -30,6 +31,9 @@ func main() {
 		log.Printf("数据目录：%s", filepath.Clean(dir))
 	}
 
+	// 系统代理：注入真实实现，并在窗口出现后读一次系统当前状态。
+	a.SetSysproxy(sysproxy.Default(), app.DefaultProxyHost, app.DefaultProxyPort)
+
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "MyClash",
@@ -42,6 +46,7 @@ func main() {
 			Content:         mygoui.View(shell.View),
 		})
 		a.Attach(win)
+		a.RefreshSysproxy()
 	})
 
 	if err := mygo.App.Run(); err != nil {

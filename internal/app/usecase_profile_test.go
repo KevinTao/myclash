@@ -26,11 +26,14 @@ func (f *fakeImporter) ImportFile(context.Context, string) (profiles.Item, error
 	return f.item, f.err
 }
 
-func newImportTestApp(f *fakeImporter) *App {
+func newImportTestApp(f *fakeImporter) (*App, <-chan struct{}) {
 	a := New()
 	a.schedule = func(*App) {} // 由测试显式 flush
 	a.importer = f
-	return a
+
+	published := make(chan struct{}, 4)
+	a.onPublish = func() { published <- struct{}{} }
+	return a, published
 }
 
 func TestImportURL_Success_UpdatesProfileCard(t *testing.T) {
@@ -40,9 +43,10 @@ func TestImportURL_Success_UpdatesProfileCard(t *testing.T) {
 		done: make(chan struct{}),
 		item: profiles.Item{UID: "abc", Name: "机场 A", Status: profiles.StatusActive, Updated: 1_700_000_000},
 	}
-	a := newImportTestApp(f)
+	a, published := newImportTestApp(f)
 
 	a.ImportURL("https://example.com/sub")
+	<-published // 进行中状态已入队
 	a.flush()
 
 	if !a.Snapshot().Home.Import.Busy {
@@ -50,6 +54,7 @@ func TestImportURL_Success_UpdatesProfileCard(t *testing.T) {
 	}
 
 	<-f.done
+	<-published // 结果已入队
 	a.flush()
 
 	snap := a.Snapshot()
@@ -68,11 +73,13 @@ func TestImportURL_Failure_ReportsKind(t *testing.T) {
 		done: make(chan struct{}),
 		err:  errs.Wrap(errs.KindTimeout, "拉取订阅", errors.New("deadline exceeded")),
 	}
-	a := newImportTestApp(f)
+	a, published := newImportTestApp(f)
 
 	a.ImportURL("https://example.com/sub")
+	<-published
 	a.flush()
 	<-f.done
+	<-published
 	a.flush()
 
 	snap := a.Snapshot()

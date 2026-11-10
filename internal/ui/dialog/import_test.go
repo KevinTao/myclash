@@ -1,3 +1,5 @@
+// 注意：本文件的测试不使用 t.Parallel()。ui.NewTester 共享框架内部的字形
+// 图集状态，多个 tester 并行渲染会触发数据竞争（见 docs/04 §11.3）。
 package dialog_test
 
 import (
@@ -20,8 +22,6 @@ func render(st *dialog.Import, status app.ImportState, act dialog.ImportActions)
 }
 
 func TestImportDialog_Closed_RendersNothing(t *testing.T) {
-	t.Parallel()
-
 	st := &dialog.Import{Open: false}
 	tt := render(st, app.ImportState{}, dialog.ImportActions{})
 
@@ -31,8 +31,6 @@ func TestImportDialog_Closed_RendersNothing(t *testing.T) {
 }
 
 func TestImportDialog_Open_ShowsTitleAndActions(t *testing.T) {
-	t.Parallel()
-
 	st := &dialog.Import{Open: true}
 	tt := render(st, app.ImportState{}, dialog.ImportActions{})
 
@@ -44,8 +42,6 @@ func TestImportDialog_Open_ShowsTitleAndActions(t *testing.T) {
 }
 
 func TestImportDialog_EmptyURL_BlocksSubmit(t *testing.T) {
-	t.Parallel()
-
 	st := &dialog.Import{Open: true}
 	submitted := 0
 	tt := render(st, app.ImportState{}, dialog.ImportActions{
@@ -64,8 +60,6 @@ func TestImportDialog_EmptyURL_BlocksSubmit(t *testing.T) {
 }
 
 func TestImportDialog_Submit_PassesURL(t *testing.T) {
-	t.Parallel()
-
 	st := &dialog.Import{Open: true, URL: "https://example.com/sub"}
 	var got string
 	tt := render(st, app.ImportState{}, dialog.ImportActions{
@@ -81,8 +75,6 @@ func TestImportDialog_Submit_PassesURL(t *testing.T) {
 }
 
 func TestImportDialog_Busy_ShowsProgress(t *testing.T) {
-	t.Parallel()
-
 	st := &dialog.Import{Open: true}
 	tt := render(st, app.ImportState{Busy: true}, dialog.ImportActions{})
 
@@ -92,8 +84,6 @@ func TestImportDialog_Busy_ShowsProgress(t *testing.T) {
 }
 
 func TestImportDialog_Error_ShowsMappedMessage(t *testing.T) {
-	t.Parallel()
-
 	cases := map[errs.Kind]string{
 		errs.KindNetwork:       locales.ImportErrorNetwork(),
 		errs.KindTimeout:       locales.ImportErrorTimeout(),

@@ -28,5 +28,12 @@
   "importErrorInvalidConfig": "That is not a valid configuration.",
   "importErrorUnknown": "Import failed. See logs for details.",
   "homeProfileUpdatedAt": "Updated {time}",
-  "homeProfileUnusable": "Unavailable: {reason}"
+  "homeProfileUnusable": "Unavailable: {reason}",
+  "sysproxyLabel": "System proxy",
+  "sysproxyOn": "On",
+  "sysproxyOff": "Off",
+  "sysproxyBusy": "Applying…",
+  "sysproxyNoPrivilege": "Administrator rights required",
+  "sysproxyUnsupported": "Not supported on this platform",
+  "sysproxyFailed": "Could not change the system proxy"
 }

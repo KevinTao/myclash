@@ -24,18 +24,24 @@ type App struct {
 	dir      string
 	importer importRunner
 
+	proxy     sysproxyManager
+	proxyHost string
+	proxyPort int
+
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
 	scheduled bool
 	// schedule 决定何时 flush；测试替换它以避免依赖墙钟时间。
 	schedule func(a *App)
+	// onPublish 在变更入队后调用，供测试等待「已入队」而不用 sleep。
+	onPublish func()
 
 	commits atomic.Int64
 }
 
 // New 创建应用，状态为默认值。窗口由 Attach 注入。
 func New() *App {
-	a := &App{snap: DefaultSnapshot()}
+	a := &App{snap: DefaultSnapshot(), proxyHost: DefaultProxyHost, proxyPort: DefaultProxyPort}
 	a.schedule = func(a *App) { time.AfterFunc(16*time.Millisecond, a.flush) }
 	return a
 }

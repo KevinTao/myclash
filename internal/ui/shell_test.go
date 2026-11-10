@@ -62,6 +62,31 @@ func TestShell_HomeWithoutProfile_ShowsImportGuidance(t *testing.T) {
 	}
 }
 
+func TestShell_ProxyCard_ShowsSystemState(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Sysproxy = app.SysproxyView{Enabled: true, Host: "127.0.0.1", Port: 7897}
+
+	tt := newTester(t, snap)
+
+	if !tt.HasText(locales.SysproxyLabel()) {
+		t.Fatalf("首页缺少系统代理开关；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.SysproxyOn()) {
+		t.Fatalf("未显示已开启状态；文本 %q", tt.Texts())
+	}
+}
+
+func TestShell_ProxyCard_NoPrivilege_ShowsHint(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Sysproxy = app.SysproxyView{Kind: "noPrivilege"}
+
+	tt := newTester(t, snap)
+
+	if !tt.HasText(locales.SysproxyNoPrivilege()) {
+		t.Fatalf("未提示需要管理员权限；文本 %q", tt.Texts())
+	}
+}
+
 func TestShell_ClickImport_OpensDialog(t *testing.T) {
 	tt := newTester(t, app.DefaultSnapshot())
 
