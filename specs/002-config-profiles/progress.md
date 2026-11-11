@@ -2,7 +2,7 @@
 
 **更新**：2026-11-12
 **分支**：`main`
-**最近提交**：`113335a fix(profile): 保留 304 订阅元数据并清理过期 ETag`
+**最近提交**：`ed926c0 fix(enhance): 校验前使用应用数据目录加载地理数据`
 
 ## 已完成
 
@@ -18,12 +18,13 @@
   - 12 阶段管道：parse → defaults → tun → dns → capture → global merge/script → profile merge/script → enforce → normalize → cleanup → validate
   - 权威字段回填与丢弃键去重
   - goja 子进程沙箱：3s 超时、128MiB RSS 看门狗、`main(config, profileName)`
-  - `executor.ParseWithBytes` 预校验
+  - `executor.ParseWithBytes` 预校验；校验前把 mihomo 工作目录指向应用数据目录，GEOIP 规则复用 `geoip.metadb`
 - `internal/profile`
   - `FetchWith`：UA/超时/代理/忽略证书/304 条件请求/ETag
   - `subscription-userinfo` 与主页解析
   - `Update`：拉取 → 调用方校验 → 原子写正文 → 更新 `updated`/ETag/Extra；失败只写 `last_error`/`last_failed_at`，旧正文不动
   - `Update` 的 304 分支保留旧缓存头与用量元数据；200 缺字段时清理，避免过期条件
+  - 401/403 文案区分；403 提示检查地址、限流与 User-Agent；重复导入会清理旧 ETag 与重试计划
 - `internal/app`
   - Profiles/Editor/Overrides/Runtime/Notice 快照结构
   - 运行时配置 `clash-verge.yaml` 落盘与快照发布
@@ -86,6 +87,7 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|
 - 脚本在隐藏子命令中跑 goja，不在主进程（ADR-0002）
 - 自动更新失败重试计划写入索引 `extra`（`update_retry`/`next_attempt`），成功即清除；`updated` 不因失败改变
 - 两项代理都开启时更新优先走内核代理；代理不可用直接返回可读失败
+- 校验必须与内核使用同一 `HomeDir`，否则 GEOIP 规则会去默认目录找 MMDB 并报 `open : no such file or directory`
 
 ## 恢复方式
 
