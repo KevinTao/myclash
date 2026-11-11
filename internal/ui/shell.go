@@ -41,6 +41,12 @@ type Shell struct {
 	profileForm dialog.ProfileForm
 	// profileFormOption 保存表单打开时的完整订阅字段，避免覆盖未展示的开关。
 	profileFormOption profiles.Option
+	// editor 是 YAML 编辑器会话；正文缓冲只在这里持有。
+	editor dialog.ProfileEditor
+	// unsaved 是未保存修改的保存/放弃/取消提示。
+	unsaved dialog.Unsaved
+	// pendingAction 是处理完未保存修改后要继续执行的动作。
+	pendingAction func()
 	// duplicate 是重复 URL 对话框状态。
 	duplicate dialog.Duplicate
 	// pendingImport 是等待重复确认的导入地址。
@@ -252,7 +258,7 @@ func (s *Shell) tab(c *mygoui.Context, p theme.Palette, r Route, active bool) {
 		mygoui.Text(c, r.Label()).FontSize(12.5).FontWeight(weight(active)).TextColor(fg).SingleLine()
 	})
 	if b.Clicked() {
-		s.router.Push(r.Path)
+		s.Navigate(r.Path)
 	}
 }
 
@@ -339,6 +345,18 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	})
 	dialog.ProfileFormDialog(c, &s.profileForm, dialog.ProfileFormActions{
 		Save: s.saveProfileForm,
+	})
+	dialog.ProfileEditorDialog(c, &s.editor, s.profileEditorActions())
+	dialog.UnsavedDialog(c, &s.unsaved, dialog.UnsavedActions{
+		Save: func() error {
+			if err := s.saveEditor(); err != nil {
+				return err
+			}
+			s.runPendingAction()
+			return nil
+		},
+		Discard: s.runPendingAction,
+		Cancel:  func() { s.pendingAction = nil },
 	})
 	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, dialog.ImportActions{
 		Submit: func(raw string) {

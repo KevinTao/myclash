@@ -2,11 +2,11 @@
 
 **更新**：2026-11-12
 **分支**：`main`
-**最近提交**：`ed926c0 fix(enhance): 校验前使用应用数据目录加载地理数据`
+**最近提交**：`0a70fb0 feat(ui/profiles): 增加 YAML 编辑器与未保存拦截`
 
 ## 已完成
 
-### Foundational + US1 + US2（50/89 任务已勾选）
+### Foundational + US1 + US2 + US3（60/89 任务已勾选）
 
 - `internal/config/profiles`
   - `Option` 字段、默认值与校验（interval 1440～43200 分钟、timeout 5～120 秒、UA ≤256）
@@ -35,12 +35,18 @@
   - **US2**：调度器 30s tick + `wake`、启动 5s 补更新、失败 10 分钟重试一次、`editable`/`allow_auto_update`/本地项过滤、退出取消并等待
   - **US2**：更新出口支持系统代理与内核代理（内核未就绪返回 `coreNotReady`）
   - **US2**：列表投影填充 `Updating`，更新时间/下次更新/失败原因/暂停原因
+  - **US3**：`SaveProfileBody` 按「管道校验 → 内核应用 → 写正文 → 写索引」执行，失败不落盘
+  - **US3**：`ValidateProfileBody` 返回 `Diagnostic{Line,Column,Message}`；`FormatProfileBody` 用 `yaml.Node` 往返保留注释与键序
+  - **US3**：`SetProfileEditable` 解锁即暂停自动更新，保存或重新锁定恢复；本地配置拒绝该字段
 - `internal/ui`
   - 配置页列表、空态、切换、删除确认、新建本地配置
   - 导入对话框：剪贴板、仅添加、重复 URL 选择（更新/另建）
   - **US2**：订阅字段表单（名称/描述/URL/UA/超时/间隔/两个代理开关/忽略证书/自动更新/图标）
   - **US2**：配置卡右键菜单（更新/重试/编辑字段/删除）、顶部「全部更新」「刷新」；暂停项禁用更新入口
   - **US2**：更新中与已暂停徽标；中英文案与生成物
+  - **US3**：YAML 编辑器对话框（行号、YAML 高亮、诊断定位、格式化、只读/解锁）
+  - **US3**：Shell 编辑器会话与未保存拦截：切换配置、离开配置页、关闭窗口、退出应用
+  - **US3**：3000 行基准：打开约 8.8ms、输入约 2.4ms/帧、格式化约 0.34ms
 
 ### 测试与门禁
 
@@ -49,10 +55,16 @@ GOCACHE=/tmp/myclash-go-cache go test ./... -short -p 1
 GOCACHE=/tmp/myclash-go-cache go vet ./...
 GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|TestUpdate_|TestSaveProfile|TestUpdateAll|TestUpdateProxy'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestSaveProfileBody|TestFormatProfileBody|TestSetProfileEditable|TestLoadProfileEditor'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui ./internal/ui/dialog -run 'TestShell_CanCloseWindow|TestShell_Navigate|TestShell_CanQuit|TestShell_ActivateProfile|TestProfilesPage_ContextMenu_EditYAML|TestProfileEditor|TestUnsaved'
+GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'BenchmarkProfileEditor_3000Lines' -benchmem
 ```
 
-以上均通过（US2 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
+以上均通过（US3 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
 `TestStartKernel_PortOccupied_StartsOnFallback`。
+
+`internal/app` 的 `TestStartKernel_PublishesGroupsAndRows` 在整包并行跑时偶发读到
+`starting`，单独或 `-count=5` 重复运行通过；属既有用例的时序抖动，与本切片无关。
 
 **环境说明**：
 - 本机 `GOCACHE` 默认目录在沙箱外，直接 `go test` 会报 `operation not permitted`；统一加 `GOCACHE=/tmp/myclash-go-cache`。`git commit` 的 pre-commit 也需带这个环境变量。
@@ -60,12 +72,8 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|
 
 ## 未完成
 
-### US3（下一批，T055～T064）
-- YAML 编辑器、诊断、格式化、未保存拦截、3000 行基准
-- `SaveProfileBody`/`ValidateProfileBody`/`FormatProfileBody`/`SetProfileEditable`
-- 解锁编辑暂停自动更新（US2 已提供 `Editable` 过滤与暂停徽标，US3 接编辑器入口）
-
-### US4
+### US4（下一批，T065～T069）
+- `Reorder` 持久化、批量删除回滚、含当前项确认
 - `ListState.Reorder`/`Selection` 接线、批量删除 UI
 
 ### US5
@@ -84,6 +92,9 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|
 - 影响获取的字段保存后立即拉取（Q3）
 - 手动更新成功后重置下次时间（Q4）
 - 未保存修改关闭窗口时拦截（Q5）
+- 保存正文先校验与内核 apply，成功后才写正文/索引；语法错误时正文、`clash-verge.yaml`、内核均不变
+- 远程解锁编辑后保存成功即自动恢复只读与自动更新；下次更新覆盖时通知
+- 编辑器缓冲只在 Shell；保存/校验/格式化全部经 App 用例
 - 脚本在隐藏子命令中跑 goja，不在主进程（ADR-0002）
 - 自动更新失败重试计划写入索引 `extra`（`update_retry`/`next_attempt`），成功即清除；`updated` 不因失败改变
 - 两项代理都开启时更新优先走内核代理；代理不可用直接返回可读失败
@@ -92,7 +103,7 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|
 ## 恢复方式
 
 1. 读 `specs/002-config-profiles/tasks.md` 与 `data-model.md`；
-2. 从 US3 的 `T055` 开始；
+2. 从 US4 的 `T065` 开始；
 3. 先写失败用例，再实现；
 4. 每完成一个故事提交一次，提交信息带 `Refs`。
 

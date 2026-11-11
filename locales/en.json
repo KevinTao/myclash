@@ -193,5 +193,40 @@
   "profileFormSave": "Save",
   "profileFormCancel": "Cancel",
   "profileFormInvalidTimeout": "Timeout must be between 5 and 120 seconds.",
-  "profileFormInvalidInterval": "Update interval must be between 1440 and 43200 minutes."
+  "profileFormInvalidInterval": "Update interval must be between 1440 and 43200 minutes.",
+  "profilesEditYaml": "Edit YAML",
+  "profileEditorTitle": "Edit profile",
+  "profileEditorReadOnly": "Remote subscriptions are read-only by default. Unlock to edit; automatic updates pause meanwhile.",
+  "profileEditorUnlocked": "Editing unlocked. Automatic updates are paused until you save or lock it again.",
+  "profileEditorOverwriteHint": "Note: the next subscription update will overwrite your saved changes.",
+  "profileEditorDirty": "Unsaved",
+  "profileEditorSave": "Save",
+  "profileEditorFormat": "Format",
+  "profileEditorUnlock": "Unlock editing",
+  "profileEditorLock": "Restore read-only",
+  "profileEditorClose": "Close",
+  "profileEditorSaved": "Saved and applied.",
+  "profileEditorDiagnostics": "Diagnostics",
+  "profileEditorLine": "Line {line}",
+  "profileEditorFormatFailed": "Formatting failed: {reason}",
+  "profileEditorLockDirty": "Save or discard your changes before restoring read-only.",
+  "unsavedTitle": "Unsaved changes",
+  "unsavedBody": "Save before leaving? Discarding loses your edits; Cancel stays in the editor.",
+  "unsavedSave": "Save and continue",
+  "unsavedDiscard": "Discard changes",
+  "unsavedCancel": "Cancel",
+  "@profileEditorLine": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "@profileEditorFormatFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

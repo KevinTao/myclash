@@ -96,22 +96,25 @@ func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palett
 			Name: row.Name, Meta: meta, Error: row.LastError, Usage: usage,
 			Current: row.IsCurrent, Paused: row.AutoUpdatePaused, Updating: row.Updating,
 		}, widget.ProfileCardActions{
-			Switch: func() { s.app.ActivateProfile(row.UID) },
+			Switch: func() { s.activateProfile(row.UID) },
 			Delete: func() { s.confirmDelete(row) },
 		})
 	})
 	card.ContextMenu(func(m *mygoui.Menu) {
 		canUpdate := row.Type == string(profiles.SourceRemote) && !row.AutoUpdatePaused && !row.Updating
 		if m.Item(locales.ProfilesUpdate()).Disabled(!canUpdate).Chosen() {
-			go s.app.UpdateProfile(row.UID)
+			go func() { _ = s.app.UpdateProfile(row.UID) }()
 		}
 		if row.LastError != "" {
 			if m.Item(locales.ProfilesRetry()).Disabled(!canUpdate).Chosen() {
-				go s.app.UpdateProfile(row.UID)
+				go func() { _ = s.app.UpdateProfile(row.UID) }()
 			}
 		}
 		if m.Item(locales.ProfilesEditFields()).Chosen() {
 			s.editProfile(row.UID)
+		}
+		if m.Item(locales.ProfilesEditYaml()).Chosen() {
+			s.openProfileEditor(row.UID)
 		}
 		m.Separator()
 		if m.Item(locales.ProfilesDelete()).Danger().Chosen() {

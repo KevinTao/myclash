@@ -3,7 +3,10 @@ package ui
 import (
 	"testing"
 
+	mygoui "github.com/egoist/mygo/ui"
+
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -135,5 +138,51 @@ func TestProfilesPage_ContextMenu_OffersUpdateAndEdit(t *testing.T) {
 		if !found {
 			t.Fatalf("菜单缺少 %q；菜单 %q", want, menu)
 		}
+	}
+}
+
+func TestProfilesPage_ContextMenu_EditYAMLOpensEditor(t *testing.T) {
+	dir := t.TempDir()
+	body := []byte("mixed-port: 7897\nmode: rule\nproxies: []\n")
+	if err := profiles.WriteBody(dir, "a", body); err != nil {
+		t.Fatal(err)
+	}
+	idx := profiles.Index{
+		Current: "a",
+		Items: []profiles.Item{{
+			UID: "a", Name: "机场 A", Type: profiles.SourceLocal, URL: "local",
+			File: "a.yaml", Status: profiles.StatusActive,
+		}},
+	}
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		t.Fatal(err)
+	}
+
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{
+		Current: "a",
+		Rows:    []app.ProfileRow{{UID: "a", Name: "机场 A", Type: "local", Status: "active", IsCurrent: true}},
+	}
+	a := app.NewWithState(snap)
+	a.SetDataDir(dir)
+	shell := New(a)
+	shell.router.Push("/profiles")
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+
+	if err := tt.RightClick("机场 A"); err != nil {
+		t.Fatalf("右键配置卡: %v", err)
+	}
+	if err := tt.ChooseMenuItem(locales.ProfilesEditYaml()); err != nil {
+		t.Fatalf("选择编辑 YAML: %v", err)
+	}
+	tt.Frame()
+	if !shell.editor.Open || shell.editor.UID != "a" {
+		t.Fatalf("编辑器未打开：%+v", shell.editor)
+	}
+	if !tt.HasText(locales.ProfileEditorTitle()) {
+		t.Fatalf("未渲染编辑器；文本 %q", tt.Texts())
+	}
+	if got := shell.editor.State.Buffer.String(); got != string(body) {
+		t.Fatalf("编辑器缓冲 = %q, want %q", got, body)
 	}
 }

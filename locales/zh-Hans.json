@@ -162,5 +162,40 @@
   "profileFormSave": "保存",
   "profileFormCancel": "取消",
   "profileFormInvalidTimeout": "超时必须在 5～120 秒之间。",
-  "profileFormInvalidInterval": "更新间隔必须在 1440～43200 分钟之间。"
+  "profileFormInvalidInterval": "更新间隔必须在 1440～43200 分钟之间。",
+  "profilesEditYaml": "编辑 YAML",
+  "profileEditorTitle": "编辑配置",
+  "profileEditorReadOnly": "远程订阅默认只读；解锁后可编辑，期间自动更新会暂停。",
+  "profileEditorUnlocked": "已解锁编辑；自动更新已暂停，保存或恢复只读后恢复。",
+  "profileEditorOverwriteHint": "注意：下次订阅更新会覆盖已保存的修改。",
+  "profileEditorDirty": "未保存",
+  "profileEditorSave": "保存",
+  "profileEditorFormat": "格式化",
+  "profileEditorUnlock": "解锁编辑",
+  "profileEditorLock": "恢复只读",
+  "profileEditorClose": "关闭",
+  "profileEditorSaved": "已保存并生效。",
+  "profileEditorDiagnostics": "诊断",
+  "profileEditorLine": "第 {line} 行",
+  "profileEditorFormatFailed": "格式化失败：{reason}",
+  "profileEditorLockDirty": "请先保存或放弃修改，再恢复只读。",
+  "unsavedTitle": "有未保存的修改",
+  "unsavedBody": "离开前要先保存吗？放弃修改会丢失本次编辑；取消可以留在编辑器。",
+  "unsavedSave": "保存并继续",
+  "unsavedDiscard": "放弃修改",
+  "unsavedCancel": "取消",
+  "@profileEditorLine": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "@profileEditorFormatFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

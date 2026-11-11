@@ -154,19 +154,19 @@ locales/  docs/  specs/002-config-profiles/
 
 ### Tests for User Story 3
 
-- [ ] T055 [P] [US3] 在 `internal/ui/dialog/profile_editor_test.go` 与 `internal/app/usecase_profile_edit_test.go` 写失败用例：保存成功/失败、诊断行号、格式化保留注释、未保存拦截、只读/解锁
+- [x] T055 [P] [US3] 在 `internal/ui/dialog/profile_editor_test.go` 与 `internal/app/usecase_profile_edit_test.go` 写失败用例：保存成功/失败、诊断行号、格式化保留注释、未保存拦截、只读/解锁
 
 ### Implementation for User Story 3
 
-- [ ] T056 [US3] 在 `internal/ui/shell.go` 增加编辑器会话字段（uid、`editor.State`、dirty、只读、诊断）与打开/关闭方法；缓冲只在 UI 层，保存/校验经 app 用例
-- [ ] T057 [US3] 在 `internal/app/usecase_profile_edit.go` 实现 `SaveProfileBody`：语法检查 → `enhance.Run` → 内核 apply → 写正文 → 当前项写 runtime；失败不落盘
-- [ ] T058 [US3] 在 `internal/app/usecase_profile_edit.go` 实现 `ValidateProfileBody`/`FormatProfileBody`：返回 `Diagnostic{Line, Column, Message}`；格式化用 `yaml.Node` 往返保留注释与键序
-- [ ] T059 [US3] 新建 `internal/ui/dialog/profile_editor.go`：`ui/editor.State` + YAML 语言、行号、`SetDiagnostics`、保存/格式化/解锁/关闭/诊断列表
-- [ ] T060 [US3] 在 `internal/app/usecase_profile_edit.go` 实现 `SetProfileEditable`：解锁置 `editable=true` 并暂停调度；保存/重新锁定恢复；列表展示原因
-- [ ] T061 [US3] 在 `internal/ui/shell.go` 与 `main.go` 实现未保存拦截：切换配置、离开 `/profiles`、窗口关闭（隐藏到托盘）、退出应用均弹保存/放弃/取消；取消保持编辑状态
-- [ ] T062 [US3] 在 `locales/en.json`、`locales/zh-Hans.json` 增加 US3 文案并生成；补视图用例覆盖编辑器打开/保存/拦截
-- [ ] T063 [US3] 在 `internal/ui/dialog/profile_editor_test.go` 增加 3000 行基准（`testing.B`），记录打开/输入/格式化耗时；目标打开 ≤1s、输入 ≥55fps
-- [ ] T064 [US3] 在 `internal/app/usecase_profile_edit_test.go` 补集成用例：保存后 `clash-verge.yaml` 与内核收到 bytes 哈希一致；语法错误时二者均不变
+- [x] T056 [US3] 在 `internal/ui/shell.go` 增加编辑器会话字段（uid、`editor.State`、dirty、只读、诊断）与打开/关闭方法；缓冲只在 UI 层，保存/校验经 app 用例
+- [x] T057 [US3] 在 `internal/app/usecase_profile_edit.go` 实现 `SaveProfileBody`：语法检查 → `enhance.Run` → 内核 apply → 写正文 → 当前项写 runtime；失败不落盘
+- [x] T058 [US3] 在 `internal/app/usecase_profile_edit.go` 实现 `ValidateProfileBody`/`FormatProfileBody`：返回 `Diagnostic{Line, Column, Message}`；格式化用 `yaml.Node` 往返保留注释与键序
+- [x] T059 [US3] 新建 `internal/ui/dialog/profile_editor.go`：`ui/editor.State` + YAML 语言、行号、`SetDiagnostics`、保存/格式化/解锁/关闭/诊断列表
+- [x] T060 [US3] 在 `internal/app/usecase_profile_edit.go` 实现 `SetProfileEditable`：解锁置 `editable=true` 并暂停调度；保存/重新锁定恢复；列表展示原因
+- [x] T061 [US3] 在 `internal/ui/shell.go` 与 `main.go` 实现未保存拦截：切换配置、离开 `/profiles`、窗口关闭（隐藏到托盘）、退出应用均弹保存/放弃/取消；取消保持编辑状态
+- [x] T062 [US3] 在 `locales/en.json`、`locales/zh-Hans.json` 增加 US3 文案并生成；补视图用例覆盖编辑器打开/保存/拦截
+- [x] T063 [US3] 在 `internal/ui/dialog/profile_editor_test.go` 增加 3000 行基准（`testing.B`），记录打开/输入/格式化耗时；目标打开 ≤1s、输入 ≥55fps
+- [x] T064 [US3] 在 `internal/app/usecase_profile_edit_test.go` 补集成用例：保存后 `clash-verge.yaml` 与内核收到 bytes 哈希一致；语法错误时二者均不变
 
 **Checkpoint**: 用户可在应用内维护 YAML，且不会因误操作丢失或破坏当前配置。
 

@@ -1,10 +1,17 @@
 package app
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"regexp"
+	"strconv"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -104,4 +111,247 @@ func cloneExtraMap(in map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+// LoadProfileEditor 读取正文与只读状态，供界面初始化编辑器缓冲。
+func (a *App) LoadProfileEditor(uid string) (EditorVM, error) {
+	dir := a.DataDir()
+	if dir == "" {
+		return EditorVM{}, errs.Wrap(errs.KindUnknown, "打开编辑器", errors.New("数据目录未初始化"))
+	}
+	item, err := a.profileItem(uid)
+	if err != nil {
+		return EditorVM{}, err
+	}
+	body, err := profiles.ReadBody(dir, uid)
+	if err != nil {
+		return EditorVM{}, errs.Wrap(errs.KindInvalidConfig, "读取配置正文", err)
+	}
+	return EditorVM{
+		Open: true, UID: item.UID, Title: item.Name, Text: string(body),
+		ReadOnly: item.Type == profiles.SourceRemote && !item.Editable,
+		Editable: item.Editable,
+	}, nil
+}
+
+// SaveProfileBody 校验并保存配置正文，成功后让当前项立即生效。
+//
+// 顺序固定为「管道校验 → 内核应用 → 写正文 → 写索引」：任一步失败都不
+// 落盘，避免内核收到半成品或正文与运行配置不一致。
+func (a *App) SaveProfileBody(uid, text string) error {
+	dir := a.DataDir()
+	if dir == "" {
+		return errs.Wrap(errs.KindUnknown, "保存配置正文", errors.New("数据目录未初始化"))
+	}
+	if strings.TrimSpace(text) == "" {
+		return errs.Wrap(errs.KindInvalidConfig, "保存配置正文", errors.New("配置内容不能为空"))
+	}
+	a.writeMu.Lock()
+	defer a.writeMu.Unlock()
+
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		return errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
+	}
+	item, at := idx.Find(uid)
+	if at < 0 {
+		return errs.Wrap(errs.KindInvalidConfig, "保存配置正文", errors.New("找不到要保存的配置"))
+	}
+	if item.Type == profiles.SourceRemote && !item.Editable {
+		return errs.Wrap(errs.KindConflict, "保存配置正文",
+			errors.New("远程订阅默认只读，请先解锁编辑"))
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
+	defer cancel()
+	out, err := a.prepareRuntimeConfig(ctx, []byte(text), a.preferredPort(), item)
+	if err != nil {
+		return err
+	}
+
+	if err := a.applyEditedBody(ctx, idx.Current == uid, out); err != nil {
+		return err
+	}
+
+	if err := profiles.WriteBody(dir, uid, []byte(text)); err != nil {
+		return errs.Wrap(errs.KindUnknown, "写入配置正文", err)
+	}
+	// 保存成功即恢复自动更新：解锁期间暂停，保存或重新锁定后恢复。
+	item.Editable = false
+	idx.Items[at] = item
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		return errs.Wrap(errs.KindUnknown, "保存配置索引", err)
+	}
+	a.RefreshProfiles()
+	a.WakeScheduler()
+	body := item.Name + " 已通过校验并生效。"
+	if item.Type == profiles.SourceRemote {
+		body += "下次订阅更新会覆盖这些修改。"
+	}
+	a.notify("success", "配置已保存", body, "")
+	return nil
+}
+
+// applyEditedBody 在当前项保存成功时下发配置；非当前项只落盘正文。
+func (a *App) applyEditedBody(ctx context.Context, current bool, out enhance.Output) error {
+	if !current {
+		return nil
+	}
+	eng, cli := a.kernelDeps()
+	if eng != nil {
+		return a.applyRuntimeConfig(ctx, eng, cli, out)
+	}
+	// 内核尚未启动时仍落盘运行配置，供「运行时配置」查看与排障。
+	if err := a.writeRuntimeConfig(out.YAML); err != nil {
+		return errs.Wrap(errs.KindUnknown, "写入运行时配置", err)
+	}
+	a.publishRuntime(out)
+	return nil
+}
+
+// applyRuntimeConfig 把已校验的配置下发给内核并发布运行状态。
+func (a *App) applyRuntimeConfig(
+	ctx context.Context, eng kernelEngine, cli kernelClient, out enhance.Output,
+) error {
+	if err := eng.Start(ctx, out.YAML); err != nil {
+		return err
+	}
+	if err := a.writeRuntimeConfig(out.YAML); err != nil {
+		return errs.Wrap(errs.KindUnknown, "写入运行时配置", err)
+	}
+	a.publishRuntime(out)
+
+	if cli != nil {
+		if proxies, err := cli.Proxies(ctx); err != nil {
+			a.failRun(errs.KindOf(err), err.Error())
+		} else {
+			a.replaySelections(cli)
+			if refreshed, ok := a.refreshAfterReplay(cli); ok {
+				proxies = refreshed
+			}
+			a.publishReady(proxies)
+			a.startTraffic(cli)
+		}
+	}
+	a.syncMode(eng)
+	return nil
+}
+
+// ValidateProfileBody 返回正文的诊断；空表示可被管道与内核接受。
+func (a *App) ValidateProfileBody(uid, text string) []Diagnostic {
+	if strings.TrimSpace(text) == "" {
+		return []Diagnostic{{Line: 1, Column: 1, Message: "配置内容不能为空"}}
+	}
+	item, err := a.profileItem(uid)
+	if err != nil {
+		return diagnosticsOf(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
+	defer cancel()
+	if _, err := a.prepareRuntimeConfig(ctx, []byte(text), a.preferredPort(), item); err != nil {
+		return diagnosticsOf(err)
+	}
+	return nil
+}
+
+// FormatProfileBody 用 yaml.Node 往返格式化正文，保留注释与键序。
+func (a *App) FormatProfileBody(text string) (string, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		return "", errs.Wrap(errs.KindInvalidConfig, "格式化配置", err)
+	}
+	root := &doc
+	if doc.Kind == yaml.DocumentNode {
+		if len(doc.Content) == 0 {
+			return "", errs.Wrap(errs.KindInvalidConfig, "格式化配置", errors.New("配置为空"))
+		}
+		root = doc.Content[0]
+	}
+	if root.Kind != yaml.MappingNode {
+		return "", errs.Wrap(errs.KindInvalidConfig, "格式化配置", errors.New("顶层必须是映射"))
+	}
+
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(root); err != nil {
+		return "", errs.Wrap(errs.KindInvalidConfig, "格式化配置", err)
+	}
+	if err := enc.Close(); err != nil {
+		return "", errs.Wrap(errs.KindInvalidConfig, "格式化配置", err)
+	}
+	return buf.String(), nil
+}
+
+// SetProfileEditable 解锁或重新锁定远程订阅；解锁期间自动更新暂停。
+func (a *App) SetProfileEditable(uid string, editable bool) error {
+	dir := a.DataDir()
+	if dir == "" {
+		return errs.Wrap(errs.KindUnknown, "设置编辑状态", errors.New("数据目录未初始化"))
+	}
+
+	a.writeMu.Lock()
+	defer a.writeMu.Unlock()
+
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		return errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
+	}
+	item, at := idx.Find(uid)
+	if at < 0 {
+		return errs.Wrap(errs.KindInvalidConfig, "设置编辑状态", errors.New("找不到要修改的配置"))
+	}
+	if item.Type != profiles.SourceRemote {
+		return errs.Wrap(errs.KindInvalidConfig, "设置编辑状态",
+			errors.New("本地配置始终可编辑，不使用解锁状态"))
+	}
+	if item.Editable == editable {
+		return nil
+	}
+	item.Editable = editable
+	idx.Items[at] = item
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		return errs.Wrap(errs.KindUnknown, "保存配置索引", err)
+	}
+
+	a.RefreshProfiles()
+	a.WakeScheduler()
+	if editable {
+		a.notify("warning", "编辑已解锁", "该订阅的自动更新已暂停，保存或重新锁定后恢复。", "")
+	} else {
+		a.notify("success", "自动更新已恢复", "下次更新会覆盖已保存的修改。", "")
+	}
+	return nil
+}
+
+// diagnosticsOf 把错误映射为带行号与列号的诊断。
+func diagnosticsOf(err error) []Diagnostic {
+	if err == nil {
+		return nil
+	}
+	line, column := errorPosition(err)
+	return []Diagnostic{{Line: line, Column: column, Message: err.Error()}}
+}
+
+// diagnosticPattern 从错误文本里取行号与列号。
+var diagnosticPattern = regexp.MustCompile(`line (\d+)(?:, column (\d+))?`)
+
+// errorPosition 返回错误位置；未知时返回 0。
+func errorPosition(err error) (line, column int) {
+	var pe *enhance.Error
+	if errors.As(err, &pe) && pe.Line > 0 {
+		return pe.Line, 0
+	}
+	m := diagnosticPattern.FindStringSubmatch(err.Error())
+	if len(m) == 0 {
+		return 0, 0
+	}
+	line, _ = strconv.Atoi(m[1])
+	if len(m) > 2 && m[2] != "" {
+		column, _ = strconv.Atoi(m[2])
+	}
+	if line == 0 {
+		line = 1
+	}
+	return line, column
 }

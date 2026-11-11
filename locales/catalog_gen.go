@@ -1285,3 +1285,215 @@ func ProfileFormInvalidInterval() string { return In(i18n.Locale()).ProfileFormI
 func (msgs Messages) ProfileFormInvalidInterval() string {
 	return Catalog.Format(msgs.locale, "profileFormInvalidInterval", nil)
 }
+
+// ProfilesEditYaml says "Edit YAML"
+// in the language the app shows.
+func ProfilesEditYaml() string { return In(i18n.Locale()).ProfilesEditYaml() }
+
+// ProfilesEditYaml says "Edit YAML"
+// in the language of msgs.
+func (msgs Messages) ProfilesEditYaml() string {
+	return Catalog.Format(msgs.locale, "profilesEditYaml", nil)
+}
+
+// ProfileEditorTitle says "Edit profile"
+// in the language the app shows.
+func ProfileEditorTitle() string { return In(i18n.Locale()).ProfileEditorTitle() }
+
+// ProfileEditorTitle says "Edit profile"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorTitle() string {
+	return Catalog.Format(msgs.locale, "profileEditorTitle", nil)
+}
+
+// ProfileEditorReadOnly says "Remote subscriptions are read-only by default. Unlock to edit; automatic updates pause meanwhile."
+// in the language the app shows.
+func ProfileEditorReadOnly() string { return In(i18n.Locale()).ProfileEditorReadOnly() }
+
+// ProfileEditorReadOnly says "Remote subscriptions are read-only by default. Unlock to edit; automatic updates pause meanwhile."
+// in the language of msgs.
+func (msgs Messages) ProfileEditorReadOnly() string {
+	return Catalog.Format(msgs.locale, "profileEditorReadOnly", nil)
+}
+
+// ProfileEditorUnlocked says "Editing unlocked. Automatic updates are paused until you save or lock it again."
+// in the language the app shows.
+func ProfileEditorUnlocked() string { return In(i18n.Locale()).ProfileEditorUnlocked() }
+
+// ProfileEditorUnlocked says "Editing unlocked. Automatic updates are paused until you save or lock it again."
+// in the language of msgs.
+func (msgs Messages) ProfileEditorUnlocked() string {
+	return Catalog.Format(msgs.locale, "profileEditorUnlocked", nil)
+}
+
+// ProfileEditorOverwriteHint says "Note: the next subscription update will overwrite your saved changes."
+// in the language the app shows.
+func ProfileEditorOverwriteHint() string { return In(i18n.Locale()).ProfileEditorOverwriteHint() }
+
+// ProfileEditorOverwriteHint says "Note: the next subscription update will overwrite your saved changes."
+// in the language of msgs.
+func (msgs Messages) ProfileEditorOverwriteHint() string {
+	return Catalog.Format(msgs.locale, "profileEditorOverwriteHint", nil)
+}
+
+// ProfileEditorDirty says "Unsaved"
+// in the language the app shows.
+func ProfileEditorDirty() string { return In(i18n.Locale()).ProfileEditorDirty() }
+
+// ProfileEditorDirty says "Unsaved"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorDirty() string {
+	return Catalog.Format(msgs.locale, "profileEditorDirty", nil)
+}
+
+// ProfileEditorSave says "Save"
+// in the language the app shows.
+func ProfileEditorSave() string { return In(i18n.Locale()).ProfileEditorSave() }
+
+// ProfileEditorSave says "Save"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorSave() string {
+	return Catalog.Format(msgs.locale, "profileEditorSave", nil)
+}
+
+// ProfileEditorFormat says "Format"
+// in the language the app shows.
+func ProfileEditorFormat() string { return In(i18n.Locale()).ProfileEditorFormat() }
+
+// ProfileEditorFormat says "Format"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorFormat() string {
+	return Catalog.Format(msgs.locale, "profileEditorFormat", nil)
+}
+
+// ProfileEditorUnlock says "Unlock editing"
+// in the language the app shows.
+func ProfileEditorUnlock() string { return In(i18n.Locale()).ProfileEditorUnlock() }
+
+// ProfileEditorUnlock says "Unlock editing"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorUnlock() string {
+	return Catalog.Format(msgs.locale, "profileEditorUnlock", nil)
+}
+
+// ProfileEditorLock says "Restore read-only"
+// in the language the app shows.
+func ProfileEditorLock() string { return In(i18n.Locale()).ProfileEditorLock() }
+
+// ProfileEditorLock says "Restore read-only"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorLock() string {
+	return Catalog.Format(msgs.locale, "profileEditorLock", nil)
+}
+
+// ProfileEditorClose says "Close"
+// in the language the app shows.
+func ProfileEditorClose() string { return In(i18n.Locale()).ProfileEditorClose() }
+
+// ProfileEditorClose says "Close"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorClose() string {
+	return Catalog.Format(msgs.locale, "profileEditorClose", nil)
+}
+
+// ProfileEditorSaved says "Saved and applied."
+// in the language the app shows.
+func ProfileEditorSaved() string { return In(i18n.Locale()).ProfileEditorSaved() }
+
+// ProfileEditorSaved says "Saved and applied."
+// in the language of msgs.
+func (msgs Messages) ProfileEditorSaved() string {
+	return Catalog.Format(msgs.locale, "profileEditorSaved", nil)
+}
+
+// ProfileEditorDiagnostics says "Diagnostics"
+// in the language the app shows.
+func ProfileEditorDiagnostics() string { return In(i18n.Locale()).ProfileEditorDiagnostics() }
+
+// ProfileEditorDiagnostics says "Diagnostics"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorDiagnostics() string {
+	return Catalog.Format(msgs.locale, "profileEditorDiagnostics", nil)
+}
+
+// ProfileEditorLine says "Line {line}"
+// in the language the app shows.
+func ProfileEditorLine(line int) string { return In(i18n.Locale()).ProfileEditorLine(line) }
+
+// ProfileEditorLine says "Line {line}"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorLine(line int) string {
+	return Catalog.Format(msgs.locale, "profileEditorLine", map[string]any{"line": line})
+}
+
+// ProfileEditorFormatFailed says "Formatting failed: {reason}"
+// in the language the app shows.
+func ProfileEditorFormatFailed(reason string) string {
+	return In(i18n.Locale()).ProfileEditorFormatFailed(reason)
+}
+
+// ProfileEditorFormatFailed says "Formatting failed: {reason}"
+// in the language of msgs.
+func (msgs Messages) ProfileEditorFormatFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "profileEditorFormatFailed", map[string]any{"reason": reason})
+}
+
+// ProfileEditorLockDirty says "Save or discard your changes before restoring read-only."
+// in the language the app shows.
+func ProfileEditorLockDirty() string { return In(i18n.Locale()).ProfileEditorLockDirty() }
+
+// ProfileEditorLockDirty says "Save or discard your changes before restoring read-only."
+// in the language of msgs.
+func (msgs Messages) ProfileEditorLockDirty() string {
+	return Catalog.Format(msgs.locale, "profileEditorLockDirty", nil)
+}
+
+// UnsavedTitle says "Unsaved changes"
+// in the language the app shows.
+func UnsavedTitle() string { return In(i18n.Locale()).UnsavedTitle() }
+
+// UnsavedTitle says "Unsaved changes"
+// in the language of msgs.
+func (msgs Messages) UnsavedTitle() string {
+	return Catalog.Format(msgs.locale, "unsavedTitle", nil)
+}
+
+// UnsavedBody says "Save before leaving? Discarding loses your edits; Cancel stays in the editor."
+// in the language the app shows.
+func UnsavedBody() string { return In(i18n.Locale()).UnsavedBody() }
+
+// UnsavedBody says "Save before leaving? Discarding loses your edits; Cancel stays in the editor."
+// in the language of msgs.
+func (msgs Messages) UnsavedBody() string {
+	return Catalog.Format(msgs.locale, "unsavedBody", nil)
+}
+
+// UnsavedSave says "Save and continue"
+// in the language the app shows.
+func UnsavedSave() string { return In(i18n.Locale()).UnsavedSave() }
+
+// UnsavedSave says "Save and continue"
+// in the language of msgs.
+func (msgs Messages) UnsavedSave() string {
+	return Catalog.Format(msgs.locale, "unsavedSave", nil)
+}
+
+// UnsavedDiscard says "Discard changes"
+// in the language the app shows.
+func UnsavedDiscard() string { return In(i18n.Locale()).UnsavedDiscard() }
+
+// UnsavedDiscard says "Discard changes"
+// in the language of msgs.
+func (msgs Messages) UnsavedDiscard() string {
+	return Catalog.Format(msgs.locale, "unsavedDiscard", nil)
+}
+
+// UnsavedCancel says "Cancel"
+// in the language the app shows.
+func UnsavedCancel() string { return In(i18n.Locale()).UnsavedCancel() }
+
+// UnsavedCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) UnsavedCancel() string {
+	return Catalog.Format(msgs.locale, "unsavedCancel", nil)
+}

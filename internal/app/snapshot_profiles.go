@@ -83,6 +83,8 @@ type EditorVM struct {
 	Open bool
 	// UID 与 Title 是正在编辑的配置。
 	UID, Title string
+	// Text 是打开时的正文；只在首次打开时复制进 Shell 的缓冲。
+	Text string
 	// ReadOnly 表示当前是否只读。
 	ReadOnly bool
 	// Editable 表示远程配置已解锁。
@@ -91,6 +93,10 @@ type EditorVM struct {
 	Dirty bool
 	// Diagnostics 是保存失败时的诊断。
 	Diagnostics []Diagnostic
+	// Busy 表示保存或格式化正在进行。
+	Busy bool
+	// Error 是最近一次保存失败的可读原因。
+	Error string
 }
 
 // Diagnostic 是一条配置诊断。
@@ -170,17 +176,18 @@ func profileRow(it profiles.Item, current bool, now time.Time) ProfileRow {
 		row.UpdatedAt = time.Unix(it.Updated, 0).Format("2006-01-02 15:04")
 	}
 	if it.Type == profiles.SourceRemote && it.Option.AutoUpdateEnabled() {
-		if it.Editable {
+		switch {
+		case it.Editable:
 			row.AutoUpdatePaused = true
 			row.NextUpdate = "更新已暂停"
-		} else if it.Updated > 0 {
+		case it.Updated > 0:
 			next := time.Unix(it.Updated, 0).Add(time.Duration(it.Option.UpdateInterval) * time.Minute)
 			if next.Before(now) {
 				row.NextUpdate = "即将更新"
 			} else {
 				row.NextUpdate = next.Format("2006-01-02 15:04")
 			}
-		} else {
+		default:
 			row.NextUpdate = "尚未更新"
 		}
 	}

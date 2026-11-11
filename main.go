@@ -54,7 +54,7 @@ func main() {
 	mygo.App.OnSecondInstance(func([]string, string) { shell.Show() })
 
 	setupRuntime(a)
-	wireQuit(a)
+	wireQuit(a, shell)
 	mygo.App.WhenReady(func() { setupWindow(a, shell) })
 
 	if err := mygo.App.Run(); err != nil {
@@ -99,7 +99,7 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	})
 	shell.Attach(win)
 	a.Attach(win)
-	closeToTray(win)
+	closeToTray(win, shell)
 
 	startTray(a, shell)
 	a.RefreshSysproxy()
@@ -107,20 +107,37 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	a.StartScheduler()
 }
 
-// closeToTray 让关闭窗口只隐藏，代理继续工作。
-func closeToTray(win *mygo.Window) {
+// closeToTray 让关闭窗口只隐藏，代理继续工作；编辑器有未保存修改时先询问。
+func closeToTray(win *mygo.Window, shell *appui.Shell) {
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if quitting.Load() {
 			return
 		}
 		e.PreventDefault()
-		win.Hide()
+		if shell.CanCloseWindow(win.Hide) {
+			win.Hide()
+		}
 	})
 }
 
-// wireQuit 在退出前停内核并还原系统代理。
-func wireQuit(a *app.App) {
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+// wireQuit 在退出前处理未保存修改，然后停内核并还原系统代理。
+func wireQuit(a *app.App, shell *appui.Shell) {
+	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		if quitting.Load() {
+			a.StopScheduler()
+			if err := a.Shutdown(); err != nil {
+				log.Printf("退出清理失败：%v", err)
+			}
+			return
+		}
+		// 保存/放弃后由这里再次进入退出流程，避免提示期间关闭窗口。
+		if !shell.CanQuit(func() {
+			quitting.Store(true)
+			mygo.App.Quit()
+		}) {
+			e.PreventDefault()
+			return
+		}
 		quitting.Store(true)
 		a.StopScheduler()
 		if err := a.Shutdown(); err != nil {
