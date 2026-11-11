@@ -182,9 +182,11 @@ func TestUpdate_NotModified_RefreshesTimeWithoutWriting(t *testing.T) {
 	item := seedUpdate(t, dir, profiles.Item{
 		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: srv.URL,
 		Status: profiles.StatusActive, Updated: now.Add(-48 * time.Hour).Unix(),
-		Extra: map[string]string{"etag": "etag-1"},
+		Extra: map[string]string{
+			"etag": "etag-1", "upload": "10", "download": "20",
+			"total": "100", "expire": "1767225600",
+		},
 	}, "proxies: []\n")
-
 	res, err := profile.Update(context.Background(), profile.UpdateOptions{
 		Dir: dir, Item: item, Now: now,
 	})
@@ -199,7 +201,39 @@ func TestUpdate_NotModified_RefreshesTimeWithoutWriting(t *testing.T) {
 		t.Fatalf("304 改写了正文: %q", body)
 	}
 	idx, _ := profiles.LoadIndex(profiles.IndexPath(dir))
-	if idx.Items[0].Updated != now.Unix() {
-		t.Fatalf("304 未刷新更新时间: %+v", idx.Items[0])
+	got := idx.Items[0]
+	if got.Updated != now.Unix() {
+		t.Fatalf("304 未刷新更新时间: %+v", got)
+	}
+	if got.Extra["etag"] != "etag-1" || got.Extra["upload"] != "10" || got.Extra["total"] != "100" {
+		t.Fatalf("304 不应清空缓存头与用量: %+v", got.Extra)
+	}
+}
+
+func TestUpdate_SuccessWithoutETag_ClearsStaleHeader(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	srv := updateServer("proxies: []\nlog-level: debug\n", nil)
+	defer srv.Close()
+	now := time.Unix(1_800_000_000, 0)
+	item := seedUpdate(t, dir, profiles.Item{
+		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: srv.URL,
+		Status: profiles.StatusActive, Updated: now.Add(-48 * time.Hour).Unix(),
+		Extra: map[string]string{"etag": "etag-old", "upload": "10"},
+	}, "proxies: []\n")
+
+	if _, err := profile.Update(context.Background(), profile.UpdateOptions{
+		Dir: dir, Item: item, Now: now,
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	idx, _ := profiles.LoadIndex(profiles.IndexPath(dir))
+	got := idx.Items[0]
+	if got.Extra["etag"] != "" {
+		t.Fatalf("200 未带 ETag 时应清除旧值: %+v", got.Extra)
+	}
+	if got.Extra["upload"] != "" {
+		t.Fatalf("200 未提供用量时应删除旧值: %+v", got.Extra)
 	}
 }

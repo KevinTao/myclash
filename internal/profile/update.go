@@ -120,7 +120,7 @@ func Update(ctx context.Context, opt UpdateOptions) (UpdateResult, error) {
 		out.Changed = true
 	}
 
-	updated, err := recordSuccess(opt.Dir, item.UID, &out, now)
+	updated, err := recordSuccess(opt.Dir, item.UID, &out, now, fetched.NotModified)
 	if err != nil {
 		return out, err
 	}
@@ -129,7 +129,7 @@ func Update(ctx context.Context, opt UpdateOptions) (UpdateResult, error) {
 }
 
 // recordSuccess 把成功结果写回索引：刷新时间、ETag、元数据并清除失败状态。
-func recordSuccess(dir, uid string, res *UpdateResult, now time.Time) (profiles.Item, error) {
+func recordSuccess(dir, uid string, res *UpdateResult, now time.Time, notModified bool) (profiles.Item, error) {
 	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
 	if err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
@@ -148,13 +148,18 @@ func recordSuccess(dir, uid string, res *UpdateResult, now time.Time) (profiles.
 	delete(item.Extra, extraRetry)
 	delete(item.Extra, extraNextAttempt)
 
+	// 304 通常不带缓存头与订阅元数据，此时保留旧值；200 才以响应为准。
 	if res.ETag != "" {
 		item.Extra[extraETag] = res.ETag
+	} else if !notModified {
+		delete(item.Extra, extraETag)
 	}
 	if res.LastModified != "" {
 		item.Extra[extraLastMod] = res.LastModified
+	} else if !notModified {
+		delete(item.Extra, extraLastMod)
 	}
-	mergeMeta(&item, res.Meta)
+	mergeMeta(&item, res.Meta, !notModified)
 	item.Normalize()
 
 	idx.Items[at] = item
@@ -205,7 +210,10 @@ func recordFailure(opt UpdateOptions, now time.Time, cause error) error {
 }
 
 // mergeMeta 把订阅响应里的元数据合并进 Extra 与主页。
-func mergeMeta(item *profiles.Item, meta map[string]string) {
+//
+// replace 为 true（200 响应）时，缺失字段表示订阅不再提供，应删除旧值；
+// 为 false（304）时只更新响应里出现的字段，避免清空用户仍需要的用量信息。
+func mergeMeta(item *profiles.Item, meta map[string]string, replace bool) {
 	known := []string{"upload", "download", "total", "expire"}
 	item.Extra = cloneExtra(item.Extra)
 	for _, key := range known {
@@ -213,7 +221,9 @@ func mergeMeta(item *profiles.Item, meta map[string]string) {
 			item.Extra[key] = val
 			continue
 		}
-		delete(item.Extra, key)
+		if replace {
+			delete(item.Extra, key)
+		}
 	}
 	if home := meta["home"]; home != "" {
 		item.Home = home
