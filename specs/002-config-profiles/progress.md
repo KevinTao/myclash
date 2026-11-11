@@ -2,11 +2,11 @@
 
 **更新**：2026-11-12
 **分支**：`main`
-**最近提交**：`f04d107 feat(config): 建立配置模型、运行配置管道与配置页骨架`（本文件随后续提交更新）
+**最近提交**：`ff7307c refactor(ui/profiles): 抽出配置卡并补 US1 重启用例`
 
 ## 已完成
 
-### Foundational（27/89 任务已勾选）
+### Foundational + US1（39/89 任务已勾选）
 
 - `internal/config/profiles`
   - `Option` 字段、默认值与校验（interval 1440～43200 分钟、timeout 5～120 秒、UA ≤256）
@@ -46,9 +46,10 @@ GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal
 
 ## 未完成
 
-### US1 剩余
-- `widget/profile_card.go` 独立控件（当前卡片逻辑在 `page_profiles.go`）
-- `T043` 导入→切换→重启的端到端用例
+### US1（已完成）
+- 导入 URL/文件/剪贴板、仅添加、重复 URL 更新或另建
+- 列表、切换前管道校验、删除确认、新建本地配置
+- `widget.ProfileCard` 独立控件与重启用例
 
 ### US2（下一批，T044～T054）
 - 字段编辑表单（`dialog/profile_form.go`）
