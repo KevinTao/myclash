@@ -80,7 +80,8 @@ func (m *darwinManager) Current(ctx context.Context) (Status, error) {
 		if !st.Enabled {
 			continue
 		}
-		if bypass, bypassErr := m.run(ctx, "networksetup", "-getproxybypassdomains", svc); bypassErr == nil {
+		bypass, bypassErr := m.run(ctx, "networksetup", "-getproxybypassdomains", svc)
+		if bypassErr == nil {
 			st.Bypass = parseLines(string(bypass))
 		}
 		return st, nil

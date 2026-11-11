@@ -54,7 +54,7 @@ func (a *App) notifySnapshot() {
 	}
 }
 
-// restartKernel 重新启动内核（托盘菜单用）。
+// RestartKernel 重新启动内核（托盘菜单用）。
 func (a *App) RestartKernel() {
 	if err := a.Shutdown(); err != nil {
 		_ = errs.KindOf(err)

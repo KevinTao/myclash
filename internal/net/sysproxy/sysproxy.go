@@ -43,7 +43,8 @@ type Runner func(ctx context.Context, name string, args ...string) ([]byte, erro
 
 // ExecRunner 用 os/exec 执行命令。
 func ExecRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
-	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	// 命令名与参数由调用方（各平台实现）以常量给出，不拼接用户输入。
+	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput() //nolint:gosec // 见上
 	if err != nil {
 		return out, fmt.Errorf("%s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
@@ -65,9 +66,6 @@ func Default() Manager { return platformManager(ExecRunner) }
 
 // portString 把端口转成命令行用的字符串。
 func portString(port int) string { return strconv.Itoa(port) }
-
-// joinBypass 用分隔符拼接绕过列表。
-func joinBypass(sep string, list []string) string { return strings.Join(list, sep) }
 
 // privilegeFailed 判断命令失败是否由权限不足引起。
 func privilegeFailed(out []byte) bool {

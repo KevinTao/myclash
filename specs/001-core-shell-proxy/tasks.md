@@ -88,7 +88,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 - [x] T028 [P] 创建 `tools/checkdoc/main.go`：按开发规则 §13.6 实现（包注释、类型、接口方法、函数/方法、导出字段、导出常量/变量；跳过生成文件与 `_test.go`；退出码 1）
 - [x] T029 [P] 创建 `tools/checkdoc/main_test.go`：用临时目录构造 5 类样本（无注释函数、接口方法缺注释、导出字段缺注释、生成文件、测试文件），断言命中与跳过
-- [ ] T030 [P] 创建 `.golangci.yml`：按开发规则 §15（`funlen` 50、`gocyclo` 12、`lll` 100、`revive.exported`/`package-comments`，测试文件排除）
+- [x] T030 [P] 创建 `.golangci.yml`（已用 golangci-lint 2.15 实跑通过：0 issues）：按开发规则 §15（`funlen` 50、`gocyclo` 12、`lll` 100、`revive.exported`/`package-comments`，测试文件排除）
 - [x] T031 [P] 创建 `.github/workflows/ci.yml`：`format`/`vet`/`lint`/`checkdoc`/`test`/`test-race`/`build-{macos,windows,linux}`/`size-budget`/`i18n-generated`/`commit-msg`，`actions/setup-go` 固定 1.27.3
 - [x] T032 验证门禁真实生效（逐项故意失败一次）：新增无注释函数 → `checkdoc` 退出码 1；硬编码中文 → 扫描命中；`fix: 测试` → 钩子拒绝
 - [x] T033 运行 quickstart §4 的全部门禁命令，确认全部退出码 0

@@ -58,91 +58,92 @@ func (a *App) SetKernel(eng kernelEngine, cli kernelClient, mixedPort int) {
 //
 // 它立即返回；进度与失败通过 Snapshot.Run 暴露。
 func (a *App) StartKernel(cfg []byte) {
-	a.mu.RLock()
-	eng, cli := a.kernel, a.kernelClient
-	a.mu.RUnlock()
-
+	eng, cli := a.kernelDeps()
 	if eng == nil || cli == nil {
-		a.publish(func(s *Snapshot) {
-			s.Run.Phase = PhaseFailed
-			s.Run.Failure = string(errs.KindUnsupported)
-		})
+		a.failRun(errs.KindUnsupported, "内核未初始化")
 		return
 	}
 
+	port, fallback, err := a.effectivePort()
+	if err != nil {
+		a.failRun(errs.KindOf(err), err.Error())
+		return
+	}
+
+	a.beginKernelStart(port, fallback)
+	go a.runKernel(eng, cli, cfg, port)
+}
+
+// kernelDeps 取回注入的内核与客户端。
+func (a *App) kernelDeps() (kernelEngine, kernelClient) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.kernel, a.kernelClient
+}
+
+// beginKernelStart 发布「正在启动」，并记下本次使用的端口。
+func (a *App) beginKernelStart(port int, fallback bool) {
 	preferred := a.preferredPort()
-	port, fallback, portErr := a.effectivePort()
-	if portErr != nil {
-		kind := errs.KindOf(portErr)
-		a.publish(func(s *Snapshot) {
-			s.Run.Phase = PhaseFailed
-			s.Run.Failure = string(kind)
-			s.Run.FailureDetail = portErr.Error()
-		})
-		return
-	}
-
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseStarting
 		s.Run.Failure = ""
+		s.Run.FailureDetail = ""
 		s.Run.MixedPort = port
 		s.Run.PortFallback = fallback
 		s.Run.PreferredPort = preferred
 	})
+}
 
-	go func() {
-		cfg, err := PrepareRuntimeConfig(cfg, port)
-		if err != nil {
-			kind := errs.KindOf(err)
-			detail := err.Error()
-			a.publish(func(s *Snapshot) {
-				s.Run.Phase = PhaseFailed
-				s.Run.Failure = string(kind)
-				s.Run.FailureDetail = detail
-			})
-			return
-		}
+// runKernel 启动内核并读出策略组；失败时记录原因。
+func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port int) {
+	// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
+	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
+	defer cancel()
 
-		// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
-		ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
-		defer cancel()
+	cfg, err := PrepareRuntimeConfig(body, port)
+	if err != nil {
+		a.failRun(errs.KindOf(err), err.Error())
+		return
+	}
+	if err := eng.Start(ctx, cfg); err != nil {
+		a.failRun(errs.KindOf(err), err.Error())
+		return
+	}
 
-		if err := eng.Start(ctx, cfg); err != nil {
-			kind := errs.KindOf(err)
-			detail := err.Error()
-			a.publish(func(s *Snapshot) {
-				s.Run.Phase = PhaseFailed
-				s.Run.Failure = string(kind)
-				s.Run.FailureDetail = detail
-			})
-			return
-		}
+	proxies, err := cli.Proxies(ctx)
+	if err != nil {
+		a.failRun(errs.KindOf(err), err.Error())
+		return
+	}
 
-		proxies, err := cli.Proxies(ctx)
-		if err != nil {
-			kind := errs.KindOf(err)
-			detail := err.Error()
-			a.publish(func(s *Snapshot) {
-				s.Run.Phase = PhaseFailed
-				s.Run.Failure = string(kind)
-				s.Run.FailureDetail = detail
-			})
-			return
-		}
+	a.replaySelections(cli)
+	if refreshed, ok := a.refreshAfterReplay(cli); ok {
+		proxies = refreshed
+	}
+	a.publishReady(proxies)
+}
 
-		a.replaySelections(cli)
-		if refreshed, ok := a.refreshAfterReplay(cli); ok {
-			proxies = refreshed
-		}
-		groups, nodes := groupViews(proxies)
-		rows := flattenGroups(groups)
-		a.publish(func(s *Snapshot) {
-			s.Run.Phase = PhaseReady
-			s.Run.Nodes = nodes
-			s.Proxies.Groups = groups
-			s.Proxies.Rows = rows
-		})
-	}()
+// publishReady 把就绪状态与策略组写入快照。
+func (a *App) publishReady(proxies map[string]client.Proxy) {
+	groups, nodes := groupViews(proxies)
+	rows := flattenGroups(groups)
+	a.publish(func(s *Snapshot) {
+		s.Run.Phase = PhaseReady
+		s.Run.Failure = ""
+		s.Run.FailureDetail = ""
+		s.Run.Nodes = nodes
+		s.Proxies.Groups = groups
+		s.Proxies.Rows = rows
+	})
+}
+
+// failRun 记录一次启动失败。
+func (a *App) failRun(kind errs.Kind, detail string) {
+	a.publish(func(s *Snapshot) {
+		s.Run.Phase = PhaseFailed
+		s.Run.Failure = string(kind)
+		s.Run.FailureDetail = detail
+	})
 }
 
 // SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。

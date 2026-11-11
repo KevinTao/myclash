@@ -22,8 +22,8 @@ func TestShutdown_StopsKernelOnce(t *testing.T) {
 	eng := &countingEngine{}
 	a.SetKernel(eng, &fakeKernelClient{}, 7897)
 
-	a.Shutdown()
-	a.Shutdown() // 重复调用应无副作用
+	_ = a.Shutdown()
+	_ = a.Shutdown() // 重复调用应无副作用
 
 	if eng.stops != 1 {
 		t.Fatalf("Stop 调用次数 = %d, want 1", eng.stops)
@@ -50,7 +50,7 @@ func TestShutdown_ClearsSysproxyWhenEnabled(t *testing.T) {
 		t.Fatal("前置条件：系统代理应为开启")
 	}
 
-	a.Shutdown()
+	_ = a.Shutdown()
 	a.flush()
 
 	if a.Snapshot().Sysproxy.Enabled {

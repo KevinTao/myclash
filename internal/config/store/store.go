@@ -6,6 +6,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ var beforeRename = func() error { return nil }
 
 // ReadYAML 解析 path 到 v。文件不存在时返回 os.ErrNotExist 包装后的错误。
 func ReadYAML(path string, v any) error {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // 路径由应用决定，调用方已限定数据目录
 	if err != nil {
 		return fmt.Errorf("读取 %s: %w", filepath.Base(path), err)
 	}
@@ -39,7 +40,7 @@ func WriteYAML(path string, v any) error {
 
 // ReadJSON 解析 path 到 v。
 func ReadJSON(path string, v any) error {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // 路径由应用决定，调用方已限定数据目录
 	if err != nil {
 		return fmt.Errorf("读取 %s: %w", filepath.Base(path), err)
 	}
@@ -106,14 +107,15 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 
 // backup 把已存在的 path 复制为 path+".bak"；path 不存在时什么也不做。
 func backup(path string) error {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // 路径由应用决定，调用方已限定数据目录
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil
 		}
 		return fmt.Errorf("读取旧文件 %s: %w", filepath.Base(path), err)
 	}
-	if err := os.WriteFile(path+".bak", data, 0o600); err != nil {
+	// path 由应用决定，后缀固定，不存在用户可控的拼接。
+	if err := os.WriteFile(path+".bak", data, 0o600); err != nil { //nolint:gosec // 见上
 		return fmt.Errorf("备份 %s: %w", filepath.Base(path), err)
 	}
 	return nil
@@ -123,33 +125,66 @@ func backup(path string) error {
 //
 // 用于「结构体只描述已知字段、但不得丢弃用户手写字段」的配置（需求 DM-01）。
 func MergeYAMLKeepingUnknown(path string, v any) error {
-	newNode := &yaml.Node{}
-	if err := newNode.Encode(v); err != nil {
+	newNode, err := encodeMapping(v)
+	if err != nil {
 		return fmt.Errorf("编码 %s: %w", filepath.Base(path), err)
 	}
-	if newNode.Kind == yaml.DocumentNode && len(newNode.Content) > 0 {
-		newNode = newNode.Content[0]
-	}
-	if newNode.Kind != yaml.MappingNode {
-		return fmt.Errorf("编码 %s: 顶层不是映射", filepath.Base(path))
+	oldNode, err := loadMapping(path)
+	if err != nil {
+		return err
 	}
 
-	oldNode := &yaml.Node{}
-	if data, err := os.ReadFile(path); err == nil {
-		if err := yaml.Unmarshal(data, oldNode); err != nil {
-			return fmt.Errorf("解析 %s: %w", filepath.Base(path), err)
+	merged := mergeMappings(oldNode, newNode)
+	data, err := yaml.Marshal(merged)
+	if err != nil {
+		return fmt.Errorf("序列化 %s: %w", filepath.Base(path), err)
+	}
+	return WriteFileAtomic(path, data, 0o600)
+}
+
+// encodeMapping 把 v 编码成映射节点。
+func encodeMapping(v any) (*yaml.Node, error) {
+	node := &yaml.Node{}
+	if err := node.Encode(v); err != nil {
+		return nil, err
+	}
+	if node.Kind == yaml.DocumentNode && len(node.Content) > 0 {
+		node = node.Content[0]
+	}
+	if node.Kind != yaml.MappingNode {
+		return nil, errNotMapping
+	}
+	return node, nil
+}
+
+// loadMapping 读取 path 的映射节点；文件不存在时返回空映射。
+func loadMapping(path string) (*yaml.Node, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // 路径由应用决定，调用方已限定数据目录
+	if err != nil {
+		if os.IsNotExist(err) {
+			return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}, nil
 		}
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("读取 %s: %w", filepath.Base(path), err)
-	}
-	if oldNode.Kind == yaml.DocumentNode && len(oldNode.Content) > 0 {
-		oldNode = oldNode.Content[0]
+		return nil, fmt.Errorf("读取 %s: %w", filepath.Base(path), err)
 	}
 
-	merged := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	if oldNode.Kind == yaml.MappingNode {
-		merged.Content = append(merged.Content, oldNode.Content...)
+	node := &yaml.Node{}
+	if err := yaml.Unmarshal(data, node); err != nil {
+		return nil, fmt.Errorf("解析 %s: %w", filepath.Base(path), err)
 	}
+	if node.Kind == yaml.DocumentNode && len(node.Content) > 0 {
+		node = node.Content[0]
+	}
+	if node.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("解析 %s: %w", filepath.Base(path), errNotMapping)
+	}
+	return node, nil
+}
+
+// mergeMappings 用 newNode 的键值覆盖 oldNode，并保留 oldNode 独有的键。
+func mergeMappings(oldNode, newNode *yaml.Node) *yaml.Node {
+	merged := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	merged.Content = append(merged.Content, oldNode.Content...)
+
 	for i := 0; i+1 < len(newNode.Content); i += 2 {
 		key, val := newNode.Content[i], newNode.Content[i+1]
 		if at := indexOfKey(merged, key.Value); at >= 0 {
@@ -158,13 +193,11 @@ func MergeYAMLKeepingUnknown(path string, v any) error {
 		}
 		merged.Content = append(merged.Content, key, val)
 	}
-
-	data, err := yaml.Marshal(merged)
-	if err != nil {
-		return fmt.Errorf("序列化 %s: %w", filepath.Base(path), err)
-	}
-	return WriteFileAtomic(path, data, 0o600)
+	return merged
 }
+
+// errNotMapping 表示配置顶层不是映射。
+var errNotMapping = errors.New("顶层不是映射")
 
 // indexOfKey 返回映射节点中键为 key 的键下标；不存在时为 -1。
 func indexOfKey(m *yaml.Node, key string) int {

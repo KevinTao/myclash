@@ -18,19 +18,25 @@ const (
 //
 // 它立即返回；每个节点返回后都会更新对应行，界面据此显示进度与结果。
 func (a *App) TestGroup(group string) {
-	a.mu.RLock()
-	cli := a.kernelClient
-	a.mu.RUnlock()
-
-	if cli == nil {
-		return
-	}
-
+	cli := a.kernelClientOrNil()
 	nodes := a.groupNodes(group)
-	if len(nodes) == 0 {
+	if cli == nil || len(nodes) == 0 {
 		return
 	}
 
+	a.markGroupTesting(group)
+	go a.runDelays(cli, group, nodes)
+}
+
+// kernelClientOrNil 取回内核客户端，未注入时为 nil。
+func (a *App) kernelClientOrNil() kernelClient {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.kernelClient
+}
+
+// markGroupTesting 把整组标记为测速中。
+func (a *App) markGroupTesting(group string) {
 	a.publish(func(s *Snapshot) {
 		for i := range s.Proxies.Rows {
 			row := &s.Proxies.Rows[i]
@@ -39,36 +45,41 @@ func (a *App) TestGroup(group string) {
 			}
 		}
 	})
+}
 
-	go func() {
-		ctx := context.Background()
-		sem := make(chan struct{}, delayConcurrency)
-		var wg sync.WaitGroup
+// runDelays 以固定并发上限测试整组节点，每完成一个就更新一行。
+func (a *App) runDelays(cli kernelClient, group string, nodes []string) {
+	ctx := context.Background()
+	sem := make(chan struct{}, delayConcurrency)
+	var wg sync.WaitGroup
 
-		for _, name := range nodes {
-			wg.Add(1)
-			sem <- struct{}{}
-			go func(node string) {
-				defer wg.Done()
-				defer func() { <-sem }()
+	for _, name := range nodes {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(node string) {
+			defer wg.Done()
+			defer func() { <-sem }()
 
-				delay, err := cli.Delay(ctx, node, defaultTestURL, delayTimeoutMS)
-				ok := err == nil && delay > 0
-				a.publish(func(s *Snapshot) {
-					for i := range s.Proxies.Rows {
-						row := &s.Proxies.Rows[i]
-						if row.Kind == RowNode && row.Group == group && row.Name == node {
-							row.Testing = false
-							row.Delay = delay
-							row.Available = ok
-							return
-						}
-					}
-				})
-			}(name)
+			delay, err := cli.Delay(ctx, node, defaultTestURL, delayTimeoutMS)
+			a.recordDelay(group, node, delay, err == nil && delay > 0)
+		}(name)
+	}
+	wg.Wait()
+}
+
+// recordDelay 把一次测速结果写进对应的行。
+func (a *App) recordDelay(group, node string, delay int, ok bool) {
+	a.publish(func(s *Snapshot) {
+		for i := range s.Proxies.Rows {
+			row := &s.Proxies.Rows[i]
+			if row.Kind == RowNode && row.Group == group && row.Name == node {
+				row.Testing = false
+				row.Delay = delay
+				row.Available = ok
+				return
+			}
 		}
-		wg.Wait()
-	}()
+	})
 }
 
 // TestNode 对单个节点测速。
@@ -84,18 +95,7 @@ func (a *App) TestNode(group, node string) {
 	a.markTesting(group, node, true)
 	go func() {
 		delay, err := cli.Delay(context.Background(), node, defaultTestURL, delayTimeoutMS)
-		ok := err == nil && delay > 0
-		a.publish(func(s *Snapshot) {
-			for i := range s.Proxies.Rows {
-				row := &s.Proxies.Rows[i]
-				if row.Kind == RowNode && row.Group == group && row.Name == node {
-					row.Testing = false
-					row.Delay = delay
-					row.Available = ok
-					return
-				}
-			}
-		})
+		a.recordDelay(group, node, delay, err == nil && delay > 0)
 	}()
 }
 

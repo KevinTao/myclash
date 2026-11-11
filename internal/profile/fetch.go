@@ -68,15 +68,25 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, f.timeout())
 	defer cancel()
 
+	resp, err := f.do(ctx, rawURL)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if err := checkStatus(resp); err != nil {
+		return nil, err
+	}
+	return readBody(resp)
+}
+
+// do 发起请求并把传输层错误归类。
+func (f *Fetcher) do(ctx context.Context, rawURL string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, errs.Wrap(errs.KindInvalidConfig, "构造订阅请求", err)
 	}
-	ua := f.UserAgent
-	if ua == "" {
-		ua = DefaultUserAgent
-	}
-	req.Header.Set("User-Agent", ua)
+	req.Header.Set("User-Agent", f.userAgent())
 	req.Header.Set("Accept", "text/yaml, application/yaml, text/plain, */*")
 
 	resp, err := f.client().Do(req)
@@ -86,28 +96,46 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string) ([]byte, error) {
 		}
 		return nil, errs.Wrap(errs.KindNetwork, "拉取订阅", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	return resp, nil
+}
 
+// checkStatus 把非 2xx 响应映射为错误。
+func checkStatus(resp *http.Response) error {
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusForbidden:
-		return nil, errs.Wrap(errs.KindNetwork, "拉取订阅", fmt.Errorf("订阅需要认证（HTTP %d）", resp.StatusCode))
+		return errs.Wrap(errs.KindNetwork, "拉取订阅",
+			fmt.Errorf("订阅需要认证（HTTP %d）", resp.StatusCode))
 	case resp.StatusCode == http.StatusNotFound:
-		return nil, errs.Wrap(errs.KindInvalidConfig, "拉取订阅", fmt.Errorf("订阅地址不存在（HTTP %d）", resp.StatusCode))
+		return errs.Wrap(errs.KindInvalidConfig, "拉取订阅",
+			fmt.Errorf("订阅地址不存在（HTTP %d）", resp.StatusCode))
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
-		return nil, errs.Wrap(errs.KindNetwork, "拉取订阅", fmt.Errorf("服务返回 HTTP %d", resp.StatusCode))
+		return errs.Wrap(errs.KindNetwork, "拉取订阅", fmt.Errorf("服务返回 HTTP %d", resp.StatusCode))
 	}
+	return nil
+}
 
+// readBody 读取正文，限制大小并做基本校验。
+func readBody(resp *http.Response) ([]byte, error) {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxBodyBytes+1))
 	if err != nil {
 		return nil, errs.Wrap(errs.KindNetwork, "读取订阅内容", err)
 	}
 	if len(body) > MaxBodyBytes {
-		return nil, errs.Wrap(errs.KindInvalidConfig, "读取订阅内容", fmt.Errorf("内容超过 %d MiB 上限", MaxBodyBytes>>20))
+		return nil, errs.Wrap(errs.KindInvalidConfig, "读取订阅内容",
+			fmt.Errorf("内容超过 %d MiB 上限", MaxBodyBytes>>20))
 	}
 	if err := Validate(body); err != nil {
 		return nil, err
 	}
 	return body, nil
+}
+
+// userAgent 返回本次请求使用的 UA。
+func (f *Fetcher) userAgent() string {
+	if f.UserAgent != "" {
+		return f.UserAgent
+	}
+	return DefaultUserAgent
 }
 
 // Validate 检查正文是否有配置的样子：非空且含顶层映射。

@@ -52,7 +52,8 @@ func (im *Importer) ImportFile(ctx context.Context, path string) (profiles.Item,
 	if err := ctx.Err(); err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindTimeout, "导入本地配置", err)
 	}
-	body, err := os.ReadFile(path)
+	// 路径来自系统文件选择器，由用户显式指定，读取是预期行为。
+	body, err := os.ReadFile(path) //nolint:gosec // 用户选择的本地文件
 	if err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindInvalidConfig, "读取本地配置", err)
 	}

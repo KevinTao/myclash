@@ -68,6 +68,9 @@ func (m *windowsManager) Current(ctx context.Context) (Status, error) {
 	return st, nil
 }
 
+// joinBypass 用分隔符拼接绕过列表。
+func joinBypass(sep string, list []string) string { return strings.Join(list, sep) }
+
 // lastField 返回一行注册表输出里的最后一个字段（即数据）。
 func lastField(s string) string {
 	fields := strings.Fields(strings.TrimSpace(s))

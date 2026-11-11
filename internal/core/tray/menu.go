@@ -64,7 +64,10 @@ const (
 // Build 按当前状态构造菜单。每次状态变化都应重新构造并 SetMenu。
 func Build(st State, act Actions) *mygo.Menu {
 	items := []*mygo.MenuItem{
-		{Label: locales.TrayShowWindow(), Click: func(*mygo.MenuItem, *mygo.Window) { call(act.ShowWindow) }},
+		{
+			Label: locales.TrayShowWindow(),
+			Click: func(*mygo.MenuItem, *mygo.Window) { call(act.ShowWindow) },
+		},
 		mygo.Separator(),
 		{
 			Label:   locales.TrayMode(),
@@ -90,9 +93,16 @@ func Build(st State, act Actions) *mygo.Menu {
 			},
 		},
 		mygo.Separator(),
-		&mygo.MenuItem{Label: locales.TrayRestartCore(), Click: func(*mygo.MenuItem, *mygo.Window) { call(act.RestartCore) }},
+		&mygo.MenuItem{
+			Label: locales.TrayRestartCore(),
+			Click: func(*mygo.MenuItem, *mygo.Window) { call(act.RestartCore) },
+		},
 		mygo.Separator(),
-		&mygo.MenuItem{Label: locales.TrayQuit(), Role: mygo.RoleQuit, Click: func(*mygo.MenuItem, *mygo.Window) { call(act.Quit) }},
+		&mygo.MenuItem{
+			Label: locales.TrayQuit(),
+			Role:  mygo.RoleQuit,
+			Click: func(*mygo.MenuItem, *mygo.Window) { call(act.Quit) },
+		},
 	)
 	return mygo.NewMenu(items)
 }
