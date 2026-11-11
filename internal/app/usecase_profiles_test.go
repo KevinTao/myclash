@@ -1,6 +1,9 @@
 package app
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -98,5 +101,52 @@ func TestReorderProfiles_Persists(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "profiles.yaml")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestImportSwitchRestart_KeepsCurrent(t *testing.T) {
+	dir := t.TempDir()
+	srv := func(body string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(body))
+		}))
+	}
+	a1 := srv("proxies:\n  - name: a\n")
+	defer a1.Close()
+	b1 := srv("proxies:\n  - name: b\n")
+	defer b1.Close()
+
+	im := NewImporter(dir)
+	first, err := im.ImportURL(context.Background(), a1.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := im.ImportURL(context.Background(), b1.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app1 := New()
+	app1.schedule = func(*App) {}
+	app1.SetDataDir(dir)
+	app1.SetKernel(&fakeEngine{}, &fakeKernelClient{}, 7897)
+	app1.RefreshProfiles()
+	app1.flush()
+	if got := app1.Snapshot().Profiles.Current; got != second.UID {
+		t.Fatalf("首次启动 Current = %q, want %q", got, second.UID)
+	}
+
+	app2 := New()
+	app2.schedule = func(*App) {}
+	app2.SetDataDir(dir)
+	app2.SetKernel(&fakeEngine{}, &fakeKernelClient{}, 7897)
+	app2.Restore()
+	app2.flush()
+	snap := app2.Snapshot()
+	if snap.Profiles.Current != second.UID {
+		t.Fatalf("重启后 Current = %q, want %q", snap.Profiles.Current, second.UID)
+	}
+	if len(snap.Profiles.Rows) != 2 || snap.Profiles.Rows[0].UID != first.UID {
+		t.Fatalf("重启后列表 = %+v", snap.Profiles.Rows)
 	}
 }

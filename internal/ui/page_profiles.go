@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strconv"
-
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
@@ -60,47 +58,29 @@ func (s *Shell) profilesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 
 // profileRow 绘制一行配置。
 func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palette) {
-	widget.Card(c, p).Padding(14).Gap(6).Children(func() {
-		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Text(c, row.Name).FontSize(14).FontWeight(600).TextColor(p.Text).SingleLine()
-			if row.IsCurrent {
-				widget.Pill(c, p, locales.ProfilesCurrent(), p.GreenText, p.GreenSoft, p.Green)
+	meta := row.Type
+	if row.UpdatedAt != "" {
+		meta += " · " + locales.ProfilesUpdatedAt(row.UpdatedAt)
+	}
+	if row.NextUpdate != "" {
+		meta += " · " + row.NextUpdate
+	}
+	usage := ""
+	if row.Usage.Has {
+		usage = row.Usage.Used + "/" + row.Usage.Total + " · " + row.Usage.Expire
+	}
+	widget.ProfileCard(c, p, widget.ProfileCardData{
+		Name: row.Name, Meta: meta, Error: row.LastError, Usage: usage,
+		Current: row.IsCurrent, Paused: row.AutoUpdatePaused,
+	}, widget.ProfileCardActions{
+		Switch: func() { s.app.ActivateProfile(row.UID) },
+		Delete: func() {
+			s.pendingDelete = []string{row.UID}
+			s.confirm = dialog.Confirm{
+				Open: true, Title: locales.ProfilesDeleteTitle(),
+				Body:         locales.ProfilesDeleteBody(row.Name),
+				ConfirmLabel: locales.ProfilesDelete(), Danger: true,
 			}
-			if row.AutoUpdatePaused {
-				widget.Pill(c, p, locales.ProfilesPaused(), p.OrangeText, p.OrangeSoft, p.Orange)
-			}
-			mygoui.Spacer(c)
-			if !row.IsCurrent {
-				if widget.SmallButton(c, p, nil, locales.ProfilesSwitch(), false).Clicked() {
-					s.app.ActivateProfile(row.UID)
-				}
-			}
-			if widget.SmallButton(c, p, nil, locales.ProfilesDelete(), false).Clicked() {
-				s.pendingDelete = []string{row.UID}
-				s.confirm = dialog.Confirm{
-					Open: true, Title: locales.ProfilesDeleteTitle(),
-					Body:         locales.ProfilesDeleteBody(row.Name),
-					ConfirmLabel: locales.ProfilesDelete(), Danger: true,
-				}
-			}
-		})
-		meta := row.Type
-		if row.UpdatedAt != "" {
-			meta += " · " + locales.ProfilesUpdatedAt(row.UpdatedAt)
-		}
-		if row.NextUpdate != "" {
-			meta += " · " + row.NextUpdate
-		}
-		mygoui.Text(c, meta).FontSize(11).TextColor(p.TextMuted).SingleLine()
-		if row.LastError != "" {
-			mygoui.Text(c, row.LastError).FontSize(11).TextColor(p.RedText).Lines(0, 2)
-		}
-		if row.Usage.Has {
-			mygoui.Text(c, row.Usage.Used+"/"+row.Usage.Total+" · "+row.Usage.Expire).
-				FontSize(11).TextColor(p.TextMuted).SingleLine()
-		}
+		},
 	})
 }
-
-// profileIndex 是列表序号转文本的小工具，保留给后续排序提示使用。
-func profileIndex(i int) string { return strconv.Itoa(i + 1) }
