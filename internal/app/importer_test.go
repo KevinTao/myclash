@@ -231,3 +231,51 @@ func TestImportURLNew_ForcesSecondEntry(t *testing.T) {
 		t.Fatalf("强制新建后项数 = %d, want 2", len(idx.Items))
 	}
 }
+
+func TestImportURL_SameURL_ClearsStaleUpdateState(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("proxies: []\n"))
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	im := NewImporter(dir)
+	first, err := im.ImportURL(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, at := idx.Find(first.UID)
+	item.LastError = "旧错误"
+	item.LastFailedAt = 123
+	item.Extra = map[string]string{
+		"etag": "stale", "last_modified": "stale",
+		"update_retry": "1", "next_attempt": "1",
+	}
+	idx.Items[at] = item
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := im.ImportURL(context.Background(), srv.URL); err != nil {
+		t.Fatalf("再次导入: %v", err)
+	}
+	idx, err = profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := idx.Items[0]
+	if got.LastError != "" || got.LastFailedAt != 0 {
+		t.Fatalf("重新导入未清理失败状态: %+v", got)
+	}
+	for _, key := range []string{"etag", "last_modified", "update_retry", "next_attempt"} {
+		if _, ok := got.Extra[key]; ok {
+			t.Fatalf("重新导入未清理 %q: %+v", key, got.Extra)
+		}
+	}
+}

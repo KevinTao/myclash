@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,6 +102,26 @@ func TestFetch_UnsupportedScheme_IsInvalidConfig(t *testing.T) {
 		_, err := profile.New().Fetch(context.Background(), raw)
 		if got := errs.KindOf(err); got != errs.KindInvalidConfig {
 			t.Fatalf("%q: KindOf = %q, want %q", raw, got, errs.KindInvalidConfig)
+		}
+	}
+}
+
+func TestFetch_Forbidden_ExplainsRateLimitOrUserAgent(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(srv.Close)
+
+	_, err := profile.New().Fetch(context.Background(), srv.URL)
+	if got := errs.KindOf(err); got != errs.KindNetwork {
+		t.Fatalf("KindOf = %q, want %q（err=%v）", got, errs.KindNetwork, err)
+	}
+	msg := err.Error()
+	for _, want := range []string{"403", "User-Agent", "稍后重试"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("403 文案缺少 %q：%q", want, msg)
 		}
 	}
 }

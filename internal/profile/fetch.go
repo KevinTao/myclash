@@ -57,9 +57,12 @@ func (f *Fetcher) userAgent() string {
 // checkStatus 把非 2xx 响应映射为错误。
 func checkStatus(resp *http.Response) error {
 	switch {
-	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusForbidden:
+	case resp.StatusCode == http.StatusUnauthorized:
 		return errs.Wrap(errs.KindNetwork, "拉取订阅",
-			fmt.Errorf("订阅需要认证（HTTP %d）", resp.StatusCode))
+			fmt.Errorf("订阅需要认证（HTTP %d）：地址可能缺少令牌或令牌已失效", resp.StatusCode))
+	case resp.StatusCode == http.StatusForbidden:
+		return errs.Wrap(errs.KindNetwork, "拉取订阅",
+			fmt.Errorf("订阅被服务器拒绝（HTTP %d）：地址可能已过期、被限流，或需要与客户端一致的 User-Agent；稍后重试", resp.StatusCode))
 	case resp.StatusCode == http.StatusNotFound:
 		return errs.Wrap(errs.KindInvalidConfig, "拉取订阅",
 			fmt.Errorf("订阅地址不存在（HTTP %d）", resp.StatusCode))

@@ -84,6 +84,13 @@ func (im *Importer) updateExisting(idx profiles.Index, old profiles.Item, body [
 	old.Updated = im.now().Unix()
 	old.LastError = ""
 	old.LastFailedAt = 0
+	// 这次是完整拉取，旧的条件请求头与调度重试计划已失效，必须清掉；
+	// 否则下一次更新会带着过期 ETag 或立刻触发补更新。
+	old.Extra = cloneExtraMap(old.Extra)
+	delete(old.Extra, "etag")
+	delete(old.Extra, "last_modified")
+	delete(old.Extra, "update_retry")
+	delete(old.Extra, "next_attempt")
 	old.Normalize()
 	idx.Upsert(old)
 	if !addOnly {
