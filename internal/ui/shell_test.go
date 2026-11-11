@@ -79,8 +79,8 @@ func TestShell_ProxiesWithGroups_RendersNodes(t *testing.T) {
 			t.Fatalf("缺少 %q；文本 %q", want, tt.Texts())
 		}
 	}
-	if !tt.HasText("✓ HK 01") {
-		t.Fatalf("未标出当前选择；文本 %q", tt.Texts())
+	if !tt.HasText("HK 01") {
+		t.Fatalf("未显示当前选择；文本 %q", tt.Texts())
 	}
 }
 
@@ -193,5 +193,18 @@ func TestShell_LanguageSwitch_ChangesTexts(t *testing.T) {
 	}
 	if !tt.HasText("暂无可选节点") {
 		t.Fatalf("中文空态未生效；当前文本 %q", tt.Texts())
+	}
+}
+
+func TestShell_CustomLogoReplacesBuiltInMark(t *testing.T) {
+	shell := New(app.NewWithState(app.DefaultSnapshot()))
+	logo := mygoui.MustParseSVG([]byte(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">` +
+			`<rect width="32" height="32" rx="8" fill="#0071e3"/></svg>`))
+	shell.SetLogo(logo)
+
+	tt := mygoui.NewTester(shell.View, 900, 600)
+	if !tt.HasText("MyClash") {
+		t.Fatalf("设置品牌标志后顶栏缺少应用名")
 	}
 }

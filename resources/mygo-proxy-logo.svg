@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">MyClash 狐狸线路标志</title>
+  <desc id="desc">狐狸尖耳与 G 形线路融为一体，箭头表达连接与转发。</desc>
+  <defs>
+    <linearGradient id="background" x1="70" y1="25" x2="442" y2="487" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0A84FF"/>
+      <stop offset=".55" stop-color="#5E5CE6"/>
+      <stop offset="1" stop-color="#AF52DE"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".16" r=".78" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="119" y1="360" x2="385" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DDF8FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#background)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#glow)"/>
+  <rect x="17.5" y="17.5" width="477" height="477" rx="110.5" fill="none" stroke="#fff" stroke-opacity=".20" stroke-width="3"/>
+  <!-- A single continuous outline joins fox ears to the G-shaped route. -->
+  <path d="M354 174 360 117 304 151c-30-12-66-12-96 0l-56-34 6 57c-26 23-42 56-42 94 0 75 62 134 140 134 49 0 90-24 113-61" fill="none" stroke="url(#mark)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Clear arrow reads well at small sizes. -->
+  <path d="M251 269h134m-42-42 42 42-42 42" fill="none" stroke="url(#mark)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

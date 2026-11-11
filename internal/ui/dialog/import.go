@@ -9,6 +9,9 @@ import (
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/errs"
+	"github.com/myclash/myclash/internal/ui/icons"
+	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -35,49 +38,79 @@ func ImportDialog(c *mygoui.Context, st *Import, status app.ImportState, act Imp
 	if !st.Open {
 		return
 	}
+	p := theme.PaletteFor(c)
 
 	mygoui.Modal(c, &st.Open, func() {
-		mygoui.Column(c).Gap(10).Width(420).Children(func() {
-			mygoui.Text(c, locales.ImportDialogTitle()).FontSize(16).Bold()
-
-			mygoui.TextInput(c, &st.URL).
-				Placeholder(locales.ImportUrlPlaceholder()).
-				AutoFocus()
-
-			if st.URLMissing {
-				mygoui.Text(c, locales.ImportUrlRequired()).TextColor(c.Theme().Danger)
-			}
-			if msg := statusText(status); msg != "" {
-				mygoui.Text(c, msg).TextColor(c.Theme().Danger)
-			}
-			if status.Busy {
-				mygoui.Row(c).Gap(6).AlignItems(mygoui.Center).Children(func() {
-					mygoui.Spinner(c)
-					mygoui.Text(c, locales.ImportBusy()).TextColor(c.Theme().TextMuted)
-				})
-			}
-
-			mygoui.Row(c).Gap(8).Justify(mygoui.End).Children(func() {
-				if mygoui.Button(c, locales.ImportCancel()).Clicked() {
-					st.Open = false
-				}
-				if mygoui.Button(c, locales.HomeImportFile()).Clicked() {
-					if act.PickFile != nil {
-						act.PickFile()
-					}
-				}
-				if mygoui.PrimaryButton(c, locales.ImportConfirm()).Clicked() {
-					if st.URL == "" {
-						st.URLMissing = true
-						return
-					}
-					st.URLMissing = false
-					if act.Submit != nil {
-						act.Submit(st.URL)
-					}
-				}
-			})
+		panel := mygoui.Column(c).Width(440).Padding(4).Gap(14)
+		panel.Children(func() {
+			importHeader(c, p)
+			importForm(c, st, status, p)
+			mygoui.Box(c).Height(1).Background(p.Separator)
+			importButtons(c, p, st, act)
 		})
+	})
+}
+
+// importHeader 绘制对话框的图标、标题与说明。
+func importHeader(c *mygoui.Context, p theme.Palette) {
+	mygoui.Row(c).Gap(12).AlignItems(mygoui.Center).Children(func() {
+		widget.IconTile(c, 40, 12, p.Accent, p.Purple, p.AccentText, icons.Link, 20)
+		mygoui.Column(c).Grow(1).Gap(2).Children(func() {
+			mygoui.Text(c, locales.ImportDialogTitle()).
+				FontSize(16).
+				FontWeight(600).
+				TextColor(p.Text)
+			mygoui.Text(c, locales.ImportDialogBody()).
+				FontSize(11.5).
+				TextColor(p.TextMuted).
+				Lines(0, 2)
+		})
+	})
+}
+
+// importForm 绘制地址输入与进行中、失败提示。
+func importForm(c *mygoui.Context, st *Import, status app.ImportState, p theme.Palette) {
+	mygoui.TextInput(c, &st.URL).
+		Placeholder(locales.ImportUrlPlaceholder()).
+		FillWidth().
+		AutoFocus()
+
+	if st.URLMissing {
+		mygoui.Text(c, locales.ImportUrlRequired()).FontSize(11.5).TextColor(p.RedText)
+	}
+	if msg := statusText(status); msg != "" {
+		mygoui.Text(c, msg).FontSize(11.5).TextColor(p.RedText)
+	}
+	if status.Busy {
+		mygoui.Row(c).Gap(7).AlignItems(mygoui.Center).Children(func() {
+			mygoui.Spinner(c).FontSize(12)
+			mygoui.Text(c, locales.ImportBusy()).FontSize(12).TextColor(p.TextMuted)
+		})
+	}
+}
+
+// importButtons 绘制文件选择、取消与确认。
+func importButtons(c *mygoui.Context, p theme.Palette, st *Import, act ImportActions) {
+	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
+		if widget.SmallButton(c, p, icons.File, locales.HomeImportFile(), false).Clicked() {
+			if act.PickFile != nil {
+				act.PickFile()
+			}
+		}
+		mygoui.Spacer(c)
+		if widget.SmallButton(c, p, nil, locales.ImportCancel(), false).Clicked() {
+			st.Open = false
+		}
+		if widget.SmallButton(c, p, nil, locales.ImportConfirm(), true).Clicked() {
+			if st.URL == "" {
+				st.URLMissing = true
+				return
+			}
+			st.URLMissing = false
+			if act.Submit != nil {
+				act.Submit(st.URL)
+			}
+		}
 	})
 }
 

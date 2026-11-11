@@ -85,6 +85,10 @@ type ProxyRow struct {
 	Group string
 	// Name 是组名或节点名。
 	Name string
+	// Nodes 是策略组的成员数量，仅组头行有意义。
+	Nodes int
+	// Now 是策略组当前选择的成员，仅组头行有意义。
+	Now string
 	// Delay 是节点最近一次延迟（毫秒），仅节点行有意义。
 	Delay int
 	// Available 表示节点最近一次检查是否可用。
@@ -109,6 +113,54 @@ type ProxiesView struct {
 	Rows []ProxyRow
 	// Filter 是当前的过滤词。
 	Filter string
+
+	// ActiveGroup 是第一个有当前选择的策略组名。
+	ActiveGroup string
+	// ActiveNode 是该组当前选择；为空表示尚未选择。
+	ActiveNode string
+	// ActiveDelay 是该选择的延迟（毫秒）；0 表示未知。
+	ActiveDelay int
+	// ActiveAvailable 表示该选择最近一次检查是否可用。
+	ActiveAvailable bool
+	// AverageDelay 是所有已知延迟的平均值（毫秒）；0 表示没有数据。
+	AverageDelay int
+	// Online 是最近一次检查可用的节点数。
+	Online int
+	// Total 是节点总数。
+	Total int
+}
+
+// TrafficSamples 是流量图保留的每秒采样数。
+const TrafficSamples = 60
+
+// TrafficView 是实时流量与累计流量的展示数据。
+type TrafficView struct {
+	// Ready 表示内核已返回过至少一次流量数据。
+	Ready bool
+	// Down 与 Up 是最近一秒的速率（字节/秒）。
+	Down, Up float64
+	// DownValue 是下行速率的数值部分。
+	DownValue string
+	// UpValue 是上行速率的数值部分。
+	UpValue string
+	// DownUnit 是下行速率的单位。
+	DownUnit string
+	// UpUnit 是上行速率的单位。
+	UpUnit string
+	// DownHistory 与 UpHistory 是最近 60 秒的速率，旧到新。
+	DownHistory, UpHistory [TrafficSamples]float64
+	// Count 是有效采样数，历史从数组尾部向前取。
+	Count int
+	// Active 是当前活动连接数。
+	Active int
+	// TotalDown 与 TotalUp 是内核启动以来的累计字节数。
+	TotalDown, TotalUp int64
+	// TotalDownText 与 TotalUpText 是累计流量的展示文本。
+	TotalDownText, TotalUpText string
+	// YMax 是图表纵轴上限。
+	YMax float64
+	// YLabels 是从上到下的 5 个刻度文本。
+	YLabels [5]string
 }
 
 // ImportState 是一次导入的进行状态与结果。
@@ -159,6 +211,8 @@ type Snapshot struct {
 	Proxies ProxiesView
 	// Sysproxy 是系统代理的状态。
 	Sysproxy SysproxyView
+	// Traffic 是实时与累计流量。
+	Traffic TrafficView
 }
 
 // DefaultSnapshot 返回首次启动时的状态：无配置、未启动、跟随系统主题。

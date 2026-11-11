@@ -24,8 +24,8 @@ import (
 	_ "github.com/myclash/myclash/locales"
 )
 
-//go:embed resources/icon.png
-var appIcon []byte
+//go:embed resources/mygo-proxy-logo.svg
+var brandLogo []byte
 
 // quitting 表示已进入退出流程，此时关闭窗口不再拦截。
 var quitting atomic.Bool
@@ -39,6 +39,7 @@ func main() {
 
 	a := app.New()
 	shell := appui.New(a)
+	shell.SetLogo(mygoui.MustParseSVG(brandLogo))
 	mygo.App.OnSecondInstance(func([]string, string) { shell.Show() })
 
 	setupRuntime(a)
@@ -74,14 +75,16 @@ func setupRuntime(a *app.App) {
 // setupWindow 创建主窗口、托盘，并恢复上次的配置。
 func setupWindow(a *app.App, shell *appui.Shell) {
 	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:           "MyClash",
-		Width:           1180,
-		Height:          760,
-		MinWidth:        900,
-		MinHeight:       600,
-		StateKey:        "main",
-		BackgroundColor: "light-dark(#f6f7f9, #0f1115)",
-		Content:         mygoui.View(shell.View),
+		Title:         "MyClash",
+		Width:         1180,
+		Height:        760,
+		MinWidth:      900,
+		MinHeight:     600,
+		StateKey:      "main",
+		Transparent:   true,
+		Vibrancy:      mygo.VibrancyGlass,
+		TitleBarStyle: mygo.TitleBarHiddenInset,
+		Content:       mygoui.View(shell.View),
 	})
 	shell.Attach(win)
 	a.Attach(win)

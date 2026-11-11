@@ -50,6 +50,12 @@ linters:
 
   exclusions:
     rules:
+      # 色板是声明式数据表：长度与「逐字段重复」都由字段数决定，
+      # 拆成参数化构造反而更难读，故对本文件关闭这两条规则。
+      - path: internal/ui/theme/theme\.go
+        linters:
+          - dupl
+          - funlen
       - path: _test\.go
         linters:
           - funlen

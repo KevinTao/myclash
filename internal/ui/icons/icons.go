@@ -1,0 +1,101 @@
+// Package icons 提供界面使用的矢量图标。
+//
+// 图标在包初始化时解析一次，视图只引用不可变的 *ui.SVG。
+// 所有图标都绘制在 16×16 的画布上，用 currentColor 跟随文字颜色。
+package icons
+
+import (
+	mygoui "github.com/egoist/mygo/ui"
+)
+
+// 导航图标。
+var (
+	Home = icon(
+		`<path d="M3 7.4 8 2.8l5 4.6V13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7.4Z"/>` +
+			`<path d="M6.4 14V9.4h3.2V14"/>`,
+	)
+	Proxies  = icon(`<path d="M8 2.5v11M5 5.5 8 2.5l3 3M11 10.5 8 13.5l-3-3"/>`)
+	Profiles = icon(
+		`<path d="M4.6 11.6A2.6 2.6 0 0 1 4.6 6.4a3.6 3.6 0 0 1 6.9-.9` +
+			` 2.7 2.7 0 0 1-.4 6.1H4.6Z"/>`,
+	)
+	Connections = icon(`<circle cx="6" cy="8" r="3.2"/><circle cx="10" cy="8" r="3.2"/>`)
+	Rules       = icon(`<path d="M3 5h10M3 8h10M3 11h6"/>`)
+	Logs        = icon(
+		`<rect x="3.5" y="2.5" width="9" height="11" rx="1.6"/>` +
+			`<path d="M6 6h4M6 8.4h4M6 10.8h2"/>`,
+	)
+	Unlock = icon(
+		`<rect x="3.5" y="7" width="9" height="6.4" rx="1.6"/>` +
+			`<path d="M5.9 7V5.3a2.6 2.6 0 0 1 5.1-.7"/>`,
+	)
+	Settings = icon(
+		`<circle cx="8" cy="8" r="2.2"/>` +
+			`<path d="M8 1.9v1.7M8 12.4v1.7M14.1 8h-1.7M3.6 8H1.9` +
+			`M12.3 3.7l-1.2 1.2M4.9 11.1l-1.2 1.2M12.3 12.3l-1.2-1.2M4.9 4.9 3.7 3.7"/>`,
+	)
+)
+
+// 通用动作与状态图标。
+var (
+	Bolt = icon(
+		`<path d="M8.9 1.4 3.7 9.1h3.5l-1 5.5 5.2-7.7H7.9l1-5.5Z"/>`,
+	)
+	Search = icon(
+		`<circle cx="7" cy="7" r="4"/><path d="m10.2 10.2 2.6 2.6"/>`,
+	)
+	Refresh = icon(
+		`<path d="M13.2 8A5.2 5.2 0 1 1 11.5 4.3M13.2 2.4v2.8h-2.8"/>`,
+	)
+	Check   = icon(`<path d="m3.4 8.3 3 3 6.2-6.6"/>`)
+	Chevron = icon(`<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>`)
+	Plus    = icon(`<path d="M8 3.2v9.6M3.2 8h9.6"/>`)
+	Power   = icon(
+		`<path d="M8 2.2v5.6"/><path d="M5.2 3.8a5 5 0 1 0 5.6 0"/>`,
+	)
+	Download = icon(
+		`<path d="M8 2.6v7.2M5 7.2 8 10.2l3-3M3 13.2h10"/>`,
+	)
+	Upload = icon(
+		`<path d="M8 13.4V6.2M5 8.8 8 5.8l3 3M3 2.8h10"/>`,
+	)
+	Link = icon(
+		`<path d="M6.7 9.3a2.7 2.7 0 0 0 3.8 0l1.5-1.5a2.7 2.7 0 0 0-3.8-3.8l-.8.8"/>` +
+			`<path d="M9.3 6.7a2.7 2.7 0 0 0-3.8 0L4 8.2a2.7 2.7 0 0 0 3.8 3.8l.8-.8"/>`,
+	)
+	File = icon(
+		`<path d="M4 2.8h5l3 3v7.4H4z"/><path d="M9 2.8v3h3"/>`,
+	)
+	Globe = icon(
+		`<circle cx="8" cy="8" r="5.4"/><path d="M2.6 8h10.8M8 2.6c1.7 1.5 2.6 3.3 2.6 5.4` +
+			`s-.9 3.9-2.6 5.4c-1.7-1.5-2.6-3.3-2.6-5.4s.9-3.9 2.6-5.4Z"/>`,
+	)
+	Sliders = icon(
+		`<path d="M3 4.5h10M3 8h10M3 11.5h10"/>` +
+			`<circle cx="6" cy="4.5" r="1.4" fill="currentColor" stroke="none"/>` +
+			`<circle cx="10" cy="8" r="1.4" fill="currentColor" stroke="none"/>` +
+			`<circle cx="7" cy="11.5" r="1.4" fill="currentColor" stroke="none"/>`,
+	)
+	Shield = icon(
+		`<path d="M8 2.2 13 4v3.7c0 3-2.1 5.3-5 6.1-2.9-.8-5-3.1-5-6.1V4l5-1.8Z"/>`,
+	)
+	Sparkle = icon(
+		`<path d="M8 2.2 9.1 6l3.7 1.1-3.7 1.1L8 12l-1.1-3.8-3.7-1.1L6.9 6 8 2.2Z"/>` +
+			`<path d="M12.4 10.6l.5 1.7 1.7.5-1.7.5-.5 1.7-.5-1.7-1.7-.5` +
+			`1.7-.5.5-1.7Z"/>`,
+	)
+	Info = icon(
+		`<circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v4M8 4.9v.6"/>`,
+	)
+	Warning = icon(
+		`<path d="M8 2.6 14 13H2L8 2.6Z"/><path d="M8 6.3v3.1M8 11.1v.5"/>`,
+	)
+)
+
+// icon 把 SVG 正文包成 16×16、使用 currentColor 的描边图标。
+func icon(body string) *mygoui.SVG {
+	const head = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"` +
+		` viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"` +
+		` stroke-linecap="round" stroke-linejoin="round">`
+	return mygoui.MustParseSVG([]byte(head + body + `</svg>`))
+}

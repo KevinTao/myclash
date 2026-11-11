@@ -77,7 +77,7 @@ myclash/
 ├── .golangci.yml               # 静态检查（docs/04 §15）
 ├── .github/workflows/ci.yml    # 门禁流水线（docs/03 §7.1）
 ├── locales/                    # ARB/ICU 目录：en.json、zh-Hans.json（+ 生成物）
-├── resources/                  # 图标、helper、内置脚本（本阶段仅 icon.png）
+├── resources/                  # 品牌 SVG、应用图标与托盘图标、helper、内置脚本
 ├── internal/
 │   ├── app/                    # App、Snapshot、Publisher、用例
 │   │   ├── app.go

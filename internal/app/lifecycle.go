@@ -13,6 +13,7 @@ import (
 // 只用于日志，不应阻止退出。
 func (a *App) Shutdown() error {
 	a.shutdownOnce.Do(func() {
+		a.stopTraffic()
 		ctx := context.Background()
 
 		a.mu.RLock()

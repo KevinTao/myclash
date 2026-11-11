@@ -136,3 +136,11 @@ func (a *App) markTesting(group, node string, testing bool) {
 
 // 保证 errs 包在本文件被引用（失败分类由 client 负责包装）。
 var _ = errs.KindUnknown
+
+// TestAll 对当前全部策略组测速。
+func (a *App) TestAll() {
+	snap := a.Snapshot()
+	for _, g := range snap.Proxies.Groups {
+		a.TestGroup(g.Name)
+	}
+}

@@ -26,7 +26,7 @@
 
 ### 0.2 方案要点
 
-1. **UI 全部用 Go 写**：8 个页面、约 40 个对话框/面板，用 `ui` 的行列/网格布局 + 原生控件实现；`ui.Router` 管路由与历史，`ui.Sidebar` 做左侧导航。
+1. **UI 全部用 Go 写**：8 个页面、约 40 个对话框/面板，用 `ui` 的行列/网格布局 + 原生控件实现；`ui.Router` 管路由与历史，顶部标签栏做页面导航。
 2. **状态即视图**：`ui.View(fn)` 每帧由 Go 状态重建，画布只在 `Invalidate`/`Update`/输入/动画时重绘（`docs/ui/performance.md:24-30`）；后台 goroutine 通过 `Window.Update` / `RunOnMain` + `Invalidate` 推状态，**没有事件总线、没有序列化、没有跨桥开销**。
 3. **壳层用 mygo**：窗口、托盘（含速度标题与动态菜单）、全局热键、单实例、深链、自启、通知、轻量模式、自动更新。
 4. **内核默认进程内嵌入**：实测 `CGO_ENABLED=0` 可编译，49MB 产物，`executor.ParseWithBytes` + `route.ReCreateServer` 可跑通 REST；TUN 需 root，故保留「服务 + sidecar」路径。
@@ -120,7 +120,7 @@
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ 表现层 package ui（Go，GPU 绘制）                                     │
-│  Router(8 页) · Sidebar · 对话框 · Toast · Toolbar · 主题 · i18n        │
+│  Router(8 页) · 标签栏 · 对话框 · Toast · Toolbar · 主题 · i18n          │
 │  每个页面 = 一个 Go 函数：func (a *App) viewProxies(c *ui.Context)     │
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │ 同进程直接调用（无 IPC / 无序列化）
@@ -185,7 +185,7 @@
 | 应用外壳 | Tauri 2.12（Rust） | **mygo v0.8.3（Go）** | MIT、纯 Go、无 cgo |
 | UI 技术 | React 19 + MUI 9 + emotion | **`ui` 原生控件 + 布局** | 无 HTML/CSS/JS |
 | 路由 | react-router 8 | `ui.Router`（页面 + 历史 + `{param}` 匹配） | `docs/ui/navigation.md:1-40` |
-| 侧边导航 | MUI Drawer/List | `ui.Sidebar` | 支持分组、选中态 |
+| 顶部导航 | MUI Tabs | 自绘标签（图标 + 文字 + 选中胶囊） | 选中态与页面标题联动 |
 | 状态管理 | Zustand/Context + SWR | **App 结构体 + Snapshot** | 单进程，无需缓存层 |
 | 数据获取 | SWR（重验证/去重） | 用例方法 + 主动 push | 无网络往返 |
 | 图表 | 自研 canvas/echarts 类 | `ui.Chart`（线/面积/柱/堆叠/环 + 实时数据） | `docs/ui/chart.md:185-222` |
@@ -219,7 +219,8 @@
 | 界面元素 | MUI/React | mygo `ui` |
 |---|---|---|
 | 主容器 | `Box` | `ui.Row/Column/Grid` |
-| 侧边栏 | `Drawer` + `List` | `ui.Sidebar` |
+| 窗口材质 | Tauri 透明窗口 + CSS 模糊 | `mygo.VibrancyUnderWindow` + 低透明度叠色 | macOS / Windows 11 磨砂玻璃；其他平台回退不透明 |
+| 顶部标签栏 | `Tabs` | 自绘 `ButtonBase` 标签 |
 | 顶部工具栏 | `AppBar` + `Toolbar` | `ui.Toolbar` / `ui.Row` |
 | 标签页 | `Tabs` | `ui.Tabs` |
 | 按钮 | `Button` / `IconButton` | `ui.Button` / `ui.PrimaryButton` / 图标按钮 |
@@ -276,7 +277,7 @@ myclash/
 │   │   ├── usecase_*.go         # 按领域拆分的用例方法
 │   │   └── lifecycle.go         # 启动顺序、退出清理、单实例、深链分发
 │   ├── ui/                      # ★ 表现层
-│   │   ├── shell.go             # 窗口骨架：Sidebar + Router + Toast 容器
+│   │   ├── shell.go             # 窗口骨架：顶栏 + 标签栏 + Router + 覆盖层
 │   │   ├── router.go            # 路由表、页面标题、返回栈
 │   │   ├── theme/               # 亮暗主题、用户主题应用、预设
 │   │   ├── page_home.go         # 首页（卡片网格）
@@ -373,8 +374,9 @@ func main() {
 ```go
 func (a *App) View(c *ui.Context) {
     a.applyTheme(c)                        // 跟随系统亮暗 + 用户主题
-    ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-        a.sidebar(c)                       // 左侧导航（可折叠）
+    ui.Column(c).Fill().Children(func() {
+        a.topbar(c)                        // 应用标识 + 系统代理开关
+        a.tabbar(c)                        // 顶部标签导航
         ui.Column(c).Grow(1).Children(func() {
             a.toolbar(c)                   // 页面标题 + 右侧动作
             a.router.View(c, func(r *ui.Route) {
@@ -397,7 +399,7 @@ func (a *App) View(c *ui.Context) {
 
 - 路由：`ui.NewRouter("/")`，`r.Match` 支持 `{name}` 与 `{name...}`（`docs/ui/navigation.md:1-40`）。
 - 导航顺序可定制（`menu_order`）：因为导航是 Go 数据驱动的，直接重排切片即可。
-- 折叠侧栏：用一个 `collapsed bool` 状态 + `ui.Transition` 做宽度动画。
+- 标签栏：导航项来自 `Routes`，选中项用胶囊背景与强调色图标表示。
 
 #### 5.1.3 刷新模型
 
@@ -810,7 +812,7 @@ CI 流水线：
 
 | 阶段 | 交付 | 主要工作 | 工期（单人） |
 |---|---|---|---|
-| **M0 骨架** | 窗口 + 侧栏 + 路由 + 主题 + i18n 框架 + Snapshot/Publisher | `ui` 布局、Router、主题、ARB 迁移脚本、测试脚手架 | 1.5 周 |
+| **M0 骨架** | 窗口 + 标签栏 + 路由 + 主题 + i18n 框架 + Snapshot/Publisher | `ui` 布局、Router、主题、ARB 迁移脚本、测试脚手架 | 1.5 周 |
 | **M1 垂直切片** | 首页 + 代理页 + 系统代理开关 + 托盘 + 设置「系统」组 | embed 内核、节点选择、测速、sysproxy（三平台） | 3 周 |
 | **M2 配置与内核** | 配置页 + 编辑/可视化编辑 + 管道 + 订阅更新 | 12 阶段管道、goja、yaml.Node、`ui/editor` 接入 | 3.5 周 |
 | **M3 观测** | 连接表 + 规则 + 日志 + 流量图 | `ui.Table` 列管理、环形缓冲、批量推送 | 2.5 周 |

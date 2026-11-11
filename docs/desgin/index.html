@@ -1,0 +1,2845 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clash Verge · Apple 风格</title>
+<script>
+  (function () {
+    var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+<style>
+  /* ============================================================
+     设计令牌
+     ============================================================ */
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+            "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+    --label:        #1d1d1f;
+    --label-2:      rgba(60, 60, 67, 0.62);
+    --label-3:      rgba(60, 60, 67, 0.34);
+
+    --window-bg:    rgba(250, 250, 253, 0.62);
+    --topbar-bg:    rgba(255, 255, 255, 0.42);
+    --tabbar-bg:    rgba(255, 255, 255, 0.24);
+    --content-bg:   rgba(250, 250, 252, 0.50);
+    --card-bg:      rgba(255, 255, 255, 0.70);
+    --card-bg-2:    rgba(255, 255, 255, 0.44);
+    --card-border:  rgba(60, 60, 67, 0.08);
+    --card-hi:      rgba(255, 255, 255, 0.90);
+    --separator:    rgba(60, 60, 67, 0.10);
+
+    --fill:         rgba(120, 120, 128, 0.11);
+    --fill-strong:  rgba(120, 120, 128, 0.20);
+
+    --accent:       #007aff;
+    --accent-2:     #af52de;
+    --accent-soft:  rgba(0, 122, 255, 0.12);
+    --red:          #ff3b30;
+    --orange:       #ff9500;
+    --green:        #34c759;
+
+    --shadow-window:
+      0 40px 120px rgba(0, 0, 0, 0.42),
+      0 8px 24px rgba(0, 0, 0, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    --shadow-card:
+      0 1px 0 rgba(255, 255, 255, 0.9) inset,
+      0 1px 2px rgba(0, 0, 0, 0.03),
+      0 10px 28px rgba(0, 0, 0, 0.05);
+
+    --wallpaper:
+      radial-gradient(circle at 12% 18%, #8fa6dc 0%, transparent 46%),
+      radial-gradient(circle at 86% 14%, #d09acb 0%, transparent 44%),
+      radial-gradient(circle at 74% 82%, #f0b48c 0%, transparent 46%),
+      radial-gradient(circle at 22% 88%, #7fb4d6 0%, transparent 42%),
+      linear-gradient(135deg, #43547a 0%, #63507c 42%, #8a6270 72%, #b07a72 100%);
+  }
+
+  html[data-theme="dark"] {
+    --label:        #f5f5f7;
+    --label-2:      rgba(235, 235, 245, 0.62);
+    --label-3:      rgba(235, 235, 245, 0.32);
+
+    --window-bg:    rgba(28, 28, 30, 0.64);
+    --topbar-bg:    rgba(36, 36, 40, 0.48);
+    --tabbar-bg:    rgba(30, 30, 34, 0.34);
+    --content-bg:   rgba(22, 22, 24, 0.56);
+    --card-bg:      rgba(54, 54, 58, 0.58);
+    --card-bg-2:    rgba(60, 60, 64, 0.36);
+    --card-border:  rgba(255, 255, 255, 0.09);
+    --card-hi:      rgba(255, 255, 255, 0.08);
+    --separator:    rgba(255, 255, 255, 0.10);
+
+    --fill:         rgba(120, 120, 128, 0.26);
+    --fill-strong:  rgba(120, 120, 128, 0.42);
+
+    --accent:       #0a84ff;
+    --accent-2:     #bf5af2;
+    --accent-soft:  rgba(10, 132, 255, 0.22);
+    --red:          #ff453a;
+    --orange:       #ff9f0a;
+    --green:        #30d158;
+
+    --shadow-window:
+      0 40px 120px rgba(0, 0, 0, 0.70),
+      0 8px 24px rgba(0, 0, 0, 0.40),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    --shadow-card:
+      0 1px 0 rgba(255, 255, 255, 0.07) inset,
+      0 1px 2px rgba(0, 0, 0, 0.10),
+      0 10px 28px rgba(0, 0, 0, 0.24);
+
+    --wallpaper:
+      radial-gradient(circle at 12% 18%, #1f2d44 0%, transparent 46%),
+      radial-gradient(circle at 86% 14%, #3a2440 0%, transparent 44%),
+      radial-gradient(circle at 74% 82%, #4a3328 0%, transparent 46%),
+      radial-gradient(circle at 22% 88%, #1c3244 0%, transparent 42%),
+      linear-gradient(135deg, #0f1118 0%, #171420 42%, #221a1e 72%, #2c1f1a 100%);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--label);
+    background: var(--wallpaper);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    transition: background 0.4s ease;
+  }
+
+  svg { display: block; }
+
+  /* ============================================================
+     窗口
+     ============================================================ */
+  .window {
+    width: min(1140px, 96vw);
+    height: min(830px, 95vh);
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+    background: var(--window-bg);
+    -webkit-backdrop-filter: blur(60px) saturate(200%);
+    backdrop-filter: blur(60px) saturate(200%);
+    border: 0.5px solid rgba(255, 255, 255, 0.30);
+    box-shadow: var(--shadow-window);
+  }
+  html[data-theme="dark"] .window { border-color: rgba(255, 255, 255, 0.10); }
+
+  /* ============================================================
+     顶部工具栏
+     ============================================================ */
+  .topbar {
+    height: 54px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: var(--topbar-bg);
+    -webkit-backdrop-filter: blur(40px) saturate(200%);
+    backdrop-filter: blur(40px) saturate(200%);
+    border-bottom: 0.5px solid var(--separator);
+    position: relative;
+    z-index: 20;
+  }
+
+  .traffic-lights { display: flex; align-items: center; gap: 8px; }
+
+  .light {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: default;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  }
+  .light.close { background: #ff5f57; }
+  .light.min   { background: #febc2e; }
+  .light.max   { background: #28c840; }
+  .light span {
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+    color: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .topbar:hover .light span { opacity: 1; }
+
+  .app-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-left: 4px;
+  }
+
+  .spacer { flex: 1; }
+
+  /* 代理开关 */
+  .proxy-power {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 13px 0 11px;
+    border: 0.5px solid var(--card-border);
+    border-radius: 15px;
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    color: var(--label-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--card-hi), 0 1px 3px rgba(0,0,0,.06);
+    transition: background .18s, color .18s, box-shadow .18s, transform .1s;
+    flex: none;
+  }
+  .proxy-power:hover { background: rgba(255, 255, 255, 0.88); }
+  html[data-theme="dark"] .proxy-power:hover { background: rgba(72, 72, 78, 0.72); }
+  .proxy-power:active { transform: scale(0.96); }
+  .proxy-power .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--label-3);
+    transition: background .2s, box-shadow .2s;
+  }
+  .proxy-power.on {
+    color: #1f9e42;
+    background: rgba(52, 199, 89, 0.12);
+    border-color: rgba(52, 199, 89, 0.30);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.7),
+      0 0 0 3px rgba(52,199,89,.10),
+      0 2px 10px rgba(52,199,89,.22);
+  }
+  html[data-theme="dark"] .proxy-power.on {
+    color: #6ee589;
+    background: rgba(48, 209, 88, 0.16);
+    border-color: rgba(48, 209, 88, 0.32);
+  }
+  .proxy-power.on .dot {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* ============================================================
+     标签导航
+     ============================================================ */
+  .tabbar {
+    height: 46px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 16px;
+    background: var(--tabbar-bg);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    border-bottom: 0.5px solid var(--separator);
+    position: relative;
+    z-index: 15;
+  }
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--label-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .15s;
+    flex: none;
+  }
+  .tab svg { width: 15px; height: 15px; flex: none; }
+  .tab:hover { background: var(--fill); color: var(--label); }
+  .tab.active {
+    background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.82));
+    color: var(--label);
+    font-weight: 600;
+    box-shadow:
+      0 1px 3px rgba(0,0,0,.10),
+      0 0 0 0.5px rgba(0,0,0,.05),
+      inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  html[data-theme="dark"] .tab.active {
+    background: linear-gradient(180deg, rgba(84,84,90,.95), rgba(70,70,76,.9));
+    color: #fff;
+    box-shadow:
+      0 1px 3px rgba(0,0,0,.35),
+      0 0 0 0.5px rgba(255,255,255,.06),
+      inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .tab.active svg { color: var(--accent); }
+
+  .gear.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: rgba(0,122,255,.2);
+  }
+
+  /* ============================================================
+     内容区
+     ============================================================ */
+  .content {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background:
+      radial-gradient(1200px 600px at 108% -12%, rgba(0, 122, 255, 0.07), transparent 62%),
+      radial-gradient(1000px 560px at -12% 112%, rgba(175, 82, 222, 0.07), transparent 62%),
+      var(--content-bg);
+  }
+  html[data-theme="dark"] .content {
+    background:
+      radial-gradient(1200px 600px at 108% -12%, rgba(10, 132, 255, 0.09), transparent 62%),
+      radial-gradient(1000px 560px at -12% 112%, rgba(191, 90, 242, 0.07), transparent 62%),
+      var(--content-bg);
+  }
+
+  .page-wrap {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .page-wrap.active {
+    display: flex;
+    animation: pageIn 0.26s cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  @keyframes pageIn {
+    from { opacity: 0; transform: translateY(5px) scale(0.999); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .toolbar {
+    height: 48px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 22px;
+    border-bottom: 0.5px solid var(--separator);
+    background: rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    position: relative;
+    z-index: 5;
+  }
+  html[data-theme="dark"] .toolbar { background: rgba(30, 30, 34, 0.18); }
+
+  .page-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--label-2);
+    letter-spacing: -0.005em;
+    flex: none;
+  }
+
+  .page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 22px 40px;
+  }
+  .page::-webkit-scrollbar { width: 14px; }
+  .page::-webkit-scrollbar-track { background: transparent; }
+  .page::-webkit-scrollbar-thumb {
+    background: var(--fill-strong);
+    border-radius: 7px;
+    border: 4px solid transparent;
+    background-clip: content-box;
+  }
+  .page::-webkit-scrollbar-thumb:hover {
+    background: var(--label-3);
+    background-clip: content-box;
+  }
+
+  /* ============================================================
+     通用控件
+     ============================================================ */
+  .btn {
+    height: 28px;
+    padding: 0 12px;
+    border: 0.5px solid var(--card-border);
+    border-radius: 7px;
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    color: var(--label);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--card-hi), 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: background 0.14s, transform 0.1s, box-shadow 0.14s;
+    flex: none;
+  }
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: inset 0 1px 0 var(--card-hi), 0 2px 8px rgba(0, 0, 0, 0.07);
+  }
+  html[data-theme="dark"] .btn:hover { background: rgba(74, 74, 80, 0.72); }
+  .btn:active { transform: scale(0.97); }
+  .btn svg { width: 13px; height: 13px; }
+  .btn.primary {
+    background: linear-gradient(180deg, #1a8cff, #0077ed);
+    border-color: rgba(0, 0, 0, 0.10);
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.30),
+      0 2px 8px rgba(0, 122, 255, 0.32);
+  }
+  .btn.primary:hover {
+    background: linear-gradient(180deg, #3399ff, #1080f0);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 4px 14px rgba(0, 122, 255, 0.42);
+  }
+
+  .icon-btn {
+    width: 28px; height: 28px;
+    flex: none;
+    border: 0.5px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--label-2);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .icon-btn:hover {
+    background: var(--fill);
+    border-color: var(--card-border);
+    color: var(--label);
+  }
+  .icon-btn.active {
+    background: var(--accent-soft);
+    border-color: rgba(0,122,255,.2);
+    color: var(--accent);
+  }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .segmented {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--fill);
+    box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.06);
+  }
+  .segmented button {
+    height: 22px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--label-2);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.16s, color 0.16s, box-shadow 0.16s;
+    white-space: nowrap;
+  }
+  .segmented button:hover { color: var(--label); }
+  .segmented button.active {
+    background: linear-gradient(180deg, rgba(255,255,255,1), rgba(255,255,255,.88));
+    color: var(--label);
+    box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 0.5px rgba(0,0,0,.05);
+  }
+  html[data-theme="dark"] .segmented button.active {
+    background: linear-gradient(180deg, rgba(84,84,90,1), rgba(72,72,78,.9));
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 0 0 0.5px rgba(255,255,255,.06);
+  }
+
+  .search-wrap { position: relative; display: flex; align-items: center; }
+  .search-icon {
+    position: absolute;
+    left: 9px;
+    width: 13px; height: 13px;
+    color: var(--label-3);
+    pointer-events: none;
+  }
+  .search {
+    width: 200px;
+    height: 28px;
+    padding: 0 10px 0 28px;
+    border: 0.5px solid var(--card-border);
+    border-radius: 8px;
+    background: var(--card-bg-2);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    color: var(--label);
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    transition: background 0.16s, border-color 0.16s, box-shadow 0.16s, width 0.2s;
+    user-select: text;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+  }
+  .search::placeholder { color: var(--label-3); }
+  .search:focus {
+    background: rgba(255, 255, 255, 0.95);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3.5px var(--accent-soft);
+    width: 240px;
+  }
+  html[data-theme="dark"] .search:focus { background: rgba(40, 40, 44, 0.95); }
+
+  /* ============================================================
+     Hero
+     ============================================================ */
+  .hero {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 22px;
+    margin-bottom: 16px;
+    border-radius: 18px;
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(135deg,
+        rgba(0, 122, 255, 0.10),
+        rgba(175, 82, 222, 0.08) 55%,
+        rgba(255, 149, 0, 0.06));
+    border: 0.5px solid var(--card-border);
+    -webkit-backdrop-filter: blur(28px) saturate(200%);
+    backdrop-filter: blur(28px) saturate(200%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.65),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.20),
+      0 10px 40px rgba(0, 122, 255, 0.10);
+  }
+  html[data-theme="dark"] .hero {
+    background:
+      linear-gradient(135deg,
+        rgba(10, 132, 255, 0.16),
+        rgba(191, 90, 242, 0.12) 55%,
+        rgba(255, 159, 10, 0.08));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.10),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.04),
+      0 10px 40px rgba(0, 0, 0, 0.30);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.30), transparent 48%),
+      radial-gradient(circle at 0% 100%, rgba(255, 149, 0, 0.12), transparent 50%);
+  }
+
+  .hero-icon {
+    width: 52px; height: 52px;
+    flex: none;
+    border-radius: 15px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(135deg, #0a84ff, #af52de);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 6px 18px rgba(0, 122, 255, 0.35);
+    position: relative;
+    z-index: 1;
+  }
+  .hero-icon svg { width: 26px; height: 26px; }
+
+  .hero-body { flex: 1; min-width: 0; position: relative; z-index: 1; }
+  .hero-eyebrow {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--label-2);
+    margin-bottom: 3px;
+  }
+  .hero-title {
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 9px;
+  }
+  .hero-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 21px;
+    padding: 0 9px;
+    border-radius: 11px;
+    background: rgba(120, 120, 128, 0.13);
+    color: var(--label-2);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-theme="dark"] .pill { background: rgba(120, 120, 128, 0.28); }
+  .pill-green { background: rgba(52, 199, 89, 0.16); color: #1f9e42; }
+  html[data-theme="dark"] .pill-green { background: rgba(48, 209, 88, 0.20); color: #6ee589; }
+  .pill-blue { background: rgba(0, 122, 255, 0.14); color: #0071e3; }
+  html[data-theme="dark"] .pill-blue { background: rgba(10, 132, 255, 0.22); color: #6bb7ff; }
+  .pill .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .hero-ring {
+    position: relative;
+    width: 78px; height: 78px;
+    flex: none;
+    z-index: 1;
+  }
+  .hero-ring svg {
+    width: 100%; height: 100%;
+    transform: rotate(-90deg);
+  }
+  .ring-track {
+    fill: none;
+    stroke: rgba(120, 120, 128, 0.18);
+    stroke-width: 7;
+  }
+  html[data-theme="dark"] .ring-track { stroke: rgba(255, 255, 255, 0.10); }
+  .ring-fill {
+    fill: none;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 263.9;
+    stroke-dashoffset: 55.4;
+    filter: drop-shadow(0 0 4px rgba(52, 199, 89, 0.55));
+    animation: ringIn 1.1s cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  @keyframes ringIn { from { stroke-dashoffset: 263.9; } }
+  .ring-text {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    line-height: 1;
+  }
+  .ring-num {
+    font-size: 21px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .ring-unit {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--label-2);
+    margin-top: 2px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ============================================================
+     流量图表卡片
+     ============================================================ */
+  .traffic-card {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    border-radius: 16px;
+    padding: 14px 16px 10px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+  }
+  .traffic-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.20), transparent 40%);
+  }
+  html[data-theme="dark"] .traffic-card::before {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 40%);
+  }
+
+  .traffic-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 4px;
+    position: relative;
+    z-index: 2;
+  }
+  .traffic-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .traffic-sub {
+    font-size: 11px;
+    color: var(--label-3);
+    margin-top: 1px;
+  }
+
+  .traffic-metrics { display: flex; gap: 22px; }
+  .traffic-metric { text-align: right; }
+  .traffic-metric-label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--label-2);
+    margin-bottom: 1px;
+  }
+  .traffic-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .traffic-dot.down {
+    background: #0a84ff;
+    box-shadow: 0 0 6px rgba(10, 132, 255, 0.65);
+  }
+  .traffic-dot.up {
+    background: #af52de;
+    box-shadow: 0 0 6px rgba(175, 82, 222, 0.65);
+  }
+  .traffic-metric-value {
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .traffic-metric-value small {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--label-2);
+    margin-left: 2px;
+    letter-spacing: 0;
+  }
+
+  .traffic-chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 118px;
+    margin-top: 2px;
+    z-index: 2;
+  }
+  .traffic-chart-wrap.tall { height: 172px; }
+  .traffic-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 2;
+  }
+
+  .traffic-axis {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 2px 0 42px;
+    font-size: 10.5px;
+    color: var(--label-3);
+    font-variant-numeric: tabular-nums;
+    position: relative;
+    z-index: 2;
+  }
+
+  .traffic-summary {
+    display: flex;
+    gap: 20px;
+    padding: 8px 2px 0;
+    font-size: 11.5px;
+    color: var(--label-2);
+    position: relative;
+    z-index: 2;
+    flex-wrap: wrap;
+  }
+  .traffic-summary b {
+    color: var(--label);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ============================================================
+     策略组卡片
+     ============================================================ */
+  .group-card {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-card);
+    transition: box-shadow 0.2s;
+  }
+  .group-card:hover {
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.9) inset,
+      0 1px 2px rgba(0, 0, 0, 0.04),
+      0 14px 40px rgba(0, 0, 0, 0.08);
+  }
+  html[data-theme="dark"] .group-card:hover {
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.07) inset,
+      0 1px 2px rgba(0, 0, 0, 0.15),
+      0 14px 40px rgba(0, 0, 0, 0.34);
+  }
+  .group-card.hidden { display: none; }
+
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 12px;
+    border-bottom: 0.5px solid var(--separator);
+    background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,0));
+  }
+  html[data-theme="dark"] .group-head {
+    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0));
+  }
+  .group-title {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .badge {
+    flex: none;
+    height: 19px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 19px;
+  }
+
+  /* 组内搜索栏 */
+  .group-search-bar {
+    padding: 6px 12px 8px;
+    border-bottom: 0.5px solid var(--separator);
+    background: linear-gradient(180deg, rgba(255,255,255,.06), transparent);
+  }
+  .group-search-bar.hidden { display: none; }
+  .group-search-bar input {
+    width: 100%;
+    height: 26px;
+    padding: 0 10px;
+    border: 0.5px solid var(--separator);
+    border-radius: 7px;
+    background: var(--fill);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    color: var(--label);
+    transition: background .15s, border-color .15s, box-shadow .15s;
+  }
+  .group-search-bar input::placeholder { color: var(--label-3); }
+  .group-search-bar input:focus {
+    background: var(--bg);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .node-list { list-style: none; padding: 5px; }
+
+  /* 折叠：默认只显示前 6 个，除非展开或正在搜索 */
+  .node-list:not([data-expanded="true"]):not(.searching) .node-row:nth-child(n+7) {
+    display: none;
+  }
+  .node-list.searching .node-row.hidden { display: none; }
+
+  .node-list-footer {
+    padding: 0 8px 8px;
+    display: none;
+  }
+  .node-list-footer.visible { display: block; }
+  .expand-btn {
+    width: 100%;
+    height: 28px;
+    border: none;
+    border-radius: 7px;
+    background: var(--fill);
+    color: var(--label-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .12s, color .12s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .expand-btn:hover { background: var(--fill-strong); color: var(--label); }
+  .expand-btn svg {
+    width: 12px; height: 12px;
+    transition: transform .22s cubic-bezier(.32,.72,0,1);
+  }
+  .expand-btn.expanded svg { transform: rotate(180deg); }
+
+  .node-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 34px;
+    padding: 0 10px 0 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.12s;
+  }
+  .node-row::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 0;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: translateY(-50%);
+    transition: height 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .node-row:hover { background: var(--fill); }
+  .node-row.selected {
+    background: linear-gradient(90deg,
+      rgba(0, 122, 255, 0.10),
+      rgba(0, 122, 255, 0.04) 60%,
+      transparent);
+  }
+  html[data-theme="dark"] .node-row.selected {
+    background: linear-gradient(90deg,
+      rgba(10, 132, 255, 0.18),
+      rgba(10, 132, 255, 0.06) 60%,
+      transparent);
+  }
+  .node-row.selected::before { height: 18px; }
+  .node-row.hidden { display: none; }
+
+  .node-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .node-row.selected .node-name { font-weight: 500; }
+
+  .latency {
+    flex: none;
+    min-width: 58px;
+    text-align: right;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--label-2);
+    padding: 2px 7px;
+    border-radius: 6px;
+    transition: color 0.15s, background 0.15s;
+  }
+  .latency.warn { color: #b26a00; background: rgba(255, 149, 0, 0.10); }
+  html[data-theme="dark"] .latency.warn { color: #ffb340; background: rgba(255, 159, 10, 0.14); }
+  .latency.bad { color: #c9362b; background: rgba(255, 59, 48, 0.10); }
+  html[data-theme="dark"] .latency.bad { color: #ff6b60; background: rgba(255, 69, 58, 0.16); }
+
+  .check {
+    flex: none;
+    width: 15px;
+    color: var(--accent);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.16s, transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .node-row.selected .check { opacity: 1; transform: scale(1); }
+
+  /* ============================================================
+     订阅 / 规则 / 日志 / 设置 通用
+     ============================================================ */
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--label-3);
+    padding: 0 3px 9px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .boxed {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    border-radius: 13px;
+    overflow: hidden;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .doc-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 12px 15px;
+    border-bottom: 0.5px solid var(--separator);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .doc-row:last-child { border-bottom: none; }
+  .doc-row:hover { background: var(--fill); }
+
+  .doc-icon {
+    width: 34px; height: 34px;
+    flex: none;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(135deg, #5e9eff, #007aff);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 3px 10px rgba(0, 122, 255, 0.28);
+  }
+  .doc-icon.purple { background: linear-gradient(135deg, #c77af5, #9b4dd6); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 10px rgba(175,82,222,.28); }
+  .doc-icon.gray   { background: linear-gradient(135deg, #a3a3ab, #7a7a82); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 10px rgba(80,80,90,.22); }
+  .doc-icon.orange { background: linear-gradient(135deg, #ffc04d, #f28b00); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 10px rgba(255,149,0,.28); }
+  .doc-icon svg { width: 17px; height: 17px; }
+
+  .doc-main { flex: 1; min-width: 0; }
+  .doc-name {
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .doc-desc { font-size: 11.5px; color: var(--label-2); margin-top: 2px; }
+
+  .dot-active {
+    flex: none;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18);
+  }
+
+  .add-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 15px;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-top: 0.5px solid var(--separator);
+    transition: background 0.12s;
+  }
+  .add-row:hover { background: var(--fill); }
+  .add-row svg { width: 16px; height: 16px; }
+
+  /* 统计卡 */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    box-shadow: var(--shadow-card);
+    transition: transform 0.15s, box-shadow 0.2s;
+  }
+  .stat:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 12px 32px rgba(0,0,0,.08);
+  }
+  html[data-theme="dark"] .stat:hover {
+    box-shadow: 0 1px 0 rgba(255,255,255,.07) inset, 0 12px 32px rgba(0,0,0,.34);
+  }
+  .stat-icon {
+    width: 34px; height: 34px;
+    flex: none;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--c1, #5e9eff), var(--c2, #007aff));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 10px rgba(0,0,0,.15);
+  }
+  .stat-body { min-width: 0; }
+  .stat-label { display: block; font-size: 11px; color: var(--label-2); margin-bottom: 2px; }
+  .stat-value {
+    display: block;
+    font-size: 17px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .stat-value small { font-size: 11px; color: var(--label-2); font-weight: 500; margin-left: 2px; }
+
+  /* 连接表 */
+  .conn-head, .conn-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 115px 115px 92px;
+    gap: 10px;
+    align-items: center;
+    padding: 0 15px;
+  }
+  .conn-head {
+    height: 30px;
+    font-size: 11px;
+    color: var(--label-3);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .conn-row {
+    height: 32px;
+    font-size: 12.5px;
+    border-top: 0.5px solid var(--separator);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .conn-row:hover { background: var(--fill); }
+  .conn-host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .conn-proc { color: var(--label-2); font-size: 12px; }
+  .conn-rule { color: var(--label-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conn-speed { text-align: right; color: var(--label-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  /* 规则表 */
+  .rule-head, .rule-row {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr) 120px;
+    gap: 12px;
+    align-items: center;
+    padding: 0 15px;
+  }
+  .rule-head {
+    height: 28px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--label-3);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .rule-row {
+    height: 31px;
+    font-size: 12.5px;
+    border-top: 0.5px solid var(--separator);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .rule-row:hover { background: var(--fill); }
+  .rule-type {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 7px;
+    border-radius: 5px;
+    justify-self: start;
+  }
+  .rule-payload {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--label-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rule-target {
+    font-size: 12px;
+    color: var(--label-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  /* 日志 */
+  .log-view {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    border-radius: 13px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.85;
+    user-select: text;
+    box-shadow: var(--shadow-card);
+  }
+  .log-line { white-space: pre-wrap; word-break: break-all; }
+  .log-time { color: var(--label-3); margin-right: 2px; }
+  .log-info { color: var(--label-2); }
+  .log-warn { color: #b26a00; }
+  html[data-theme="dark"] .log-warn { color: #ffb340; }
+  .log-error { color: #c9362b; }
+  html[data-theme="dark"] .log-error { color: #ff6b60; }
+  .log-ok { color: #1f9e42; }
+  html[data-theme="dark"] .log-ok { color: #6ee589; }
+
+  /* 解锁 */
+  .unlock-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 12px;
+  }
+  .unlock-card {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    border-radius: 14px;
+    padding: 15px;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.15s, box-shadow 0.2s;
+  }
+  .unlock-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 12px 32px rgba(0,0,0,.08);
+  }
+  html[data-theme="dark"] .unlock-card:hover {
+    box-shadow: 0 1px 0 rgba(255,255,255,.07) inset, 0 12px 32px rgba(0,0,0,.34);
+  }
+  .unlock-icon {
+    width: 38px; height: 38px;
+    flex: none;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--u1, #5e9eff), var(--u2, #007aff));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 10px rgba(0,0,0,.15);
+  }
+  .unlock-name { font-size: 13px; font-weight: 600; }
+  .unlock-status { font-size: 11.5px; color: var(--label-2); margin-top: 2px; }
+  .unlock-status.ok   { color: #1f9e42; }
+  html[data-theme="dark"] .unlock-status.ok { color: #6ee589; }
+  .unlock-status.warn { color: #b26a00; }
+  html[data-theme="dark"] .unlock-status.warn { color: #ffb340; }
+  .unlock-status.bad  { color: #c9362b; }
+  html[data-theme="dark"] .unlock-status.bad { color: #ff6b60; }
+
+  /* 设置 */
+  .settings-inner { max-width: 680px; }
+  .settings-group { margin-bottom: 24px; }
+  .settings-group-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--label-3);
+    padding: 0 4px 8px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .settings-box {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    border-radius: 13px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 11px 15px;
+    border-bottom: 0.5px solid var(--separator);
+    min-height: 48px;
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-icon {
+    width: 28px; height: 28px;
+    flex: none;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(135deg, var(--i1, #a3a3ab), var(--i2, #7a7a82));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.12);
+  }
+  .setting-icon svg { width: 15px; height: 15px; }
+  .setting-main { flex: 1; min-width: 0; }
+  .setting-title { font-size: 13px; font-weight: 500; }
+  .setting-desc { font-size: 11.5px; color: var(--label-2); margin-top: 2px; line-height: 1.4; }
+
+  .switch { position: relative; width: 42px; height: 25px; flex: none; }
+  .switch input {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    margin: 0; opacity: 0; cursor: pointer; z-index: 2;
+  }
+  .switch .track {
+    position: absolute; inset: 0;
+    border-radius: 12.5px;
+    background: var(--fill-strong);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
+    transition: background .22s ease, box-shadow .22s ease;
+    pointer-events: none;
+  }
+  .switch .track::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 21px; height: 21px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.24), 0 3px 8px rgba(0,0,0,.10);
+    transition: transform .24s cubic-bezier(.32,.72,0,1);
+  }
+  .switch input:checked + .track {
+    background: linear-gradient(180deg, #34c759, #28b04a);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.10), 0 0 0 0.5px rgba(40,176,74,.35);
+  }
+  .switch input:checked + .track::after { transform: translateX(17px); }
+  .switch input:focus-visible + .track { box-shadow: 0 0 0 3.5px var(--accent-soft); }
+
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 25px;
+    border-radius: 7px;
+    background: var(--fill);
+    overflow: hidden;
+    flex: none;
+    box-shadow: inset 0 0.5px 1px rgba(0,0,0,.06);
+  }
+  .stepper button {
+    width: 27px; height: 100%;
+    border: none; background: transparent;
+    color: var(--label-2);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .12s, color .12s;
+  }
+  .stepper button:hover { background: var(--fill-strong); color: var(--label); }
+  .stepper span {
+    min-width: 52px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mono-value { font-family: var(--mono); font-size: 12px; color: var(--label-2); flex: none; }
+
+  /* ============================================================
+     响应式
+     ============================================================ */
+  @media (max-width: 920px) {
+    .tab span { display: none; }
+    .tab { padding: 0 11px; }
+    .app-title { display: none; }
+    .stat-row { grid-template-columns: repeat(2, 1fr); }
+    .conn-head, .conn-row { grid-template-columns: minmax(0, 1fr) 100px 88px; }
+    .conn-head > :nth-child(2), .conn-row > :nth-child(2) { display: none; }
+    .hero { padding: 16px 18px; gap: 14px; }
+    .hero-ring { width: 66px; height: 66px; }
+    .traffic-metrics { gap: 14px; }
+    .traffic-metric-value { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34c759"/>
+      <stop offset="100%" stop-color="#32d6c4"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="window">
+
+  <!-- ================= 顶部工具栏 ================= -->
+  <header class="topbar">
+    <div class="traffic-lights">
+      <span class="light close"><span>×</span></span>
+      <span class="light min"><span>−</span></span>
+      <span class="light max"><span>+</span></span>
+    </div>
+    <div class="app-title">Clash Verge</div>
+
+    <div class="spacer"></div>
+
+    <div class="segmented" id="proxy-mode">
+      <button class="active">系统代理</button>
+      <button>TUN 模式</button>
+    </div>
+
+    <button class="proxy-power on" id="power-btn" title="点击开启或关闭代理">
+      <span class="dot"></span>
+      <span class="power-text">已开启</span>
+    </button>
+
+    <button class="icon-btn gear" id="settings-btn" title="设置">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round">
+        <circle cx="8" cy="8" r="2.2"/>
+        <path d="M8 1.9v1.7M8 12.4v1.7M14.1 8h-1.7M3.6 8H1.9M12.3 3.7l-1.2 1.2M4.9 11.1l-1.2 1.2M12.3 12.3l-1.2-1.2M4.9 4.9 3.7 3.7"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ================= 标签导航 ================= -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-page="proxy">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2.5v11M5 5.5 8 2.5l3 3M11 10.5 8 13.5l-3-3"/>
+      </svg>
+      <span>代理</span>
+    </button>
+    <button class="tab" data-page="profiles">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.6 11.6A2.6 2.6 0 0 1 4.6 6.4a3.6 3.6 0 0 1 6.9-.9 2.7 2.7 0 0 1-.4 6.1H4.6Z"/>
+      </svg>
+      <span>订阅</span>
+    </button>
+    <button class="tab" data-page="connections">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="6" cy="8" r="3.2"/>
+        <circle cx="10" cy="8" r="3.2"/>
+      </svg>
+      <span>连接</span>
+    </button>
+    <button class="tab" data-page="rules">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round">
+        <path d="M3 5h10M3 8h10M3 11h6"/>
+      </svg>
+      <span>规则</span>
+    </button>
+    <button class="tab" data-page="logs">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="2.5" width="9" height="11" rx="1.6"/>
+        <path d="M6 6h4M6 8.4h4M6 10.8h2"/>
+      </svg>
+      <span>日志</span>
+    </button>
+    <button class="tab" data-page="unlock">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="7" width="9" height="6.4" rx="1.6"/>
+        <path d="M5.9 7V5.3a2.6 2.6 0 0 1 5.1-.7"/>
+      </svg>
+      <span>解锁检测</span>
+    </button>
+  </nav>
+
+  <!-- ================= 内容区 ================= -->
+  <main class="content">
+
+    <!-- ---------- 代理 ---------- -->
+    <section class="page-wrap active" id="page-proxy">
+      <header class="toolbar">
+        <span class="page-title">代理</span>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+               stroke-width="1.6" stroke-linecap="round">
+            <circle cx="7" cy="7" r="4"/>
+            <path d="m10.2 10.2 2.6 2.6"/>
+          </svg>
+          <input class="search" id="node-search" type="text" placeholder="搜索全部节点">
+        </div>
+        <div class="spacer"></div>
+        <div class="segmented" data-role="route">
+          <button class="active">规则</button>
+          <button>全局</button>
+          <button>直连</button>
+        </div>
+        <button class="btn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.2 8A5.2 5.2 0 1 1 11.5 4.3M13.2 2.4v2.8h-2.8"/>
+          </svg>
+          全部测速
+        </button>
+      </header>
+
+      <div class="page">
+
+        <!-- Hero -->
+        <div class="hero">
+          <div class="hero-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>
+            </svg>
+          </div>
+          <div class="hero-body">
+            <div class="hero-eyebrow">当前出口</div>
+            <div class="hero-title">🇭🇰 香港 01 · IPLC</div>
+            <div class="hero-pills">
+              <span class="pill pill-green" id="hero-status"><span class="dot"></span>在线</span>
+              <span class="pill pill-blue">规则模式</span>
+              <span class="pill">↓ <span id="hero-down">8.61</span> MB/s</span>
+              <span class="pill">↑ <span id="hero-up">1.24</span> MB/s</span>
+            </div>
+          </div>
+          <div class="hero-ring">
+            <svg viewBox="0 0 100 100">
+              <circle class="ring-track" cx="50" cy="50" r="42"/>
+              <circle class="ring-fill" cx="50" cy="50" r="42" stroke="url(#ringGrad)"/>
+            </svg>
+            <div class="ring-text">
+              <div class="ring-num">42</div>
+              <div class="ring-unit">ms</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实时流量折线图 -->
+        <div class="traffic-card">
+          <div class="traffic-head">
+            <div>
+              <div class="traffic-title">实时流量</div>
+              <div class="traffic-sub">最近 60 秒 · 每秒刷新</div>
+            </div>
+            <div class="spacer"></div>
+            <div class="traffic-metrics">
+              <div class="traffic-metric">
+                <div class="traffic-metric-label"><span class="traffic-dot down"></span>下载</div>
+                <div class="traffic-metric-value" id="live-down">8.61 <small>MB/s</small></div>
+              </div>
+              <div class="traffic-metric">
+                <div class="traffic-metric-label"><span class="traffic-dot up"></span>上传</div>
+                <div class="traffic-metric-value" id="live-up">1.24 <small>MB/s</small></div>
+              </div>
+            </div>
+          </div>
+          <div class="traffic-chart-wrap">
+            <canvas class="traffic-canvas" id="proxy-chart"></canvas>
+          </div>
+          <div class="traffic-axis">
+            <span>60 秒前</span>
+            <span>45 秒前</span>
+            <span>30 秒前</span>
+            <span>15 秒前</span>
+            <span>现在</span>
+          </div>
+        </div>
+
+        <!-- ===== 策略组 1（节点多，演示折叠与组内搜索） ===== -->
+        <section class="group-card">
+          <div class="group-head">
+            <span class="group-title">🚀 节点选择</span>
+            <span class="badge">12</span>
+            <div class="spacer"></div>
+            <div class="segmented" data-role="strategy">
+              <button>自动选择</button>
+              <button class="active">手动选择</button>
+              <button>故障转移</button>
+            </div>
+            <button class="icon-btn group-search-toggle" title="筛选本组节点">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round">
+                <circle cx="7" cy="7" r="4"/>
+                <path d="m10.2 10.2 2.6 2.6"/>
+              </svg>
+            </button>
+            <button class="icon-btn ping" title="测速">
+              <svg viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8.9 1.4 3.7 9.1h3.5l-1 5.5 5.2-7.7H7.9l1-5.5Z"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="group-search-bar hidden">
+            <input type="text" placeholder="筛选本组节点...">
+          </div>
+
+          <ul class="node-list">
+            <li class="node-row selected">
+              <span class="node-name">🇭🇰 香港 01 · IPLC</span>
+              <span class="latency">42 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇭🇰 香港 02 · IPLC</span>
+              <span class="latency">48 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇭🇰 香港 03 · BGP</span>
+              <span class="latency">58 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇯🇵 东京 01</span>
+              <span class="latency">86 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇯🇵 东京 02</span>
+              <span class="latency">92 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇯🇵 大阪 01</span>
+              <span class="latency">104 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇸🇬 新加坡 01</span>
+              <span class="latency warn">163 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇸🇬 新加坡 02</span>
+              <span class="latency warn">178 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇺🇸 洛杉矶 01</span>
+              <span class="latency warn">186 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇺🇸 洛杉矶 03</span>
+              <span class="latency bad">超时</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇩🇪 法兰克福 01</span>
+              <span class="latency">248 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇬🇧 伦敦 01</span>
+              <span class="latency bad">超时</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+          </ul>
+
+          <div class="node-list-footer">
+            <button class="expand-btn">
+              <span class="expand-label">显示全部 12 个节点</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- 策略组 2 -->
+        <section class="group-card">
+          <div class="group-head">
+            <span class="group-title">♻️ 自动选择</span>
+            <span class="badge">3</span>
+            <div class="spacer"></div>
+            <div class="segmented" data-role="strategy">
+              <button class="active">延迟优先</button>
+              <button>可用性</button>
+            </div>
+            <button class="icon-btn group-search-toggle" title="筛选本组节点">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round">
+                <circle cx="7" cy="7" r="4"/><path d="m10.2 10.2 2.6 2.6"/>
+              </svg>
+            </button>
+            <button class="icon-btn ping" title="测速">
+              <svg viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8.9 1.4 3.7 9.1h3.5l-1 5.5 5.2-7.7H7.9l1-5.5Z"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="group-search-bar hidden">
+            <input type="text" placeholder="筛选本组节点...">
+          </div>
+
+          <ul class="node-list">
+            <li class="node-row selected">
+              <span class="node-name">🇭🇰 香港 01 · IPLC</span>
+              <span class="latency">42 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇭🇰 香港 02</span>
+              <span class="latency">58 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row">
+              <span class="node-name">🇯🇵 东京 02</span>
+              <span class="latency">86 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+          </ul>
+          <div class="node-list-footer"></div>
+        </section>
+
+        <!-- 策略组 3 -->
+        <section class="group-card">
+          <div class="group-head">
+            <span class="group-title">🌍 国外流量</span>
+            <span class="badge">2</span>
+            <div class="spacer"></div>
+            <div class="segmented" data-role="strategy">
+              <button class="active">跟随规则</button>
+              <button>直连</button>
+            </div>
+            <button class="icon-btn group-search-toggle" title="筛选本组节点">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round">
+                <circle cx="7" cy="7" r="4"/><path d="m10.2 10.2 2.6 2.6"/>
+              </svg>
+            </button>
+            <button class="icon-btn ping" title="测速">
+              <svg viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8.9 1.4 3.7 9.1h3.5l-1 5.5 5.2-7.7H7.9l1-5.5Z"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="group-search-bar hidden">
+            <input type="text" placeholder="筛选本组节点...">
+          </div>
+
+          <ul class="node-list">
+            <li class="node-row">
+              <span class="node-name">🚀 节点选择</span>
+              <span class="latency">42 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+            <li class="node-row selected">
+              <span class="node-name">♻️ 自动选择</span>
+              <span class="latency">42 ms</span>
+              <span class="check">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8.3 3 3 6.2-6.6"/></svg>
+              </span>
+            </li>
+          </ul>
+          <div class="node-list-footer"></div>
+        </section>
+
+      </div>
+    </section>
+
+    <!-- ---------- 订阅 ---------- -->
+    <section class="page-wrap" id="page-profiles">
+      <header class="toolbar">
+        <span class="page-title">订阅</span>
+        <div class="spacer"></div>
+        <button class="btn primary">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+          新建订阅
+        </button>
+      </header>
+
+      <div class="page">
+        <div class="settings-inner" style="max-width:760px">
+          <div class="section-title">远程订阅</div>
+          <div class="boxed">
+            <div class="doc-row">
+              <span class="doc-icon">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4.6 11.6A2.6 2.6 0 0 1 4.6 6.4a3.6 3.6 0 0 1 6.9-.9 2.7 2.7 0 0 1-.4 6.1H4.6Z"/>
+                </svg>
+              </span>
+              <div class="doc-main">
+                <div class="doc-name"><span class="dot-active"></span>Airport · 主订阅</div>
+                <div class="doc-desc">3 分钟前更新 · 42 个节点 · 已用 68.4 GB</div>
+              </div>
+              <button class="btn">更新</button>
+              <button class="icon-btn" title="更多">···</button>
+            </div>
+            <div class="doc-row">
+              <span class="doc-icon purple">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4.6 11.6A2.6 2.6 0 0 1 4.6 6.4a3.6 3.6 0 0 1 6.9-.9 2.7 2.7 0 0 1-.4 6.1H4.6Z"/>
+                </svg>
+              </span>
+              <div class="doc-main">
+                <div class="doc-name">Backup · 备用订阅</div>
+                <div class="doc-desc">昨天更新 · 18 个节点</div>
+              </div>
+              <button class="btn">更新</button>
+              <button class="icon-btn" title="更多">···</button>
+            </div>
+          </div>
+
+          <div class="section-title">本地文件</div>
+          <div class="boxed">
+            <div class="doc-row">
+              <span class="doc-icon gray">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 2.8h5l3 3v7.4H4z"/><path d="M9 2.8v3h3"/>
+                </svg>
+              </span>
+              <div class="doc-main">
+                <div class="doc-name">local-rules.yaml</div>
+                <div class="doc-desc">修改于 2 小时前 · 1.2 KB</div>
+              </div>
+              <button class="icon-btn" title="更多">···</button>
+            </div>
+            <div class="add-row">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+              添加订阅或本地文件
+            </div>
+          </div>
+
+          <div class="section-title">自动更新</div>
+          <div class="settings-box">
+            <div class="setting-row">
+              <div class="setting-icon" style="--i1:#5e9eff; --i2:#007aff">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M13.2 8A5.2 5.2 0 1 1 11.5 4.3M13.2 2.4v2.8h-2.8"/>
+                </svg>
+              </div>
+              <div class="setting-main">
+                <div class="setting-title">订阅自动更新</div>
+                <div class="setting-desc">每 24 小时在后台更新一次远程订阅</div>
+              </div>
+              <label class="switch"><input type="checkbox" checked><span class="track"></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 连接 ---------- -->
+    <section class="page-wrap" id="page-connections">
+      <header class="toolbar">
+        <span class="page-title">连接</span>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+               stroke-width="1.6" stroke-linecap="round">
+            <circle cx="7" cy="7" r="4"/><path d="m10.2 10.2 2.6 2.6"/>
+          </svg>
+          <input class="search" type="text" placeholder="搜索连接">
+        </div>
+        <div class="spacer"></div>
+        <button class="btn">仅显示活跃</button>
+        <button class="btn">关闭全部</button>
+      </header>
+
+      <div class="page">
+        <div class="stat-row">
+          <div class="stat">
+            <div class="stat-icon" style="--c1:#a6e3a8; --c2:#34c759">↑</div>
+            <div class="stat-body">
+              <span class="stat-label">上传</span>
+              <span class="stat-value" id="conn-up">1.24 <small>MB/s</small></span>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-icon" style="--c1:#7ec4ff; --c2:#007aff">↓</div>
+            <div class="stat-body">
+              <span class="stat-label">下载</span>
+              <span class="stat-value" id="conn-down">8.61 <small>MB/s</small></span>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-icon" style="--c1:#c77af5; --c2:#9b4dd6">◉</div>
+            <div class="stat-body">
+              <span class="stat-label">活动连接</span>
+              <span class="stat-value">18</span>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-icon" style="--c1:#ffc04d; --c2:#f28b00">◐</div>
+            <div class="stat-body">
+              <span class="stat-label">内存占用</span>
+              <span class="stat-value">62 <small>MB</small></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="traffic-card">
+          <div class="traffic-head">
+            <div>
+              <div class="traffic-title">流量统计</div>
+              <div class="traffic-sub">最近 60 秒 · 实时刷新</div>
+            </div>
+            <div class="spacer"></div>
+            <div class="traffic-metrics">
+              <div class="traffic-metric">
+                <div class="traffic-metric-label"><span class="traffic-dot down"></span>下载</div>
+                <div class="traffic-metric-value" id="conn-live-down">8.61 <small>MB/s</small></div>
+              </div>
+              <div class="traffic-metric">
+                <div class="traffic-metric-label"><span class="traffic-dot up"></span>上传</div>
+                <div class="traffic-metric-value" id="conn-live-up">1.24 <small>MB/s</small></div>
+              </div>
+            </div>
+          </div>
+          <div class="traffic-chart-wrap tall">
+            <canvas class="traffic-canvas" id="conn-chart"></canvas>
+          </div>
+          <div class="traffic-axis">
+            <span>60 秒前</span>
+            <span>45 秒前</span>
+            <span>30 秒前</span>
+            <span>15 秒前</span>
+            <span>现在</span>
+          </div>
+          <div class="traffic-summary">
+            <span>峰值下载 <b id="peak-down">—</b></span>
+            <span>峰值上传 <b id="peak-up">—</b></span>
+            <span>平均下载 <b id="avg-down">—</b></span>
+            <span>平均上传 <b id="avg-up">—</b></span>
+          </div>
+        </div>
+
+        <div class="boxed">
+          <div class="conn-head">
+            <span>目标</span><span>进程</span><span>规则</span>
+            <span style="text-align:right">速率</span>
+          </div>
+          <div class="conn-row">
+            <span class="conn-host">rr1---sn-3c27sn7s.googlevideo.com</span>
+            <span class="conn-proc">Chrome</span><span class="conn-rule">节点选择</span>
+            <span class="conn-speed">↓ 3.8 MB/s</span>
+          </div>
+          <div class="conn-row">
+            <span class="conn-host">www.youtube.com</span>
+            <span class="conn-proc">Chrome</span><span class="conn-rule">节点选择</span>
+            <span class="conn-speed">↓ 1.2 MB/s</span>
+          </div>
+          <div class="conn-row">
+            <span class="conn-host">api.github.com</span>
+            <span class="conn-proc">git</span><span class="conn-rule">节点选择</span>
+            <span class="conn-speed">↑ 84 KB/s</span>
+          </div>
+          <div class="conn-row">
+            <span class="conn-host">chat.openai.com</span>
+            <span class="conn-proc">Safari</span><span class="conn-rule">节点选择</span>
+            <span class="conn-speed">↓ 210 KB/s</span>
+          </div>
+          <div class="conn-row">
+            <span class="conn-host">cdn.jsdelivr.net</span>
+            <span class="conn-proc">Safari</span><span class="conn-rule">节点选择</span>
+            <span class="conn-speed">↓ 640 KB/s</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 规则 ---------- -->
+    <section class="page-wrap" id="page-rules">
+      <header class="toolbar">
+        <span class="page-title">规则</span>
+        <div class="spacer"></div>
+        <span style="font-size:12px;color:var(--label-2)">共 <b style="color:var(--label)">1 284</b> 条</span>
+      </header>
+      <div class="page">
+        <div class="section-title">自定义规则 · 24 条</div>
+        <div class="boxed">
+          <div class="rule-head"><span>类型</span><span>匹配内容</span><span>策略</span></div>
+          <div class="rule-row">
+            <span class="rule-type">DOMAIN-SUFFIX</span>
+            <span class="rule-payload">openai.com</span>
+            <span class="rule-target">🚀 节点选择</span>
+          </div>
+          <div class="rule-row">
+            <span class="rule-type">DOMAIN-SUFFIX</span>
+            <span class="rule-payload">youtube.com</span>
+            <span class="rule-target">🚀 节点选择</span>
+          </div>
+          <div class="rule-row">
+            <span class="rule-type">DOMAIN-KEYWORD</span>
+            <span class="rule-payload">github</span>
+            <span class="rule-target">🚀 节点选择</span>
+          </div>
+          <div class="rule-row">
+            <span class="rule-type">IP-CIDR</span>
+            <span class="rule-payload">192.168.0.0/16</span>
+            <span class="rule-target">DIRECT</span>
+          </div>
+          <div class="rule-row">
+            <span class="rule-type">MATCH</span>
+            <span class="rule-payload">—</span>
+            <span class="rule-target">🚀 节点选择</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 日志 ---------- -->
+    <section class="page-wrap" id="page-logs">
+      <header class="toolbar">
+        <span class="page-title">日志</span>
+        <div class="spacer"></div>
+        <div class="segmented">
+          <button class="active">信息</button>
+          <button>警告</button>
+          <button>错误</button>
+        </div>
+        <button class="btn">清空</button>
+      </header>
+      <div class="page">
+        <div class="log-view">
+          <div class="log-line"><span class="log-time">14:22:03</span> <span class="log-info">[TCP] 10.0.0.2:51234 --> www.youtube.com:443 match DomainSuffix(youtube.com) using 🚀 节点选择[🇭🇰 香港 01]</span></div>
+          <div class="log-line"><span class="log-time">14:22:04</span> <span class="log-ok">[健康检查] 🚀 节点选择 延迟 42 ms</span></div>
+          <div class="log-line"><span class="log-time">14:22:06</span> <span class="log-warn">[健康检查] 🇸🇬 新加坡 01 延迟 163 ms，超出阈值</span></div>
+          <div class="log-line"><span class="log-time">14:22:07</span> <span class="log-error">[健康检查] 🇺🇸 洛杉矶 03 请求超时，已从自动选择中移除</span></div>
+          <div class="log-line"><span class="log-time">14:22:14</span> <span class="log-ok">[订阅] 远程订阅更新成功，加载 42 个节点</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 解锁检测 ---------- -->
+    <section class="page-wrap" id="page-unlock">
+      <header class="toolbar">
+        <span class="page-title">解锁检测</span>
+        <div class="spacer"></div>
+        <button class="btn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.2 8A5.2 5.2 0 1 1 11.5 4.3M13.2 2.4v2.8h-2.8"/>
+          </svg>
+          重新检测
+        </button>
+      </header>
+      <div class="page">
+        <div class="section-title">当前节点 · 🇭🇰 香港 01</div>
+        <div class="unlock-grid">
+          <div class="unlock-card">
+            <div class="unlock-icon" style="--u1:#f87171; --u2:#dc2626">N</div>
+            <div><div class="unlock-name">Netflix</div><div class="unlock-status ok">已解锁 · 非自制剧</div></div>
+          </div>
+          <div class="unlock-card">
+            <div class="unlock-icon" style="--u1:#60a5fa; --u2:#2563eb">D</div>
+            <div><div class="unlock-name">Disney+</div><div class="unlock-status ok">已解锁 · US</div></div>
+          </div>
+          <div class="unlock-card">
+            <div class="unlock-icon" style="--u1:#f87171; --u2:#b91c1c">▶</div>
+            <div><div class="unlock-name">YouTube</div><div class="unlock-status ok">已解锁 · HK</div></div>
+          </div>
+          <div class="unlock-card">
+            <div class="unlock-icon" style="--u1:#4ade80; --u2:#16a34a">♪</div>
+            <div><div class="unlock-name">Spotify</div><div class="unlock-status warn">仅网页可访问</div></div>
+          </div>
+          <div class="unlock-card">
+            <div class="unlock-icon" style="--u1:#34d399; --u2:#059669">AI</div>
+            <div><div class="unlock-name">ChatGPT</div><div class="unlock-status ok">已解锁</div></div>
+          </div>
+          <div class="unlock-card">
+            <div class="unlock-icon" style="--u1:#a78bfa; --u2:#7c3aed">T</div>
+            <div><div class="unlock-name">TikTok</div><div class="unlock-status bad">未解锁</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 设置 ---------- -->
+    <section class="page-wrap" id="page-settings">
+      <header class="toolbar">
+        <span class="page-title">设置</span>
+      </header>
+      <div class="page">
+        <div class="settings-inner">
+          <div class="settings-group">
+            <div class="settings-group-title">外观</div>
+            <div class="settings-box">
+              <div class="setting-row">
+                <div class="setting-icon" style="--i1:#a78bfa; --i2:#7c3aed">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                       stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="8" cy="8" r="5.4"/><path d="M8 2.6v10.8" opacity="0.5"/>
+                  </svg>
+                </div>
+                <div class="setting-main">
+                  <div class="setting-title">主题</div>
+                  <div class="setting-desc">跟随系统会随 macOS 外观自动切换</div>
+                </div>
+                <div class="segmented" id="theme-seg">
+                  <button class="active" data-theme-val="auto">跟随系统</button>
+                  <button data-theme-val="light">浅色</button>
+                  <button data-theme-val="dark">深色</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-icon" style="--i1:#60a5fa; --i2:#2563eb">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                       stroke-linecap="round">
+                    <circle cx="8" cy="8" r="2.4"/>
+                    <path d="M8 1.9v1.7M8 12.4v1.7M14.1 8h-1.7M3.6 8H1.9"/>
+                  </svg>
+                </div>
+                <div class="setting-main">
+                  <div class="setting-title">强调色跟随系统</div>
+                  <div class="setting-desc">使用 macOS 系统强调色</div>
+                </div>
+                <label class="switch"><input type="checkbox" checked><span class="track"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title">网络</div>
+            <div class="settings-box">
+              <div class="setting-row">
+                <div class="setting-icon" style="--i1:#60a5fa; --i2:#2563eb">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                       stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="8" cy="8" r="5.4"/>
+                    <path d="M2.6 8h10.8M8 2.6c1.7 1.5 2.6 3.3 2.6 5.4s-.9 3.9-2.6 5.4c-1.7-1.5-2.6-3.3-2.6-5.4s.9-3.9 2.6-5.4Z"/>
+                  </svg>
+                </div>
+                <div class="setting-main">
+                  <div class="setting-title">系统代理</div>
+                  <div class="setting-desc">将 macOS 全局 HTTP/HTTPS 代理指向 Clash</div>
+                </div>
+                <label class="switch"><input type="checkbox" checked><span class="track"></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-icon" style="--i1:#ffc04d; --i2:#f28b00">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"
+                       stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="4.5" width="11" height="7" rx="1.5"/><path d="M5 8h6"/>
+                  </svg>
+                </div>
+                <div class="setting-main">
+                  <div class="setting-title">混合端口</div>
+                  <div class="setting-desc">HTTP 与 SOCKS5 共用同一端口</div>
+                </div>
+                <div class="stepper" data-stepper data-min="1024" data-max="65535" data-step="1">
+                  <button data-dir="-1">−</button>
+                  <span>7890</span>
+                  <button data-dir="1">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+     关键修复：流量数据必须在任何 drawAll() 调用之前初始化
+     ============================================================ */
+  var MAX_POINTS = 60;
+
+  function makeGenerator(base, variance, spikeChance, spikeSize) {
+    var value = base;
+    return function () {
+      var drift = (base - value) * 0.14;
+      var noise = (Math.random() - 0.5) * variance;
+      value = value + drift + noise;
+      if (Math.random() < spikeChance) value += Math.random() * spikeSize;
+      if (value < 0.05) value = 0.05;
+      return value;
+    };
+  }
+
+  var traffic = {
+    down: [],
+    up: [],
+    genDown: makeGenerator(6.4, 2.4, 0.05, 4.5),
+    genUp: makeGenerator(1.05, 0.55, 0.04, 0.9)
+  };
+  for (var i = 0; i < MAX_POINTS; i++) {
+    traffic.down.push(traffic.genDown());
+    traffic.up.push(traffic.genUp());
+  }
+
+  /* ============================================================
+     图表绘制
+     ============================================================ */
+  var palette = {
+    light: {
+      down:    "#0a84ff",
+      downTop: "rgba(10, 132, 255, 0.22)",
+      downBot: "rgba(10, 132, 255, 0.00)",
+      up:      "#af52de",
+      upTop:   "rgba(175, 82, 222, 0.18)",
+      upBot:   "rgba(175, 82, 222, 0.00)",
+      grid:    "rgba(60, 60, 67, 0.10)",
+      axis:    "rgba(60, 60, 67, 0.38)"
+    },
+    dark: {
+      down:    "#0a84ff",
+      downTop: "rgba(10, 132, 255, 0.30)",
+      downBot: "rgba(10, 132, 255, 0.00)",
+      up:      "#bf5af2",
+      upTop:   "rgba(191, 90, 242, 0.24)",
+      upBot:   "rgba(191, 90, 242, 0.00)",
+      grid:    "rgba(255, 255, 255, 0.08)",
+      axis:    "rgba(235, 235, 245, 0.34)"
+    }
+  };
+
+  function isDark() { return document.documentElement.dataset.theme === "dark"; }
+
+  function fmtNum(v) {
+    if (v >= 10) return v.toFixed(0);
+    if (v >= 1) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    var exp = Math.floor(Math.log10(v));
+    var base = Math.pow(10, exp);
+    var n = v / base;
+    var m;
+    if (n <= 1.2) m = 1.2;
+    else if (n <= 1.5) m = 1.5;
+    else if (n <= 2) m = 2;
+    else if (n <= 2.5) m = 2.5;
+    else if (n <= 3) m = 3;
+    else if (n <= 4) m = 4;
+    else if (n <= 5) m = 5;
+    else if (n <= 6) m = 6;
+    else if (n <= 8) m = 8;
+    else m = 10;
+    return m * base;
+  }
+
+  // 返回 true 表示成功绘制，false 表示尺寸还没准备好需要重试
+  function drawChart(canvas, downData, upData) {
+    if (!canvas) return false;
+    if (!downData || !upData || downData.length < 2) return false;
+
+    var rect = canvas.getBoundingClientRect();
+    var w = rect.width;
+    var h = rect.height;
+    if (w < 40 || h < 30) return false;
+
+    var dpr = window.devicePixelRatio || 1;
+    var pw = Math.round(w * dpr);
+    var ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var P = isDark() ? palette.dark : palette.light;
+
+    var padL = 40;
+    var padR = 10;
+    var padT = 10;
+    var padB = 8;
+    var plotW = w - padL - padR;
+    var plotH = h - padT - padB;
+    if (plotW < 10 || plotH < 10) return false;
+
+    var peak = 0;
+    for (var d = 0; d < downData.length; d++) if (downData[d] > peak) peak = downData[d];
+    for (var u = 0; u < upData.length; u++) if (upData[u] > peak) peak = upData[u];
+    var yMax = niceMax(peak * 1.15);
+
+    var n = downData.length;
+    function xAt(idx) { return padL + (idx / (n - 1)) * plotW; }
+    function yAt(val) { return padT + plotH - (val / yMax) * plotH; }
+
+    // 网格 + Y 轴刻度
+    ctx.font = "10px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    var steps = 4;
+    for (var g = 0; g <= steps; g++) {
+      var val = yMax * (1 - g / steps);
+      var gy = padT + (plotH / steps) * g;
+
+      ctx.strokeStyle = P.grid;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, gy);
+      ctx.lineTo(w - padR, gy);
+      ctx.stroke();
+
+      ctx.fillStyle = P.axis;
+      ctx.fillText(fmtNum(val), padL - 7, gy);
+    }
+
+    function series(data, color, fillTop, fillBot) {
+      var pts = [];
+      for (var k = 0; k < data.length; k++) {
+        pts.push([xAt(k), yAt(data[k])]);
+      }
+
+      // 面积填充
+      var grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      grad.addColorStop(0, fillTop);
+      grad.addColorStop(1, fillBot);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], padT + plotH);
+      for (var a = 0; a < pts.length; a++) ctx.lineTo(pts[a][0], pts[a][1]);
+      ctx.lineTo(pts[pts.length - 1][0], padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 折线
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var b = 1; b < pts.length; b++) ctx.lineTo(pts[b][0], pts[b][1]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // 末端数据点
+      var last = pts[pts.length - 1];
+      ctx.beginPath();
+      ctx.arc(last[0], last[1], 7, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.14;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.beginPath();
+      ctx.arc(last[0], last[1], 3, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(last[0], last[1], 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.95)";
+      ctx.fill();
+    }
+
+    series(traffic.up, P.up, P.upTop, P.upBot);
+    series(traffic.down, P.down, P.downTop, P.downBot);
+    return true;
+  }
+
+  var proxyChart = document.getElementById("proxy-chart");
+  var connChart = document.getElementById("conn-chart");
+
+  function drawAll() {
+    if (!traffic || !traffic.down || traffic.down.length < 2) return false;
+    var ok1 = drawChart(proxyChart, traffic.down, traffic.up);
+    var ok2 = drawChart(connChart, traffic.down, traffic.up);
+    return ok1 || ok2;
+  }
+
+  // 如果尺寸还没就绪，自动重试
+  var retries = 0;
+  function drawAllWithRetry() {
+    var ok = drawAll();
+    if (!ok && retries < 20) {
+      retries++;
+      setTimeout(drawAllWithRetry, 80);
+    } else {
+      retries = 0;
+    }
+  }
+
+  /* ============================================================
+     主题
+     ============================================================ */
+  var root = document.documentElement;
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  var themePref = "auto";
+
+  function applyTheme() {
+    var resolved = themePref === "auto" ? (mq.matches ? "dark" : "light") : themePref;
+    root.dataset.theme = resolved;
+    requestAnimationFrame(drawAllWithRetry);
+  }
+  if (mq.addEventListener) {
+    mq.addEventListener("change", function () {
+      if (themePref === "auto") applyTheme();
+    });
+  }
+  applyTheme();
+
+  var themeSeg = document.getElementById("theme-seg");
+  if (themeSeg) {
+    themeSeg.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn || !btn.dataset.themeVal) return;
+      themePref = btn.dataset.themeVal;
+      applyTheme();
+      themeSeg.querySelectorAll("button").forEach(function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+    });
+  }
+
+  /* ============================================================
+     标签导航
+     ============================================================ */
+  var tabs = document.querySelectorAll(".tab");
+  var pages = document.querySelectorAll(".page-wrap");
+  var settingsBtn = document.getElementById("settings-btn");
+
+  function showPage(name) {
+    pages.forEach(function (p) {
+      p.classList.toggle("active", p.id === "page-" + name);
+    });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(drawAllWithRetry);
+    });
+  }
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      tabs.forEach(function (t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      settingsBtn.classList.remove("active");
+      showPage(tab.dataset.page);
+    });
+  });
+
+  settingsBtn.addEventListener("click", function () {
+    tabs.forEach(function (t) { t.classList.remove("active"); });
+    settingsBtn.classList.add("active");
+    showPage("settings");
+  });
+
+  /* ============================================================
+     代理开关
+     ============================================================ */
+  var powerBtn = document.getElementById("power-btn");
+  var powerText = powerBtn.querySelector(".power-text");
+  var heroStatus = document.getElementById("hero-status");
+  var proxyOn = true;
+
+  function renderPower() {
+    powerBtn.classList.toggle("on", proxyOn);
+    powerText.textContent = proxyOn ? "已开启" : "已关闭";
+    powerBtn.title = proxyOn ? "点击关闭代理" : "点击开启代理";
+
+    if (heroStatus) {
+      heroStatus.className = "pill" + (proxyOn ? " pill-green" : "");
+      heroStatus.innerHTML = '<span class="dot"></span>' + (proxyOn ? "在线" : "已关闭");
+    }
+  }
+  renderPower();
+
+  powerBtn.addEventListener("click", function () {
+    proxyOn = !proxyOn;
+    renderPower();
+  });
+
+  /* ============================================================
+     分段控件
+     ============================================================ */
+  document.querySelectorAll(".segmented").forEach(function (seg) {
+    seg.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn || btn.dataset.themeVal) return;
+      seg.querySelectorAll("button").forEach(function (b) {
+        b.classList.remove("active");
+      });
+      btn.classList.add("active");
+    });
+  });
+
+  /* ============================================================
+     节点选择
+     ============================================================ */
+  document.querySelectorAll(".node-list").forEach(function (list) {
+    list.addEventListener("click", function (e) {
+      var row = e.target.closest(".node-row");
+      if (!row || row.classList.contains("hidden")) return;
+      list.querySelectorAll(".node-row").forEach(function (r) {
+        r.classList.remove("selected");
+      });
+      row.classList.add("selected");
+    });
+  });
+
+  /* ============================================================
+     测速
+     ============================================================ */
+  document.querySelectorAll(".ping").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (btn.classList.contains("spinning")) return;
+      btn.classList.add("spinning");
+
+      var card = btn.closest(".group-card");
+      var rows = card ? card.querySelectorAll(".node-row") : [];
+
+      rows.forEach(function (row) {
+        var lat = row.querySelector(".latency");
+        if (lat) lat.textContent = "…";
+      });
+
+      setTimeout(function () {
+        btn.classList.remove("spinning");
+        rows.forEach(function (row) {
+          var lat = row.querySelector(".latency");
+          if (!lat) return;
+          if (Math.random() < 0.08) {
+            lat.textContent = "超时";
+            lat.className = "latency bad";
+            return;
+          }
+          var ms = Math.floor(24 + Math.random() * 190);
+          lat.textContent = ms + " ms";
+          lat.className = "latency" + (ms > 220 ? " bad" : ms > 120 ? " warn" : "");
+        });
+      }, 950);
+    });
+  });
+
+  /* ============================================================
+     节点列表折叠（超过 6 个时显示展开按钮）
+     ============================================================ */
+  document.querySelectorAll(".group-card").forEach(function (card) {
+    var list = card.querySelector(".node-list");
+    var footer = card.querySelector(".node-list-footer");
+    var btn = footer ? footer.querySelector(".expand-btn") : null;
+    if (!list || !footer || !btn) return;
+
+    var total = list.querySelectorAll(".node-row").length;
+    if (total <= 6) return;
+
+    footer.classList.add("visible");
+    var label = btn.querySelector(".expand-label");
+    label.textContent = "显示全部 " + total + " 个节点";
+
+    btn.addEventListener("click", function () {
+      var expanded = list.dataset.expanded === "true";
+      list.dataset.expanded = expanded ? "false" : "true";
+      btn.classList.toggle("expanded", !expanded);
+      label.textContent = expanded ? "显示全部 " + total + " 个节点" : "收起列表";
+    });
+  });
+
+  /* ============================================================
+     组内搜索：点击组头搜索图标展开，实时过滤本组节点
+     ============================================================ */
+  document.querySelectorAll(".group-search-toggle").forEach(function (toggle) {
+    toggle.addEventListener("click", function () {
+      var card = toggle.closest(".group-card");
+      var bar = card.querySelector(".group-search-bar");
+      var input = bar.querySelector("input");
+      var list = card.querySelector(".node-list");
+      var isOpen = !bar.classList.contains("hidden");
+
+      if (isOpen) {
+        bar.classList.add("hidden");
+        toggle.classList.remove("active");
+        input.value = "";
+        list.classList.remove("searching");
+        list.querySelectorAll(".node-row").forEach(function (r) {
+          r.classList.remove("hidden");
+        });
+        // 恢复折叠状态
+        if (list.dataset.expanded !== "true") {
+          var footer = card.querySelector(".node-list-footer");
+          if (footer) footer.classList.add("visible");
+        }
+      } else {
+        bar.classList.remove("hidden");
+        toggle.classList.add("active");
+        // 搜索时展开全部匹配
+        list.classList.add("searching");
+        var footer = card.querySelector(".node-list-footer");
+        if (footer) footer.classList.remove("visible");
+        input.focus();
+      }
+    });
+
+    var card = toggle.closest(".group-card");
+    var input = card.querySelector(".group-search-bar input");
+    var list = card.querySelector(".node-list");
+    var footer = card.querySelector(".node-list-footer");
+
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLowerCase();
+      if (q) {
+        list.classList.add("searching");
+        if (footer) footer.classList.remove("visible");
+      } else {
+        list.classList.remove("searching");
+        if (footer && list.dataset.expanded !== "true") {
+          footer.classList.add("visible");
+        }
+      }
+      list.querySelectorAll(".node-row").forEach(function (row) {
+        var name = row.querySelector(".node-name").textContent.toLowerCase();
+        row.classList.toggle("hidden", q && name.indexOf(q) === -1);
+      });
+    });
+  });
+
+  /* ============================================================
+     全局搜索：过滤所有组的节点，搜索时自动展开匹配项
+     ============================================================ */
+  var nodeSearch = document.getElementById("node-search");
+  if (nodeSearch) {
+    nodeSearch.addEventListener("input", function () {
+      var q = nodeSearch.value.trim().toLowerCase();
+
+      document.querySelectorAll("#page-proxy .group-card").forEach(function (card) {
+        var list = card.querySelector(".node-list");
+        var footer = card.querySelector(".node-list-footer");
+        var visible = 0;
+
+        list.querySelectorAll(".node-row").forEach(function (row) {
+          var name = row.querySelector(".node-name").textContent.toLowerCase();
+          var hit = !q || name.indexOf(q) !== -1;
+          row.classList.toggle("hidden", !hit);
+          if (hit) visible++;
+        });
+
+        if (q) {
+          list.classList.add("searching");
+          if (footer) footer.classList.remove("visible");
+          card.classList.toggle("hidden", visible === 0);
+        } else {
+          list.classList.remove("searching");
+          card.classList.remove("hidden");
+          if (footer && list.dataset.expanded !== "true") {
+            footer.classList.add("visible");
+          } else if (footer) {
+            footer.classList.add("visible");
+          }
+        }
+      });
+    });
+  }
+
+  /* ============================================================
+     Stepper
+     ============================================================ */
+  document.querySelectorAll("[data-stepper]").forEach(function (stepper) {
+    var label = stepper.querySelector("span");
+    var min = parseInt(stepper.dataset.min || "0", 10);
+    var max = parseInt(stepper.dataset.max || "99999", 10);
+    var step = parseInt(stepper.dataset.step || "1", 10);
+    var value = parseInt(label.textContent, 10) || 0;
+
+    stepper.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      var dir = parseInt(btn.dataset.dir, 10);
+      value = Math.min(max, Math.max(min, value + dir * step));
+      label.textContent = String(value);
+    });
+  });
+
+  /* ============================================================
+     实时数据更新
+     ============================================================ */
+  var elLiveDown = document.getElementById("live-down");
+  var elLiveUp = document.getElementById("live-up");
+  var elHeroDown = document.getElementById("hero-down");
+  var elHeroUp = document.getElementById("hero-up");
+  var elConnDown = document.getElementById("conn-down");
+  var elConnUp = document.getElementById("conn-up");
+  var elConnLiveDown = document.getElementById("conn-live-down");
+  var elConnLiveUp = document.getElementById("conn-live-up");
+  var elPeakDown = document.getElementById("peak-down");
+  var elPeakUp = document.getElementById("peak-up");
+  var elAvgDown = document.getElementById("avg-down");
+  var elAvgUp = document.getElementById("avg-up");
+
+  function fmt(v) {
+    if (v >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  function updateNumbers() {
+    var d = traffic.down[traffic.down.length - 1];
+    var u = traffic.up[traffic.up.length - 1];
+
+    if (elLiveDown) elLiveDown.innerHTML = fmt(d) + " <small>MB/s</small>";
+    if (elLiveUp) elLiveUp.innerHTML = fmt(u) + " <small>MB/s</small>";
+    if (elHeroDown) elHeroDown.textContent = fmt(d);
+    if (elHeroUp) elHeroUp.textContent = fmt(u);
+    if (elConnDown) elConnDown.innerHTML = fmt(d) + " <small>MB/s</small>";
+    if (elConnUp) elConnUp.innerHTML = fmt(u) + " <small>MB/s</small>";
+    if (elConnLiveDown) elConnLiveDown.innerHTML = fmt(d) + " <small>MB/s</small>";
+    if (elConnLiveUp) elConnLiveUp.innerHTML = fmt(u) + " <small>MB/s</small>";
+
+    if (elPeakDown && elPeakUp && elAvgDown && elAvgUp) {
+      var pd = 0, pu = 0, sd = 0, su = 0;
+      for (var i = 0; i < traffic.down.length; i++) {
+        if (traffic.down[i] > pd) pd = traffic.down[i];
+        sd += traffic.down[i];
+      }
+      for (var j = 0; j < traffic.up.length; j++) {
+        if (traffic.up[j] > pu) pu = traffic.up[j];
+        su += traffic.up[j];
+      }
+      var len = traffic.down.length || 1;
+      elPeakDown.textContent = fmt(pd) + " MB/s";
+      elPeakUp.textContent = fmt(pu) + " MB/s";
+      elAvgDown.textContent = fmt(sd / len) + " MB/s";
+      elAvgUp.textContent = fmt(su / len) + " MB/s";
+    }
+  }
+
+  function tick() {
+    traffic.down.push(traffic.genDown());
+    traffic.up.push(traffic.genUp());
+    if (traffic.down.length > MAX_POINTS) traffic.down.shift();
+    if (traffic.up.length > MAX_POINTS) traffic.up.shift();
+    updateNumbers();
+    drawAll();
+  }
+
+  updateNumbers();
+  requestAnimationFrame(function () {
+    requestAnimationFrame(drawAllWithRetry);
+  });
+  setInterval(tick, 1000);
+
+  /* ============================================================
+     尺寸变化时重绘
+     ============================================================ */
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(drawAllWithRetry, 120);
+  });
+
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(function () {
+      requestAnimationFrame(drawAllWithRetry);
+    });
+    document.querySelectorAll(".traffic-chart-wrap").forEach(function (el) {
+      ro.observe(el);
+    });
+  }
+
+})();
+</script>
+</body>
+</html>

@@ -93,5 +93,66 @@
   "trayModeDirect": "Direct",
   "proxiesFilterPlaceholder": "Filter groups and nodes",
   "proxiesNoMatch": "No group or node matches “{query}”.",
-  "proxiesModeFailed": "Could not switch mode"
+  "proxiesModeFailed": "Could not switch mode",
+  "coreReady": "Core running",
+  "heroFailed": "Start failed",
+  "heroStopped": "Not running",
+  "heroEyebrow": "CURRENT PROFILE",
+  "heroNoProfile": "No profile yet",
+  "heroNodeCount": "{count} nodes",
+  "heroDelayUnit": "ms",
+  "trafficTitle": "Live traffic",
+  "trafficSubtitle": "Last 60 seconds · updates every second",
+  "trafficDown": "Download",
+  "trafficUp": "Upload",
+  "trafficWaiting": "Traffic appears once the core is running",
+  "trafficNow": "now",
+  "trafficSecondsAgo": "{seconds}s ago",
+  "trafficSession": "This session  ↓ {down}   ↑ {up}",
+  "homeMixedPort": "Mixed port",
+  "homeNodes": "Nodes",
+  "homeNodesOnline": "{count} online",
+  "homeProfileTitle": "ACTIVE PROFILE",
+  "homeProfileNeverUpdated": "Never updated",
+  "homeProfileUsable": "Usable",
+  "importDialogBody": "Paste a subscription link, or choose a local Clash / Mihomo YAML file.",
+  "proxiesGroupNow": "Now: {name}",
+  "@heroNodeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@trafficSecondsAgo": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@homeNodesOnline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@trafficSession": {
+    "placeholders": {
+      "down": {
+        "type": "String"
+      },
+      "up": {
+        "type": "String"
+      }
+    }
+  },
+  "@proxiesGroupNow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

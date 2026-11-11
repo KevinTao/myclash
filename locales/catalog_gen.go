@@ -665,3 +665,233 @@ func ProxiesModeFailed() string { return In(i18n.Locale()).ProxiesModeFailed() }
 func (msgs Messages) ProxiesModeFailed() string {
 	return Catalog.Format(msgs.locale, "proxiesModeFailed", nil)
 }
+
+// CoreReady says "Core running"
+// in the language the app shows.
+func CoreReady() string { return In(i18n.Locale()).CoreReady() }
+
+// CoreReady says "Core running"
+// in the language of msgs.
+func (msgs Messages) CoreReady() string {
+	return Catalog.Format(msgs.locale, "coreReady", nil)
+}
+
+// HeroFailed says "Start failed"
+// in the language the app shows.
+func HeroFailed() string { return In(i18n.Locale()).HeroFailed() }
+
+// HeroFailed says "Start failed"
+// in the language of msgs.
+func (msgs Messages) HeroFailed() string {
+	return Catalog.Format(msgs.locale, "heroFailed", nil)
+}
+
+// HeroStopped says "Not running"
+// in the language the app shows.
+func HeroStopped() string { return In(i18n.Locale()).HeroStopped() }
+
+// HeroStopped says "Not running"
+// in the language of msgs.
+func (msgs Messages) HeroStopped() string {
+	return Catalog.Format(msgs.locale, "heroStopped", nil)
+}
+
+// HeroEyebrow says "CURRENT PROFILE"
+// in the language the app shows.
+func HeroEyebrow() string { return In(i18n.Locale()).HeroEyebrow() }
+
+// HeroEyebrow says "CURRENT PROFILE"
+// in the language of msgs.
+func (msgs Messages) HeroEyebrow() string {
+	return Catalog.Format(msgs.locale, "heroEyebrow", nil)
+}
+
+// HeroNoProfile says "No profile yet"
+// in the language the app shows.
+func HeroNoProfile() string { return In(i18n.Locale()).HeroNoProfile() }
+
+// HeroNoProfile says "No profile yet"
+// in the language of msgs.
+func (msgs Messages) HeroNoProfile() string {
+	return Catalog.Format(msgs.locale, "heroNoProfile", nil)
+}
+
+// HeroNodeCount says "{count} nodes"
+// in the language the app shows.
+func HeroNodeCount(count int) string { return In(i18n.Locale()).HeroNodeCount(count) }
+
+// HeroNodeCount says "{count} nodes"
+// in the language of msgs.
+func (msgs Messages) HeroNodeCount(count int) string {
+	return Catalog.Format(msgs.locale, "heroNodeCount", map[string]any{"count": count})
+}
+
+// HeroDelayUnit says "ms"
+// in the language the app shows.
+func HeroDelayUnit() string { return In(i18n.Locale()).HeroDelayUnit() }
+
+// HeroDelayUnit says "ms"
+// in the language of msgs.
+func (msgs Messages) HeroDelayUnit() string {
+	return Catalog.Format(msgs.locale, "heroDelayUnit", nil)
+}
+
+// TrafficTitle says "Live traffic"
+// in the language the app shows.
+func TrafficTitle() string { return In(i18n.Locale()).TrafficTitle() }
+
+// TrafficTitle says "Live traffic"
+// in the language of msgs.
+func (msgs Messages) TrafficTitle() string {
+	return Catalog.Format(msgs.locale, "trafficTitle", nil)
+}
+
+// TrafficSubtitle says "Last 60 seconds · updates every second"
+// in the language the app shows.
+func TrafficSubtitle() string { return In(i18n.Locale()).TrafficSubtitle() }
+
+// TrafficSubtitle says "Last 60 seconds · updates every second"
+// in the language of msgs.
+func (msgs Messages) TrafficSubtitle() string {
+	return Catalog.Format(msgs.locale, "trafficSubtitle", nil)
+}
+
+// TrafficDown says "Download"
+// in the language the app shows.
+func TrafficDown() string { return In(i18n.Locale()).TrafficDown() }
+
+// TrafficDown says "Download"
+// in the language of msgs.
+func (msgs Messages) TrafficDown() string {
+	return Catalog.Format(msgs.locale, "trafficDown", nil)
+}
+
+// TrafficUp says "Upload"
+// in the language the app shows.
+func TrafficUp() string { return In(i18n.Locale()).TrafficUp() }
+
+// TrafficUp says "Upload"
+// in the language of msgs.
+func (msgs Messages) TrafficUp() string {
+	return Catalog.Format(msgs.locale, "trafficUp", nil)
+}
+
+// TrafficWaiting says "Traffic appears once the core is running"
+// in the language the app shows.
+func TrafficWaiting() string { return In(i18n.Locale()).TrafficWaiting() }
+
+// TrafficWaiting says "Traffic appears once the core is running"
+// in the language of msgs.
+func (msgs Messages) TrafficWaiting() string {
+	return Catalog.Format(msgs.locale, "trafficWaiting", nil)
+}
+
+// TrafficNow says "now"
+// in the language the app shows.
+func TrafficNow() string { return In(i18n.Locale()).TrafficNow() }
+
+// TrafficNow says "now"
+// in the language of msgs.
+func (msgs Messages) TrafficNow() string {
+	return Catalog.Format(msgs.locale, "trafficNow", nil)
+}
+
+// TrafficSecondsAgo says "{seconds}s ago"
+// in the language the app shows.
+func TrafficSecondsAgo(seconds int) string { return In(i18n.Locale()).TrafficSecondsAgo(seconds) }
+
+// TrafficSecondsAgo says "{seconds}s ago"
+// in the language of msgs.
+func (msgs Messages) TrafficSecondsAgo(seconds int) string {
+	return Catalog.Format(msgs.locale, "trafficSecondsAgo", map[string]any{"seconds": seconds})
+}
+
+// TrafficSession says "This session  ↓ {down}   ↑ {up}"
+// in the language the app shows.
+func TrafficSession(down string, up string) string { return In(i18n.Locale()).TrafficSession(down, up) }
+
+// TrafficSession says "This session  ↓ {down}   ↑ {up}"
+// in the language of msgs.
+func (msgs Messages) TrafficSession(down string, up string) string {
+	return Catalog.Format(msgs.locale, "trafficSession", map[string]any{"down": down, "up": up})
+}
+
+// HomeMixedPort says "Mixed port"
+// in the language the app shows.
+func HomeMixedPort() string { return In(i18n.Locale()).HomeMixedPort() }
+
+// HomeMixedPort says "Mixed port"
+// in the language of msgs.
+func (msgs Messages) HomeMixedPort() string {
+	return Catalog.Format(msgs.locale, "homeMixedPort", nil)
+}
+
+// HomeNodes says "Nodes"
+// in the language the app shows.
+func HomeNodes() string { return In(i18n.Locale()).HomeNodes() }
+
+// HomeNodes says "Nodes"
+// in the language of msgs.
+func (msgs Messages) HomeNodes() string {
+	return Catalog.Format(msgs.locale, "homeNodes", nil)
+}
+
+// HomeNodesOnline says "{count} online"
+// in the language the app shows.
+func HomeNodesOnline(count int) string { return In(i18n.Locale()).HomeNodesOnline(count) }
+
+// HomeNodesOnline says "{count} online"
+// in the language of msgs.
+func (msgs Messages) HomeNodesOnline(count int) string {
+	return Catalog.Format(msgs.locale, "homeNodesOnline", map[string]any{"count": count})
+}
+
+// HomeProfileTitle says "ACTIVE PROFILE"
+// in the language the app shows.
+func HomeProfileTitle() string { return In(i18n.Locale()).HomeProfileTitle() }
+
+// HomeProfileTitle says "ACTIVE PROFILE"
+// in the language of msgs.
+func (msgs Messages) HomeProfileTitle() string {
+	return Catalog.Format(msgs.locale, "homeProfileTitle", nil)
+}
+
+// HomeProfileNeverUpdated says "Never updated"
+// in the language the app shows.
+func HomeProfileNeverUpdated() string { return In(i18n.Locale()).HomeProfileNeverUpdated() }
+
+// HomeProfileNeverUpdated says "Never updated"
+// in the language of msgs.
+func (msgs Messages) HomeProfileNeverUpdated() string {
+	return Catalog.Format(msgs.locale, "homeProfileNeverUpdated", nil)
+}
+
+// HomeProfileUsable says "Usable"
+// in the language the app shows.
+func HomeProfileUsable() string { return In(i18n.Locale()).HomeProfileUsable() }
+
+// HomeProfileUsable says "Usable"
+// in the language of msgs.
+func (msgs Messages) HomeProfileUsable() string {
+	return Catalog.Format(msgs.locale, "homeProfileUsable", nil)
+}
+
+// ImportDialogBody says "Paste a subscription link, or choose a local Clash / Mihomo YAML file."
+// in the language the app shows.
+func ImportDialogBody() string { return In(i18n.Locale()).ImportDialogBody() }
+
+// ImportDialogBody says "Paste a subscription link, or choose a local Clash / Mihomo YAML file."
+// in the language of msgs.
+func (msgs Messages) ImportDialogBody() string {
+	return Catalog.Format(msgs.locale, "importDialogBody", nil)
+}
+
+// ProxiesGroupNow says "Now: {name}"
+// in the language the app shows.
+func ProxiesGroupNow(name string) string { return In(i18n.Locale()).ProxiesGroupNow(name) }
+
+// ProxiesGroupNow says "Now: {name}"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupNow(name string) string {
+	return Catalog.Format(msgs.locale, "proxiesGroupNow", map[string]any{"name": name})
+}

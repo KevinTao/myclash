@@ -423,3 +423,23 @@ func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
 		t.Fatalf("清空过滤后应恢复到 %d 行，实际 %d", before, got)
 	}
 }
+
+func TestSummarizeGroups_PicksFirstSelectionAndAveragesDelays(t *testing.T) {
+	t.Parallel()
+
+	v := ProxiesView{Groups: []GroupView{
+		{Name: "G1", Now: "A", Nodes: []NodeView{{Name: "A", Delay: 100, Available: true}, {Name: "B", Delay: 300, Available: false}}},
+		{Name: "G2", Now: "C", Nodes: []NodeView{{Name: "C", Delay: 200, Available: true}}},
+	}}
+	summarizeGroups(&v)
+
+	if v.ActiveGroup != "G1" || v.ActiveNode != "A" || v.ActiveDelay != 100 || !v.ActiveAvailable {
+		t.Fatalf("当前选择 = %+v", v)
+	}
+	if v.Total != 3 || v.Online != 2 {
+		t.Fatalf("节点统计 = %d/%d", v.Online, v.Total)
+	}
+	if v.AverageDelay != 200 {
+		t.Fatalf("平均延迟 = %d, want 200", v.AverageDelay)
+	}
+}

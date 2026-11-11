@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
@@ -124,6 +123,7 @@ func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port in
 		proxies = refreshed
 	}
 	a.publishReady(proxies)
+	a.startTraffic(cli)
 	a.syncMode(eng)
 }
 
@@ -146,6 +146,7 @@ func (a *App) applyGroups(s *Snapshot, groups []GroupView) {
 	a.allGroups = groups
 	s.Proxies.Groups = groups
 	s.Proxies.Rows = flattenGroups(filterGroups(groups, a.filter))
+	summarizeGroups(&s.Proxies)
 }
 
 // SetFilter 按名称过滤策略组与节点，空串恢复全部。
@@ -159,33 +160,6 @@ func (a *App) SetFilter(text string) {
 
 // filterGroups 返回过滤后的策略组。
 //
-// 组名命中时保留整组；否则只保留名字命中的节点，且丢弃没有命中的组。
-func filterGroups(groups []GroupView, filter string) []GroupView {
-	needle := strings.ToLower(strings.TrimSpace(filter))
-	if needle == "" {
-		return groups
-	}
-
-	out := make([]GroupView, 0, len(groups))
-	for _, g := range groups {
-		if strings.Contains(strings.ToLower(g.Name), needle) {
-			out = append(out, g)
-			continue
-		}
-		nodes := make([]NodeView, 0, len(g.Nodes))
-		for _, n := range g.Nodes {
-			if strings.Contains(strings.ToLower(n.Name), needle) {
-				nodes = append(nodes, n)
-			}
-		}
-		if len(nodes) == 0 {
-			continue
-		}
-		g.Nodes = nodes
-		out = append(out, g)
-	}
-	return out
-}
 
 // failRun 记录一次启动失败。
 func (a *App) failRun(kind errs.Kind, detail string) {
@@ -392,25 +366,6 @@ func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
 		nodes += len(members)
 	}
 	return groups, nodes
-}
-
-// flattenGroups 把策略组展开成列表行：每个组一行组头，随后是它的成员。
-func flattenGroups(groups []GroupView) []ProxyRow {
-	total := 0
-	for _, g := range groups {
-		total += 1 + len(g.Nodes)
-	}
-	rows := make([]ProxyRow, 0, total)
-	for _, g := range groups {
-		rows = append(rows, ProxyRow{Kind: RowGroup, Group: g.Name, Name: g.Name})
-		for _, n := range g.Nodes {
-			rows = append(rows, ProxyRow{
-				Kind: RowNode, Group: g.Name, Name: n.Name,
-				Delay: n.Delay, Available: n.Available, Selected: n.Name == g.Now,
-			})
-		}
-	}
-	return rows
 }
 
 // PrepareRuntimeConfig 把订阅正文变成内核可直接应用的运行配置：

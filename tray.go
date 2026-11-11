@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"log"
 
 	"github.com/egoist/mygo"
@@ -9,6 +10,9 @@ import (
 	"github.com/myclash/myclash/internal/core/tray"
 	appui "github.com/myclash/myclash/internal/ui"
 )
+
+//go:embed resources/tray.png
+var trayIcon []byte
 
 // startTray 创建托盘图标，并在快照变化时重建菜单。
 func startTray(a *app.App, shell *appui.Shell) {
@@ -23,7 +27,7 @@ func startTray(a *app.App, shell *appui.Shell) {
 		},
 	}
 
-	icon := appIcon
+	icon := trayIcon
 	tr, err := mygo.NewTray(mygo.TrayOptions{
 		ID:      "main",
 		Icon:    icon,

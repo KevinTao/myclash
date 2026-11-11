@@ -37,7 +37,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T001 验证工具链：`mise install && go version` 显示 ≥ go1.27.3；`go env GOVERSION` 在模块内一致；否则按 quickstart §0 处理（无文件变更）
 - [x] T002 创建 `go.mod`：`module github.com/myclash/myclash`、`go 1.27.3`、`tool github.com/egoist/mygo/cmd/mygo`、`require github.com/egoist/mygo v0.8.3`
 - [x] T003 [P] 创建 `mygo.json`：`name`、`identifier`（`io.github.myclash.myclash`）、`version 0.1.0`、`out "build"`
-- [x] T004 [P] 放置 `resources/icon.png`（1024×1024 占位图），供 `mygo build` 打包
+- [x] T004 [P] 由 `resources/mygo-proxy-logo.svg` 生成 `resources/icon.png`（1024×1024）与 `resources/tray.png`，供应用图标与托盘使用
 - [x] T005 创建 `main.go`：`app.New()` → `mygo.App.WhenReady` 建窗口（`Title`/`Width 1180`/`Height 760`/`MinWidth 900`/`MinHeight 600`/`StateKey "main"`/`Content: ui.View(a.View)`）→ `mygo.App.Run()`
 - [x] T006 运行 `go build ./...` 与 `CGO_ENABLED=0 GOOS=linux/windows go build ./...`，三平台均通过
 - [x] T007 首次提交（`feat(build): 建立可运行的 mygo 项目骨架`，含 `Refs: FR-001`）
@@ -268,3 +268,21 @@ Task: "创建 tools/checkdoc 与 .golangci.yml"                  # T028～T030
 - 每条任务完成后即可提交；提交信息须含正文与 `Refs`（开发规则 §4）
 - 任务粒度目标：**单条 ≤ 半天**。超过半天说明拆得不够，执行时应先拆
 - 任何任务若发现需要修改 `docs/01～04`，先改文档再改代码（开发规则 §5）
+
+---
+
+## Phase 8: Convergence
+
+> 本次收敛来自三处：用户新增的设计稿要求（docs/desgin/index.html）、
+> 实现与 spec 之间的缺口、以及仍未勾选的收尾任务。
+
+- [x] T072 按 `docs/desgin/index.html` 重设计界面骨架：顶部工具栏 + 标签导航 + 内容区（user: design）
+- [x] T073 建立设计令牌层 `internal/ui/theme`：浅/深色板、玻璃半透明变体、尺寸常量（user: design）
+- [x] T074 抽出复用控件 `internal/ui/widget`：卡片、胶囊、环形进度、空态、流量图（user: design）
+- [x] T075 重做代理页：Hero 卡、流量卡、策略组卡与节点行、延迟分级胶囊（user: design）
+- [x] T076 重做首页：当前出口、运行状态、系统代理开关与配置卡（user: design）
+- [x] T077 设计预览工具 `tools/preview`：把界面渲染成 PNG，供设计走查（user: design）
+- [ ] T078 补齐首页 FR-006 的实时数值：上传/下载速率与连接数（partial）
+- [ ] T079 系统代理状态周期校验，外部改动后界面能自动跟上（partial，FR-019）
+- [ ] T080 单节点测速入口（partial，FR-014）
+- [ ] T081 启动时识别并清理上次异常退出残留的系统代理（partial，FR-025）

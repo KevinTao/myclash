@@ -62,5 +62,66 @@
   "trayModeDirect": "直连",
   "proxiesFilterPlaceholder": "过滤策略组与节点",
   "proxiesNoMatch": "没有匹配“{query}”的策略组或节点。",
-  "proxiesModeFailed": "切换模式失败"
+  "proxiesModeFailed": "切换模式失败",
+  "coreReady": "内核运行中",
+  "heroFailed": "启动失败",
+  "heroStopped": "未运行",
+  "heroEyebrow": "当前配置",
+  "heroNoProfile": "还没有配置",
+  "heroNodeCount": "{count} 个节点",
+  "heroDelayUnit": "ms",
+  "trafficTitle": "实时流量",
+  "trafficSubtitle": "最近 60 秒 · 每秒刷新",
+  "trafficDown": "下载",
+  "trafficUp": "上传",
+  "trafficWaiting": "内核运行后显示实时流量",
+  "trafficNow": "现在",
+  "trafficSecondsAgo": "{seconds} 秒前",
+  "trafficSession": "本次会话  ↓ {down}   ↑ {up}",
+  "homeMixedPort": "混合端口",
+  "homeNodes": "节点",
+  "homeNodesOnline": "在线 {count}",
+  "homeProfileTitle": "当前配置",
+  "homeProfileNeverUpdated": "尚未更新",
+  "homeProfileUsable": "可用",
+  "importDialogBody": "粘贴订阅链接，或选择本地 Clash / Mihomo YAML 文件。",
+  "proxiesGroupNow": "当前：{name}",
+  "@heroNodeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@trafficSecondsAgo": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@homeNodesOnline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@trafficSession": {
+    "placeholders": {
+      "down": {
+        "type": "String"
+      },
+      "up": {
+        "type": "String"
+      }
+    }
+  },
+  "@proxiesGroupNow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
