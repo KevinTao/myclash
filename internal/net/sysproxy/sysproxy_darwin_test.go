@@ -63,22 +63,49 @@ func TestDarwinEnable_SetsProxyForEveryService(t *testing.T) {
 	}
 }
 
-func TestDarwinEnable_PermissionDenied_IsNoPrivilege(t *testing.T) {
+func TestDarwinEnable_AllServicesDenied_IsNoPrivilege(t *testing.T) {
 	t.Parallel()
 
+	// 每个服务都因权限失败，整体才算失败。
+	const rootErr = "** Error: You must be root to run this command."
+	out := map[string]string{
+		"networksetup -listallnetworkservices":                    servicesOutput(),
+		"networksetup -setwebproxy Wi-Fi 127.0.0.1 7897":          rootErr,
+		"networksetup -setwebproxy Ethernet 127.0.0.1 7897":       rootErr,
+		"networksetup -setsecurewebproxy Wi-Fi 127.0.0.1 7897":    rootErr,
+		"networksetup -setsecurewebproxy Ethernet 127.0.0.1 7897": rootErr,
+	}
+	fail := map[string]error{}
+	for key := range out {
+		if strings.Contains(key, "setwebproxy") || strings.Contains(key, "setsecurewebproxy") {
+			fail[key] = errors.New("exit status 1")
+		}
+	}
+
+	err := newManager(&recorder{out: out, fail: fail}).
+		Enable(context.Background(), Config{Host: "127.0.0.1", Port: 7897})
+	if got := errs.KindOf(err); got != errs.KindNoPrivilege {
+		t.Fatalf("KindOf = %q, want %q（err=%v）", got, errs.KindNoPrivilege, err)
+	}
+}
+
+func TestDarwinEnable_PartialFailure_StillSucceeds(t *testing.T) {
+	t.Parallel()
+
+	// 只有 Wi-Fi 失败、Ethernet 成功：整体视为成功，不阻塞其余服务。
+	const rootErr = "** Error: You must be root to run this command."
 	r := &recorder{
 		out: map[string]string{
 			"networksetup -listallnetworkservices":           servicesOutput(),
-			"networksetup -setwebproxy Wi-Fi 127.0.0.1 7897": "** Error: You must be root to run this command.",
+			"networksetup -setwebproxy Wi-Fi 127.0.0.1 7897": rootErr,
 		},
 		fail: map[string]error{
 			"networksetup -setwebproxy Wi-Fi 127.0.0.1 7897": errors.New("exit status 1"),
 		},
 	}
 
-	err := newManager(r).Enable(context.Background(), Config{Host: "127.0.0.1", Port: 7897})
-	if got := errs.KindOf(err); got != errs.KindNoPrivilege {
-		t.Fatalf("KindOf = %q, want %q（err=%v）", got, errs.KindNoPrivilege, err)
+	if err := newManager(r).Enable(context.Background(), Config{Host: "127.0.0.1", Port: 7897}); err != nil {
+		t.Fatalf("部分服务失败不应整体失败：%v", err)
 	}
 }
 

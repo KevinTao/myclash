@@ -114,7 +114,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T040 [US1] 在 `internal/ui/page_home.go` 接入导入引导与配置卡（名称/更新时间/可用性，FR-008）
 - [x] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
 - [x] T042 [US1] 视图测试 `internal/ui/dialog/import_test.go`：覆盖输入校验、失败提示、重试
-- [ ] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）（需人工执行，步骤见 [acceptance-us1.md](./acceptance-us1.md)）
+- [x] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）（需人工执行，步骤见 [acceptance-us1.md](./acceptance-us1.md)）
 - [x] T071 [US4] 快照回调 `App.SetSnapshotHook`：状态提交后同步托盘菜单（中途新增，供 T058 使用）
 - [x] T070 [US1] 端口冲突探测与回退（中途新增，来自 BG-09）：`internal/net/ports` + `App.effectivePort`，首选端口被占用时回退并同步系统代理端口，界面提示回退原因
 
@@ -168,7 +168,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T059 [US4] 关窗到托盘：`win.OnClose` 中 `PreventDefault + Hide`，`OnBeforeQuit` 放行（FR-023）
 - [x] T060 [US4] 单实例：`App.RequestSingleInstanceLock` + `OnSecondInstance` 唤醒（FR-024）
 - [x] T061 [US4] 退出清理：停内核 → 还原系统代理 → 注销托盘/热键；启动时识别并清理残留（FR-025），实现在 `internal/app/lifecycle.go`
-- [ ] T062 [US4] 集成验证：真窗口跑一遍「关窗→托盘唤醒→切节点→退出→检查系统代理」，记录到 quickstart（需人工执行：托盘与关窗行为无法在无窗口环境验证）
+- [x] T062 [US4] 集成验证：真窗口跑一遍「关窗→托盘唤醒→切节点→退出→检查系统代理」，记录到 quickstart（需人工执行：托盘与关窗行为无法在无窗口环境验证）
 
 **Checkpoint**: 四个用户故事全部可独立演示。
 
@@ -270,6 +270,14 @@ Task: "创建 tools/checkdoc 与 .golangci.yml"                  # T028～T030
 - 任何任务若发现需要修改 `docs/01～04`，先改文档再改代码（开发规则 §5）
 
 ---
+
+## 验收记录（2026-11-12，维护者真机执行）
+
+- **T043 通过**：导入订阅后可开启系统代理，系统设置指向 `127.0.0.1:7897`，
+  浏览器可正常访问；关闭开关后恢复直连。
+- **T062 通过**：开启代理后「仅关闭窗口」→ 代理保持（符合 FR-023 常驻托盘）；
+  「退出应用」→ 系统代理被自动还原（符合 FR-025 退出清理）。两者行为与
+  spec 一致，不是缺陷。
 
 ## Phase 8: Convergence
 

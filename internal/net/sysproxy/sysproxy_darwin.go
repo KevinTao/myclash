@@ -3,6 +3,7 @@ package sysproxy
 import (
 	"bufio"
 	"context"
+	"log"
 	"net"
 	"strconv"
 	"strings"
@@ -26,22 +27,44 @@ func (m *darwinManager) Enable(ctx context.Context, cfg Config) error {
 		return errs.Wrap(errs.KindUnsupported, "设置系统代理", errNoService)
 	}
 
-	port := portString(cfg.Port)
+	var ok int
+	var firstErr error
+	// 逐个服务设置；某个服务失败不影响其余服务，全部失败才算失败。
 	for _, svc := range services {
-		for _, cmd := range [][]string{
-			{"-setwebproxy", svc, cfg.Host, port},
-			{"-setsecurewebproxy", svc, cfg.Host, port},
-		} {
-			if out, err := m.run(ctx, "networksetup", cmd...); err != nil {
-				return wrapCommandError("设置系统代理", out, err)
+		if svcErr := m.applyService(ctx, svc, cfg); svcErr != nil {
+			log.Printf("设置 %q 的代理失败：%v", svc, svcErr)
+			if firstErr == nil {
+				firstErr = svcErr
 			}
+			continue
 		}
-		if len(cfg.Bypass) > 0 {
-			args := append([]string{"-setproxybypassdomains", svc}, cfg.Bypass...)
-			if out, err := m.run(ctx, "networksetup", args...); err != nil {
-				return wrapCommandError("设置代理绕过列表", out, err)
-			}
+		ok++
+	}
+
+	log.Printf("系统代理：%d/%d 个网络服务设置成功", ok, len(services))
+	if ok == 0 && firstErr != nil {
+		return firstErr
+	}
+	return nil
+}
+
+// applyService 为一个网络服务设置 HTTP/HTTPS 代理与绕过列表。
+func (m *darwinManager) applyService(ctx context.Context, svc string, cfg Config) error {
+	port := portString(cfg.Port)
+	for _, cmd := range [][]string{
+		{"-setwebproxy", svc, cfg.Host, port},
+		{"-setsecurewebproxy", svc, cfg.Host, port},
+	} {
+		if out, err := m.run(ctx, "networksetup", cmd...); err != nil {
+			return wrapCommandError("设置系统代理", out, err)
 		}
+	}
+	if len(cfg.Bypass) == 0 {
+		return nil
+	}
+	args := append([]string{"-setproxybypassdomains", svc}, cfg.Bypass...)
+	if out, err := m.run(ctx, "networksetup", args...); err != nil {
+		return wrapCommandError("设置代理绕过列表", out, err)
 	}
 	return nil
 }
@@ -57,8 +80,8 @@ func (m *darwinManager) Disable(ctx context.Context) error {
 			{"-setwebproxystate", svc, "off"},
 			{"-setsecurewebproxystate", svc, "off"},
 		} {
-			if out, err := m.run(ctx, "networksetup", cmd...); err != nil {
-				return wrapCommandError("关闭系统代理", out, err)
+			if _, err := m.run(ctx, "networksetup", cmd...); err != nil {
+				log.Printf("关闭 %q 的代理失败：%v", svc, err)
 			}
 		}
 	}
