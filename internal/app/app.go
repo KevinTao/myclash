@@ -35,6 +35,11 @@ type App struct {
 	// pickPort 探测可用端口；测试可替换成确定实现。
 	pickPort func(preferred int) (int, error)
 
+	// onSnapshot 在每次提交后调用，用于同步托盘。
+	onSnapshot func(Snapshot)
+	// shutdownOnce 保证退出清理只做一次。
+	shutdownOnce sync.Once
+
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
 	scheduled bool

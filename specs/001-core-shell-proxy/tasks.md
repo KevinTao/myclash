@@ -115,6 +115,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
 - [x] T042 [US1] 视图测试 `internal/ui/dialog/import_test.go`：覆盖输入校验、失败提示、重试
 - [ ] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）（需人工执行，步骤见 [acceptance-us1.md](./acceptance-us1.md)）
+- [x] T071 [US4] 快照回调 `App.SetSnapshotHook`：状态提交后同步托盘菜单（中途新增，供 T058 使用）
 - [x] T070 [US1] 端口冲突探测与回退（中途新增，来自 BG-09）：`internal/net/ports` + `App.effectivePort`，首选端口被占用时回退并同步系统代理端口，界面提示回退原因
 
 **Checkpoint**: US1 可独立演示——这是 MVP 的第一个可用版本。
@@ -162,12 +163,12 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 **Independent Test**: 关窗后从托盘唤醒；托盘切节点；退出后系统代理无残留
 
-- [ ] T057 [P] [US4] 创建 `internal/core/tray/menu.go`：菜单模型（显示窗口/模式/节点/系统代理/退出），状态与 `Snapshot` 同步
-- [ ] T058 [US4] 在 `main.go` 创建托盘（`mygo.NewTray`），打开菜单前重建以刷新勾选态（FR-022）
-- [ ] T059 [US4] 关窗到托盘：`win.OnClose` 中 `PreventDefault + Hide`，`OnBeforeQuit` 放行（FR-023）
-- [ ] T060 [US4] 单实例：`App.RequestSingleInstanceLock` + `OnSecondInstance` 唤醒（FR-024）
-- [ ] T061 [US4] 退出清理：停内核 → 还原系统代理 → 注销托盘/热键；启动时识别并清理残留（FR-025），实现在 `internal/app/lifecycle.go`
-- [ ] T062 [US4] 集成验证：真窗口跑一遍「关窗→托盘唤醒→切节点→退出→检查系统代理」，记录到 quickstart
+- [x] T057 [P] [US4] 创建 `internal/core/tray/menu.go`：菜单模型（显示窗口/模式/节点/系统代理/退出），状态与 `Snapshot` 同步
+- [x] T058 [US4] 在 `main.go` 创建托盘（`mygo.NewTray`），打开菜单前重建以刷新勾选态（FR-022）
+- [x] T059 [US4] 关窗到托盘：`win.OnClose` 中 `PreventDefault + Hide`，`OnBeforeQuit` 放行（FR-023）
+- [x] T060 [US4] 单实例：`App.RequestSingleInstanceLock` + `OnSecondInstance` 唤醒（FR-024）
+- [x] T061 [US4] 退出清理：停内核 → 还原系统代理 → 注销托盘/热键；启动时识别并清理残留（FR-025），实现在 `internal/app/lifecycle.go`
+- [ ] T062 [US4] 集成验证：真窗口跑一遍「关窗→托盘唤醒→切节点→退出→检查系统代理」，记录到 quickstart（需人工执行：托盘与关窗行为无法在无窗口环境验证）
 
 **Checkpoint**: 四个用户故事全部可独立演示。
 

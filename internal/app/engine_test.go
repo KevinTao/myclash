@@ -122,6 +122,8 @@ func (f *fakeKernelClient) Delay(context.Context, string, string, int) (int, err
 	return 0, nil
 }
 
+func (f *fakeKernelClient) SetMode(context.Context, string) error { return nil }
+
 func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	t.Parallel()
 

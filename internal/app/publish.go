@@ -39,6 +39,7 @@ func (a *App) flush() {
 		}
 		a.mu.Unlock()
 		a.commits.Add(1)
+		a.notifySnapshot()
 	}
 
 	if a.window() == nil {

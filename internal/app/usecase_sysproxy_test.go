@@ -9,7 +9,7 @@ import (
 	"github.com/myclash/myclash/internal/net/sysproxy"
 )
 
-// fakeProxy 是同步返回结果的系统代理实现，done 在调用后关闭。
+// fakeProxy 是同步返回结果的系统代理实现，done 在每次调用后收到一个信号。
 type fakeProxy struct {
 	done   chan struct{}
 	status sysproxy.Status
@@ -18,19 +18,27 @@ type fakeProxy struct {
 	got    sysproxy.Config
 }
 
+// signal 通知一次调用完成；用发送而不是关闭，允许多次调用。
+func (f *fakeProxy) signal() {
+	select {
+	case f.done <- struct{}{}:
+	default:
+	}
+}
+
 func (f *fakeProxy) Enable(_ context.Context, cfg sysproxy.Config) error {
 	f.got = cfg
-	defer close(f.done)
+	defer f.signal()
 	return f.actErr
 }
 
 func (f *fakeProxy) Disable(context.Context) error {
-	defer close(f.done)
+	defer f.signal()
 	return f.actErr
 }
 
 func (f *fakeProxy) Current(context.Context) (sysproxy.Status, error) {
-	defer close(f.done)
+	defer f.signal()
 	return f.status, f.curErr
 }
 
@@ -47,7 +55,7 @@ func newProxyTestApp(f *fakeProxy) (*App, <-chan struct{}) {
 func TestApplySysproxy_Enable_UpdatesState(t *testing.T) {
 	t.Parallel()
 
-	f := &fakeProxy{done: make(chan struct{})}
+	f := &fakeProxy{done: make(chan struct{}, 4)}
 	a, published := newProxyTestApp(f)
 
 	a.ApplySysproxy(true)
@@ -75,7 +83,7 @@ func TestApplySysproxy_PrivilegeDenied_ReportsKind(t *testing.T) {
 	t.Parallel()
 
 	f := &fakeProxy{
-		done:   make(chan struct{}),
+		done:   make(chan struct{}, 4),
 		actErr: errs.Wrap(errs.KindNoPrivilege, "设置系统代理", errors.New("must be root")),
 	}
 	a, published := newProxyTestApp(f)
@@ -100,7 +108,7 @@ func TestRefreshSysproxy_ReflectsSystemState(t *testing.T) {
 	t.Parallel()
 
 	f := &fakeProxy{
-		done:   make(chan struct{}),
+		done:   make(chan struct{}, 4),
 		status: sysproxy.Status{Enabled: true, Host: "127.0.0.1", Port: 7897},
 	}
 	a, published := newProxyTestApp(f)

@@ -81,5 +81,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "trayShowWindow": "Show window",
+  "trayMode": "Mode",
+  "trayGroups": "Proxy groups",
+  "traySysproxy": "System proxy",
+  "trayRestartCore": "Restart core",
+  "trayQuit": "Quit",
+  "trayModeRule": "Rule",
+  "trayModeGlobal": "Global",
+  "trayModeDirect": "Direct"
 }

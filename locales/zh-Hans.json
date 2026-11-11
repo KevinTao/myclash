@@ -50,5 +50,14 @@
   "proxiesTesting": "测速中…",
   "proxiesTestAll": "全部测速",
   "portFallbackNotice": "端口 {preferred} 已被占用，已改用 {actual}。",
-  "portLabel": "混合端口：{port}"
+  "portLabel": "混合端口：{port}",
+  "trayShowWindow": "显示主窗口",
+  "trayMode": "代理模式",
+  "trayGroups": "策略组",
+  "traySysproxy": "系统代理",
+  "trayRestartCore": "重启内核",
+  "trayQuit": "退出",
+  "trayModeRule": "规则",
+  "trayModeGlobal": "全局",
+  "trayModeDirect": "直连"
 }

@@ -545,3 +545,93 @@ func PortLabel(port int) string { return In(i18n.Locale()).PortLabel(port) }
 func (msgs Messages) PortLabel(port int) string {
 	return Catalog.Format(msgs.locale, "portLabel", map[string]any{"port": port})
 }
+
+// TrayShowWindow says "Show window"
+// in the language the app shows.
+func TrayShowWindow() string { return In(i18n.Locale()).TrayShowWindow() }
+
+// TrayShowWindow says "Show window"
+// in the language of msgs.
+func (msgs Messages) TrayShowWindow() string {
+	return Catalog.Format(msgs.locale, "trayShowWindow", nil)
+}
+
+// TrayMode says "Mode"
+// in the language the app shows.
+func TrayMode() string { return In(i18n.Locale()).TrayMode() }
+
+// TrayMode says "Mode"
+// in the language of msgs.
+func (msgs Messages) TrayMode() string {
+	return Catalog.Format(msgs.locale, "trayMode", nil)
+}
+
+// TrayGroups says "Proxy groups"
+// in the language the app shows.
+func TrayGroups() string { return In(i18n.Locale()).TrayGroups() }
+
+// TrayGroups says "Proxy groups"
+// in the language of msgs.
+func (msgs Messages) TrayGroups() string {
+	return Catalog.Format(msgs.locale, "trayGroups", nil)
+}
+
+// TraySysproxy says "System proxy"
+// in the language the app shows.
+func TraySysproxy() string { return In(i18n.Locale()).TraySysproxy() }
+
+// TraySysproxy says "System proxy"
+// in the language of msgs.
+func (msgs Messages) TraySysproxy() string {
+	return Catalog.Format(msgs.locale, "traySysproxy", nil)
+}
+
+// TrayRestartCore says "Restart core"
+// in the language the app shows.
+func TrayRestartCore() string { return In(i18n.Locale()).TrayRestartCore() }
+
+// TrayRestartCore says "Restart core"
+// in the language of msgs.
+func (msgs Messages) TrayRestartCore() string {
+	return Catalog.Format(msgs.locale, "trayRestartCore", nil)
+}
+
+// TrayQuit says "Quit"
+// in the language the app shows.
+func TrayQuit() string { return In(i18n.Locale()).TrayQuit() }
+
+// TrayQuit says "Quit"
+// in the language of msgs.
+func (msgs Messages) TrayQuit() string {
+	return Catalog.Format(msgs.locale, "trayQuit", nil)
+}
+
+// TrayModeRule says "Rule"
+// in the language the app shows.
+func TrayModeRule() string { return In(i18n.Locale()).TrayModeRule() }
+
+// TrayModeRule says "Rule"
+// in the language of msgs.
+func (msgs Messages) TrayModeRule() string {
+	return Catalog.Format(msgs.locale, "trayModeRule", nil)
+}
+
+// TrayModeGlobal says "Global"
+// in the language the app shows.
+func TrayModeGlobal() string { return In(i18n.Locale()).TrayModeGlobal() }
+
+// TrayModeGlobal says "Global"
+// in the language of msgs.
+func (msgs Messages) TrayModeGlobal() string {
+	return Catalog.Format(msgs.locale, "trayModeGlobal", nil)
+}
+
+// TrayModeDirect says "Direct"
+// in the language the app shows.
+func TrayModeDirect() string { return In(i18n.Locale()).TrayModeDirect() }
+
+// TrayModeDirect says "Direct"
+// in the language of msgs.
+func (msgs Messages) TrayModeDirect() string {
+	return Catalog.Format(msgs.locale, "trayModeDirect", nil)
+}

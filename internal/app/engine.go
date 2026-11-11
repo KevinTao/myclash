@@ -41,6 +41,8 @@ type kernelClient interface {
 	Select(ctx context.Context, group, node string) error
 	// Delay 测试节点对 testURL 的延迟（毫秒）。
 	Delay(ctx context.Context, name, testURL string, timeoutMS int) (int, error)
+	// SetMode 切换代理模式。
+	SetMode(ctx context.Context, mode string) error
 }
 
 // SetKernel 注入内核与它的客户端，并设置写进运行配置的混合端口。
@@ -218,6 +220,26 @@ func (a *App) replaySelections(cli kernelClient) {
 	for group, node := range item.Selected {
 		_ = cli.Select(ctx, group, node)
 	}
+}
+
+// SetMode 切换代理模式并刷新快照。
+func (a *App) SetMode(mode string) {
+	a.mu.RLock()
+	cli := a.kernelClient
+	a.mu.RUnlock()
+
+	if cli == nil {
+		return
+	}
+	go func() {
+		ctx := context.Background()
+		if err := cli.SetMode(ctx, mode); err != nil {
+			kind := errs.KindOf(err)
+			a.publish(func(s *Snapshot) { s.Run.Failure = string(kind) })
+			return
+		}
+		a.publish(func(s *Snapshot) { s.Run.Mode = mode })
+	}()
 }
 
 // preferredPort 返回配置里的首选端口（未配置时为默认值）。

@@ -102,6 +102,11 @@ func (c *Client) Select(ctx context.Context, group, node string) error {
 	return c.do(ctx, http.MethodPut, "/proxies/"+url.PathEscape(group), body, nil)
 }
 
+// SetMode 切换代理模式：rule、global 或 direct。
+func (c *Client) SetMode(ctx context.Context, mode string) error {
+	return c.do(ctx, http.MethodPatch, "/configs", map[string]string{"mode": mode}, nil)
+}
+
 // Delay 测试节点对 testURL 的延迟，返回毫秒数。
 func (c *Client) Delay(ctx context.Context, name, testURL string, timeoutMS int) (int, error) {
 	path := fmt.Sprintf("/proxies/%s/delay?url=%s&timeout=%d",

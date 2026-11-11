@@ -25,11 +25,25 @@ type Shell struct {
 	proxyOn bool
 	// proxyList 是代理页列表的滚动与选择状态。
 	proxyList mygoui.ListState
+	// win 是主窗口，供托盘与单实例唤醒使用。
+	win *mygo.Window
 }
 
 // New 创建外壳。
 func New(a *app.App) *Shell {
 	return &Shell{app: a, router: mygoui.NewRouter("/")}
+}
+
+// Attach 绑定主窗口，供「显示窗口」等动作使用。
+func (s *Shell) Attach(win *mygo.Window) { s.win = win }
+
+// Show 把主窗口带到前台；窗口尚未创建时什么也不做。
+func (s *Shell) Show() {
+	if s.win == nil {
+		return
+	}
+	s.win.Show()
+	s.win.Focus()
 }
 
 // View 绘制整窗。它每帧被调用，因此只允许读取快照与调用控件。
