@@ -3,7 +3,6 @@ package embed_test
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -31,8 +30,13 @@ func TestEmbed_StartAndReadGroups(t *testing.T) {
 		t.Skip("启动真实内核，-short 下跳过")
 	}
 
-	dir := t.TempDir()
-	socket := filepath.Join(dir, "kernel.sock")
+	// 用短路径：unix socket 的 sun_path 有长度上限，t.TempDir 往往超限。
+	dir, mkErr := os.MkdirTemp("", "mc")
+	if mkErr != nil {
+		t.Fatalf("创建临时目录: %v", mkErr)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := embed.SocketPath(dir)
 
 	// 模拟上一次运行被强杀后残留的 socket 文件：启动必须照样能起来，
 	// 否则界面会永远读不到节点。

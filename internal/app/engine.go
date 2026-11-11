@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/net/ports"
 
 	"gopkg.in/yaml.v3"
 
@@ -67,12 +68,39 @@ func (a *App) StartKernel(cfg []byte) {
 		return
 	}
 
+	preferred := a.preferredPort()
+	port, fallback, portErr := a.effectivePort()
+	if portErr != nil {
+		kind := errs.KindOf(portErr)
+		a.publish(func(s *Snapshot) {
+			s.Run.Phase = PhaseFailed
+			s.Run.Failure = string(kind)
+			s.Run.FailureDetail = portErr.Error()
+		})
+		return
+	}
+
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseStarting
 		s.Run.Failure = ""
+		s.Run.MixedPort = port
+		s.Run.PortFallback = fallback
+		s.Run.PreferredPort = preferred
 	})
 
 	go func() {
+		cfg, err := PrepareRuntimeConfig(cfg, port)
+		if err != nil {
+			kind := errs.KindOf(err)
+			detail := err.Error()
+			a.publish(func(s *Snapshot) {
+				s.Run.Phase = PhaseFailed
+				s.Run.Failure = string(kind)
+				s.Run.FailureDetail = detail
+			})
+			return
+		}
+
 		// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
 		ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
 		defer cancel()
@@ -190,6 +218,44 @@ func (a *App) replaySelections(cli kernelClient) {
 	for group, node := range item.Selected {
 		_ = cli.Select(ctx, group, node)
 	}
+}
+
+// preferredPort 返回配置里的首选端口（未配置时为默认值）。
+func (a *App) preferredPort() int {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.mixedPort == 0 {
+		return DefaultMixedPort
+	}
+	return a.mixedPort
+}
+
+// effectivePort 选择本次要用的混合端口。
+//
+// 首选端口被占用时向后回退，并同步系统代理要指向的端口——否则用户开了
+// 系统代理也只会连到一个没在监听的端口。
+func (a *App) effectivePort() (port int, fallback bool, err error) {
+	a.mu.RLock()
+	configured, pick := a.mixedPort, a.pickPort
+	a.mu.RUnlock()
+
+	if configured == 0 {
+		configured = DefaultMixedPort
+	}
+	if pick == nil {
+		pick = func(preferred int) (int, error) { return ports.Pick(DefaultProxyHost, preferred, 20) }
+	}
+
+	got, pickErr := pick(configured)
+	if pickErr != nil {
+		return 0, false, pickErr
+	}
+	if got != configured {
+		a.mu.Lock()
+		a.proxyPort = got
+		a.mu.Unlock()
+	}
+	return got, got != configured, nil
 }
 
 // refreshAfterReplay 在回放选择后重新读取一次代理表。

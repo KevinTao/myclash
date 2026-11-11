@@ -14,6 +14,13 @@ func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot) {
 		return
 	}
 
+	if snap.Run.PortFallback {
+		mygoui.Row(c).Padding(8).Children(func() {
+			mygoui.Text(c, locales.PortFallbackNotice(snap.Run.PreferredPort, snap.Run.MixedPort)).
+				TextColor(c.Theme().Warning)
+		})
+	}
+
 	rows := snap.Proxies.Rows
 	mygoui.List(c, &s.proxyList, len(rows), func(i int) {
 		row := rows[i]

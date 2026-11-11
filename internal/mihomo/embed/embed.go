@@ -6,8 +6,10 @@ package embed
 
 import (
 	"context"
+	"net"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
@@ -48,6 +50,10 @@ func (e *Engine) Start(ctx context.Context, cfg []byte) error {
 	if e.opts.HomeDir != "" {
 		constant.SetHomeDir(e.opts.HomeDir)
 	}
+	if len(e.opts.SocketPath) > maxSocketPathLen {
+		return errs.Wrap(errs.KindUnsupported, "启动内核接口",
+			errPathTooLong(e.opts.SocketPath))
+	}
 
 	parsed, err := executor.ParseWithBytes(cfg)
 	if err != nil {
@@ -68,8 +74,62 @@ func (e *Engine) Start(ctx context.Context, cfg []byte) error {
 		route.SetEmbedMode(true) // 进程内不允许 /restart 重启自身
 		route.ReCreateServer(&route.Config{UnixAddr: e.opts.SocketPath, Secret: e.opts.Secret})
 		e.started = true
+
+		// 接口在后台 goroutine 里绑定，等它真的能连上再返回，否则调用方
+		// 立刻读 /proxies 会拿到「连接被拒」，表现为启动失败。
+		if err := waitSocket(e.opts.SocketPath, 5*time.Second); err != nil {
+			e.started = false
+			return errs.Wrap(errs.KindCoreNotReady, "等待内核接口就绪", err)
+		}
 	}
 	return nil
+}
+
+// errPathTooLong 说明 socket 路径超限，并提示改用 SocketPath。
+func errPathTooLong(path string) error {
+	return errString("unix socket 路径超过 " + itoa(maxSocketPathLen) + " 字节：" + path)
+}
+
+// errString 是最小的 error 实现。
+type errString string
+
+// Error 实现 error 接口。
+func (e errString) Error() string { return string(e) }
+
+// itoa 把非负整数转成十进制字符串，避免为一行引入 strconv 依赖到本文件。
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var buf [8]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(buf[i:])
+}
+
+// waitSocket 轮询直到 socket 能建立连接或超时。
+func waitSocket(path string, timeout time.Duration) error {
+	if path == "" {
+		return nil
+	}
+	deadline := time.Now().Add(timeout)
+	var lastErr error
+	for {
+		conn, err := net.DialTimeout("unix", path, 200*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return nil
+		}
+		lastErr = err
+		if time.Now().After(deadline) {
+			return lastErr
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 // Stop 关闭内核并释放端口与接口。

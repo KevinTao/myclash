@@ -119,22 +119,8 @@ func (a *App) startKernelFor(item profiles.Item) {
 		return
 	}
 
-	a.mu.RLock()
-	mixedPort := a.mixedPort
-	a.mu.RUnlock()
-	if mixedPort == 0 {
-		mixedPort = DefaultMixedPort
-	}
-
-	cfg, err := PrepareRuntimeConfig(body, mixedPort)
-	if err != nil {
-		a.publish(func(s *Snapshot) {
-			s.Run.Phase = PhaseFailed
-			s.Run.Failure = string(errs.KindOf(err))
-		})
-		return
-	}
-	a.StartKernel(cfg)
+	// 端口由 StartKernel 统一决定（可能因占用而回退），这里只传原始正文。
+	a.StartKernel(body)
 }
 
 // errNoDataDir 表示应用数据目录尚未初始化。

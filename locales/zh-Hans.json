@@ -48,5 +48,7 @@
   "coreStarting": "正在启动代理内核…",
   "proxiesTestGroup": "测速",
   "proxiesTesting": "测速中…",
-  "proxiesTestAll": "全部测速"
+  "proxiesTestAll": "全部测速",
+  "portFallbackNotice": "端口 {preferred} 已被占用，已改用 {actual}。",
+  "portLabel": "混合端口：{port}"
 }

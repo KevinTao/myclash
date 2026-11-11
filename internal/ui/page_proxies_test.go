@@ -91,3 +91,19 @@ func TestProxiesPage_300Nodes_FrameBudget(t *testing.T) {
 	}
 	t.Logf("300 节点每帧耗时 %v", perFrame)
 }
+
+func TestProxiesPage_PortFallback_ShowsNotice(t *testing.T) {
+	snap := proxiesSnapshot()
+	snap.Run.PortFallback = true
+	snap.Run.PreferredPort = 7897
+	snap.Run.MixedPort = 17897
+
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	if !tt.HasText(locales.PortFallbackNotice(7897, 17897)) {
+		t.Fatalf("未提示端口回退；文本 %q", tt.Texts())
+	}
+}

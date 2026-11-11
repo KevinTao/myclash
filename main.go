@@ -49,7 +49,7 @@ func main() {
 
 	// 内嵌内核：REST 接口只挂在数据目录下的 unix socket 上，不监听 TCP。
 	if dir := a.DataDir(); dir != "" {
-		socket := filepath.Join(dir, "kernel.sock")
+		socket := embed.SocketPath(dir)
 		secret, secretErr := randomSecret()
 		if secretErr != nil {
 			log.Printf("生成内核访问令牌失败：%v", secretErr)

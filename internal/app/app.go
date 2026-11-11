@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/net/ports"
 )
 
 // App 是应用状态与用例的唯一入口，可被任意 goroutine 调用。
@@ -31,6 +32,8 @@ type App struct {
 	kernel       kernelEngine
 	kernelClient kernelClient
 	mixedPort    int
+	// pickPort 探测可用端口；测试可替换成确定实现。
+	pickPort func(preferred int) (int, error)
 
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
@@ -45,7 +48,14 @@ type App struct {
 
 // New 创建应用，状态为默认值。窗口由 Attach 注入。
 func New() *App {
-	a := &App{snap: DefaultSnapshot(), proxyHost: DefaultProxyHost, proxyPort: DefaultProxyPort}
+	a := &App{
+		snap:      DefaultSnapshot(),
+		proxyHost: DefaultProxyHost,
+		proxyPort: DefaultProxyPort,
+	}
+	a.pickPort = func(preferred int) (int, error) {
+		return ports.Pick(DefaultProxyHost, preferred, 20)
+	}
 	a.schedule = func(a *App) { time.AfterFunc(16*time.Millisecond, a.flush) }
 	return a
 }

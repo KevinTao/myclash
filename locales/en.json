@@ -62,5 +62,24 @@
   "coreStarting": "Starting proxy core…",
   "proxiesTestGroup": "Test",
   "proxiesTesting": "Testing…",
-  "proxiesTestAll": "Test all"
+  "proxiesTestAll": "Test all",
+  "portFallbackNotice": "Port {preferred} was in use, so MyClash uses {actual}.",
+  "portLabel": "Mixed port: {port}",
+  "@portFallbackNotice": {
+    "placeholders": {
+      "preferred": {
+        "type": "int"
+      },
+      "actual": {
+        "type": "int"
+      }
+    }
+  },
+  "@portLabel": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  }
 }

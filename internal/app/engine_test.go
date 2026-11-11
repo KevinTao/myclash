@@ -2,12 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/myclash/myclash/internal/config/profiles"
-
+	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
@@ -256,5 +257,76 @@ func TestRememberSelection_PersistsToIndex(t *testing.T) {
 	}
 	if item.Selected["GLOBAL"] != "HK 01" {
 		t.Fatalf("记住的选择 = %v", item.Selected)
+	}
+}
+
+func TestEffectivePort_FallsBackAndMovesSystemProxy(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetSysproxy(&fakeProxy{done: make(chan struct{})}, "127.0.0.1", 7897)
+	a.pickPort = func(int) (int, error) { return 17897, nil }
+
+	port, fallback, err := a.effectivePort()
+	if err != nil {
+		t.Fatalf("effectivePort: %v", err)
+	}
+	if port != 17897 || !fallback {
+		t.Fatalf("端口 = %d, 回退 = %v；want 17897, true", port, fallback)
+	}
+
+	a.mu.RLock()
+	sysPort := a.proxyPort
+	a.mu.RUnlock()
+	if sysPort != 17897 {
+		t.Fatalf("系统代理端口 = %d, want 17897（必须跟着回退）", sysPort)
+	}
+}
+
+func TestStartKernel_ReportsPortFallback(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetKernel(&fakeEngine{}, &fakeKernelClient{proxies: sampleProxies()}, 7897)
+	a.pickPort = func(int) (int, error) { return 17897, nil }
+
+	published := make(chan struct{}, 8)
+	a.onPublish = func() { published <- struct{}{} }
+
+	a.StartKernel([]byte("proxies: []\n"))
+	<-published // 进行中（含端口信息）
+	a.flush()
+
+	snap := a.Snapshot().Run
+	if !snap.PortFallback || snap.MixedPort != 17897 || snap.PreferredPort != 7897 {
+		t.Fatalf("端口信息 = %+v", snap)
+	}
+
+	<-published // 就绪
+	a.flush()
+}
+
+func TestStartKernel_PortPickFailure_ReportsPortInUse(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetKernel(&fakeEngine{}, &fakeKernelClient{}, 7897)
+	a.pickPort = func(int) (int, error) {
+		return 0, errs.Wrap(errs.KindPortInUse, "选择端口", errors.New("all busy"))
+	}
+
+	published := make(chan struct{}, 4)
+	a.onPublish = func() { published <- struct{}{} }
+
+	a.StartKernel([]byte("proxies: []\n"))
+	<-published
+	a.flush()
+
+	snap := a.Snapshot().Run
+	if snap.Phase != PhaseFailed || snap.Failure != string(errs.KindPortInUse) {
+		t.Fatalf("状态 = %+v, want 失败且 portInUse", snap)
 	}
 }

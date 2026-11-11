@@ -523,3 +523,25 @@ func ProxiesTestAll() string { return In(i18n.Locale()).ProxiesTestAll() }
 func (msgs Messages) ProxiesTestAll() string {
 	return Catalog.Format(msgs.locale, "proxiesTestAll", nil)
 }
+
+// PortFallbackNotice says "Port {preferred} was in use, so MyClash uses {actual}."
+// in the language the app shows.
+func PortFallbackNotice(preferred int, actual int) string {
+	return In(i18n.Locale()).PortFallbackNotice(preferred, actual)
+}
+
+// PortFallbackNotice says "Port {preferred} was in use, so MyClash uses {actual}."
+// in the language of msgs.
+func (msgs Messages) PortFallbackNotice(preferred int, actual int) string {
+	return Catalog.Format(msgs.locale, "portFallbackNotice", map[string]any{"preferred": preferred, "actual": actual})
+}
+
+// PortLabel says "Mixed port: {port}"
+// in the language the app shows.
+func PortLabel(port int) string { return In(i18n.Locale()).PortLabel(port) }
+
+// PortLabel says "Mixed port: {port}"
+// in the language of msgs.
+func (msgs Messages) PortLabel(port int) string {
+	return Catalog.Format(msgs.locale, "portLabel", map[string]any{"port": port})
+}

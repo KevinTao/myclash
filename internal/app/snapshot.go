@@ -23,6 +23,12 @@ type RunState struct {
 	Failure string
 	// FailureDetail 是失败的技术细节，供界面展开与日志排查。
 	FailureDetail string
+	// MixedPort 是内核实际使用的混合端口。
+	MixedPort int
+	// PortFallback 表示首选端口被占用，已回退到 MixedPort。
+	PortFallback bool
+	// PreferredPort 是配置里的首选端口，用于向用户解释回退原因。
+	PreferredPort int
 }
 
 // Settings 是界面直接读取的偏好。

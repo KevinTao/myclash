@@ -115,6 +115,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T041 [US1] 实现系统代理开关用例 `internal/net/sysproxy/` 与 `internal/app/usecase_sysproxy.go`（三平台，含无权限 → `KindNoPrivilege`）
 - [x] T042 [US1] 视图测试 `internal/ui/dialog/import_test.go`：覆盖输入校验、失败提示、重试
 - [ ] T043 [US1] 验收：执行 spec 的 US1 四个 Acceptance Scenarios（含 SC-005 连续 20 次开关）（需人工执行，步骤见 [acceptance-us1.md](./acceptance-us1.md)）
+- [x] T070 [US1] 端口冲突探测与回退（中途新增，来自 BG-09）：`internal/net/ports` + `App.effectivePort`，首选端口被占用时回退并同步系统代理端口，界面提示回退原因
 
 **Checkpoint**: US1 可独立演示——这是 MVP 的第一个可用版本。
 
