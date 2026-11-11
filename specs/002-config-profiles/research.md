@@ -40,6 +40,8 @@ type Stage struct {
 
 **Decision**: 使用 `github.com/dop251/goja`，脚本约定 `main(config, profileName)`。脚本**不在应用进程内直接执行**，而是由同一二进制的隐藏子命令执行：
 
+> goja 本身是采纳的方案；被否决的是「在主进程内直接执行 goja」这一运行方式，详见 `docs/adr/0002-config-pipeline-and-script-sandbox.md`。
+
 ```text
 myclash --script-sandbox
   stdin : JSON {script, config, profileName}
@@ -56,7 +58,7 @@ myclash --script-sandbox
 **Rationale**: goja 目前没有内存配额 API（仅有 `Interrupt`/`SetMaxCallStackSize`），进程内无法硬性满足 spec FR-031 的 128MB 上限；`debug.SetMemoryLimit` 是进程级软限，若设在主进程会影响 UI 与内核。子进程隔离 + RSS 看门狗同时解决死循环、超大分配与逃逸 API 三个问题，且不需要额外二进制；RSS 看门狗在 50ms 粒度上可保证脚本不会长期占用超过预算（短时峰值由子进程隔离，不影响主进程）。
 
 **Alternatives**:
-- 纯进程内 goja + `Interrupt`：只能限制时间，不能限制内存；大数组分配可能拖垮主进程。
+- 纯进程内执行 goja + `Interrupt`：只能限制时间，不能限制内存；大数组分配可能拖垮主进程。
 - 引入 QuickJS/WASM 运行时：新增 cgo 或 WASM 依赖，违背纯 Go/无 cgo 约束。
 - 不做脚本（只做 Merge）：不满足 PF-07 与 Clash Verge 迁移预期。
 - 每次脚本都启动新进程：本方案就是如此；单次开销约 20～50ms，只在保存/生效时发生，可接受。

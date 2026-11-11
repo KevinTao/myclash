@@ -23,7 +23,7 @@ type Route struct {
 var Routes = []Route{
 	{Path: "/", Label: locales.NavHome, Icon: icons.Home},
 	{Path: "/proxies", Label: locales.NavProxies, Icon: icons.Proxies},
-	{Path: "/profiles", Label: locales.NavProfiles, Icon: icons.Profiles, Planned: "v0.2"},
+	{Path: "/profiles", Label: locales.NavProfiles, Icon: icons.Profiles},
 	{Path: "/connections", Label: locales.NavConnections, Icon: icons.Connections, Planned: "v0.3"},
 	{Path: "/rules", Label: locales.NavRules, Icon: icons.Rules, Planned: "v0.3"},
 	{Path: "/logs", Label: locales.NavLogs, Icon: icons.Logs, Planned: "v0.3"},

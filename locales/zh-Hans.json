@@ -123,5 +123,16 @@
         "type": "String"
       }
     }
-  }
+  },
+  "profilesNew": "新建本地配置",
+  "profilesNewName": "本地配置",
+  "profilesEmptyTitle": "还没有配置",
+  "profilesEmptyBody": "导入订阅或新建一份本地配置即可开始。",
+  "profilesCurrent": "使用中",
+  "profilesPaused": "更新已暂停",
+  "profilesSwitch": "切换",
+  "profilesDelete": "删除",
+  "profilesDeleteTitle": "删除配置？",
+  "profilesDeleteBody": "将删除「{name}」。若它正在使用，转发会停止并自动切换到另一份配置。",
+  "profilesUpdatedAt": "更新于 {time}"
 }

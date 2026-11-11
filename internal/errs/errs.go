@@ -20,6 +20,8 @@ const (
 	KindNetwork       Kind = "network"
 	KindTimeout       Kind = "timeout"
 	KindUnsupported   Kind = "unsupported"
+	KindScript        Kind = "script"
+	KindConflict      Kind = "conflict"
 )
 
 // Error 是带类别的错误。Op 是被中断的动作，供日志与展示使用。

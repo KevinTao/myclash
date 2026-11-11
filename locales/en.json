@@ -154,5 +154,16 @@
         "type": "String"
       }
     }
-  }
+  },
+  "profilesNew": "New local config",
+  "profilesNewName": "Local config",
+  "profilesEmptyTitle": "No configurations yet",
+  "profilesEmptyBody": "Import a subscription or create a local configuration to get started.",
+  "profilesCurrent": "In use",
+  "profilesPaused": "Updates paused",
+  "profilesSwitch": "Switch",
+  "profilesDelete": "Delete",
+  "profilesDeleteTitle": "Delete configuration?",
+  "profilesDeleteBody": "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated.",
+  "profilesUpdatedAt": "Updated {time}"
 }

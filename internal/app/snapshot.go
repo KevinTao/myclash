@@ -213,6 +213,16 @@ type Snapshot struct {
 	Sysproxy SysproxyView
 	// Traffic 是实时与累计流量。
 	Traffic TrafficView
+	// Profiles 是配置页的数据。
+	Profiles ProfilesVM
+	// Editor 是 YAML 编辑器的状态。
+	Editor EditorVM
+	// Overrides 是覆写对话框的状态。
+	Overrides OverridesVM
+	// Runtime 是运行时配置。
+	Runtime RuntimeVM
+	// Notices 是待展示的非阻塞通知。
+	Notices []Notice
 }
 
 // DefaultSnapshot 返回首次启动时的状态：无配置、未启动、跟随系统主题。

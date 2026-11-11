@@ -6,9 +6,10 @@ package profiles
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
+	"strings"
 
 	"github.com/myclash/myclash/internal/config/store"
 )
@@ -52,8 +53,22 @@ type Item struct {
 	LastError string `yaml:"last_error,omitempty"`
 	// Updated 是最近一次成功获取的 Unix 秒；0 表示从未成功。
 	Updated int64 `yaml:"updated,omitempty"`
+	// LastFailedAt 是最近一次失败的时间（Unix 秒）；0 表示没有失败记录。
+	LastFailedAt int64 `yaml:"last_failed_at,omitempty"`
 	// Selected 记住各策略组上次选择的节点，供重启后回放。
 	Selected map[string]string `yaml:"selected,omitempty"`
+	// Desc 是描述，可为空。
+	Desc string `yaml:"desc,omitempty"`
+	// Home 是订阅主页，可为空。
+	Home string `yaml:"home,omitempty"`
+	// Icon 是图标 URL 或缓存文件名，可为空。
+	Icon string `yaml:"icon,omitempty"`
+	// Editable 表示远程配置是否解锁编辑；解锁期间自动更新暂停。
+	Editable bool `yaml:"editable,omitempty"`
+	// Option 是订阅的获取与更新偏好。
+	Option Option `yaml:"option,omitempty"`
+	// Extra 保存 subscription-userinfo 等元数据，键值均为字符串。
+	Extra map[string]string `yaml:"extra,omitempty"`
 }
 
 // Index 是 profiles.yaml 的全部内容。
@@ -83,6 +98,113 @@ func (idx Index) CurrentItem() (Item, bool) {
 	return it, at >= 0
 }
 
+// FindByURL 返回 URL 与 raw 相同的项与下标；不存在时下标为 -1。
+func (idx Index) FindByURL(raw string) (Item, int) {
+	raw = strings.TrimSpace(raw)
+	for i, it := range idx.Items {
+		if strings.TrimSpace(it.URL) == raw {
+			return it, i
+		}
+	}
+	return Item{}, -1
+}
+
+// Normalize 为旧数据补默认值，并清理悬空的 Current。
+//
+// 它只改内存中的副本；调用方决定何时写回，避免加载时产生写盘。
+func (idx *Index) Normalize() {
+	for i := range idx.Items {
+		idx.Items[i].Normalize()
+	}
+	if idx.Current != "" {
+		if _, at := idx.Find(idx.Current); at < 0 {
+			idx.Current = ""
+		}
+	}
+}
+
+// Move 把 from 处的项移动到 to（移动后下标）；越界时返回错误且不改动。
+func (idx *Index) Move(from, to int) error {
+	if from < 0 || from >= len(idx.Items) {
+		return fmt.Errorf("源下标 %d 越界", from)
+	}
+	if to < 0 || to >= len(idx.Items) {
+		return fmt.Errorf("目标下标 %d 越界", to)
+	}
+	if from == to {
+		return nil
+	}
+	it := idx.Items[from]
+	rest := append(idx.Items[:from:from], idx.Items[from+1:]...)
+	idx.Items = append(rest, Item{})
+	copy(idx.Items[to+1:], idx.Items[to:])
+	idx.Items[to] = it
+	return nil
+}
+
+// RemoveMany 删除给定 uid 的项，返回实际删除的项；当前项被删时清空 Current。
+func (idx *Index) RemoveMany(uids []string) []Item {
+	drop := make(map[string]bool, len(uids))
+	for _, uid := range uids {
+		drop[uid] = true
+	}
+	kept := idx.Items[:0]
+	var removed []Item
+	for _, it := range idx.Items {
+		if drop[it.UID] {
+			removed = append(removed, it)
+			continue
+		}
+		kept = append(kept, it)
+	}
+	idx.Items = kept
+	if drop[idx.Current] {
+		idx.Current = ""
+	}
+	return removed
+}
+
+// Normalize 补默认文件名、状态与订阅字段。
+func (it *Item) Normalize() {
+	it.Name = strings.TrimSpace(it.Name)
+	if it.File == "" && it.UID != "" {
+		it.File = it.UID + ".yaml"
+	}
+	if it.Status == "" {
+		it.Status = StatusActive
+	}
+	it.Option.Normalize()
+	if it.Option.AllowAutoUpdate == nil {
+		it.Option.AllowAutoUpdate = Bool(it.Type == SourceRemote)
+	}
+}
+
+// Validate 检查配置项是否可保存。
+func (it Item) Validate() error {
+	if strings.TrimSpace(it.UID) == "" {
+		return errors.New("配置缺少 uid")
+	}
+	if it.Name == "" {
+		return errors.New("配置名称不能为空")
+	}
+	if len([]rune(it.Name)) > MaxNameLength {
+		return fmt.Errorf("配置名称不能超过 %d 个字符", MaxNameLength)
+	}
+	switch it.Type {
+	case SourceRemote:
+		if err := ValidateURL(it.URL); err != nil {
+			return err
+		}
+	case SourceLocal:
+		if strings.TrimSpace(it.URL) == "" {
+			return errors.New("本地配置缺少来源路径")
+		}
+	default:
+		return fmt.Errorf("未知配置来源 %q", it.Type)
+	}
+	return it.Option.Validate()
+}
+
 // Upsert 插入或替换一项（按 uid）。替换时保留原顺序。
 func (idx *Index) Upsert(it Item) {
 	if _, at := idx.Find(it.UID); at >= 0 {
@@ -104,11 +226,8 @@ func (idx *Index) Remove(uid string) {
 	}
 }
 
-// BodyPath 返回某 uid 的正文路径。
-func BodyPath(dir, uid string) string {
-	return filepath.Join(dir, "profiles", uid+".yaml")
-}
-
+// SaveIndex 写入索引文件；由 index_node.go 实现节点级补丁以保留未知字段。
+//
 // LoadIndex 读取索引文件；文件不存在时返回空索引且不报错。
 func LoadIndex(path string) (Index, error) {
 	var idx Index
@@ -118,12 +237,8 @@ func LoadIndex(path string) (Index, error) {
 		}
 		return Index{}, err
 	}
+	idx.Normalize()
 	return idx, nil
-}
-
-// SaveIndex 写入索引文件。
-func SaveIndex(path string, idx Index) error {
-	return store.WriteYAML(path, idx)
 }
 
 // ReadBody 读取某 uid 的配置正文。

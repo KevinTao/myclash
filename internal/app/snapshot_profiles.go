@@ -1,0 +1,237 @@
+package app
+
+import (
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/myclash/myclash/internal/config/profiles"
+)
+
+// ProfileRow 是配置页的一行展示数据。
+type ProfileRow struct {
+	// UID 是稳定标识，同时用于列表 Key。
+	UID string
+	// Name 与 Desc 是展示名与描述。
+	Name, Desc string
+	// Type 是 remote 或 local。
+	Type string
+	// URL 是订阅地址或本地来源路径。
+	URL string
+	// Status 是 active/failed 等状态。
+	Status string
+	// UpdatedAt 是最近成功更新的展示时间；空表示从未成功。
+	UpdatedAt string
+	// NextUpdate 是下次自动更新的展示时间；空表示不参与。
+	NextUpdate string
+	// LastError 是最近失败原因；空表示没有错误。
+	LastError string
+	// Icon 是图标的原始字节；nil 表示没有图标。
+	Icon []byte
+	// Usage 是订阅用量与到期信息。
+	Usage ProfileUsage
+	// IsCurrent 表示是否为当前生效项。
+	IsCurrent bool
+	// Editable 表示远程配置已解锁编辑。
+	Editable bool
+	// AutoUpdatePaused 表示因解锁编辑而暂停自动更新。
+	AutoUpdatePaused bool
+	// Updating 表示该配置正在更新。
+	Updating bool
+}
+
+// ProfileUsage 是订阅用量与到期的展示文本。
+type ProfileUsage struct {
+	// Used 与 Total 是已用/总量；空表示订阅未提供。
+	Used, Total string
+	// Expire 是到期时间；空表示未提供。
+	Expire string
+	// Has 表示至少有一项可用。
+	Has bool
+}
+
+// ProfilesVM 是配置页的展示数据。
+type ProfilesVM struct {
+	// Rows 是按索引顺序排列的配置。
+	Rows []ProfileRow
+	// Current 是当前生效的 uid。
+	Current string
+	// Busy 记录各 uid 正在进行的操作（update/activate/delete）。
+	Busy map[string]string
+	// EmptyKind 是空态分类：none/failed/core。
+	EmptyKind string
+}
+
+// Notice 是一条非阻塞通知。
+type Notice struct {
+	// ID 是去重键。
+	ID string
+	// Kind 取 success/error/warning。
+	Kind string
+	// Title 与 Body 是文案。
+	Title, Body string
+	// Action 是可执行动作：retry/open-profiles/open-runtime。
+	Action string
+	// CreatedAt 是创建时间（Unix 秒）。
+	CreatedAt int64
+}
+
+// EditorVM 是 YAML 编辑器的展示数据；文本缓冲由 Shell 持有。
+type EditorVM struct {
+	// Open 表示编辑器是否打开。
+	Open bool
+	// UID 与 Title 是正在编辑的配置。
+	UID, Title string
+	// ReadOnly 表示当前是否只读。
+	ReadOnly bool
+	// Editable 表示远程配置已解锁。
+	Editable bool
+	// Dirty 表示有未保存修改。
+	Dirty bool
+	// Diagnostics 是保存失败时的诊断。
+	Diagnostics []Diagnostic
+}
+
+// Diagnostic 是一条配置诊断。
+type Diagnostic struct {
+	// Line 与 Column 从 1 开始；0 表示未知。
+	Line, Column int
+	// Message 是可读原因。
+	Message string
+}
+
+// OverridesVM 是覆写对话框的数据。
+type OverridesVM struct {
+	// Scope 取 global 或 profile。
+	Scope string
+	// UID 是配置级覆写的目标；全局为空。
+	UID string
+	// Merge 与 Script 是内容。
+	Merge, Script string
+	// MergeEnabled 与 ScriptEnabled 是启用状态。
+	MergeEnabled, ScriptEnabled bool
+}
+
+// RuntimeVM 是运行时配置的展示数据。
+type RuntimeVM struct {
+	// Available 表示已经生成过运行配置。
+	Available bool
+	// Text 是最终 YAML。
+	Text string
+	// Hash 是 sha256 摘要。
+	Hash string
+	// GeneratedAt 是生成时间（Unix 秒）。
+	GeneratedAt int64
+	// Discarded 是被回填覆盖的字段路径。
+	Discarded []string
+}
+
+// loadProfiles 从索引构造配置页数据；失败返回空列表而不是崩溃。
+func (a *App) loadProfiles() ProfilesVM {
+	dir := a.DataDir()
+	if dir == "" {
+		return ProfilesVM{EmptyKind: "none"}
+	}
+	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		return ProfilesVM{EmptyKind: "failed"}
+	}
+	vm := ProfilesVM{Current: idx.Current, Busy: map[string]string{}}
+	now := time.Now()
+	for _, it := range idx.Items {
+		vm.Rows = append(vm.Rows, profileRow(it, idx.Current == it.UID, now))
+	}
+	if len(vm.Rows) == 0 {
+		vm.EmptyKind = "none"
+	}
+	return vm
+}
+
+// profileRow 把配置项转成展示行。
+func profileRow(it profiles.Item, current bool, now time.Time) ProfileRow {
+	row := ProfileRow{
+		UID:       it.UID,
+		Name:      it.Name,
+		Desc:      it.Desc,
+		Type:      string(it.Type),
+		URL:       it.URL,
+		Status:    string(it.Status),
+		LastError: it.LastError,
+		IsCurrent: current,
+		Editable:  it.Editable,
+		Icon:      nil,
+		Usage:     usageOf(it),
+	}
+	if it.Updated > 0 {
+		row.UpdatedAt = time.Unix(it.Updated, 0).Format("2006-01-02 15:04")
+	}
+	if it.Type == profiles.SourceRemote && it.Option.AutoUpdateEnabled() {
+		if it.Editable {
+			row.AutoUpdatePaused = true
+			row.NextUpdate = "更新已暂停"
+		} else if it.Updated > 0 {
+			next := time.Unix(it.Updated, 0).Add(time.Duration(it.Option.UpdateInterval) * time.Minute)
+			if next.Before(now) {
+				row.NextUpdate = "即将更新"
+			} else {
+				row.NextUpdate = next.Format("2006-01-02 15:04")
+			}
+		} else {
+			row.NextUpdate = "尚未更新"
+		}
+	}
+	return row
+}
+
+// usageOf 把 extra 里的 userinfo 转成展示文本。
+func usageOf(it profiles.Item) ProfileUsage {
+	u := ProfileUsage{}
+	if it.Extra == nil {
+		return u
+	}
+	if up, ok := it.Extra["upload"]; ok {
+		if down, ok := it.Extra["download"]; ok {
+			u.Used = humanBytes(parseInt(up) + parseInt(down))
+			u.Has = true
+		}
+	}
+	if total, ok := it.Extra["total"]; ok && total != "0" {
+		u.Total = humanBytes(parseInt(total))
+		u.Has = true
+	}
+	if exp, ok := it.Extra["expire"]; ok {
+		if ts := parseInt(exp); ts > 0 {
+			u.Expire = time.Unix(ts, 0).Format("2006-01-02")
+			u.Has = true
+		}
+	}
+	return u
+}
+
+// parseInt 把十进制字符串转成 int64；非法值返回 0。
+func parseInt(s string) int64 {
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// humanBytes 把字节数格式化为带单位的短文本。
+func humanBytes(n int64) string {
+	if n <= 0 {
+		return "0 B"
+	}
+	units := []string{"B", "KiB", "MiB", "GiB", "TiB"}
+	v := float64(n)
+	i := 0
+	for v >= 1024 && i < len(units)-1 {
+		v /= 1024
+		i++
+	}
+	if i == 0 {
+		return fmt.Sprintf("%d %s", n, units[i])
+	}
+	return fmt.Sprintf("%.1f %s", v, units[i])
+}

@@ -5,10 +5,8 @@
 package profile
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -40,14 +38,6 @@ type Fetcher struct {
 // New 返回使用默认参数的 Fetcher。
 func New() *Fetcher { return &Fetcher{} }
 
-// client 返回注入的客户端，未注入时按超时新建一个。
-func (f *Fetcher) client() *http.Client {
-	if f.Client != nil {
-		return f.Client
-	}
-	return &http.Client{Timeout: f.timeout()}
-}
-
 // timeout 返回本次请求的超时。
 func (f *Fetcher) timeout() time.Duration {
 	if f.Timeout > 0 {
@@ -56,47 +46,12 @@ func (f *Fetcher) timeout() time.Duration {
 	return DefaultTimeout
 }
 
-// Fetch 拉取 rawURL 的正文并做基本校验。
-//
-// 返回的错误可能是 errs.KindInvalidConfig（地址或内容不合法）、
-// errs.KindTimeout（超时）或 errs.KindNetwork（其余网络与状态码问题）。
-func (f *Fetcher) Fetch(ctx context.Context, rawURL string) ([]byte, error) {
-	if err := validateURL(rawURL); err != nil {
-		return nil, err
+// userAgent 返回本次请求使用的 UA。
+func (f *Fetcher) userAgent() string {
+	if f.UserAgent != "" {
+		return f.UserAgent
 	}
-
-	ctx, cancel := context.WithTimeout(ctx, f.timeout())
-	defer cancel()
-
-	resp, err := f.do(ctx, rawURL)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if err := checkStatus(resp); err != nil {
-		return nil, err
-	}
-	return readBody(resp)
-}
-
-// do 发起请求并把传输层错误归类。
-func (f *Fetcher) do(ctx context.Context, rawURL string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, errs.Wrap(errs.KindInvalidConfig, "构造订阅请求", err)
-	}
-	req.Header.Set("User-Agent", f.userAgent())
-	req.Header.Set("Accept", "text/yaml, application/yaml, text/plain, */*")
-
-	resp, err := f.client().Do(req)
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, errs.Wrap(errs.KindTimeout, "拉取订阅", err)
-		}
-		return nil, errs.Wrap(errs.KindNetwork, "拉取订阅", err)
-	}
-	return resp, nil
+	return DefaultUserAgent
 }
 
 // checkStatus 把非 2xx 响应映射为错误。
@@ -112,30 +67,6 @@ func checkStatus(resp *http.Response) error {
 		return errs.Wrap(errs.KindNetwork, "拉取订阅", fmt.Errorf("服务返回 HTTP %d", resp.StatusCode))
 	}
 	return nil
-}
-
-// readBody 读取正文，限制大小并做基本校验。
-func readBody(resp *http.Response) ([]byte, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxBodyBytes+1))
-	if err != nil {
-		return nil, errs.Wrap(errs.KindNetwork, "读取订阅内容", err)
-	}
-	if len(body) > MaxBodyBytes {
-		return nil, errs.Wrap(errs.KindInvalidConfig, "读取订阅内容",
-			fmt.Errorf("内容超过 %d MiB 上限", MaxBodyBytes>>20))
-	}
-	if err := Validate(body); err != nil {
-		return nil, err
-	}
-	return body, nil
-}
-
-// userAgent 返回本次请求使用的 UA。
-func (f *Fetcher) userAgent() string {
-	if f.UserAgent != "" {
-		return f.UserAgent
-	}
-	return DefaultUserAgent
 }
 
 // Validate 检查正文是否有配置的样子：非空且含顶层映射。

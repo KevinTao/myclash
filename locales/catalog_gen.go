@@ -895,3 +895,113 @@ func ProxiesGroupNow(name string) string { return In(i18n.Locale()).ProxiesGroup
 func (msgs Messages) ProxiesGroupNow(name string) string {
 	return Catalog.Format(msgs.locale, "proxiesGroupNow", map[string]any{"name": name})
 }
+
+// ProfilesNew says "New local config"
+// in the language the app shows.
+func ProfilesNew() string { return In(i18n.Locale()).ProfilesNew() }
+
+// ProfilesNew says "New local config"
+// in the language of msgs.
+func (msgs Messages) ProfilesNew() string {
+	return Catalog.Format(msgs.locale, "profilesNew", nil)
+}
+
+// ProfilesNewName says "Local config"
+// in the language the app shows.
+func ProfilesNewName() string { return In(i18n.Locale()).ProfilesNewName() }
+
+// ProfilesNewName says "Local config"
+// in the language of msgs.
+func (msgs Messages) ProfilesNewName() string {
+	return Catalog.Format(msgs.locale, "profilesNewName", nil)
+}
+
+// ProfilesEmptyTitle says "No configurations yet"
+// in the language the app shows.
+func ProfilesEmptyTitle() string { return In(i18n.Locale()).ProfilesEmptyTitle() }
+
+// ProfilesEmptyTitle says "No configurations yet"
+// in the language of msgs.
+func (msgs Messages) ProfilesEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "profilesEmptyTitle", nil)
+}
+
+// ProfilesEmptyBody says "Import a subscription or create a local configuration to get started."
+// in the language the app shows.
+func ProfilesEmptyBody() string { return In(i18n.Locale()).ProfilesEmptyBody() }
+
+// ProfilesEmptyBody says "Import a subscription or create a local configuration to get started."
+// in the language of msgs.
+func (msgs Messages) ProfilesEmptyBody() string {
+	return Catalog.Format(msgs.locale, "profilesEmptyBody", nil)
+}
+
+// ProfilesCurrent says "In use"
+// in the language the app shows.
+func ProfilesCurrent() string { return In(i18n.Locale()).ProfilesCurrent() }
+
+// ProfilesCurrent says "In use"
+// in the language of msgs.
+func (msgs Messages) ProfilesCurrent() string {
+	return Catalog.Format(msgs.locale, "profilesCurrent", nil)
+}
+
+// ProfilesPaused says "Updates paused"
+// in the language the app shows.
+func ProfilesPaused() string { return In(i18n.Locale()).ProfilesPaused() }
+
+// ProfilesPaused says "Updates paused"
+// in the language of msgs.
+func (msgs Messages) ProfilesPaused() string {
+	return Catalog.Format(msgs.locale, "profilesPaused", nil)
+}
+
+// ProfilesSwitch says "Switch"
+// in the language the app shows.
+func ProfilesSwitch() string { return In(i18n.Locale()).ProfilesSwitch() }
+
+// ProfilesSwitch says "Switch"
+// in the language of msgs.
+func (msgs Messages) ProfilesSwitch() string {
+	return Catalog.Format(msgs.locale, "profilesSwitch", nil)
+}
+
+// ProfilesDelete says "Delete"
+// in the language the app shows.
+func ProfilesDelete() string { return In(i18n.Locale()).ProfilesDelete() }
+
+// ProfilesDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) ProfilesDelete() string {
+	return Catalog.Format(msgs.locale, "profilesDelete", nil)
+}
+
+// ProfilesDeleteTitle says "Delete configuration?"
+// in the language the app shows.
+func ProfilesDeleteTitle() string { return In(i18n.Locale()).ProfilesDeleteTitle() }
+
+// ProfilesDeleteTitle says "Delete configuration?"
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "profilesDeleteTitle", nil)
+}
+
+// ProfilesDeleteBody says "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated."
+// in the language the app shows.
+func ProfilesDeleteBody(name string) string { return In(i18n.Locale()).ProfilesDeleteBody(name) }
+
+// ProfilesDeleteBody says "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated."
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteBody(name string) string {
+	return Catalog.Format(msgs.locale, "profilesDeleteBody", map[string]any{"name": name})
+}
+
+// ProfilesUpdatedAt says "Updated {time}"
+// in the language the app shows.
+func ProfilesUpdatedAt(time_ string) string { return In(i18n.Locale()).ProfilesUpdatedAt(time_) }
+
+// ProfilesUpdatedAt says "Updated {time}"
+// in the language of msgs.
+func (msgs Messages) ProfilesUpdatedAt(time_ string) string {
+	return Catalog.Format(msgs.locale, "profilesUpdatedAt", map[string]any{"time": time_})
+}

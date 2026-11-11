@@ -75,6 +75,7 @@ func (a *App) Restore() {
 		return
 	}
 
+	vm := a.loadProfiles()
 	a.publish(func(s *Snapshot) {
 		s.Home.Profile = ProfileView{
 			HasProfile: true,
@@ -82,6 +83,7 @@ func (a *App) Restore() {
 			UpdatedAt:  time.Unix(item.Updated, 0).Format("2006-01-02 15:04"),
 			Usable:     item.Status == profiles.StatusActive,
 		}
+		s.Profiles = vm
 	})
 	a.startKernelFor(item)
 }
@@ -97,6 +99,7 @@ func (a *App) finishImport(item profiles.Item, err error) {
 		return
 	}
 
+	vm := a.loadProfiles()
 	a.publish(func(s *Snapshot) {
 		s.Home.Profile = ProfileView{
 			HasProfile: true,
@@ -105,6 +108,7 @@ func (a *App) finishImport(item profiles.Item, err error) {
 			Usable:     item.Status == profiles.StatusActive,
 		}
 		s.Home.Import = ImportState{Done: true}
+		s.Profiles = vm
 	})
 
 	a.startKernelFor(item)
@@ -124,7 +128,7 @@ func (a *App) startKernelFor(item profiles.Item) {
 	}
 
 	// 端口由 StartKernel 统一决定（可能因占用而回退），这里只传原始正文。
-	a.StartKernel(body)
+	a.startKernelForItem(item, body)
 }
 
 // errNoDataDir 表示应用数据目录尚未初始化。

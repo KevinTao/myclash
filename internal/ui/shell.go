@@ -27,6 +27,12 @@ type Shell struct {
 	proxyOn bool
 	// proxyList 是代理页列表的滚动与选择状态。
 	proxyList mygoui.ListState
+	// profileList 是配置页列表的滚动与选择状态。
+	profileList mygoui.ListState
+	// confirm 是当前确认框状态。
+	confirm dialog.Confirm
+	// pendingDelete 是等待确认删除的配置。
+	pendingDelete []string
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
 	// logo 是顶栏显示的品牌标志；未设置时退回内置闪电图标。
@@ -299,6 +305,8 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 		s.homePage(c, snap, p)
 	case "/proxies":
 		s.proxiesPage(c, snap, p)
+	case "/profiles":
+		s.profilesPage(c, snap, p)
 	default:
 		s.placeholderPage(c, p, r)
 	}
@@ -307,6 +315,12 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 // overlay 绘制对话框等覆盖层。
 // 它必须在页面之后绘制，才能盖在内容之上。
 func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
+	dialog.ConfirmDialog(c, &s.confirm, func() {
+		if len(s.pendingDelete) > 0 {
+			s.app.DeleteProfiles(s.pendingDelete)
+			s.pendingDelete = nil
+		}
+	})
 	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, dialog.ImportActions{
 		Submit: func(raw string) {
 			s.importDlg.Open = false

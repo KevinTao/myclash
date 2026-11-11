@@ -21,6 +21,8 @@ type App struct {
 	mu   sync.RWMutex
 	snap Snapshot
 	win  *mygo.Window
+	// writeMu 串行化索引、正文、覆写与运行配置的写入。
+	writeMu sync.Mutex
 
 	dir      string
 	importer importRunner

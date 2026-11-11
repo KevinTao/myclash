@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -65,29 +64,6 @@ func TestFlattenGroups_MarksSelectedNode(t *testing.T) {
 	}
 	if selected != 1 {
 		t.Fatalf("被标记为当前选择的行数 = %d, want 1", selected)
-	}
-}
-
-func TestPrepareRuntimeConfig_SetsMixedPort(t *testing.T) {
-	t.Parallel()
-
-	out, err := PrepareRuntimeConfig([]byte("proxies: []\n"), 7897)
-	if err != nil {
-		t.Fatalf("PrepareRuntimeConfig: %v", err)
-	}
-	text := string(out)
-	for _, want := range []string{"mixed-port: 7897", "mode: rule", "allow-lan: false"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("运行配置缺少 %q：%s", want, text)
-		}
-	}
-}
-
-func TestPrepareRuntimeConfig_InvalidYAML_ReportsKind(t *testing.T) {
-	t.Parallel()
-
-	if _, err := PrepareRuntimeConfig([]byte("\tnot yaml"), 7897); err == nil {
-		t.Fatal("非法 YAML 应当报错")
 	}
 }
 

@@ -9,12 +9,14 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"log"
+	"os"
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/mihomo/client"
 	"github.com/myclash/myclash/internal/mihomo/embed"
 	"github.com/myclash/myclash/internal/net/sysproxy"
@@ -32,6 +34,15 @@ var quitting atomic.Bool
 
 // main 组装应用状态、界面外壳、托盘与主窗口，然后把控制权交给 mygo。
 func main() {
+	// 脚本沙箱：由配置管道拉起，不初始化 UI、托盘或内核。
+	if len(os.Args) == 2 && os.Args[1] == "--script-sandbox" {
+		if err := enhance.RunSandbox(os.Stdin, os.Stdout); err != nil {
+			log.Printf("脚本沙箱失败：%v", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	// 单实例：第二个实例把参数交给第一个后退出，避免出现两个内核。
 	if !mygo.App.RequestSingleInstanceLock() {
 		return

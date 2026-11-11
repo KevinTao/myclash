@@ -33,9 +33,9 @@ locales/  docs/  specs/002-config-profiles/
 
 **Purpose**: 依赖登记、架构决策与错误分类，后续所有阶段复用
 
-- [ ] T001 [P] 创建 `THIRD_PARTY_NOTICES.md` 并登记 mygo（MIT）、mihomo（GPL-3.0）、yaml.v3、goja（MIT，`v0.0.0-20261110204830-f493a2b600d6`）及传递依赖（`github.com/dlclark/regexp2/v2`、`github.com/go-sourcemap/sourcemap`）
-- [ ] T002 [P] 新增 `docs/adr/0002-config-pipeline-and-script-sandbox.md`：记录 `internal/enhance` 归属、12 阶段顺序、脚本子进程沙箱与 128MiB RSS 看门狗、被否决的进程内 goja 方案
-- [ ] T003 在 `internal/errs/errs.go` 增加 `KindScript`、`KindConflict` 常量并在 `internal/errs/errs_test.go` 覆盖 `Wrap`/`KindOf` 穿透
+- [x] T001 [P] 创建 `THIRD_PARTY_NOTICES.md` 并登记 mygo（MIT）、mihomo（GPL-3.0）、yaml.v3、goja（MIT，`v0.0.0-20261110204830-f493a2b600d6`）及传递依赖（`github.com/dlclark/regexp2/v2`、`github.com/go-sourcemap/sourcemap`）
+- [x] T002 [P] 新增 `docs/adr/0002-config-pipeline-and-script-sandbox.md`：记录 `internal/enhance` 归属、12 阶段顺序、脚本子进程沙箱（goja 运行在独立进程）、128MiB RSS 看门狗，以及被否决的「进程内直接执行」方案
+- [x] T003 在 `internal/errs/errs.go` 增加 `KindScript`、`KindConflict` 常量并在 `internal/errs/errs_test.go` 覆盖 `Wrap`/`KindOf` 穿透
 
 **Checkpoint**: 依赖与决策可追溯，错误分类就位。
 
@@ -49,41 +49,41 @@ locales/  docs/  specs/002-config-profiles/
 
 ### 2.1 数据模型与索引
 
-- [ ] T004 [P] 在 `internal/config/profiles/option_test.go` 写失败用例：`update_interval` 必须 1440～43200 分钟、`timeout` 必须 5～120 秒、UA ≤256 字符、URL 必须 http(s)
-- [ ] T005 [P] 在 `internal/config/profiles/model_test.go` 与 `index_node_test.go` 写失败用例：未知字段保留、注释保留、`Move`/`RemoveMany` 后 `current` 不变量、001 旧字段迁移
-- [ ] T006 [P] 在 `internal/config/profiles/option.go` 定义 `Option`（`update_interval` 默认 1440、`timeout` 默认 30、`user_agent`、`with_proxy`、`self_proxy`、`ignore_cert`、`allow_auto_update`、`enable_merge`、`enable_script`）与 `Validate`
-- [ ] T007 [P] 扩展 `internal/config/profiles/model.go`：`Item` 增加 `desc`/`home`/`icon`/`editable`/`last_failed_at`/`option`/`extra`；`Index` 增加 `Move`、`RemoveMany`、`FindByURL`
-- [ ] T008 [P] 在 `internal/config/profiles/files.go` 增加 `BodyPath`、`MergePath`、`ScriptPath`、`GlobalMergePath`、`GlobalScriptPath`、`IconPath`（全部用 `filepath.Join` 且限定数据目录）
-- [ ] T009 在 `internal/config/profiles/index_node.go` 实现 `yaml.Node` 级索引补丁：按 uid 更新已知键、追加/删除 `items` 节点、保留未知键与注释；写操作仍经 `internal/config/store.WriteFileAtomic`
-- [ ] T010 在 `internal/config/profiles/migrate.go` 实现 `Normalize`：补默认 `Option`、`current` 指向不存在 uid 时清空、正文缺失标记 `failed`
-- [ ] T011 运行 `go test ./internal/config/profiles/...`，修正至全绿（含往返、注释、迁移、约束）
+- [x] T004 [P] 在 `internal/config/profiles/option_test.go` 写失败用例：`update_interval` 必须 1440～43200 分钟、`timeout` 必须 5～120 秒、UA ≤256 字符、URL 必须 http(s)
+- [x] T005 [P] 在 `internal/config/profiles/model_test.go` 与 `index_node_test.go` 写失败用例：未知字段保留、注释保留、`Move`/`RemoveMany` 后 `current` 不变量、001 旧字段迁移
+- [x] T006 [P] 在 `internal/config/profiles/option.go` 定义 `Option`（`update_interval` 默认 1440、`timeout` 默认 30、`user_agent`、`with_proxy`、`self_proxy`、`ignore_cert`、`allow_auto_update`、`enable_merge`、`enable_script`）与 `Validate`
+- [x] T007 [P] 扩展 `internal/config/profiles/model.go`：`Item` 增加 `desc`/`home`/`icon`/`editable`/`last_failed_at`/`option`/`extra`；`Index` 增加 `Move`、`RemoveMany`、`FindByURL`
+- [x] T008 [P] 在 `internal/config/profiles/files.go` 增加 `BodyPath`、`MergePath`、`ScriptPath`、`GlobalMergePath`、`GlobalScriptPath`、`IconPath`（全部用 `filepath.Join` 且限定数据目录）
+- [x] T009 在 `internal/config/profiles/index_node.go` 实现 `yaml.Node` 级索引补丁：按 uid 更新已知键、追加/删除 `items` 节点、保留未知键与注释；写操作仍经 `internal/config/store.WriteFileAtomic`
+- [x] T010 在 `internal/config/profiles/migrate.go` 实现 `Normalize`：补默认 `Option`、`current` 指向不存在 uid 时清空、正文缺失标记 `failed`
+- [x] T011 运行 `go test ./internal/config/profiles/...`，修正至全绿（含往返、注释、迁移、约束）
 
 ### 2.2 配置管道
 
-- [ ] T012 [P] 在 `internal/enhance/pipeline_test.go` 写失败用例：阶段顺序、空覆写、错误带阶段/行号、丢弃键去重排序
-- [ ] T013 在 `internal/enhance/pipeline.go` 定义 `Input`/`Output`/`Stage` 与固定顺序编排（parse→defaults→tun→dns→capture→global-merge→global-script→profile-merge→profile-script→enforce→normalize→cleanup/sort）
-- [ ] T014 [P] 在 `internal/enhance/stage_defaults.go` 迁移 001 的 `PrepareRuntimeConfig` 默认值：删除 `port`/`socks-port`/`redir-port`/`tproxy-port`/`external-controller*`/`external-ui*`/`secret`、写 `mixed-port`、默认 `mode=rule`/`log-level=info`/`allow-lan=false`、TUN 强制关闭、geox 镜像
-- [ ] T015 [P] 在 `internal/enhance/stage_merge.go` 实现 Merge：映射递归合并、序列整体替换、标量覆盖；只修改目标键节点
-- [ ] T016 [P] 在 `internal/enhance/stage_override.go` 与 `discard.go` 实现 authoritative 捕获/回填（`mixed-port`、`socks-port`、`external-controller*`、`secret`、`allow-lan`、`mode`、`log-level`、`tun.enable`、`geox-url`）与丢弃键去重
+- [x] T012 [P] 在 `internal/enhance/pipeline_test.go` 写失败用例：阶段顺序、空覆写、错误带阶段/行号、丢弃键去重排序
+- [x] T013 在 `internal/enhance/pipeline.go` 定义 `Input`/`Output`/`Stage` 与固定顺序编排（parse→defaults→tun→dns→capture→global-merge→global-script→profile-merge→profile-script→enforce→normalize→cleanup/sort）
+- [x] T014 [P] 在 `internal/enhance/stage_defaults.go` 迁移 001 的 `PrepareRuntimeConfig` 默认值：删除 `port`/`socks-port`/`redir-port`/`tproxy-port`/`external-controller*`/`external-ui*`/`secret`、写 `mixed-port`、默认 `mode=rule`/`log-level=info`/`allow-lan=false`、TUN 强制关闭、geox 镜像
+- [x] T015 [P] 在 `internal/enhance/stage_merge.go` 实现 Merge：映射递归合并、序列整体替换、标量覆盖；只修改目标键节点
+- [x] T016 [P] 在 `internal/enhance/stage_override.go` 与 `discard.go` 实现 authoritative 捕获/回填（`mixed-port`、`socks-port`、`external-controller*`、`secret`、`allow-lan`、`mode`、`log-level`、`tun.enable`、`geox-url`）与丢弃键去重
 - [ ] T017 [P] 在 `internal/enhance/sandbox.go` 实现隐藏子命令入口：读 stdin JSON、goja 执行 `main(config, profileName)`、只暴露纯 JSON、`debug.SetMemoryLimit(112<<20)`、`GOMAXPROCS(1)`；在 `sandbox_mem_linux.go`/`_darwin.go`/`_windows.go`/`_other.go` 实现 RSS 读取，父进程 50ms 轮询超 128MiB `Kill`
-- [ ] T018 [P] 在 `internal/enhance/script.go` 实现父进程脚本调用：3s `context` 超时、退出码/stderr 映射 `KindScript`、空脚本跳过、错误带阶段
-- [ ] T019 [P] 在 `internal/enhance/stage_normalize.go` 实现 `bind-address` 规范化、空策略组清理、`use` 排序；在 `pipeline.go` 注册 cleanup/sort
-- [ ] T020 在 `internal/enhance/validate.go` 用 `executor.ParseWithBytes` 做预校验：3s 超时、失败映射 `KindInvalidConfig` 与行号
+- [x] T018 [P] 在 `internal/enhance/script.go` 实现父进程脚本调用：3s `context` 超时、退出码/stderr 映射 `KindScript`、空脚本跳过、错误带阶段
+- [x] T019 [P] 在 `internal/enhance/stage_normalize.go` 实现 `bind-address` 规范化、空策略组清理、`use` 排序；在 `pipeline.go` 注册 cleanup/sort
+- [x] T020 在 `internal/enhance/validate.go` 用 `executor.ParseWithBytes` 做预校验：3s 超时、失败映射 `KindInvalidConfig` 与行号
 - [ ] T021 在 `internal/enhance/testdata/` 增加 golden 与用例：无覆写、全局 merge/script、配置级 merge/script、顺序、权威回填、丢弃键、脚本超时、脚本 OOM、YAML 语法错误、内核拒绝
-- [ ] T022 在 `internal/app/engine.go` 用 `enhance.Run` 替换 `PrepareRuntimeConfig`；成功后把同一 `[]byte` 原子写 `<data>/clash-verge.yaml` 并传给 `kernel.Start`；失败保留上一版
-- [ ] T023 删除 `internal/app/engine.go` 的旧 `PrepareRuntimeConfig` 与 `internal/app/engine_test.go` 对应断言，改为 `internal/enhance` 测试；确认无调用残留
+- [x] T022 在 `internal/app/engine.go` 用 `enhance.Run` 替换 `PrepareRuntimeConfig`；成功后把同一 `[]byte` 原子写 `<data>/clash-verge.yaml` 并传给 `kernel.Start`；失败保留上一版
+- [x] T023 删除 `internal/app/engine.go` 的旧 `PrepareRuntimeConfig` 与 `internal/app/engine_test.go` 对应断言，改为 `internal/enhance` 测试；确认无调用残留
 
 ### 2.3 订阅获取与元数据
 
-- [ ] T024 [P] 在 `internal/profile/fetch_test.go` 写失败用例：UA/超时/忽略证书/304/401/403/404/超限/代理出口
-- [ ] T025 在 `internal/profile/fetch.go` 增加 `Options` 与 `FetchWith`：`If-None-Match`/`If-Modified-Since`、`tls.Config{InsecureSkipVerify}`、`http.Transport.Proxy`（系统代理或 `127.0.0.1:<mixedPort>`）、返回 `ETag`/`LastModified`/`Meta`
-- [ ] T026 在 `internal/profile/meta.go` 解析 `subscription-userinfo`（upload/download/total/expire，Unix 秒）与 `profile-web-page-url`；缺失返回空且不报错；在 `meta_test.go` 覆盖异常值
+- [x] T024 [P] 在 `internal/profile/fetch_test.go` 写失败用例：UA/超时/忽略证书/304/401/403/404/超限/代理出口
+- [x] T025 在 `internal/profile/fetch.go` 增加 `Options` 与 `FetchWith`：`If-None-Match`/`If-Modified-Since`、`tls.Config{InsecureSkipVerify}`、`http.Transport.Proxy`（系统代理或 `127.0.0.1:<mixedPort>`）、返回 `ETag`/`LastModified`/`Meta`
+- [x] T026 在 `internal/profile/meta.go` 解析 `subscription-userinfo`（upload/download/total/expire，Unix 秒）与 `profile-web-page-url`；缺失返回空且不报错；在 `meta_test.go` 覆盖异常值
 
 ### 2.4 应用快照与测试脚手架
 
-- [ ] T027 [P] 在 `internal/app/snapshot_profiles.go` 定义 `ProfilesVM`、`ProfileRow`、`EditorVM`、`OverridesVM`、`RuntimeVM`、`Notice`，字段严格按 `data-model.md` §1.7
-- [ ] T028 在 `internal/app/usecase_profiles.go` 增加 profile 状态加载：从 `profiles.yaml` + 正文构造 `ProfilesVM`，填充 `NextUpdate = Updated + interval`、`AutoUpdatePaused = Editable`
-- [ ] T029 在 `internal/app/usecase_runtime.go` 增加运行时配置访问器：保存 `text`/`hash`/`generated_at`/`discarded`，供 `Snapshot.Runtime` 与查看对话框读取
+- [x] T027 [P] 在 `internal/app/snapshot_profiles.go` 定义 `ProfilesVM`、`ProfileRow`、`EditorVM`、`OverridesVM`、`RuntimeVM`、`Notice`，字段严格按 `data-model.md` §1.7
+- [x] T028 在 `internal/app/usecase_profiles.go` 增加 profile 状态加载：从 `profiles.yaml` + 正文构造 `ProfilesVM`，填充 `NextUpdate = Updated + interval`、`AutoUpdatePaused = Editable`
+- [x] T029 在 `internal/app/usecase_runtime.go` 增加运行时配置访问器：保存 `text`/`hash`/`generated_at`/`discarded`，供 `Snapshot.Runtime` 与查看对话框读取
 - [ ] T030 [P] 在 `internal/app/testutil_test.go` 增加测试脚手架：可注入 `now`、`tick`、fake `kernelEngine`（记录 bytes）、fake `kernelClient`、临时数据目录
 - [ ] T031 在 `internal/app/app.go` 增加 `writeMu sync.Mutex`，约定全部索引/正文/覆写/runtime 写序列经此串行；补 `internal/app/publish_test.go` 并发用例
 

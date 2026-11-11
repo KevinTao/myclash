@@ -8,8 +8,6 @@ import (
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/net/ports"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
@@ -20,10 +18,6 @@ const DefaultMixedPort = 7897
 // kernelStartTimeout 是等待内核就绪的上限。首次启动可能要下载地理数据，
 // 因此留出比常规重载更宽的时间。
 const kernelStartTimeout = 90 * time.Second
-
-// geoMirror 是地理数据的下载前缀。默认的 GitHub 直连在部分网络下不可用，
-// 这里改用 CDN 镜像；可用 geox-url 覆盖。
-const geoMirror = "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release"
 
 // kernelEngine 是内核能力的最小接口，生产实现是 embed.Engine。
 type kernelEngine interface {
@@ -60,6 +54,16 @@ func (a *App) SetKernel(eng kernelEngine, cli kernelClient, mixedPort int) {
 //
 // 它立即返回；进度与失败通过 Snapshot.Run 暴露。
 func (a *App) StartKernel(cfg []byte) {
+	a.startKernel(cfg, profiles.Item{})
+}
+
+// startKernelForItem 用某份配置的覆写启动内核。
+func (a *App) startKernelForItem(item profiles.Item, cfg []byte) {
+	a.startKernel(cfg, item)
+}
+
+// startKernel 选择端口并异步执行管道与内核启动。
+func (a *App) startKernel(cfg []byte, item profiles.Item) {
 	eng, cli := a.kernelDeps()
 	if eng == nil || cli == nil {
 		a.failRun(errs.KindUnsupported, "内核未初始化")
@@ -73,7 +77,7 @@ func (a *App) StartKernel(cfg []byte) {
 	}
 
 	a.beginKernelStart(port, fallback)
-	go a.runKernel(eng, cli, cfg, port)
+	go a.runKernel(eng, cli, cfg, port, item)
 }
 
 // kernelDeps 取回注入的内核与客户端。
@@ -97,20 +101,25 @@ func (a *App) beginKernelStart(port int, fallback bool) {
 }
 
 // runKernel 启动内核并读出策略组；失败时记录原因。
-func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port int) {
+func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port int, item profiles.Item) {
 	// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
 	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
 	defer cancel()
 
-	cfg, err := PrepareRuntimeConfig(body, port)
+	out, err := a.prepareRuntimeConfig(ctx, body, port, item)
 	if err != nil {
 		a.failRun(errs.KindOf(err), err.Error())
 		return
 	}
-	if err := eng.Start(ctx, cfg); err != nil {
+	if err := a.writeRuntimeConfig(out.YAML); err != nil {
 		a.failRun(errs.KindOf(err), err.Error())
 		return
 	}
+	if err := eng.Start(ctx, out.YAML); err != nil {
+		a.failRun(errs.KindOf(err), err.Error())
+		return
+	}
+	a.publishRuntime(out)
 
 	proxies, err := cli.Proxies(ctx)
 	if err != nil {
@@ -366,59 +375,6 @@ func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
 		nodes += len(members)
 	}
 	return groups, nodes
-}
-
-// PrepareRuntimeConfig 把订阅正文变成内核可直接应用的运行配置：
-// 覆盖混合端口，并补齐界面上没有暴露但必需的三项默认值。
-func PrepareRuntimeConfig(body []byte, mixedPort int) ([]byte, error) {
-	var cfg map[string]any
-	if err := yaml.Unmarshal(body, &cfg); err != nil {
-		return nil, errs.Wrap(errs.KindInvalidConfig, "解析运行配置", err)
-	}
-	if cfg == nil {
-		cfg = map[string]any{}
-	}
-	// 端口与外部控制器由本应用接管：订阅里写死的值会与已安装的客户端抢端口。
-	for _, key := range []string{
-		"port", "socks-port", "redir-port", "tproxy-port",
-		"external-controller", "external-controller-unix", "external-controller-pipe",
-		"external-ui", "external-ui-url", "secret",
-	} {
-		delete(cfg, key)
-	}
-	cfg["mixed-port"] = mixedPort
-
-	if _, ok := cfg["mode"]; !ok {
-		cfg["mode"] = "rule"
-	}
-	if _, ok := cfg["log-level"]; !ok {
-		cfg["log-level"] = "info"
-	}
-	if _, ok := cfg["allow-lan"]; !ok {
-		cfg["allow-lan"] = false
-	}
-
-	// TUN 需要提权，本阶段一律关闭，避免内核因权限失败而整体起不来。
-	if tun, ok := cfg["tun"].(map[string]any); ok {
-		tun["enable"] = false
-		cfg["tun"] = tun
-	}
-
-	// 规则里的 GEOIP/GEOSITE 需要地理数据；默认地址在国内网络常超时。
-	if _, ok := cfg["geox-url"]; !ok {
-		cfg["geox-url"] = map[string]any{
-			"mmdb":    geoMirror + "/geoip.metadb",
-			"geoip":   geoMirror + "/geoip.dat",
-			"geosite": geoMirror + "/geosite.dat",
-			"asn":     geoMirror + "/GeoLite2-ASN.mmdb",
-		}
-	}
-
-	out, err := yaml.Marshal(cfg)
-	if err != nil {
-		return nil, errs.Wrap(errs.KindInvalidConfig, "序列化运行配置", err)
-	}
-	return out, nil
 }
 
 // sortStrings 排序字符串切片（就地）。
