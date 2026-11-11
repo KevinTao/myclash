@@ -41,5 +41,9 @@
   "proxiesDelay": "{ms} 毫秒",
   "proxiesUntested": "未测速",
   "proxiesUnavailable": "不可用",
-  "proxiesReady": "已加载 {count} 个节点"
+  "proxiesReady": "已加载 {count} 个节点",
+  "coreFailedTitle": "代理内核启动失败",
+  "coreFailedHint": "内核未运行时无法列出节点。下方是失败原因；网络恢复后重试通常即可。",
+  "coreRetry": "重试",
+  "coreStarting": "正在启动代理内核…"
 }

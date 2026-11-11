@@ -6,8 +6,10 @@ package embed
 
 import (
 	"context"
+	"os"
 	"sync"
 
+	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/hub/route"
 
@@ -20,6 +22,8 @@ type Options struct {
 	SocketPath string
 	// Secret 是 REST 接口的访问令牌。
 	Secret string
+	// HomeDir 是内核的工作目录，地理数据与缓存都放在这里；空表示不改。
+	HomeDir string
 }
 
 // Engine 是进程内内核。
@@ -41,6 +45,10 @@ func (e *Engine) Start(ctx context.Context, cfg []byte) error {
 		return errs.Wrap(errs.KindTimeout, "启动内核", err)
 	}
 
+	if e.opts.HomeDir != "" {
+		constant.SetHomeDir(e.opts.HomeDir)
+	}
+
 	parsed, err := executor.ParseWithBytes(cfg)
 	if err != nil {
 		return errs.Wrap(errs.KindInvalidConfig, "解析内核配置", err)
@@ -52,6 +60,11 @@ func (e *Engine) Start(ctx context.Context, cfg []byte) error {
 	executor.ApplyConfig(parsed, true)
 
 	if !e.started {
+		// 上一次运行被强杀时 socket 文件会留下，直接 bind 会失败并导致
+		// 界面永远读不到节点，所以先清掉残留。
+		if e.opts.SocketPath != "" {
+			_ = os.Remove(e.opts.SocketPath)
+		}
 		route.SetEmbedMode(true) // 进程内不允许 /restart 重启自身
 		route.ReCreateServer(&route.Config{UnixAddr: e.opts.SocketPath, Secret: e.opts.Secret})
 		e.started = true

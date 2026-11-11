@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
@@ -50,6 +51,35 @@ func (a *App) ImportFile(path string) {
 		item, err := im.ImportFile(context.Background(), path)
 		a.finishImport(item, err)
 	}()
+}
+
+// Restore 在应用启动时恢复当前配置并启动内核。
+//
+// 没有配置时什么也不做，界面停在导入引导。
+func (a *App) Restore() {
+	dir := a.DataDir()
+	if dir == "" {
+		return
+	}
+
+	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		return
+	}
+	item, ok := idx.CurrentItem()
+	if !ok {
+		return
+	}
+
+	a.publish(func(s *Snapshot) {
+		s.Home.Profile = ProfileView{
+			HasProfile: true,
+			Name:       item.Name,
+			UpdatedAt:  time.Unix(item.Updated, 0).Format("2006-01-02 15:04"),
+			Usable:     item.Status == profiles.StatusActive,
+		}
+	})
+	a.startKernelFor(item)
 }
 
 // finishImport 把导入结果写入快照：成功时更新配置卡，失败时只记录错误。

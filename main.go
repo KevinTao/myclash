@@ -54,7 +54,7 @@ func main() {
 		if secretErr != nil {
 			log.Printf("生成内核访问令牌失败：%v", secretErr)
 		}
-		engine := embed.New(embed.Options{SocketPath: socket, Secret: secret})
+		engine := embed.New(embed.Options{SocketPath: socket, Secret: secret, HomeDir: dir})
 		a.SetKernel(engine, client.NewUnix(socket, secret), app.DefaultMixedPort)
 	}
 
@@ -71,6 +71,7 @@ func main() {
 		})
 		a.Attach(win)
 		a.RefreshSysproxy()
+		a.Restore() // 恢复上次的配置并启动内核
 	})
 
 	if err := mygo.App.Run(); err != nil {

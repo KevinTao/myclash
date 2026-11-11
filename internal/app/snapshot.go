@@ -19,8 +19,10 @@ type RunState struct {
 	Mode string
 	// Nodes 是当前配置的节点数量，用于空态判断。
 	Nodes int
-	// Failure 是失败原因的用户可读描述，仅 PhaseFailed 时非空。
+	// Failure 是失败类别，仅 PhaseFailed 时非空。
 	Failure string
+	// FailureDetail 是失败的技术细节，供界面展开与日志排查。
+	FailureDetail string
 }
 
 // Settings 是界面直接读取的偏好。

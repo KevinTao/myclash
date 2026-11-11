@@ -2,6 +2,7 @@ package embed_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -30,8 +31,16 @@ func TestEmbed_StartAndReadGroups(t *testing.T) {
 		t.Skip("启动真实内核，-short 下跳过")
 	}
 
-	socket := filepath.Join(t.TempDir(), "kernel.sock")
-	engine := embed.New(embed.Options{SocketPath: socket, Secret: "test-secret"})
+	dir := t.TempDir()
+	socket := filepath.Join(dir, "kernel.sock")
+
+	// 模拟上一次运行被强杀后残留的 socket 文件：启动必须照样能起来，
+	// 否则界面会永远读不到节点。
+	if err := os.WriteFile(socket, nil, 0o600); err != nil {
+		t.Fatalf("伪造残留 socket: %v", err)
+	}
+
+	engine := embed.New(embed.Options{SocketPath: socket, Secret: "test-secret", HomeDir: dir})
 	cli := client.NewUnix(socket, "test-secret")
 
 	ctx := context.Background()

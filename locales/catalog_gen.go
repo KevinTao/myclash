@@ -453,3 +453,43 @@ func ProxiesReady(count int) string { return In(i18n.Locale()).ProxiesReady(coun
 func (msgs Messages) ProxiesReady(count int) string {
 	return Catalog.Format(msgs.locale, "proxiesReady", map[string]any{"count": count})
 }
+
+// CoreFailedTitle says "Proxy core failed to start"
+// in the language the app shows.
+func CoreFailedTitle() string { return In(i18n.Locale()).CoreFailedTitle() }
+
+// CoreFailedTitle says "Proxy core failed to start"
+// in the language of msgs.
+func (msgs Messages) CoreFailedTitle() string {
+	return Catalog.Format(msgs.locale, "coreFailedTitle", nil)
+}
+
+// CoreFailedHint says "Nodes cannot be listed until the core runs. The reason is shown below; retrying usually helps after a network problem."
+// in the language the app shows.
+func CoreFailedHint() string { return In(i18n.Locale()).CoreFailedHint() }
+
+// CoreFailedHint says "Nodes cannot be listed until the core runs. The reason is shown below; retrying usually helps after a network problem."
+// in the language of msgs.
+func (msgs Messages) CoreFailedHint() string {
+	return Catalog.Format(msgs.locale, "coreFailedHint", nil)
+}
+
+// CoreRetry says "Retry"
+// in the language the app shows.
+func CoreRetry() string { return In(i18n.Locale()).CoreRetry() }
+
+// CoreRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) CoreRetry() string {
+	return Catalog.Format(msgs.locale, "coreRetry", nil)
+}
+
+// CoreStarting says "Starting proxy core…"
+// in the language the app shows.
+func CoreStarting() string { return In(i18n.Locale()).CoreStarting() }
+
+// CoreStarting says "Starting proxy core…"
+// in the language of msgs.
+func (msgs Messages) CoreStarting() string {
+	return Catalog.Format(msgs.locale, "coreStarting", nil)
+}

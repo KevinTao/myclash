@@ -13,8 +13,13 @@ import (
 // DefaultMixedPort 是内核混合端口的默认值，与设置页展示的一致。
 const DefaultMixedPort = 7897
 
-// kernelStartTimeout 是等待内核就绪的上限。
-const kernelStartTimeout = 10 * time.Second
+// kernelStartTimeout 是等待内核就绪的上限。首次启动可能要下载地理数据，
+// 因此留出比常规重载更宽的时间。
+const kernelStartTimeout = 90 * time.Second
+
+// geoMirror 是地理数据的下载前缀。默认的 GitHub 直连在部分网络下不可用，
+// 这里改用 CDN 镜像；可用 geox-url 覆盖。
+const geoMirror = "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release"
 
 // kernelEngine 是内核能力的最小接口，生产实现是 embed.Engine。
 type kernelEngine interface {
@@ -69,9 +74,11 @@ func (a *App) StartKernel(cfg []byte) {
 
 		if err := eng.Start(ctx, cfg); err != nil {
 			kind := errs.KindOf(err)
+			detail := err.Error()
 			a.publish(func(s *Snapshot) {
 				s.Run.Phase = PhaseFailed
 				s.Run.Failure = string(kind)
+				s.Run.FailureDetail = detail
 			})
 			return
 		}
@@ -79,9 +86,11 @@ func (a *App) StartKernel(cfg []byte) {
 		proxies, err := cli.Proxies(ctx)
 		if err != nil {
 			kind := errs.KindOf(err)
+			detail := err.Error()
 			a.publish(func(s *Snapshot) {
 				s.Run.Phase = PhaseFailed
 				s.Run.Failure = string(kind)
+				s.Run.FailureDetail = detail
 			})
 			return
 		}
@@ -203,7 +212,16 @@ func PrepareRuntimeConfig(body []byte, mixedPort int) ([]byte, error) {
 	if cfg == nil {
 		cfg = map[string]any{}
 	}
+	// 端口与外部控制器由本应用接管：订阅里写死的值会与已安装的客户端抢端口。
+	for _, key := range []string{
+		"port", "socks-port", "redir-port", "tproxy-port",
+		"external-controller", "external-controller-unix", "external-controller-pipe",
+		"external-ui", "external-ui-url", "secret",
+	} {
+		delete(cfg, key)
+	}
 	cfg["mixed-port"] = mixedPort
+
 	if _, ok := cfg["mode"]; !ok {
 		cfg["mode"] = "rule"
 	}
@@ -212,6 +230,22 @@ func PrepareRuntimeConfig(body []byte, mixedPort int) ([]byte, error) {
 	}
 	if _, ok := cfg["allow-lan"]; !ok {
 		cfg["allow-lan"] = false
+	}
+
+	// TUN 需要提权，本阶段一律关闭，避免内核因权限失败而整体起不来。
+	if tun, ok := cfg["tun"].(map[string]any); ok {
+		tun["enable"] = false
+		cfg["tun"] = tun
+	}
+
+	// 规则里的 GEOIP/GEOSITE 需要地理数据；默认地址在国内网络常超时。
+	if _, ok := cfg["geox-url"]; !ok {
+		cfg["geox-url"] = map[string]any{
+			"mmdb":    geoMirror + "/geoip.metadb",
+			"geoip":   geoMirror + "/geoip.dat",
+			"geosite": geoMirror + "/geosite.dat",
+			"asn":     geoMirror + "/GeoLite2-ASN.mmdb",
+		}
 	}
 
 	out, err := yaml.Marshal(cfg)

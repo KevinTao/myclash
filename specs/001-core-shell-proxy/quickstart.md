@@ -116,6 +116,9 @@ go tool mygo dev
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
+| 导入后没有节点，代理页说「内核尚未运行」 | 内核启动失败（最常见：GeoIP 数据下载超时） | 页面会显示具体原因；确认 `geox-url` 走镜像后重试 |
+| `bind: address already in use`（socket） | 上次运行被强杀，`kernel.sock` 残留 | 已自动清理；若仍出现，删掉数据目录下的 `kernel.sock` |
+| 混合端口 7897 被占用 | 机器上还有另一个客户端（如 Clash Verge）在跑 | 先退出那个客户端，或在设置里改端口 |
 | `go.mod requires go >= 1.27.3` | 工具链过低 | 安装 1.27.3 |
 | `go: downloading go1.27.3` 卡住 | 网络或代理 | 配置 `GOPROXY`，或预先安装工具链 |
 | 窗口不出现（Linux） | 无显示服务 / 缺 GTK3 | 在有桌面会话的环境运行；`sudo apt install libgtk-3-0` |

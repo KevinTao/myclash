@@ -84,6 +84,29 @@ func TestShell_ProxiesWithGroups_RendersNodes(t *testing.T) {
 	}
 }
 
+func TestShell_CoreFailed_ShowsReasonAndRetry(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "机场 A", Usable: true}
+	snap.Run.Phase = app.PhaseFailed
+	snap.Run.Failure = "invalidConfig"
+	snap.Run.FailureDetail = "rules[138] [GEOIP,CN,DIRECT] error: can't download MMDB"
+
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	if !tt.HasText(locales.CoreFailedTitle()) {
+		t.Fatalf("未显示内核失败标题；文本 %q", tt.Texts())
+	}
+	if !tt.HasText("GEOIP") {
+		t.Fatalf("未显示失败原因；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.CoreRetry()) {
+		t.Fatalf("缺少重试入口；文本 %q", tt.Texts())
+	}
+}
+
 func TestShell_UnimplementedPage_ShowsPlaceholder(t *testing.T) {
 	tt := newTester(t, app.DefaultSnapshot())
 
