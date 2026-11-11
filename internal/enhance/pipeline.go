@@ -32,6 +32,9 @@ type Input struct {
 	ProfileScript []byte
 	// MixedPort 是界面指定的混合端口。
 	MixedPort int
+	// HomeDir 是内核工作目录，校验 GEOIP/GEOSITE 规则时用于查找本地地理数据；
+	// 为空时沿用 mihomo 的默认目录。
+	HomeDir string
 	// TUNEnabled 为 false 时强制关闭 TUN（本切片不提供 TUN）。
 	TUNEnabled bool
 	// doc 是当前阶段的文档节点，仅包内使用。

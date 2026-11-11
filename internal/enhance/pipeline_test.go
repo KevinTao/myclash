@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/metacubex/mihomo/constant"
 	"gopkg.in/yaml.v3"
 )
 
@@ -223,5 +224,13 @@ func TestRun_KernelRejectsInvalidConfig(t *testing.T) {
 	pe, ok := err.(*Error)
 	if !ok || pe.Stage != "validate" {
 		t.Fatalf("错误 = %#v, want validate 阶段", err)
+	}
+}
+
+func TestRun_ValidationUsesHomeDir(t *testing.T) {
+	home := t.TempDir()
+	mustRun(t, Input{Body: []byte("proxies: []\n"), MixedPort: 7897, HomeDir: home})
+	if got := constant.Path.HomeDir(); got != home {
+		t.Fatalf("校验后内核工作目录 = %q, want %q", got, home)
 	}
 }

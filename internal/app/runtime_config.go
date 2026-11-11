@@ -24,12 +24,13 @@ const runtimeConfigFile = "clash-verge.yaml"
 // 全局覆写文件存在即启用；配置级覆写还要看 item 的 option。读取失败不会
 // 静默忽略：它意味着用户以为自己启用了覆写，实际却没有。
 func (a *App) prepareRuntimeConfig(ctx context.Context, body []byte, port int, item profiles.Item) (enhance.Output, error) {
+	dir := a.DataDir()
 	in := enhance.Input{
 		ProfileName: item.Name,
 		Body:        body,
 		MixedPort:   port,
+		HomeDir:     dir,
 	}
-	dir := a.DataDir()
 	if dir != "" {
 		var err error
 		if in.GlobalMerge, err = readOptional(profiles.GlobalMergePath(dir)); err != nil {
