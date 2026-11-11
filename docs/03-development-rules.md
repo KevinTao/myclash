@@ -361,6 +361,10 @@ git log --format=%H origin/main..HEAD | while read -r c; do
 done
 ```
 
+**工具版本一致性**：Go 与 `golangci-lint` 的版本由 `.mise.toml` 固定，CI 从
+同一处读取（`GO_VERSION` / `GOLANGCI_LINT_VERSION`）。升级任一方必须同时改
+两处，并在 PR 中说明；否则会出现「本地过、CI 挂」或反向的假绿灯。
+
 **额外强制检查**
 
 | 检查 | 目的 |

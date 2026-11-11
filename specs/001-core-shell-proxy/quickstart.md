@@ -76,13 +76,15 @@ CGO_ENABLED=0 go build ./...    # 无 cgo 也能构建
 
 > 若出现 `go.mod requires go >= 1.27.3 (running go 1.26.1)`，说明上述三种方式都没有生效，回到本节重新选择。
 
-可选工具：
+可选工具（版本由 `.mise.toml` 固定，与 CI 一致）：
 
 ```bash
-# 静态检查（CI 会用同一版本，建议本地一致）
-brew install golangci-lint      # macOS
-# 或参考 https://golangci-lint.run/welcome/install/
+mise install                    # 按 .mise.toml 装 go 1.27.3 与 golangci-lint 2.15.0
+golangci-lint version           # 应显示 2.15.0
 ```
+
+不用 mise 时，自行安装同版本 `golangci-lint`；**版本不一致会导致本地与 CI
+的 lint 结果不同**。
 
 ---
 

@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# 版本必须与 .mise.toml 一致，否则会出现「本地过、CI 挂」。
 env:
   GO_VERSION: "1.27.3"
+  GOLANGCI_LINT_VERSION: "v2.15.0"
 
 jobs:
   format:
@@ -51,7 +53,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - uses: golangci/golangci-lint-action@v6
         with:
-          version: v2.1.0
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
 
   checkdoc:
     name: checkdoc
