@@ -2,7 +2,7 @@
 
 **更新**：2026-11-12
 **分支**：`main`
-**最近提交**：`114e335 feat(config): 完成订阅字段编辑与自动更新`
+**最近提交**：`113335a fix(profile): 保留 304 订阅元数据并清理过期 ETag`
 
 ## 已完成
 
@@ -23,6 +23,7 @@
   - `FetchWith`：UA/超时/代理/忽略证书/304 条件请求/ETag
   - `subscription-userinfo` 与主页解析
   - `Update`：拉取 → 调用方校验 → 原子写正文 → 更新 `updated`/ETag/Extra；失败只写 `last_error`/`last_failed_at`，旧正文不动
+  - `Update` 的 304 分支保留旧缓存头与用量元数据；200 缺字段时清理，避免过期条件
 - `internal/app`
   - Profiles/Editor/Overrides/Runtime/Notice 快照结构
   - 运行时配置 `clash-verge.yaml` 落盘与快照发布
