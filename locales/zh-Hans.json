@@ -35,5 +35,11 @@
   "sysproxyBusy": "正在应用…",
   "sysproxyNoPrivilege": "需要管理员权限",
   "sysproxyUnsupported": "当前平台不支持",
-  "sysproxyFailed": "修改系统代理失败"
+  "sysproxyFailed": "修改系统代理失败",
+  "proxiesPendingTitle": "配置已导入",
+  "proxiesPendingBody": "代理内核尚未运行，暂时无法列出节点；节点列表会随内核接入一起提供。",
+  "proxiesDelay": "{ms} 毫秒",
+  "proxiesUntested": "未测速",
+  "proxiesUnavailable": "不可用",
+  "proxiesReady": "已加载 {count} 个节点"
 }

@@ -1,0 +1,251 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/myclash/myclash/internal/errs"
+	"github.com/myclash/myclash/internal/mihomo/client"
+)
+
+// DefaultMixedPort 是内核混合端口的默认值，与设置页展示的一致。
+const DefaultMixedPort = 7897
+
+// kernelStartTimeout 是等待内核就绪的上限。
+const kernelStartTimeout = 10 * time.Second
+
+// kernelEngine 是内核能力的最小接口，生产实现是 embed.Engine。
+type kernelEngine interface {
+	// Start 应用配置并启动内核。
+	Start(ctx context.Context, cfg []byte) error
+	// Stop 关闭内核并释放端口。
+	Stop(ctx context.Context) error
+}
+
+// kernelClient 是内核 REST 能力的最小接口，生产实现是 client.Client。
+type kernelClient interface {
+	// Proxies 返回全部代理与策略组。
+	Proxies(ctx context.Context) (map[string]client.Proxy, error)
+	// Select 在策略组中选择节点。
+	Select(ctx context.Context, group, node string) error
+}
+
+// SetKernel 注入内核与它的客户端，并设置写进运行配置的混合端口。
+func (a *App) SetKernel(eng kernelEngine, cli kernelClient, mixedPort int) {
+	a.mu.Lock()
+	a.kernel = eng
+	a.kernelClient = cli
+	a.mixedPort = mixedPort
+	a.mu.Unlock()
+}
+
+// StartKernel 用配置正文启动内核，并把策略组写进快照。
+//
+// 它立即返回；进度与失败通过 Snapshot.Run 暴露。
+func (a *App) StartKernel(cfg []byte) {
+	a.mu.RLock()
+	eng, cli := a.kernel, a.kernelClient
+	a.mu.RUnlock()
+
+	if eng == nil || cli == nil {
+		a.publish(func(s *Snapshot) {
+			s.Run.Phase = PhaseFailed
+			s.Run.Failure = string(errs.KindUnsupported)
+		})
+		return
+	}
+
+	a.publish(func(s *Snapshot) {
+		s.Run.Phase = PhaseStarting
+		s.Run.Failure = ""
+	})
+
+	go func() {
+		// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
+		ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
+		defer cancel()
+
+		if err := eng.Start(ctx, cfg); err != nil {
+			kind := errs.KindOf(err)
+			a.publish(func(s *Snapshot) {
+				s.Run.Phase = PhaseFailed
+				s.Run.Failure = string(kind)
+			})
+			return
+		}
+
+		proxies, err := cli.Proxies(ctx)
+		if err != nil {
+			kind := errs.KindOf(err)
+			a.publish(func(s *Snapshot) {
+				s.Run.Phase = PhaseFailed
+				s.Run.Failure = string(kind)
+			})
+			return
+		}
+
+		groups, nodes := groupViews(proxies)
+		rows := flattenGroups(groups)
+		a.publish(func(s *Snapshot) {
+			s.Run.Phase = PhaseReady
+			s.Run.Nodes = nodes
+			s.Proxies.Groups = groups
+			s.Proxies.Rows = rows
+		})
+	}()
+}
+
+// SelectProxy 在策略组中选择节点，成功后再刷新一次快照。
+func (a *App) SelectProxy(group, node string) {
+	a.mu.RLock()
+	cli := a.kernelClient
+	a.mu.RUnlock()
+
+	if cli == nil {
+		return
+	}
+
+	go func() {
+		ctx := context.Background()
+		if err := cli.Select(ctx, group, node); err != nil {
+			kind := errs.KindOf(err)
+			a.publish(func(s *Snapshot) {
+				s.Run.Failure = string(kind)
+			})
+			return
+		}
+		proxies, err := cli.Proxies(ctx)
+		if err != nil {
+			return
+		}
+		groups, nodes := groupViews(proxies)
+		a.publish(func(s *Snapshot) {
+			s.Proxies.Groups = groups
+			s.Proxies.Rows = flattenGroups(groups)
+			s.Run.Nodes = nodes
+		})
+	}()
+}
+
+// groupTypes 是会被展示为策略组的类型名（小写比较）。
+var groupTypes = map[string]bool{
+	"selector":    true,
+	"urltest":     true,
+	"fallback":    true,
+	"loadbalance": true,
+	"relay":       true,
+}
+
+// groupViews 把内核返回的代理表转换成界面要画的策略组与节点。
+//
+// 内置出口（DIRECT、REJECT 等）不作为组展示；成员名在同一组内保持内核顺序。
+func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
+	names := make([]string, 0, len(proxies))
+	for name := range proxies {
+		names = append(names, name)
+	}
+	sortStrings(names)
+
+	var groups []GroupView
+	nodes := 0
+	for _, name := range names {
+		p := proxies[name]
+		if !groupTypes[toLower(p.Type)] {
+			continue
+		}
+		members := make([]NodeView, 0, len(p.All))
+		for _, member := range p.All {
+			if builtinOutbound(member) {
+				continue
+			}
+			delay := 0
+			available := true
+			if mp, ok := proxies[member]; ok {
+				delay = mp.LastDelay()
+				available = mp.Alive || delay > 0
+			}
+			members = append(members, NodeView{Name: member, Delay: delay, Available: available})
+		}
+		groups = append(groups, GroupView{Name: name, Now: p.Now, Nodes: members})
+		nodes += len(members)
+	}
+	return groups, nodes
+}
+
+// flattenGroups 把策略组展开成列表行：每个组一行组头，随后是它的成员。
+func flattenGroups(groups []GroupView) []ProxyRow {
+	total := 0
+	for _, g := range groups {
+		total += 1 + len(g.Nodes)
+	}
+	rows := make([]ProxyRow, 0, total)
+	for _, g := range groups {
+		rows = append(rows, ProxyRow{Kind: RowGroup, Group: g.Name, Name: g.Name})
+		for _, n := range g.Nodes {
+			rows = append(rows, ProxyRow{
+				Kind: RowNode, Group: g.Name, Name: n.Name,
+				Delay: n.Delay, Available: n.Available, Selected: n.Name == g.Now,
+			})
+		}
+	}
+	return rows
+}
+
+// PrepareRuntimeConfig 把订阅正文变成内核可直接应用的运行配置：
+// 覆盖混合端口，并补齐界面上没有暴露但必需的三项默认值。
+func PrepareRuntimeConfig(body []byte, mixedPort int) ([]byte, error) {
+	var cfg map[string]any
+	if err := yaml.Unmarshal(body, &cfg); err != nil {
+		return nil, errs.Wrap(errs.KindInvalidConfig, "解析运行配置", err)
+	}
+	if cfg == nil {
+		cfg = map[string]any{}
+	}
+	cfg["mixed-port"] = mixedPort
+	if _, ok := cfg["mode"]; !ok {
+		cfg["mode"] = "rule"
+	}
+	if _, ok := cfg["log-level"]; !ok {
+		cfg["log-level"] = "info"
+	}
+	if _, ok := cfg["allow-lan"]; !ok {
+		cfg["allow-lan"] = false
+	}
+
+	out, err := yaml.Marshal(cfg)
+	if err != nil {
+		return nil, errs.Wrap(errs.KindInvalidConfig, "序列化运行配置", err)
+	}
+	return out, nil
+}
+
+// sortStrings 排序字符串切片（就地）。
+func sortStrings(list []string) {
+	for i := 1; i < len(list); i++ {
+		for j := i; j > 0 && list[j] < list[j-1]; j-- {
+			list[j], list[j-1] = list[j-1], list[j]
+		}
+	}
+}
+
+// toLower 把 ASCII 大写转小写，够用于比较内核的类型名。
+func toLower(s string) string {
+	out := []byte(s)
+	for i, c := range out {
+		if c >= 'A' && c <= 'Z' {
+			out[i] = c + ('a' - 'A')
+		}
+	}
+	return string(out)
+}
+
+// builtinOutbound 判断是否是内核内置出口，这类成员不作为可选节点。
+func builtinOutbound(name string) bool {
+	switch name {
+	case "DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE":
+		return true
+	}
+	return false
+}

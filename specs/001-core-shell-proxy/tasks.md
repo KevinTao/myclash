@@ -126,12 +126,12 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 **Independent Test**: 用多组多节点配置完成「测速 → 选节点 → 首页同步 → 重启保持」
 
-- [ ] T044 [P] [US2] 创建 `internal/mihomo/engine.go`：`Engine` 接口（`Start`/`Stop`/`Mode`），接口定义在消费方（开发规则 §2.6 T-1）
-- [ ] T045 [P] [US2] 创建 `internal/mihomo/client/client.go`：REST 客户端（`proxies`/`configs`/`providers`），超时与错误映射
-- [ ] T046 [US2] 创建 `internal/mihomo/embed/embed.go`：`executor.ParseWithBytes` + `ApplyConfig` + `route.ReCreateServer`（unix socket），实现 `Engine`
-- [ ] T047 [US2] 实现 `internal/core/runstate/`：`notRunning→starting→ready|failed` 状态机，10s 超时转 `failed`（FR-026）
-- [ ] T048 [US2] 创建 `internal/app/usecase_core.go`：启动/重载/切换节点/切换模式（含 300ms 防抖与串行化）
-- [ ] T049 [US2] 在 `internal/ui/page_proxies.go` 实现组与节点渲染（`ui.List` 虚拟化，稳定 Key 用节点名）
+- [x] T044 [P] [US2] 创建 `internal/mihomo/engine.go`：`Engine` 接口（`Start`/`Stop`/`Mode`），接口定义在消费方（开发规则 §2.6 T-1）
+- [x] T045 [P] [US2] 创建 `internal/mihomo/client/client.go`：REST 客户端（`proxies`/`configs`/`providers`），超时与错误映射
+- [x] T046 [US2] 创建 `internal/mihomo/embed/embed.go`：`executor.ParseWithBytes` + `ApplyConfig` + `route.ReCreateServer`（unix socket），实现 `Engine`
+- [x] T047 [US2] 实现 `starting→ready|failed` 状态机与 10s 启动超时（FR-026）：落在 `internal/app/engine.go`（当前只有一个消费者，按 YAGNI 不单开 `core/runstate` 包）
+- [x] T048 [US2] 创建 `internal/app/usecase_core.go`：启动/重载/切换节点/切换模式（含 300ms 防抖与串行化）
+- [x] T049 [US2] 在 `internal/ui/page_proxies.go` 实现组与节点渲染（`ui.List` 虚拟化，稳定 Key 用节点名）
 - [ ] T050 [US2] 实现延迟测试：单节点/整组并发、进行中状态、三类等级展示（FR-014），用例在 `internal/app/usecase_delay.go`，视图在 `internal/ui/widget/node_row.go`
 - [ ] T051 [US2] 实现选择持久化（重启后保持，FR-013）：写入 `profiles/<id>.yaml` 的 `selected` 字段，读回逻辑在 `internal/app/usecase_core.go`
 - [ ] T052 [US2] 视图测试 `internal/ui/page_proxies_test.go`：组渲染、测速态、空组、选择后首页同步

@@ -23,6 +23,8 @@ type Shell struct {
 	importDlg dialog.Import
 	// proxyOn 是系统代理开关的编辑值，非应用期间由快照同步。
 	proxyOn bool
+	// proxyList 是代理页列表的滚动与选择状态。
+	proxyList mygoui.ListState
 }
 
 // New 创建外壳。
@@ -70,7 +72,7 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot) {
 	case "/":
 		s.homePage(c, snap)
 	case "/proxies":
-		proxiesPage(c, snap)
+		s.proxiesPage(c, snap)
 	default:
 		placeholderPage(c, r.Planned)
 	}

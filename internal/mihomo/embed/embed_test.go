@@ -1,0 +1,78 @@
+package embed_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/myclash/myclash/internal/mihomo/client"
+	"github.com/myclash/myclash/internal/mihomo/embed"
+)
+
+// testConfig 是一份最小的运行配置：不监听任何端口，只定义一个策略组与两个
+// 节点，用于验证「启动内核 → 读取策略组」这条链路。
+const testConfig = `
+mixed-port: 0
+mode: rule
+log-level: silent
+proxies:
+  - {name: N1, type: socks5, server: 127.0.0.1, port: 1080}
+  - {name: N2, type: socks5, server: 127.0.0.1, port: 1081}
+proxy-groups:
+  - {name: GROUP, type: select, proxies: [N1, N2]}
+rules:
+  - MATCH,GROUP
+`
+
+func TestEmbed_StartAndReadGroups(t *testing.T) {
+	if testing.Short() {
+		t.Skip("启动真实内核，-short 下跳过")
+	}
+
+	socket := filepath.Join(t.TempDir(), "kernel.sock")
+	engine := embed.New(embed.Options{SocketPath: socket, Secret: "test-secret"})
+	cli := client.NewUnix(socket, "test-secret")
+
+	ctx := context.Background()
+	if err := engine.Start(ctx, []byte(testConfig)); err != nil {
+		t.Fatalf("启动内核: %v", err)
+	}
+	t.Cleanup(func() { _ = engine.Stop(context.Background()) })
+
+	// 接口在后台 goroutine 里启动，这里做有上限的就绪探测；
+	// 上限只用于把「起不来」变成失败，不用于衡量性能。
+	var (
+		proxies map[string]client.Proxy
+		err     error
+	)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if proxies, err = cli.Proxies(ctx); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("读取策略组: %v", err)
+	}
+
+	group, ok := proxies["GROUP"]
+	if !ok {
+		t.Fatalf("未找到策略组 GROUP，实际有 %d 项：%v", len(proxies), keys(proxies))
+	}
+	if len(group.All) != 2 {
+		t.Fatalf("成员数 = %d, want 2：%+v", len(group.All), group.All)
+	}
+	if group.Now == "" {
+		t.Fatal("策略组没有当前选择")
+	}
+}
+
+func keys(m map[string]client.Proxy) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}

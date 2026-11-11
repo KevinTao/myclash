@@ -69,10 +69,34 @@ type GroupView struct {
 	Nodes []NodeView
 }
 
+// ProxyRow 是代理页列表中的一行：组头或某个节点。
+type ProxyRow struct {
+	// Kind 取 "group" 或 "node"。
+	Kind string
+	// Group 是所属策略组名（组头行即自身）。
+	Group string
+	// Name 是组名或节点名。
+	Name string
+	// Delay 是节点最近一次延迟（毫秒），仅节点行有意义。
+	Delay int
+	// Available 表示节点最近一次检查是否可用。
+	Available bool
+	// Selected 表示该节点是所在组的当前选择。
+	Selected bool
+}
+
+// 行的种类。
+const (
+	RowGroup = "group"
+	RowNode  = "node"
+)
+
 // ProxiesView 是代理页的展示数据。
 type ProxiesView struct {
 	// Groups 是已排序的策略组。
 	Groups []GroupView
+	// Rows 是扁平化后的列表行，供虚拟化列表直接绘制。
+	Rows []ProxyRow
 	// Filter 是当前的过滤词。
 	Filter string
 }

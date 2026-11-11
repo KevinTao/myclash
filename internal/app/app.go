@@ -28,6 +28,10 @@ type App struct {
 	proxyHost string
 	proxyPort int
 
+	kernel       kernelEngine
+	kernelClient kernelClient
+	mixedPort    int
+
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
 	scheduled bool

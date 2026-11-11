@@ -72,6 +72,39 @@ func (a *App) finishImport(item profiles.Item, err error) {
 		}
 		s.Home.Import = ImportState{Done: true}
 	})
+
+	a.startKernelFor(item)
+}
+
+// startKernelFor 读出刚导入的正文，补上运行配置后启动内核。
+//
+// 内核未注入时静默跳过，界面会停在「内核尚未运行」的空态。
+func (a *App) startKernelFor(item profiles.Item) {
+	dir := a.DataDir()
+	if dir == "" {
+		return
+	}
+	body, err := profiles.ReadBody(dir, item.UID)
+	if err != nil {
+		return
+	}
+
+	a.mu.RLock()
+	mixedPort := a.mixedPort
+	a.mu.RUnlock()
+	if mixedPort == 0 {
+		mixedPort = DefaultMixedPort
+	}
+
+	cfg, err := PrepareRuntimeConfig(body, mixedPort)
+	if err != nil {
+		a.publish(func(s *Snapshot) {
+			s.Run.Phase = PhaseFailed
+			s.Run.Failure = string(errs.KindOf(err))
+		})
+		return
+	}
+	a.StartKernel(cfg)
 }
 
 // errNoDataDir 表示应用数据目录尚未初始化。

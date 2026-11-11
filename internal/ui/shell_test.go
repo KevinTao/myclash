@@ -37,6 +37,53 @@ func TestShell_ClickNav_SwitchesPage(t *testing.T) {
 	}
 }
 
+func TestShell_ProxiesWithConfigButNoCore_ExplainsWhy(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "机场 A", Usable: true}
+
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	if !tt.HasText(locales.ProxiesPendingTitle()) {
+		t.Fatalf("已导入配置时不应再提示「先导入」；文本 %q", tt.Texts())
+	}
+	if tt.HasText(locales.ProxiesEmptyBody()) {
+		t.Fatalf("出现了误导性的空态文案：%q", tt.Texts())
+	}
+}
+
+func TestShell_ProxiesWithGroups_RendersNodes(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "机场 A", Usable: true}
+	groups := []app.GroupView{{
+		Name:  "GLOBAL",
+		Now:   "HK 01",
+		Nodes: []app.NodeView{{Name: "HK 01", Delay: 120, Available: true}, {Name: "JP 01", Available: true}},
+	}}
+	snap.Proxies.Groups = groups
+	snap.Proxies.Rows = []app.ProxyRow{
+		{Kind: app.RowGroup, Group: "GLOBAL", Name: "GLOBAL"},
+		{Kind: app.RowNode, Group: "GLOBAL", Name: "HK 01", Delay: 120, Available: true, Selected: true},
+		{Kind: app.RowNode, Group: "GLOBAL", Name: "JP 01", Available: true},
+	}
+
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	for _, want := range []string{"GLOBAL", "HK 01", "JP 01", locales.ProxiesDelay(120)} {
+		if !tt.HasText(want) {
+			t.Fatalf("缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+	if !tt.HasText("✓ HK 01") {
+		t.Fatalf("未标出当前选择；文本 %q", tt.Texts())
+	}
+}
+
 func TestShell_UnimplementedPage_ShowsPlaceholder(t *testing.T) {
 	tt := newTester(t, app.DefaultSnapshot())
 

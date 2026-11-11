@@ -393,3 +393,63 @@ func SysproxyFailed() string { return In(i18n.Locale()).SysproxyFailed() }
 func (msgs Messages) SysproxyFailed() string {
 	return Catalog.Format(msgs.locale, "sysproxyFailed", nil)
 }
+
+// ProxiesPendingTitle says "Configuration imported"
+// in the language the app shows.
+func ProxiesPendingTitle() string { return In(i18n.Locale()).ProxiesPendingTitle() }
+
+// ProxiesPendingTitle says "Configuration imported"
+// in the language of msgs.
+func (msgs Messages) ProxiesPendingTitle() string {
+	return Catalog.Format(msgs.locale, "proxiesPendingTitle", nil)
+}
+
+// ProxiesPendingBody says "The proxy core is not running yet, so nodes cannot be listed. Node listing arrives with the core."
+// in the language the app shows.
+func ProxiesPendingBody() string { return In(i18n.Locale()).ProxiesPendingBody() }
+
+// ProxiesPendingBody says "The proxy core is not running yet, so nodes cannot be listed. Node listing arrives with the core."
+// in the language of msgs.
+func (msgs Messages) ProxiesPendingBody() string {
+	return Catalog.Format(msgs.locale, "proxiesPendingBody", nil)
+}
+
+// ProxiesDelay says "{ms} ms"
+// in the language the app shows.
+func ProxiesDelay(ms int) string { return In(i18n.Locale()).ProxiesDelay(ms) }
+
+// ProxiesDelay says "{ms} ms"
+// in the language of msgs.
+func (msgs Messages) ProxiesDelay(ms int) string {
+	return Catalog.Format(msgs.locale, "proxiesDelay", map[string]any{"ms": ms})
+}
+
+// ProxiesUntested says "Not tested"
+// in the language the app shows.
+func ProxiesUntested() string { return In(i18n.Locale()).ProxiesUntested() }
+
+// ProxiesUntested says "Not tested"
+// in the language of msgs.
+func (msgs Messages) ProxiesUntested() string {
+	return Catalog.Format(msgs.locale, "proxiesUntested", nil)
+}
+
+// ProxiesUnavailable says "Unavailable"
+// in the language the app shows.
+func ProxiesUnavailable() string { return In(i18n.Locale()).ProxiesUnavailable() }
+
+// ProxiesUnavailable says "Unavailable"
+// in the language of msgs.
+func (msgs Messages) ProxiesUnavailable() string {
+	return Catalog.Format(msgs.locale, "proxiesUnavailable", nil)
+}
+
+// ProxiesReady says "{count} nodes ready"
+// in the language the app shows.
+func ProxiesReady(count int) string { return In(i18n.Locale()).ProxiesReady(count) }
+
+// ProxiesReady says "{count} nodes ready"
+// in the language of msgs.
+func (msgs Messages) ProxiesReady(count int) string {
+	return Catalog.Format(msgs.locale, "proxiesReady", map[string]any{"count": count})
+}

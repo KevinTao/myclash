@@ -35,5 +35,25 @@
   "sysproxyBusy": "Applying…",
   "sysproxyNoPrivilege": "Administrator rights required",
   "sysproxyUnsupported": "Not supported on this platform",
-  "sysproxyFailed": "Could not change the system proxy"
+  "sysproxyFailed": "Could not change the system proxy",
+  "proxiesPendingTitle": "Configuration imported",
+  "proxiesPendingBody": "The proxy core is not running yet, so nodes cannot be listed. Node listing arrives with the core.",
+  "proxiesDelay": "{ms} ms",
+  "proxiesUntested": "Not tested",
+  "proxiesUnavailable": "Unavailable",
+  "proxiesReady": "{count} nodes ready",
+  "@proxiesDelay": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
