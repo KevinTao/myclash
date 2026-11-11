@@ -58,6 +58,8 @@ func TestDeleteProfiles_CurrentFallsBack(t *testing.T) {
 	}
 	a.RefreshProfiles()
 	a.flush()
+	// 不断言内核启动，去掉内核避免异步写盘与 TempDir 清理竞争。
+	a.SetKernel(nil, nil, 0)
 
 	a.DeleteProfiles([]string{"b"})
 	a.flush()

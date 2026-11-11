@@ -141,3 +141,93 @@ func TestActivate_UnknownUID_KeepsCurrent(t *testing.T) {
 		t.Fatalf("Current 被改动：%q, want %q", idx.Current, item.UID)
 	}
 }
+
+func TestImportURL_SameURL_UpdatesExisting(t *testing.T) {
+	t.Parallel()
+
+	body := "proxies:\n  - name: a\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	im := NewImporter(dir)
+	first, err := im.ImportURL(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = "proxies:\n  - name: b\n"
+	second, err := im.ImportURL(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.UID != first.UID {
+		t.Fatalf("重复 URL 应更新原项：%q != %q", second.UID, first.UID)
+	}
+	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Items) != 1 {
+		t.Fatalf("重复导入产生了 %d 项", len(idx.Items))
+	}
+}
+
+func TestImportURLWith_AddOnly_KeepsCurrent(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	im := NewImporter(dir)
+	firstSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("proxies: []\n"))
+	}))
+	t.Cleanup(firstSrv.Close)
+	secondSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("proxies: []\n"))
+	}))
+	t.Cleanup(secondSrv.Close)
+
+	first, err := im.ImportURL(context.Background(), firstSrv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := im.ImportURLWith(context.Background(), secondSrv.URL, true); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if idx.Current != first.UID {
+		t.Fatalf("仅添加不应切换当前项：%q", idx.Current)
+	}
+	if len(idx.Items) != 2 {
+		t.Fatalf("项数 = %d, want 2", len(idx.Items))
+	}
+}
+
+func TestImportURLNew_ForcesSecondEntry(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("proxies: []\n"))
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	im := NewImporter(dir)
+	if _, err := im.ImportURL(context.Background(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := im.ImportURLNew(context.Background(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Items) != 2 {
+		t.Fatalf("强制新建后项数 = %d, want 2", len(idx.Items))
+	}
+}

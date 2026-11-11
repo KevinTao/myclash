@@ -1005,3 +1005,63 @@ func ProfilesUpdatedAt(time_ string) string { return In(i18n.Locale()).ProfilesU
 func (msgs Messages) ProfilesUpdatedAt(time_ string) string {
 	return Catalog.Format(msgs.locale, "profilesUpdatedAt", map[string]any{"time": time_})
 }
+
+// ImportPaste says "Paste from clipboard"
+// in the language the app shows.
+func ImportPaste() string { return In(i18n.Locale()).ImportPaste() }
+
+// ImportPaste says "Paste from clipboard"
+// in the language of msgs.
+func (msgs Messages) ImportPaste() string {
+	return Catalog.Format(msgs.locale, "importPaste", nil)
+}
+
+// ImportAddOnly says "Add to list only"
+// in the language the app shows.
+func ImportAddOnly() string { return In(i18n.Locale()).ImportAddOnly() }
+
+// ImportAddOnly says "Add to list only"
+// in the language of msgs.
+func (msgs Messages) ImportAddOnly() string {
+	return Catalog.Format(msgs.locale, "importAddOnly", nil)
+}
+
+// DuplicateTitle says "Subscription already exists"
+// in the language the app shows.
+func DuplicateTitle() string { return In(i18n.Locale()).DuplicateTitle() }
+
+// DuplicateTitle says "Subscription already exists"
+// in the language of msgs.
+func (msgs Messages) DuplicateTitle() string {
+	return Catalog.Format(msgs.locale, "duplicateTitle", nil)
+}
+
+// DuplicateBody says "This address is already in your list. Update the existing entry, or create a second entry?"
+// in the language the app shows.
+func DuplicateBody() string { return In(i18n.Locale()).DuplicateBody() }
+
+// DuplicateBody says "This address is already in your list. Update the existing entry, or create a second entry?"
+// in the language of msgs.
+func (msgs Messages) DuplicateBody() string {
+	return Catalog.Format(msgs.locale, "duplicateBody", nil)
+}
+
+// DuplicateUpdate says "Update existing"
+// in the language the app shows.
+func DuplicateUpdate() string { return In(i18n.Locale()).DuplicateUpdate() }
+
+// DuplicateUpdate says "Update existing"
+// in the language of msgs.
+func (msgs Messages) DuplicateUpdate() string {
+	return Catalog.Format(msgs.locale, "duplicateUpdate", nil)
+}
+
+// DuplicateCreate says "Create new"
+// in the language the app shows.
+func DuplicateCreate() string { return In(i18n.Locale()).DuplicateCreate() }
+
+// DuplicateCreate says "Create new"
+// in the language of msgs.
+func (msgs Messages) DuplicateCreate() string {
+	return Catalog.Format(msgs.locale, "duplicateCreate", nil)
+}

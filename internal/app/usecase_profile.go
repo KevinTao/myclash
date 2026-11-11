@@ -13,6 +13,21 @@ import (
 //
 // 它立即返回；界面通过 Snapshot.Home.Import 观察进行中与失败状态。
 func (a *App) ImportURL(raw string) {
+	a.ImportURLWith(raw, false)
+}
+
+// ImportURLNew 强制新建一份订阅，即使 URL 已存在。
+func (a *App) ImportURLNew(raw string) {
+	a.importWith(raw, false, true)
+}
+
+// ImportURLWith 导入订阅；addOnly 为 true 时只加入列表，不切换当前项。
+func (a *App) ImportURLWith(raw string, addOnly bool) {
+	a.importWith(raw, addOnly, false)
+}
+
+// importWith 是导入的公共实现；forceNew 跳过重复检测。
+func (a *App) importWith(raw string, addOnly, forceNew bool) {
 	a.mu.RLock()
 	im := a.importer
 	a.mu.RUnlock()
@@ -27,7 +42,13 @@ func (a *App) ImportURL(raw string) {
 	})
 
 	go func() {
-		item, err := im.ImportURL(context.Background(), raw)
+		var item profiles.Item
+		var err error
+		if forceNew {
+			item, err = im.ImportURLNew(context.Background(), raw)
+		} else {
+			item, err = im.ImportURLWith(context.Background(), raw, addOnly)
+		}
 		a.finishImport(item, err)
 	}()
 }

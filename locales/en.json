@@ -165,5 +165,11 @@
   "profilesDelete": "Delete",
   "profilesDeleteTitle": "Delete configuration?",
   "profilesDeleteBody": "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated.",
-  "profilesUpdatedAt": "Updated {time}"
+  "profilesUpdatedAt": "Updated {time}",
+  "importPaste": "Paste from clipboard",
+  "importAddOnly": "Add to list only",
+  "duplicateTitle": "Subscription already exists",
+  "duplicateBody": "This address is already in your list. Update the existing entry, or create a second entry?",
+  "duplicateUpdate": "Update existing",
+  "duplicateCreate": "Create new"
 }

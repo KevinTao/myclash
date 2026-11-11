@@ -1,11 +1,13 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/errs"
@@ -15,6 +17,23 @@ import (
 func (a *App) RefreshProfiles() {
 	vm := a.loadProfiles()
 	a.publish(func(s *Snapshot) { s.Profiles = vm })
+}
+
+// FindProfileByURL 按 URL 查找已有配置，供导入时判断是否重复。
+func (a *App) FindProfileByURL(raw string) (ProfileRow, bool) {
+	dir := a.DataDir()
+	if dir == "" {
+		return ProfileRow{}, false
+	}
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		return ProfileRow{}, false
+	}
+	it, at := idx.FindByURL(raw)
+	if at < 0 {
+		return ProfileRow{}, false
+	}
+	return profileRow(it, idx.Current == it.UID, time.Now()), true
 }
 
 // ActivateProfile 切换当前生效项并热重载内核。
@@ -45,6 +64,11 @@ func (a *App) ActivateProfile(uid string) {
 	body, err := profiles.ReadBody(dir, uid)
 	if err != nil {
 		a.notify("error", "读取配置正文失败", err.Error(), "retry")
+		a.clearBusy(uid)
+		return
+	}
+	if _, err := a.prepareRuntimeConfig(context.Background(), body, a.preferredPort(), item); err != nil {
+		a.notify("error", "切换配置失败", err.Error(), "retry")
 		a.clearBusy(uid)
 		return
 	}

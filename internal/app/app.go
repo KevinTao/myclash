@@ -101,6 +101,10 @@ func (a *App) Attach(win *mygo.Window) {
 type importRunner interface {
 	// ImportURL 导入订阅地址并使其生效。
 	ImportURL(ctx context.Context, rawURL string) (profiles.Item, error)
+	// ImportURLWith 导入订阅；addOnly 为 true 时只加入列表。
+	ImportURLWith(ctx context.Context, rawURL string, addOnly bool) (profiles.Item, error)
+	// ImportURLNew 强制新建一份订阅。
+	ImportURLNew(ctx context.Context, rawURL string) (profiles.Item, error)
 	// ImportFile 导入本地配置文件并使其生效。
 	ImportFile(ctx context.Context, path string) (profiles.Item, error)
 }

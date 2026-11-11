@@ -99,20 +99,20 @@ locales/  docs/  specs/002-config-profiles/
 
 ### Tests for User Story 1
 
-- [ ] T032 [P] [US1] 在 `internal/app/usecase_profiles_test.go` 写失败用例：导入两份、切换、切换失败保留、删除当前项回退、重复 URL、列表清空
-- [ ] T033 [P] [US1] 在 `internal/ui/page_profiles_test.go` 写视图失败用例：空态两个入口、列表当前标记、点击切换、删除确认、导入对话框「仅添加」
+- [x] T032 [P] [US1] 在 `internal/app/usecase_profiles_test.go` 写失败用例：导入两份、切换、切换失败保留、删除当前项回退、重复 URL、列表清空
+- [x] T033 [P] [US1] 在 `internal/ui/page_profiles_test.go` 写视图失败用例：空态两个入口、列表当前标记、点击切换、删除确认、导入对话框「仅添加」
 
 ### Implementation for User Story 1
 
-- [ ] T034 [US1] 重构 `internal/app/importer.go`：支持多配置、同 URL 检测、`AddOnly` 选项、名称默认规则（订阅名/主机/文件名）、导入成功后按规则设 `current`
-- [ ] T035 [US1] 在 `internal/app/usecase_profiles.go` 实现 `ActivateProfile`、`DeleteProfile`、`DeleteProfiles`、`CreateLocalProfile`：切换失败不写 `current`；删除当前项优先下一条、否则上一条、空列表停内核并复位状态
-- [ ] T036 [US1] 在 `internal/app/usecase_profiles.go` 实现列表投影 `LoadProfiles`：状态徽标、来源、更新时间、失败原因、当前项；空态分类 `EmptyNone`/`EmptyFailed`/`EmptyCore`
-- [ ] T037 [US1] 新建 `internal/ui/page_profiles.go`：顶部动作条（导入/新建/全部更新/刷新）、`ui.List` 渲染 `ProfileRow`、当前项高亮、空态与失败横幅
+- [x] T034 [US1] 重构 `internal/app/importer.go`：支持多配置、同 URL 检测、`AddOnly` 选项、名称默认规则（订阅名/主机/文件名）、导入成功后按规则设 `current`
+- [x] T035 [US1] 在 `internal/app/usecase_profiles.go` 实现 `ActivateProfile`、`DeleteProfile`、`DeleteProfiles`、`CreateLocalProfile`：切换失败不写 `current`；删除当前项优先下一条、否则上一条、空列表停内核并复位状态
+- [x] T036 [US1] 在 `internal/app/usecase_profiles.go` 实现列表投影 `LoadProfiles`：状态徽标、来源、更新时间、失败原因、当前项；空态分类 `EmptyNone`/`EmptyFailed`/`EmptyCore`
+- [x] T037 [US1] 新建 `internal/ui/page_profiles.go`：顶部动作条（导入/新建/全部更新/刷新）、`ui.List` 渲染 `ProfileRow`、当前项高亮、空态与失败横幅
 - [ ] T038 [US1] 新建 `internal/ui/widget/profile_card.go`：图标位、名称/来源/状态徽标、更新时间、下次更新、用量/到期、错误行；提供 `ProfileCard(c, p, row)` 供页面复用
-- [ ] T039 [US1] 扩展 `internal/ui/dialog/import.go`：从剪贴板读取（`mygo.Clipboard.ReadFormat(transfer.Text)`）、「仅添加」开关、重复 URL 二选一提示
-- [ ] T040 [US1] 新建 `internal/ui/dialog/confirm.go`：通用 `Confirm` 对话框（标题/说明/确认文案/危险色），供删除当前项与批量删除复用
-- [ ] T041 [US1] 在 `internal/ui/router.go` 去掉 `/profiles` 的 `Planned`；在 `internal/ui/shell.go` 的 `page()` 挂载 `profilesPage`、`overlay()` 挂载导入/确认对话框
-- [ ] T042 [US1] 在 `locales/en.json`、`locales/zh-Hans.json` 增加 US1 文案并运行 `go tool mygo generate`，确保 `locales/catalog_gen.go` 同步
+- [x] T039 [US1] 扩展 `internal/ui/dialog/import.go`：从剪贴板读取（`mygo.Clipboard.ReadFormat(transfer.Text)`）、「仅添加」开关、重复 URL 二选一提示
+- [x] T040 [US1] 新建 `internal/ui/dialog/confirm.go`：通用 `Confirm` 对话框（标题/说明/确认文案/危险色），供删除当前项与批量删除复用
+- [x] T041 [US1] 在 `internal/ui/router.go` 去掉 `/profiles` 的 `Planned`；在 `internal/ui/shell.go` 的 `page()` 挂载 `profilesPage`、`overlay()` 挂载导入/确认对话框
+- [x] T042 [US1] 在 `locales/en.json`、`locales/zh-Hans.json` 增加 US1 文案并运行 `go tool mygo generate`，确保 `locales/catalog_gen.go` 同步
 - [ ] T043 [US1] 在 `internal/app/usecase_profiles_test.go` 补集成用例：导入→切换→重启（重新 `New` + `Restore`）后当前项/首页一致；`go test ./internal/app/... ./internal/ui/...` 全绿
 
 **Checkpoint**: 仅完成 Setup + Foundational + US1 即构成 MVP：可导入、切换、删除、重启保持。

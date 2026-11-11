@@ -5,7 +5,10 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
@@ -33,6 +36,10 @@ type Shell struct {
 	confirm dialog.Confirm
 	// pendingDelete 是等待确认删除的配置。
 	pendingDelete []string
+	// duplicate 是重复 URL 对话框状态。
+	duplicate dialog.Duplicate
+	// pendingImport 是等待重复确认的导入地址。
+	pendingImport string
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
 	// logo 是顶栏显示的品牌标志；未设置时退回内置闪电图标。
@@ -321,12 +328,27 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 			s.pendingDelete = nil
 		}
 	})
+	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
+		Update: func() { s.app.ImportURL(s.pendingImport) },
+		Create: func() { s.app.ImportURLNew(s.pendingImport) },
+	})
 	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, dialog.ImportActions{
 		Submit: func(raw string) {
 			s.importDlg.Open = false
-			s.app.ImportURL(raw)
+			if _, ok := s.app.FindProfileByURL(raw); ok {
+				s.pendingImport = raw
+				s.duplicate.Open = true
+				return
+			}
+			s.app.ImportURLWith(raw, s.importDlg.AddOnly)
 		},
 		PickFile: s.pickAndImport,
+		Paste: func() {
+			data, err := mygo.Clipboard.ReadFormat(transfer.Text)
+			if err == nil {
+				s.importDlg.URL = strings.TrimSpace(string(data))
+			}
+		},
 	})
 }
 

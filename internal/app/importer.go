@@ -36,6 +36,33 @@ func (im *Importer) indexFile() string { return filepath.Join(im.dir, "profiles.
 
 // ImportURL 从订阅地址导入并使其生效，返回新项。
 func (im *Importer) ImportURL(ctx context.Context, rawURL string) (profiles.Item, error) {
+	return im.ImportURLWith(ctx, rawURL, false)
+}
+
+// ImportURLWith 导入订阅；addOnly 为 true 时只加入列表，不切换当前项。
+//
+// 同一 URL 已存在时更新原项，而不是制造重复条目。
+func (im *Importer) ImportURLWith(ctx context.Context, rawURL string, addOnly bool) (profiles.Item, error) {
+	body, err := im.fetcher.Fetch(ctx, rawURL)
+	if err != nil {
+		return profiles.Item{}, err
+	}
+	idx, err := profiles.LoadIndex(im.indexFile())
+	if err != nil {
+		return profiles.Item{}, errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
+	}
+	if old, at := idx.FindByURL(rawURL); at >= 0 {
+		return im.updateExisting(idx, old, body, addOnly)
+	}
+	return im.store(profiles.Item{
+		Type: profiles.SourceRemote,
+		Name: nameFromURL(rawURL),
+		URL:  rawURL,
+	}, body, addOnly)
+}
+
+// ImportURLNew 强制新建一项，即使同一 URL 已存在。
+func (im *Importer) ImportURLNew(ctx context.Context, rawURL string) (profiles.Item, error) {
 	body, err := im.fetcher.Fetch(ctx, rawURL)
 	if err != nil {
 		return profiles.Item{}, err
@@ -44,7 +71,28 @@ func (im *Importer) ImportURL(ctx context.Context, rawURL string) (profiles.Item
 		Type: profiles.SourceRemote,
 		Name: nameFromURL(rawURL),
 		URL:  rawURL,
-	}, body)
+	}, body, false)
+}
+
+// updateExisting 用新正文更新已有项，保留 uid、名称与顺序。
+func (im *Importer) updateExisting(idx profiles.Index, old profiles.Item, body []byte, addOnly bool) (profiles.Item, error) {
+	if err := profiles.WriteBody(im.dir, old.UID, body); err != nil {
+		return profiles.Item{}, errs.Wrap(errs.KindUnknown, "保存配置正文", err)
+	}
+	old.URL = strings.TrimSpace(old.URL)
+	old.Status = profiles.StatusActive
+	old.Updated = im.now().Unix()
+	old.LastError = ""
+	old.LastFailedAt = 0
+	old.Normalize()
+	idx.Upsert(old)
+	if !addOnly {
+		idx.Current = old.UID
+	}
+	if err := profiles.SaveIndex(im.indexFile(), idx); err != nil {
+		return profiles.Item{}, errs.Wrap(errs.KindUnknown, "保存配置索引", err)
+	}
+	return old, nil
 }
 
 // ImportFile 从本地文件导入并使其生效。
@@ -64,11 +112,11 @@ func (im *Importer) ImportFile(ctx context.Context, path string) (profiles.Item,
 		Type: profiles.SourceLocal,
 		Name: nameFromFile(path),
 		URL:  path,
-	}, body)
+	}, body, false)
 }
 
 // store 写入正文并更新索引，把该项设为当前生效项。
-func (im *Importer) store(it profiles.Item, body []byte) (profiles.Item, error) {
+func (im *Importer) store(it profiles.Item, body []byte, addOnly bool) (profiles.Item, error) {
 	uid, err := newUID()
 	if err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindUnknown, "生成配置标识", err)
@@ -88,7 +136,9 @@ func (im *Importer) store(it profiles.Item, body []byte) (profiles.Item, error) 
 		return profiles.Item{}, errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
 	}
 	idx.Upsert(it)
-	idx.Current = uid
+	if !addOnly {
+		idx.Current = uid
+	}
 	if err := profiles.SaveIndex(im.indexFile(), idx); err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindUnknown, "保存配置索引", err)
 	}

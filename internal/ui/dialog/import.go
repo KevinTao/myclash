@@ -23,6 +23,8 @@ type Import struct {
 	URL string
 	// URLMissing 表示用户在没有填写地址时点了导入。
 	URLMissing bool
+	// AddOnly 表示只加入列表，不切换当前配置。
+	AddOnly bool
 }
 
 // ImportActions 是导入对话框触发的动作。
@@ -31,6 +33,8 @@ type ImportActions struct {
 	Submit func(raw string)
 	// PickFile 打开系统文件选择器并导入所选文件。
 	PickFile func()
+	// Paste 从剪贴板读取地址填入输入框。
+	Paste func()
 }
 
 // ImportDialog 渲染导入对话框，并回显进行中与失败状态。
@@ -75,6 +79,7 @@ func importForm(c *mygoui.Context, st *Import, status app.ImportState, p theme.P
 		FillWidth().
 		AutoFocus()
 
+	mygoui.Checkbox(c, &st.AddOnly, locales.ImportAddOnly())
 	if st.URLMissing {
 		mygoui.Text(c, locales.ImportUrlRequired()).FontSize(11.5).TextColor(p.RedText)
 	}
@@ -92,6 +97,11 @@ func importForm(c *mygoui.Context, st *Import, status app.ImportState, p theme.P
 // importButtons 绘制文件选择、取消与确认。
 func importButtons(c *mygoui.Context, p theme.Palette, st *Import, act ImportActions) {
 	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
+		if widget.SmallButton(c, p, icons.File, locales.ImportPaste(), false).Clicked() {
+			if act.Paste != nil {
+				act.Paste()
+			}
+		}
 		if widget.SmallButton(c, p, icons.File, locales.HomeImportFile(), false).Clicked() {
 			if act.PickFile != nil {
 				act.PickFile()

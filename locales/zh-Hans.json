@@ -134,5 +134,11 @@
   "profilesDelete": "删除",
   "profilesDeleteTitle": "删除配置？",
   "profilesDeleteBody": "将删除「{name}」。若它正在使用，转发会停止并自动切换到另一份配置。",
-  "profilesUpdatedAt": "更新于 {time}"
+  "profilesUpdatedAt": "更新于 {time}",
+  "importPaste": "从剪贴板粘贴",
+  "importAddOnly": "仅加入列表",
+  "duplicateTitle": "订阅已存在",
+  "duplicateBody": "这个地址已经在列表中。要更新已有配置，还是再新建一份？",
+  "duplicateUpdate": "更新已有",
+  "duplicateCreate": "另建一份"
 }
