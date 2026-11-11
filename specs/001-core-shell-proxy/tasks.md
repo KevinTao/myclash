@@ -182,7 +182,7 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T066 执行 plan.md 的 A9 验收清单 11 项，全部勾选
 - [x] T067 按 quickstart §6 走查 V1～V10，记录实测结果（含启动耗时、内存、体积基线）
 - [x] T068 全量门禁复跑：quickstart §4 全部命令 + `go test -race ./...`
-- [ ] T069 提交收尾（`feat(ui/shell): 完成首个可用闭环的骨架与门禁`，含 `Refs` 与测量数据）
+- [x] T069 提交收尾（`feat(ui/shell): 完成首个可用闭环的骨架与门禁`，含 `Refs` 与测量数据）（由 d17339a 等一串提交完成）
 
 ---
 
