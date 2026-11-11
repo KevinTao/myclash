@@ -332,3 +332,74 @@ func TestStartKernel_PortPickFailure_ReportsPortInUse(t *testing.T) {
 		t.Fatalf("状态 = %+v, want 失败且 portInUse", snap)
 	}
 }
+
+func TestFilterGroups_MatchesGroupThenNodes(t *testing.T) {
+	t.Parallel()
+
+	groups := []GroupView{
+		{Name: "GLOBAL", Now: "HK 01", Nodes: []NodeView{{Name: "HK 01"}, {Name: "JP 01"}}},
+		{Name: "AUTO", Now: "US 01", Nodes: []NodeView{{Name: "US 01"}, {Name: "JP 02"}}},
+	}
+
+	// 组名命中：保留整组。
+	got := filterGroups(groups, "global")
+	if len(got) != 1 || len(got[0].Nodes) != 2 {
+		t.Fatalf("按组名过滤结果 = %+v", got)
+	}
+
+	// 节点名命中：只保留命中的节点，并丢弃没有命中的组。
+	got = filterGroups(groups, "jp")
+	if len(got) != 2 {
+		t.Fatalf("按节点名过滤应保留两个组，得到 %d 个", len(got))
+	}
+	for _, g := range got {
+		if len(g.Nodes) != 1 {
+			t.Fatalf("组 %q 成员数 = %d, want 1", g.Name, len(g.Nodes))
+		}
+	}
+
+	// 空串不过滤。
+	if got := filterGroups(groups, "  "); len(got) != 2 {
+		t.Fatalf("空过滤词应返回全部，得到 %d 个组", len(got))
+	}
+}
+
+func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetKernel(&fakeEngine{}, &fakeKernelClient{proxies: sampleProxies()}, 7897)
+
+	published := make(chan struct{}, 8)
+	a.onPublish = func() { published <- struct{}{} }
+
+	a.StartKernel([]byte("proxies: []\n"))
+	<-published
+	<-published
+	a.flush()
+
+	before := len(a.Snapshot().Proxies.Rows)
+	if before == 0 {
+		t.Fatal("前置条件：应已有列表行")
+	}
+
+	a.SetFilter("HK")
+	<-published
+	a.flush()
+
+	after := a.Snapshot()
+	if after.Proxies.Filter != "HK" {
+		t.Fatalf("Filter = %q", after.Proxies.Filter)
+	}
+	if len(after.Proxies.Rows) >= before {
+		t.Fatalf("过滤后行数应减少：%d → %d", before, len(after.Proxies.Rows))
+	}
+
+	a.SetFilter("")
+	<-published
+	a.flush()
+	if got := len(a.Snapshot().Proxies.Rows); got != before {
+		t.Fatalf("清空过滤后应恢复到 %d 行，实际 %d", before, got)
+	}
+}

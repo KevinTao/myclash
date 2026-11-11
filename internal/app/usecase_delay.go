@@ -67,15 +67,21 @@ func (a *App) runDelays(cli kernelClient, group string, nodes []string) {
 	wg.Wait()
 }
 
-// recordDelay 把一次测速结果写进对应的行。
+// recordDelay 把一次测速结果写回策略组，并重算列表行。
 func (a *App) recordDelay(group, node string, delay int, ok bool) {
 	a.publish(func(s *Snapshot) {
-		for i := range s.Proxies.Rows {
-			row := &s.Proxies.Rows[i]
-			if row.Kind == RowNode && row.Group == group && row.Name == node {
-				row.Testing = false
-				row.Delay = delay
-				row.Available = ok
+		for gi := range a.allGroups {
+			if a.allGroups[gi].Name != group {
+				continue
+			}
+			for ni := range a.allGroups[gi].Nodes {
+				n := &a.allGroups[gi].Nodes[ni]
+				if n.Name != node {
+					continue
+				}
+				n.Delay = delay
+				n.Available = ok
+				a.applyGroups(s, a.allGroups)
 				return
 			}
 		}

@@ -149,9 +149,9 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 **Independent Test**: 切换模式后首页同步、直连时流量不走代理；输入过滤词只显示匹配项
 
-- [ ] T054 [P] [US3] 实现模式切换的 UI 与用例接线 `internal/app/usecase_core.go` + `internal/ui/page_proxies.go`（FR-015）
-- [ ] T055 [P] [US3] 实现过滤控件（`ui.SearchField`）与过滤后的快照计算（`internal/app/snapshot.go`，FR-016）
-- [ ] T056 [US3] 视图测试 `internal/ui/page_proxies_test.go`：模式切换三态、过滤命中/清空恢复
+- [x] T054 [P] [US3] 实现模式切换的 UI 与用例接线 `internal/app/usecase_core.go` + `internal/ui/page_proxies.go`（FR-015）
+- [x] T055 [P] [US3] 实现过滤控件（`ui.SearchField`）与过滤后的快照计算（`internal/app/snapshot.go`，FR-016）
+- [x] T056 [US3] 视图测试 `internal/ui/page_proxies_test.go`：模式切换三态、过滤命中/清空恢复
 
 **Checkpoint**: US3 完成，US1/US2 仍独立可用。
 

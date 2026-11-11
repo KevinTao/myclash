@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
@@ -126,15 +127,61 @@ func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port in
 // publishReady 把就绪状态与策略组写入快照。
 func (a *App) publishReady(proxies map[string]client.Proxy) {
 	groups, nodes := groupViews(proxies)
-	rows := flattenGroups(groups)
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseReady
 		s.Run.Failure = ""
 		s.Run.FailureDetail = ""
 		s.Run.Nodes = nodes
-		s.Proxies.Groups = groups
-		s.Proxies.Rows = rows
+		a.applyGroups(s, groups)
 	})
+}
+
+// applyGroups 更新策略组并按当前过滤词重算列表行。
+//
+// 只在 publish 的闭包里调用（主线程），因此不需要额外加锁。
+func (a *App) applyGroups(s *Snapshot, groups []GroupView) {
+	a.allGroups = groups
+	s.Proxies.Groups = groups
+	s.Proxies.Rows = flattenGroups(filterGroups(groups, a.filter))
+}
+
+// SetFilter 按名称过滤策略组与节点，空串恢复全部。
+func (a *App) SetFilter(text string) {
+	a.publish(func(s *Snapshot) {
+		a.filter = text
+		s.Proxies.Filter = text
+		s.Proxies.Rows = flattenGroups(filterGroups(a.allGroups, text))
+	})
+}
+
+// filterGroups 返回过滤后的策略组。
+//
+// 组名命中时保留整组；否则只保留名字命中的节点，且丢弃没有命中的组。
+func filterGroups(groups []GroupView, filter string) []GroupView {
+	needle := strings.ToLower(strings.TrimSpace(filter))
+	if needle == "" {
+		return groups
+	}
+
+	out := make([]GroupView, 0, len(groups))
+	for _, g := range groups {
+		if strings.Contains(strings.ToLower(g.Name), needle) {
+			out = append(out, g)
+			continue
+		}
+		nodes := make([]NodeView, 0, len(g.Nodes))
+		for _, n := range g.Nodes {
+			if strings.Contains(strings.ToLower(n.Name), needle) {
+				nodes = append(nodes, n)
+			}
+		}
+		if len(nodes) == 0 {
+			continue
+		}
+		g.Nodes = nodes
+		out = append(out, g)
+	}
+	return out
 }
 
 // failRun 记录一次启动失败。
@@ -171,9 +218,8 @@ func (a *App) SelectProxy(group, node string) {
 		}
 		groups, nodes := groupViews(proxies)
 		a.publish(func(s *Snapshot) {
-			s.Proxies.Groups = groups
-			s.Proxies.Rows = flattenGroups(groups)
 			s.Run.Nodes = nodes
+			a.applyGroups(s, groups)
 		})
 		a.rememberSelection(group, node)
 	}()

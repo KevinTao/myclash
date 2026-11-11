@@ -635,3 +635,23 @@ func TrayModeDirect() string { return In(i18n.Locale()).TrayModeDirect() }
 func (msgs Messages) TrayModeDirect() string {
 	return Catalog.Format(msgs.locale, "trayModeDirect", nil)
 }
+
+// ProxiesFilterPlaceholder says "Filter groups and nodes"
+// in the language the app shows.
+func ProxiesFilterPlaceholder() string { return In(i18n.Locale()).ProxiesFilterPlaceholder() }
+
+// ProxiesFilterPlaceholder says "Filter groups and nodes"
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterPlaceholder", nil)
+}
+
+// ProxiesNoMatch says "No group or node matches “{query}”."
+// in the language the app shows.
+func ProxiesNoMatch(query string) string { return In(i18n.Locale()).ProxiesNoMatch(query) }
+
+// ProxiesNoMatch says "No group or node matches “{query}”."
+// in the language of msgs.
+func (msgs Messages) ProxiesNoMatch(query string) string {
+	return Catalog.Format(msgs.locale, "proxiesNoMatch", map[string]any{"query": query})
+}

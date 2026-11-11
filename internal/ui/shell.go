@@ -27,6 +27,10 @@ type Shell struct {
 	proxyList mygoui.ListState
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
+	// modeIndex 是模式分段控件的编辑值。
+	modeIndex int
+	// filter 是搜索框的编辑值。
+	filter string
 }
 
 // New 创建外壳。

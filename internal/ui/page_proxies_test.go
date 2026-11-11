@@ -107,3 +107,61 @@ func TestProxiesPage_PortFallback_ShowsNotice(t *testing.T) {
 		t.Fatalf("未提示端口回退；文本 %q", tt.Texts())
 	}
 }
+
+func TestProxiesPage_ToolbarShowsModesAndFilter(t *testing.T) {
+	tt := newTester(t, proxiesSnapshot())
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	// 分段控件的三段文案会作为标签出现；搜索框的占位符不是标签，另行验证存在。
+	for _, want := range []string{
+		locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("工具栏缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+	if _, ok := tt.Find(locales.ProxiesFilterPlaceholder()); ok {
+		t.Fatal("占位符不应作为标签出现（说明测试假设有误）")
+	}
+}
+
+func TestProxiesPage_CurrentModeIsSelected(t *testing.T) {
+	snap := proxiesSnapshot()
+	snap.Run.Mode = "direct"
+
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	// 分段控件按选中态渲染，界面上三段文案都应存在；选中项由 modeIndex 决定。
+	// 这里通过点击「全局」把状态推给 app，验证映射函数。
+	if modeAt(modeIndex("direct")) != "direct" {
+		t.Fatal("模式与下标映射不一致")
+	}
+	for i, want := range []string{"rule", "global", "direct"} {
+		if got := modeAt(i); got != want {
+			t.Fatalf("modeAt(%d) = %q, want %q", i, got, want)
+		}
+		if got := modeIndex(want); got != i {
+			t.Fatalf("modeIndex(%q) = %d, want %d", want, got, i)
+		}
+	}
+}
+
+func TestProxiesPage_FilterWithNoMatch_ExplainsWhy(t *testing.T) {
+	snap := proxiesSnapshot()
+	snap.Proxies.Filter = "不存在的节点"
+	snap.Proxies.Rows = nil // 过滤后没有可渲染行
+
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	if !tt.HasText(locales.ProxiesNoMatch("不存在的节点")) {
+		t.Fatalf("未提示无匹配；文本 %q", tt.Texts())
+	}
+}

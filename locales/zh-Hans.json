@@ -59,5 +59,7 @@
   "trayQuit": "退出",
   "trayModeRule": "规则",
   "trayModeGlobal": "全局",
-  "trayModeDirect": "直连"
+  "trayModeDirect": "直连",
+  "proxiesFilterPlaceholder": "过滤策略组与节点",
+  "proxiesNoMatch": "没有匹配“{query}”的策略组或节点。"
 }

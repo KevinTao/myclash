@@ -35,6 +35,11 @@ type App struct {
 	// pickPort 探测可用端口；测试可替换成确定实现。
 	pickPort func(preferred int) (int, error)
 
+	// allGroups 是未过滤的策略组，作为行投影的唯一来源（只在主线程读写）。
+	allGroups []GroupView
+	// filter 是当前的过滤词（只在主线程读写）。
+	filter string
+
 	// onSnapshot 在每次提交后调用，用于同步托盘。
 	onSnapshot func(Snapshot)
 	// shutdownOnce 保证退出清理只做一次。

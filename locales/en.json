@@ -90,5 +90,7 @@
   "trayQuit": "Quit",
   "trayModeRule": "Rule",
   "trayModeGlobal": "Global",
-  "trayModeDirect": "Direct"
+  "trayModeDirect": "Direct",
+  "proxiesFilterPlaceholder": "Filter groups and nodes",
+  "proxiesNoMatch": "No group or node matches “{query}”."
 }
