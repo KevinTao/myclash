@@ -29,6 +29,8 @@ type Shell struct {
 	win *mygo.Window
 	// modeIndex 是模式分段控件的编辑值。
 	modeIndex int
+	// pendingMode 是已发出但尚未被快照确认的模式；非空时不从快照覆盖控件。
+	pendingMode string
 	// filter 是搜索框的编辑值。
 	filter string
 }

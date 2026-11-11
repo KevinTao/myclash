@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/errs"
@@ -94,6 +95,24 @@ func TestPrepareRuntimeConfig_InvalidYAML_ReportsKind(t *testing.T) {
 type fakeEngine struct {
 	started bool
 	err     error
+	mode    string
+}
+
+// SetMode 实现内核能力。
+func (f *fakeEngine) SetMode(mode string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.mode = mode
+	return nil
+}
+
+// Mode 实现内核能力；未设置时返回 rule。
+func (f *fakeEngine) Mode() string {
+	if f.mode == "" {
+		return "rule"
+	}
+	return f.mode
 }
 
 func (f *fakeEngine) Start(context.Context, []byte) error {
@@ -121,8 +140,6 @@ func (f *fakeKernelClient) Select(_ context.Context, group, node string) error {
 func (f *fakeKernelClient) Delay(context.Context, string, string, int) (int, error) {
 	return 0, nil
 }
-
-func (f *fakeKernelClient) SetMode(context.Context, string) error { return nil }
 
 func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	t.Parallel()
@@ -205,32 +222,35 @@ func TestTestGroup_MarksTestingThenRecordsDelays(t *testing.T) {
 	a.flush()
 
 	a.TestGroup("GLOBAL")
-	<-published // 标记测速中
-	a.flush()
 
-	testing := 0
-	for _, row := range a.Snapshot().Proxies.Rows {
-		if row.Testing {
-			testing++
+	// 测速是并发的，完成顺序不确定：这里轮询「整组不再有 Testing 且结果到齐」，
+	// 而不是假设固定会发布几次。上限只用于把卡住变成失败。
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		a.flush()
+		snap := a.Snapshot()
+		testing, done := 0, map[string]int{}
+		for _, row := range snap.Proxies.Rows {
+			if row.Kind != RowNode {
+				continue
+			}
+			if row.Testing {
+				testing++
+			}
+			if row.Delay > 0 {
+				done[row.Name] = row.Delay
+			}
 		}
-	}
-	if testing != 2 {
-		t.Fatalf("标记为测速中的行数 = %d, want 2", testing)
-	}
-
-	// 两个节点各发布一次结果。
-	<-published
-	<-published
-	a.flush()
-
-	got := map[string]int{}
-	for _, row := range a.Snapshot().Proxies.Rows {
-		if row.Kind == RowNode {
-			got[row.Name] = row.Delay
+		if testing == 0 && len(done) == 2 {
+			if done["HK 01"] != 88 || done["JP 01"] != 240 {
+				t.Fatalf("延迟结果 = %v", done)
+			}
+			return
 		}
-	}
-	if got["HK 01"] != 88 || got["JP 01"] != 240 {
-		t.Fatalf("延迟结果 = %v", got)
+		if time.Now().After(deadline) {
+			t.Fatalf("测速未在 10s 内完成：%+v", snap.Proxies.Rows)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

@@ -55,6 +55,9 @@ func (p Proxy) LastDelay() int {
 }
 
 // Client 是本机内核的 REST 客户端。
+//
+// 注意：内核以 embed 模式运行时，mihomo 会关闭 REST 的写接口
+// （PUT/PATCH /configs），切换模式与重载配置必须走内核自身的 Go API。
 type Client struct {
 	http   *http.Client
 	base   string
@@ -100,11 +103,6 @@ func (c *Client) Proxies(ctx context.Context) (map[string]Proxy, error) {
 func (c *Client) Select(ctx context.Context, group, node string) error {
 	body := map[string]string{"name": node}
 	return c.do(ctx, http.MethodPut, "/proxies/"+url.PathEscape(group), body, nil)
-}
-
-// SetMode 切换代理模式：rule、global 或 direct。
-func (c *Client) SetMode(ctx context.Context, mode string) error {
-	return c.do(ctx, http.MethodPatch, "/configs", map[string]string{"mode": mode}, nil)
 }
 
 // Delay 测试节点对 testURL 的延迟，返回毫秒数。

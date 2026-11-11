@@ -92,5 +92,6 @@
   "trayModeGlobal": "Global",
   "trayModeDirect": "Direct",
   "proxiesFilterPlaceholder": "Filter groups and nodes",
-  "proxiesNoMatch": "No group or node matches “{query}”."
+  "proxiesNoMatch": "No group or node matches “{query}”.",
+  "proxiesModeFailed": "Could not switch mode"
 }

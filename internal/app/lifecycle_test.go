@@ -13,6 +13,8 @@ type countingEngine struct {
 
 func (c *countingEngine) Start(context.Context, []byte) error { c.starts++; return nil }
 func (c *countingEngine) Stop(context.Context) error          { c.stops++; return nil }
+func (c *countingEngine) SetMode(string) error                { return nil }
+func (c *countingEngine) Mode() string                        { return "rule" }
 
 func TestShutdown_StopsKernelOnce(t *testing.T) {
 	t.Parallel()
@@ -80,7 +82,7 @@ func TestSetMode_UpdatesSnapshot(t *testing.T) {
 
 	a := New()
 	a.schedule = func(*App) {}
-	a.SetKernel(&fakeEngine{}, &modeKernelClient{}, 7897)
+	a.SetKernel(&fakeEngine{}, &fakeKernelClient{}, 7897)
 
 	published := make(chan struct{}, 4)
 	a.onPublish = func() { published <- struct{}{} }
@@ -92,15 +94,4 @@ func TestSetMode_UpdatesSnapshot(t *testing.T) {
 	if got := a.Snapshot().Run.Mode; got != "direct" {
 		t.Fatalf("Mode = %q, want direct", got)
 	}
-}
-
-// modeKernelClient 记录 SetMode 调用。
-type modeKernelClient struct {
-	fakeKernelClient
-	modes []string
-}
-
-func (m *modeKernelClient) SetMode(_ context.Context, mode string) error {
-	m.modes = append(m.modes, mode)
-	return nil
 }

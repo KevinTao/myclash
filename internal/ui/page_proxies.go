@@ -51,13 +51,24 @@ func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot) {
 
 // proxiesToolbar 绘制模式切换与搜索框。
 func (s *Shell) proxiesToolbar(c *mygoui.Context, snap app.Snapshot) {
-	s.modeIndex = modeIndex(snap.Run.Mode)
+	// 切换是异步的：快照确认前面板保持用户的选择，避免控件回弹。
+	if s.pendingMode != "" && s.pendingMode == snap.Run.Mode {
+		s.pendingMode = ""
+	}
+	if s.pendingMode == "" {
+		s.modeIndex = modeIndex(snap.Run.Mode)
+	}
 
 	mygoui.Row(c).Padding(8).Gap(12).AlignItems(mygoui.Center).Children(func() {
 		if mygoui.Segmented(c, &s.modeIndex,
 			locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
 		).Changed() {
-			s.app.SetMode(modeAt(s.modeIndex))
+			s.pendingMode = modeAt(s.modeIndex)
+			s.app.SetMode(s.pendingMode)
+		}
+
+		if snap.Run.Failure != "" && snap.Run.Phase == app.PhaseReady {
+			mygoui.Text(c, locales.ProxiesModeFailed()).TextColor(c.Theme().Danger)
 		}
 
 		if mygoui.SearchField(c, &s.filter).

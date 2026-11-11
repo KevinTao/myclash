@@ -14,6 +14,7 @@ import (
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/hub/route"
+	"github.com/metacubex/mihomo/tunnel"
 
 	"github.com/myclash/myclash/internal/errs"
 )
@@ -131,6 +132,23 @@ func waitSocket(path string, timeout time.Duration) error {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// SetMode 切换代理模式。
+//
+// 进程内模式下 mihomo 关闭了 REST 的 PATCH /configs（见其 configRouter 的
+// embedMode 分支），因此必须直接调 tunnel 包，而不是发 HTTP 请求。
+func (e *Engine) SetMode(mode string) error {
+	m, ok := tunnel.ModeMapping[mode]
+	if !ok {
+		return errs.Wrap(errs.KindInvalidConfig, "切换代理模式",
+			errString("未知模式 "+mode))
+	}
+	tunnel.SetMode(m)
+	return nil
+}
+
+// Mode 返回内核当前的代理模式。
+func (e *Engine) Mode() string { return tunnel.Mode().String() }
 
 // Stop 关闭内核并释放端口与接口。
 func (e *Engine) Stop(ctx context.Context) error {

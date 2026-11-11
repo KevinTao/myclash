@@ -655,3 +655,13 @@ func ProxiesNoMatch(query string) string { return In(i18n.Locale()).ProxiesNoMat
 func (msgs Messages) ProxiesNoMatch(query string) string {
 	return Catalog.Format(msgs.locale, "proxiesNoMatch", map[string]any{"query": query})
 }
+
+// ProxiesModeFailed says "Could not switch mode"
+// in the language the app shows.
+func ProxiesModeFailed() string { return In(i18n.Locale()).ProxiesModeFailed() }
+
+// ProxiesModeFailed says "Could not switch mode"
+// in the language of msgs.
+func (msgs Messages) ProxiesModeFailed() string {
+	return Catalog.Format(msgs.locale, "proxiesModeFailed", nil)
+}

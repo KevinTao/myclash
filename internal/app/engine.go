@@ -32,6 +32,10 @@ type kernelEngine interface {
 	Start(ctx context.Context, cfg []byte) error
 	// Stop 关闭内核并释放端口。
 	Stop(ctx context.Context) error
+	// SetMode 切换代理模式。
+	SetMode(mode string) error
+	// Mode 返回内核当前的代理模式。
+	Mode() string
 }
 
 // kernelClient 是内核 REST 能力的最小接口，生产实现是 client.Client。
@@ -42,8 +46,6 @@ type kernelClient interface {
 	Select(ctx context.Context, group, node string) error
 	// Delay 测试节点对 testURL 的延迟（毫秒）。
 	Delay(ctx context.Context, name, testURL string, timeoutMS int) (int, error)
-	// SetMode 切换代理模式。
-	SetMode(ctx context.Context, mode string) error
 }
 
 // SetKernel 注入内核与它的客户端，并设置写进运行配置的混合端口。
@@ -122,6 +124,7 @@ func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port in
 		proxies = refreshed
 	}
 	a.publishReady(proxies)
+	a.syncMode(eng)
 }
 
 // publishReady 把就绪状态与策略组写入快照。
@@ -270,23 +273,33 @@ func (a *App) replaySelections(cli kernelClient) {
 }
 
 // SetMode 切换代理模式并刷新快照。
+//
+// 进程内内核关闭了 REST 的 PATCH /configs，所以这里走内核自身的接口，
+// 而不是发 HTTP 请求。
 func (a *App) SetMode(mode string) {
-	a.mu.RLock()
-	cli := a.kernelClient
-	a.mu.RUnlock()
-
-	if cli == nil {
+	eng, _ := a.kernelDeps()
+	if eng == nil {
 		return
 	}
-	go func() {
-		ctx := context.Background()
-		if err := cli.SetMode(ctx, mode); err != nil {
-			kind := errs.KindOf(err)
-			a.publish(func(s *Snapshot) { s.Run.Failure = string(kind) })
-			return
-		}
-		a.publish(func(s *Snapshot) { s.Run.Mode = mode })
-	}()
+	if err := eng.SetMode(mode); err != nil {
+		a.failRun(errs.KindOf(err), err.Error())
+		return
+	}
+	actual := eng.Mode()
+	a.publish(func(s *Snapshot) {
+		s.Run.Mode = actual
+		s.Run.Failure = ""
+		s.Run.FailureDetail = ""
+	})
+}
+
+// syncMode 把内核当前模式同步进快照，供启动时使用。
+func (a *App) syncMode(eng kernelEngine) {
+	if eng == nil {
+		return
+	}
+	mode := eng.Mode()
+	a.publish(func(s *Snapshot) { s.Run.Mode = mode })
 }
 
 // preferredPort 返回配置里的首选端口（未配置时为默认值）。
