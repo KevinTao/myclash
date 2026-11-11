@@ -52,6 +52,8 @@ type Item struct {
 	LastError string `yaml:"last_error,omitempty"`
 	// Updated 是最近一次成功获取的 Unix 秒；0 表示从未成功。
 	Updated int64 `yaml:"updated,omitempty"`
+	// Selected 记住各策略组上次选择的节点，供重启后回放。
+	Selected map[string]string `yaml:"selected,omitempty"`
 }
 
 // Index 是 profiles.yaml 的全部内容。

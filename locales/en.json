@@ -59,5 +59,8 @@
   "coreFailedTitle": "Proxy core failed to start",
   "coreFailedHint": "Nodes cannot be listed until the core runs. The reason is shown below; retrying usually helps after a network problem.",
   "coreRetry": "Retry",
-  "coreStarting": "Starting proxy core…"
+  "coreStarting": "Starting proxy core…",
+  "proxiesTestGroup": "Test",
+  "proxiesTesting": "Testing…",
+  "proxiesTestAll": "Test all"
 }

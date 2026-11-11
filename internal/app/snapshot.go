@@ -85,6 +85,8 @@ type ProxyRow struct {
 	Available bool
 	// Selected 表示该节点是所在组的当前选择。
 	Selected bool
+	// Testing 表示该节点正在测速。
+	Testing bool
 }
 
 // 行的种类。

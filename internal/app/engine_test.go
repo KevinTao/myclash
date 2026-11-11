@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/myclash/myclash/internal/config/profiles"
 
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
@@ -114,6 +117,10 @@ func (f *fakeKernelClient) Select(_ context.Context, group, node string) error {
 	return nil
 }
 
+func (f *fakeKernelClient) Delay(context.Context, string, string, int) (int, error) {
+	return 0, nil
+}
+
 func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	t.Parallel()
 
@@ -158,5 +165,96 @@ func TestStartKernel_WithoutKernel_ReportsUnsupported(t *testing.T) {
 
 	if got := a.Snapshot().Run.Phase; got != PhaseFailed {
 		t.Fatalf("Phase = %q, want %q", got, PhaseFailed)
+	}
+}
+
+// delayKernelClient 记录测速调用并返回固定延迟。
+type delayKernelClient struct {
+	fakeKernelClient
+	delays   map[string]int
+	delayErr error
+}
+
+func (d *delayKernelClient) Delay(_ context.Context, name, _ string, _ int) (int, error) {
+	if d.delayErr != nil {
+		return 0, d.delayErr
+	}
+	return d.delays[name], nil
+}
+
+func TestTestGroup_MarksTestingThenRecordsDelays(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	cli := &delayKernelClient{
+		fakeKernelClient: fakeKernelClient{proxies: sampleProxies()},
+		delays:           map[string]int{"HK 01": 88, "JP 01": 240},
+	}
+	a.SetKernel(&fakeEngine{}, cli, 7897)
+
+	published := make(chan struct{}, 64)
+	a.onPublish = func() { published <- struct{}{} }
+
+	a.StartKernel([]byte("proxies: []\n"))
+	<-published // 进行中
+	<-published // 就绪
+	a.flush()
+
+	a.TestGroup("GLOBAL")
+	<-published // 标记测速中
+	a.flush()
+
+	testing := 0
+	for _, row := range a.Snapshot().Proxies.Rows {
+		if row.Testing {
+			testing++
+		}
+	}
+	if testing != 2 {
+		t.Fatalf("标记为测速中的行数 = %d, want 2", testing)
+	}
+
+	// 两个节点各发布一次结果。
+	<-published
+	<-published
+	a.flush()
+
+	got := map[string]int{}
+	for _, row := range a.Snapshot().Proxies.Rows {
+		if row.Kind == RowNode {
+			got[row.Name] = row.Delay
+		}
+	}
+	if got["HK 01"] != 88 || got["JP 01"] != 240 {
+		t.Fatalf("延迟结果 = %v", got)
+	}
+}
+
+func TestRememberSelection_PersistsToIndex(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetDataDir(dir)
+
+	idx := profiles.Index{Current: "u1", Items: []profiles.Item{{UID: "u1", Name: "机场 A"}}}
+	if err := profiles.SaveIndex(filepath.Join(dir, "profiles.yaml"), idx); err != nil {
+		t.Fatalf("准备索引: %v", err)
+	}
+
+	a.rememberSelection("GLOBAL", "HK 01")
+
+	back, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		t.Fatalf("读取索引: %v", err)
+	}
+	item, at := back.Find("u1")
+	if at < 0 {
+		t.Fatal("找不到配置项")
+	}
+	if item.Selected["GLOBAL"] != "HK 01" {
+		t.Fatalf("记住的选择 = %v", item.Selected)
 	}
 }

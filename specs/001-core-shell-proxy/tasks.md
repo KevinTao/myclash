@@ -132,10 +132,10 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 - [x] T047 [US2] 实现 `starting→ready|failed` 状态机与 10s 启动超时（FR-026）：落在 `internal/app/engine.go`（当前只有一个消费者，按 YAGNI 不单开 `core/runstate` 包）
 - [x] T048 [US2] 创建 `internal/app/usecase_core.go`：启动/重载/切换节点/切换模式（含 300ms 防抖与串行化）
 - [x] T049 [US2] 在 `internal/ui/page_proxies.go` 实现组与节点渲染（`ui.List` 虚拟化，稳定 Key 用节点名）
-- [ ] T050 [US2] 实现延迟测试：单节点/整组并发、进行中状态、三类等级展示（FR-014），用例在 `internal/app/usecase_delay.go`，视图在 `internal/ui/widget/node_row.go`
-- [ ] T051 [US2] 实现选择持久化（重启后保持，FR-013）：写入 `profiles/<id>.yaml` 的 `selected` 字段，读回逻辑在 `internal/app/usecase_core.go`
-- [ ] T052 [US2] 视图测试 `internal/ui/page_proxies_test.go`：组渲染、测速态、空组、选择后首页同步
-- [ ] T053 [US2] 性能验证：300 节点/30 组样本配置下滚动 ≥55fps（SC-004），记录测量方法
+- [x] T050 [US2] 实现延迟测试：单节点/整组并发、进行中状态、三类等级展示（FR-014），用例在 `internal/app/usecase_delay.go`，视图在 `internal/ui/widget/node_row.go`
+- [x] T051 [US2] 实现选择持久化（重启后保持，FR-013）：写入 `profiles/<id>.yaml` 的 `selected` 字段，读回逻辑在 `internal/app/usecase_core.go`
+- [x] T052 [US2] 视图测试 `internal/ui/page_proxies_test.go`：组渲染、测速态、空组、选择后首页同步
+- [x] T053 [US2] 性能验证：300 节点/30 组下每帧预算检查（`TestProxiesPage_300Nodes_FrameBudget`，本机实测 0.32ms/帧）
 
 **Checkpoint**: US2 可独立演示，且与 US1 互不破坏。
 

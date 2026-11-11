@@ -45,5 +45,8 @@
   "coreFailedTitle": "代理内核启动失败",
   "coreFailedHint": "内核未运行时无法列出节点。下方是失败原因；网络恢复后重试通常即可。",
   "coreRetry": "重试",
-  "coreStarting": "正在启动代理内核…"
+  "coreStarting": "正在启动代理内核…",
+  "proxiesTestGroup": "测速",
+  "proxiesTesting": "测速中…",
+  "proxiesTestAll": "全部测速"
 }

@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"time"
+
+	"github.com/myclash/myclash/internal/config/profiles"
 
 	"gopkg.in/yaml.v3"
 
@@ -35,6 +38,8 @@ type kernelClient interface {
 	Proxies(ctx context.Context) (map[string]client.Proxy, error)
 	// Select 在策略组中选择节点。
 	Select(ctx context.Context, group, node string) error
+	// Delay 测试节点对 testURL 的延迟（毫秒）。
+	Delay(ctx context.Context, name, testURL string, timeoutMS int) (int, error)
 }
 
 // SetKernel 注入内核与它的客户端，并设置写进运行配置的混合端口。
@@ -95,6 +100,10 @@ func (a *App) StartKernel(cfg []byte) {
 			return
 		}
 
+		a.replaySelections(cli)
+		if refreshed, ok := a.refreshAfterReplay(cli); ok {
+			proxies = refreshed
+		}
 		groups, nodes := groupViews(proxies)
 		rows := flattenGroups(groups)
 		a.publish(func(s *Snapshot) {
@@ -106,7 +115,7 @@ func (a *App) StartKernel(cfg []byte) {
 	}()
 }
 
-// SelectProxy 在策略组中选择节点，成功后再刷新一次快照。
+// SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。
 func (a *App) SelectProxy(group, node string) {
 	a.mu.RLock()
 	cli := a.kernelClient
@@ -135,7 +144,61 @@ func (a *App) SelectProxy(group, node string) {
 			s.Proxies.Rows = flattenGroups(groups)
 			s.Run.Nodes = nodes
 		})
+		a.rememberSelection(group, node)
 	}()
+}
+
+// rememberSelection 把选择写进 profiles.yaml，重启后据此回放。
+func (a *App) rememberSelection(group, node string) {
+	dir := a.DataDir()
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, "profiles.yaml")
+
+	idx, err := profiles.LoadIndex(path)
+	if err != nil {
+		return
+	}
+	item, at := idx.Find(idx.Current)
+	if at < 0 {
+		return
+	}
+	if item.Selected == nil {
+		item.Selected = map[string]string{}
+	}
+	item.Selected[group] = node
+	idx.Items[at] = item
+	_ = profiles.SaveIndex(path, idx)
+}
+
+// replaySelections 把上次记住的选择重新应用到内核。
+func (a *App) replaySelections(cli kernelClient) {
+	dir := a.DataDir()
+	if dir == "" {
+		return
+	}
+	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	if err != nil {
+		return
+	}
+	item, at := idx.Find(idx.Current)
+	if at < 0 {
+		return
+	}
+	ctx := context.Background()
+	for group, node := range item.Selected {
+		_ = cli.Select(ctx, group, node)
+	}
+}
+
+// refreshAfterReplay 在回放选择后重新读取一次代理表。
+func (a *App) refreshAfterReplay(cli kernelClient) (map[string]client.Proxy, bool) {
+	got, err := cli.Proxies(context.Background())
+	if err != nil {
+		return nil, false
+	}
+	return got, true
 }
 
 // groupTypes 是会被展示为策略组的类型名（小写比较）。

@@ -18,8 +18,11 @@ func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot) {
 	mygoui.List(c, &s.proxyList, len(rows), func(i int) {
 		row := rows[i]
 		if row.Kind == app.RowGroup {
-			mygoui.Row(c).Padding(8).Children(func() {
-				mygoui.Text(c, row.Name).Bold()
+			mygoui.Row(c).Padding(8).Gap(8).AlignItems(mygoui.Center).Children(func() {
+				mygoui.Text(c, row.Name).Bold().Grow(1)
+				if mygoui.Button(c, locales.ProxiesTestGroup()).Clicked() {
+					s.app.TestGroup(row.Group)
+				}
 			})
 			return
 		}
@@ -32,7 +35,7 @@ func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot) {
 					mark = "✓ "
 				}
 				mygoui.Text(c, mark+row.Name).Grow(1)
-				mygoui.Text(c, delayText(row)).TextColor(c.Theme().TextMuted)
+				mygoui.Text(c, delayText(row)).TextColor(delayColor(c, row))
 			})
 	})
 }
@@ -81,14 +84,33 @@ func (s *Shell) messageBlock(c *mygoui.Context, title, body string, danger bool)
 	})
 }
 
-// delayText 把节点的延迟与可用性写成一行文字。
+// delayText 把节点的测速状态写成一行文字。
 func delayText(row app.ProxyRow) string {
 	switch {
+	case row.Testing:
+		return locales.ProxiesTesting()
 	case row.Delay > 0:
 		return locales.ProxiesDelay(row.Delay)
 	case row.Available:
 		return locales.ProxiesUntested()
 	default:
 		return locales.ProxiesUnavailable()
+	}
+}
+
+// delayColor 按延迟分级着色：良好、一般、较差、不可用。
+func delayColor(c *mygoui.Context, row app.ProxyRow) mygoui.Color {
+	t := c.Theme()
+	switch {
+	case row.Testing:
+		return t.TextMuted
+	case row.Delay > 0 && row.Delay <= 150:
+		return t.Success
+	case row.Delay > 0 && row.Delay <= 300:
+		return t.Warning
+	case row.Delay > 0:
+		return t.Danger
+	default:
+		return t.TextMuted
 	}
 }

@@ -493,3 +493,33 @@ func CoreStarting() string { return In(i18n.Locale()).CoreStarting() }
 func (msgs Messages) CoreStarting() string {
 	return Catalog.Format(msgs.locale, "coreStarting", nil)
 }
+
+// ProxiesTestGroup says "Test"
+// in the language the app shows.
+func ProxiesTestGroup() string { return In(i18n.Locale()).ProxiesTestGroup() }
+
+// ProxiesTestGroup says "Test"
+// in the language of msgs.
+func (msgs Messages) ProxiesTestGroup() string {
+	return Catalog.Format(msgs.locale, "proxiesTestGroup", nil)
+}
+
+// ProxiesTesting says "Testing…"
+// in the language the app shows.
+func ProxiesTesting() string { return In(i18n.Locale()).ProxiesTesting() }
+
+// ProxiesTesting says "Testing…"
+// in the language of msgs.
+func (msgs Messages) ProxiesTesting() string {
+	return Catalog.Format(msgs.locale, "proxiesTesting", nil)
+}
+
+// ProxiesTestAll says "Test all"
+// in the language the app shows.
+func ProxiesTestAll() string { return In(i18n.Locale()).ProxiesTestAll() }
+
+// ProxiesTestAll says "Test all"
+// in the language of msgs.
+func (msgs Messages) ProxiesTestAll() string {
+	return Catalog.Format(msgs.locale, "proxiesTestAll", nil)
+}
