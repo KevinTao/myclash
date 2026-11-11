@@ -2,7 +2,7 @@
 
 **更新**：2026-11-12
 **分支**：`main`
-**最近提交**：`0875ac8 docs(docs): 加入 AI 进度交接规范`（US2 提交紧随其后）
+**最近提交**：`114e335 feat(config): 完成订阅字段编辑与自动更新`
 
 ## 已完成
 
@@ -43,7 +43,7 @@
 ### 测试与门禁
 
 ```bash
-GOCACHE=/tmp/myclash-go-cache go test ./... -short
+GOCACHE=/tmp/myclash-go-cache go test ./... -short -p 1
 GOCACHE=/tmp/myclash-go-cache go vet ./...
 GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|TestUpdate_|TestSaveProfile|TestUpdateAll|TestUpdateProxy'
