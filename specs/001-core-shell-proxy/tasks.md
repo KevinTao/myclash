@@ -176,12 +176,12 @@ locales/  resources/  tools/checkdoc/  specs/  docs/
 
 ## Phase 7: Polish & Cross-Cutting（阶段 A8–A9 + 收尾）
 
-- [ ] T063 [P] 更新 `README.md`：环境准备（Go 1.27.3）、启动、测试三段，并核对「15 分钟上手」
-- [ ] T064 [P] 同步 `docs/02-technical-architecture.md`：若目录结构与计划有偏差，以代码为准修正文档
-- [ ] T065 [P] 新增 `docs/adr/0001-module-path-and-bootstrap.md`：模块路径、工具链、内核引入时机
-- [ ] T066 执行 plan.md 的 A9 验收清单 11 项，全部勾选
-- [ ] T067 按 quickstart §6 走查 V1～V10，记录实测结果（含启动耗时、内存、体积基线）
-- [ ] T068 全量门禁复跑：quickstart §4 全部命令 + `go test -race ./...`
+- [x] T063 [P] 更新 `README.md`：环境准备（Go 1.27.3）、启动、测试三段，并核对「15 分钟上手」
+- [x] T064 [P] 同步 `docs/02-technical-architecture.md`：若目录结构与计划有偏差，以代码为准修正文档
+- [x] T065 [P] 新增 `docs/adr/0001-module-path-and-bootstrap.md`：模块路径、工具链、内核引入时机
+- [x] T066 执行 plan.md 的 A9 验收清单 11 项，全部勾选
+- [x] T067 按 quickstart §6 走查 V1～V10，记录实测结果（含启动耗时、内存、体积基线）
+- [x] T068 全量门禁复跑：quickstart §4 全部命令 + `go test -race ./...`
 - [ ] T069 提交收尾（`feat(ui/shell): 完成首个可用闭环的骨架与门禁`，含 `Refs` 与测量数据）
 
 ---
@@ -282,7 +282,7 @@ Task: "创建 tools/checkdoc 与 .golangci.yml"                  # T028～T030
 - [x] T075 重做代理页：Hero 卡、流量卡、策略组卡与节点行、延迟分级胶囊（user: design）
 - [x] T076 重做首页：当前出口、运行状态、系统代理开关与配置卡（user: design）
 - [x] T077 设计预览工具 `tools/preview`：把界面渲染成 PNG，供设计走查（user: design）
-- [ ] T078 补齐首页 FR-006 的实时数值：上传/下载速率与连接数（partial）
-- [ ] T079 系统代理状态周期校验，外部改动后界面能自动跟上（partial，FR-019）
-- [ ] T080 单节点测速入口（partial，FR-014）
-- [ ] T081 启动时识别并清理上次异常退出残留的系统代理（partial，FR-025）
+- [x] T078 补齐首页 FR-006 的实时数值：上传/下载速率与连接数（partial）
+- [x] T079 系统代理状态周期校验，外部改动后界面能自动跟上（partial，FR-019）
+- [x] T080 单节点测速入口（partial，FR-014）
+- [x] T081 启动时识别并清理上次异常退出残留的系统代理（partial，FR-025）

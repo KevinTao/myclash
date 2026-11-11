@@ -62,6 +62,10 @@ func (a *App) Restore() {
 		return
 	}
 
+	// 上次若是被强杀/崩溃，先把残留的系统代理还原，再恢复内核。
+	a.adoptLeftoverSysproxy()
+	a.startSysproxyWatch()
+
 	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
 	if err != nil {
 		return

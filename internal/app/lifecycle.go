@@ -22,11 +22,13 @@ func (a *App) Shutdown() error {
 		proxyOn := a.snap.Sysproxy.Enabled
 		a.mu.RUnlock()
 
+		a.stopSysproxyWatch()
 		if eng != nil {
 			_ = eng.Stop(ctx)
 		}
 		if proxy != nil && proxyOn {
 			_ = proxy.Disable(ctx)
+			a.writeSysproxyMarker(false)
 		}
 		a.publish(func(s *Snapshot) {
 			s.Run.Phase = PhaseNotRunning

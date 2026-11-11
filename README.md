@@ -38,6 +38,37 @@ git config commit.template .gitmessage
 
 提交信息需包含正文（问题 / 方案 / 影响面 / 验证）与 `Refs: <需求编号>`，钩子与 CI 会校验。
 
+## 界面
+
+界面由 mygo 原生 UI 绘制，风格参考 [设计稿](docs/desgin/index.html)
+（Apple 风格、毛玻璃卡片）。下面是渲染出来的实际界面，浅色与深色各一张：
+
+| 代理页 | 深色 |
+|---|---|
+| ![代理页](docs/design-preview/proxies.png) | ![代理页深色](docs/design-preview/proxies-dark.png) |
+
+重新生成预览图（不需要窗口、不需要内核）：
+
+```bash
+go run ./tools/preview -out docs/design-preview -page proxies
+go run ./tools/preview -out docs/design-preview -page home -dark
+```
+
+## 常用命令
+
+```bash
+go tool mygo dev         # 启动应用（热重载）
+go test ./...            # 单元 + 视图测试
+go test -race ./internal/...
+go run ./tools/checkdoc -root .   # 注释完整性
+golangci-lint run ./...           # 静态检查
+go tool mygo build                # 打包当前平台
+```
+
 ## 状态
 
-需求与架构已完成，代码尚未开始。下一步：按 [docs/02 §12](docs/02-technical-architecture.md) 的 M0/M1 里程碑建立骨架并实现垂直切片。
+功能闭环已打通：导入订阅 → 内嵌内核启动 → 列出节点 → 测速与切换 →
+系统代理（端口冲突自动回退）→ 托盘常驻与退出清理。
+
+剩余工作见 [tasks.md](specs/001-core-shell-proxy/tasks.md) 中未勾选的条目：
+真机验收（托盘与系统代理），以及后续切片（TUN、提权服务、连接/规则/日志页）。

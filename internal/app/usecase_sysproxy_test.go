@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/myclash/myclash/internal/errs"
@@ -134,5 +136,84 @@ func TestApplySysproxy_WithoutManager_ReportsUnsupported(t *testing.T) {
 
 	if got := a.Snapshot().Sysproxy.Kind; got != string(errs.KindUnsupported) {
 		t.Fatalf("Kind = %q, want %q", got, errs.KindUnsupported)
+	}
+}
+
+func TestApplySysproxy_WritesAndClearsMarker(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetDataDir(dir)
+	f := &fakeProxy{done: make(chan struct{}, 4)}
+	a.SetSysproxy(f, "127.0.0.1", 7897)
+
+	published := make(chan struct{}, 8)
+	a.onPublish = func() { published <- struct{}{} }
+
+	a.ApplySysproxy(true)
+	<-published
+	<-f.done
+	<-published
+	a.flush()
+
+	marker := filepath.Join(dir, "sysproxy.active")
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("开启系统代理后应留下标记：%v", err)
+	}
+
+	a.ApplySysproxy(false)
+	<-published
+	<-f.done
+	<-published
+	a.flush()
+
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("关闭系统代理后标记应删除，err=%v", err)
+	}
+}
+
+func TestAdoptLeftoverSysproxy_ClearsAfterCrash(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	a := New()
+	a.schedule = func(*App) {}
+	a.SetDataDir(dir)
+	f := &fakeProxy{done: make(chan struct{}, 4)}
+	a.SetSysproxy(f, "127.0.0.1", 7897)
+
+	marker := filepath.Join(dir, "sysproxy.active")
+	if err := os.WriteFile(marker, []byte("active\n"), 0o600); err != nil {
+		t.Fatalf("伪造残留标记: %v", err)
+	}
+
+	a.adoptLeftoverSysproxy()
+
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("处理后标记应删除，err=%v", err)
+	}
+	select {
+	case <-f.done:
+	default:
+		t.Fatal("应调用一次 Disable 还原系统代理")
+	}
+}
+
+func TestAdoptLeftoverSysproxy_NoMarker_DoesNothing(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.SetDataDir(t.TempDir())
+	f := &fakeProxy{done: make(chan struct{}, 4)}
+	a.SetSysproxy(f, "127.0.0.1", 7897)
+
+	a.adoptLeftoverSysproxy()
+
+	select {
+	case <-f.done:
+		t.Fatal("没有残留标记时不应触碰系统代理")
+	default:
 	}
 }

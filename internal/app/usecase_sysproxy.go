@@ -2,6 +2,10 @@ package app
 
 import (
 	"context"
+	"log"
+	"os"
+	"path/filepath"
+	"time"
 
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/net/sysproxy"
@@ -22,6 +26,10 @@ const (
 	DefaultProxyHost = "127.0.0.1"
 	DefaultProxyPort = 7897
 )
+
+// sysproxyInterval 是系统代理状态的校验周期：用户在系统设置里手动改过之后，
+// 界面最多在这个周期内跟上（需求 FR-019）。
+const sysproxyInterval = 5 * time.Second
 
 // SetSysproxy 注入系统代理实现，并设置要写入的主机与端口。
 func (a *App) SetSysproxy(m sysproxyManager, host string, port int) {
@@ -48,15 +56,108 @@ func (a *App) RefreshSysproxy() {
 		if err != nil {
 			kind := errs.KindOf(err)
 			a.publish(func(s *Snapshot) {
+				if s.Sysproxy.Kind == string(kind) && s.Sysproxy.Busy {
+					return
+				}
 				s.Sysproxy = SysproxyView{Host: st.Host, Port: st.Port, Kind: string(kind)}
 			})
 			return
 		}
+		next := SysproxyView{Enabled: st.Enabled, Host: st.Host, Port: st.Port}
 		a.publish(func(s *Snapshot) {
-			s.Sysproxy = SysproxyView{Enabled: st.Enabled, Host: st.Host, Port: st.Port}
+			// 值没变就不写，避免每 5 秒触发一次无意义重绘。
+			if s.Sysproxy == next {
+				return
+			}
+			s.Sysproxy = next
 		})
 	}()
 }
+
+// startSysproxyWatch 周期校验系统代理状态，直到 stopSysproxyWatch。
+func (a *App) startSysproxyWatch() {
+	a.stopSysproxyWatch()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	a.mu.Lock()
+	a.sysproxyCancel = cancel
+	a.mu.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(sysproxyInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				a.RefreshSysproxy()
+			}
+		}
+	}()
+}
+
+// stopSysproxyWatch 停止周期校验；可重复调用。
+func (a *App) stopSysproxyWatch() {
+	a.mu.Lock()
+	cancel := a.sysproxyCancel
+	a.sysproxyCancel = nil
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// adoptLeftoverSysproxy 处理上次异常退出留下的系统代理。
+//
+// 应用在写入系统代理后落一个标记；正常退出会删掉它。启动时若标记还在，
+// 说明上次是被强杀或崩溃的，此时把系统代理还原，避免把用户机器留在
+// 「指向一个没在运行的内核」的状态（需求 FR-025）。
+func (a *App) adoptLeftoverSysproxy() {
+	path := a.sysproxyMarkerPath()
+	if path == "" {
+		return
+	}
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+
+	a.mu.RLock()
+	m := a.proxy
+	a.mu.RUnlock()
+	if m != nil {
+		_ = m.Disable(context.Background())
+	}
+	_ = os.Remove(path)
+	log.Printf("检测到上次异常退出，已还原系统代理")
+}
+
+// sysproxyMarkerPath 返回残留标记的路径；没有数据目录时为空。
+func (a *App) sysproxyMarkerPath() string {
+	dir := a.DataDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "sysproxy.active")
+}
+
+// writeSysproxyMarker 在开启系统代理后落标记，关闭时删除。
+func (a *App) writeSysproxyMarker(active bool) {
+	path := a.sysproxyMarkerPath()
+	if path == "" {
+		return
+	}
+	if !active {
+		_ = os.Remove(path)
+		return
+	}
+	if err := os.WriteFile(path, []byte("active\n"), 0o600); err != nil {
+		log.Printf("写入系统代理标记失败：%v", err)
+	}
+}
+
+// selftestCheck 让 errs 与 log 在本文件被引用。
+var _ = errs.KindUnknown
 
 // ApplySysproxy 按 enabled 启用或关闭系统代理，过程写进快照。
 func (a *App) ApplySysproxy(enabled bool) {
@@ -91,6 +192,7 @@ func (a *App) ApplySysproxy(enabled bool) {
 			})
 			return
 		}
+		a.writeSysproxyMarker(enabled)
 		a.publish(func(s *Snapshot) {
 			s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
 		})

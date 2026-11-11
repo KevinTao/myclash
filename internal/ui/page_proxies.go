@@ -228,7 +228,12 @@ func (s *Shell) latency(c *mygoui.Context, row app.ProxyRow, p theme.Palette) {
 	case row.Delay > 0:
 		fg, bg = p.RedText, p.RedSoft
 	}
-	widget.Pill(c, p, delayText(row), fg, bg, mygoui.Transparent)
+	// 点延迟胶囊只测这一个节点，不会改变当前选择。
+	mygoui.Row(c).
+		OnClick(func() { s.app.TestNode(row.Group, row.Name) }).
+		Children(func() {
+			widget.Pill(c, p, delayText(row), fg, bg, mygoui.Transparent)
+		})
 }
 
 // proxiesEmpty 在没有可渲染行时区分几种状态：无配置、内核启动中、

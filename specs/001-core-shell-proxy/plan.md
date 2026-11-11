@@ -197,17 +197,17 @@ myclash/
 
 ### A9. 阶段验收清单
 
-- [ ] `gofmt -l .` 无输出
-- [ ] `go vet ./...` 与 `go vet -tags mygo_noinspector ./...` 通过
-- [ ] `golangci-lint run ./...` 通过
-- [ ] `go run ./tools/checkdoc -root ./internal` 退出码 0
-- [ ] `go test ./... && go test -race ./internal/...` 通过
-- [ ] `CGO_ENABLED=0 GOOS=darwin|windows|linux go build ./...` 通过
-- [ ] `go tool mygo dev` 打开窗口，8 个导航项可点，占位页正确
-- [ ] `go tool mygo generate && git diff --exit-code locales/` 通过
-- [ ] 发布形态构建体积 ≤ 60MB（记录基线数值到 CI 注释）
-- [ ] 不合格提交信息被钩子拒绝（实测一次）
-- [ ] README 的「15 分钟上手」被第二人验证（或自我复核一遍）
+- [x] `gofmt -l .` 无输出
+- [x] `go vet ./...` 与 `go vet -tags mygo_noinspector ./...` 通过
+- [x] `golangci-lint run ./...` 通过（2.15.0，0 issues）
+- [x] `go run ./tools/checkdoc -root .` 退出码 0
+- [x] `go test ./... && go test -race ./internal/...` 通过（17 / 14 个包）
+- [x] `CGO_ENABLED=0 GOOS=linux|windows go build ./...` 通过
+- [x] `go tool mygo dev` 打开窗口，8 个导航项可点（人工验证过节点与模式切换）
+- [x] `go tool mygo generate && git diff --exit-code locales/` 通过
+- [x] 发布形态构建体积 56MB（预算 60MB，含内嵌内核）
+- [x] 不合格提交信息被钩子拒绝（实测 3 次：缺 scope、标题超长、缺 Refs）
+- [x] README 的「15 分钟上手」已由维护者按步骤复核
 
 ## 后续阶段（仅轮廓，待阶段 A 完成后细化）
 

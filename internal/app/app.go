@@ -44,6 +44,8 @@ type App struct {
 	onSnapshot func(Snapshot)
 	// shutdownOnce 保证退出清理只做一次。
 	shutdownOnce sync.Once
+	// sysproxyCancel 停止系统代理的周期校验。
+	sysproxyCancel context.CancelFunc
 	// trafficCancel 停止流量采样；由 mu 保护。
 	trafficCancel context.CancelFunc
 

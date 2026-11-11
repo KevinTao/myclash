@@ -277,9 +277,9 @@ myclash/
 │   │   ├── usecase_*.go         # 按领域拆分的用例方法
 │   │   └── lifecycle.go         # 启动顺序、退出清理、单实例、深链分发
 │   ├── ui/                      # ★ 表现层
-│   │   ├── shell.go             # 窗口骨架：顶栏 + 标签栏 + Router + 覆盖层
+│   │   ├── shell.go             # 窗口骨架：顶栏 + 标签栏 + 内容区 + 覆盖层
 │   │   ├── router.go            # 路由表、页面标题、返回栈
-│   │   ├── theme/               # 亮暗主题、用户主题应用、预设
+│   │   ├── theme/               # 设计令牌：浅/深色板、玻璃半透明变体、尺寸
 │   │   ├── page_home.go         # 首页（卡片网格）
 │   │   ├── page_proxies.go      # 代理页
 │   │   ├── page_profiles.go     # 配置页
@@ -288,9 +288,9 @@ myclash/
 │   │   ├── page_logs.go         # 日志页
 │   │   ├── page_unlock.go       # 解锁检测页
 │   │   ├── page_settings.go     # 设置页（左树 + 分组表单）
-│   │   ├── widget/              # 业务组件：节点行、组卡片、测速徽标、流量卡…
-│   │   ├── dialog/              # 全部对话框（端口/TUN/DNS/热键/备份/更新…）
-│   │   └── icons/               # 内置 SVG 图标
+│   │   ├── widget/              # 复用控件：卡片、胶囊、环形进度、流量图、空态
+│   │   ├── dialog/              # 全部对话框（导入、以及后续的端口/TUN/备份…）
+│   │   └── icons/               # 线性图标（SVG 路径）
 │   ├── config/                  # verge / profiles / runtime / dns / store(原子写)
 │   ├── enhance/                 # 配置管道（seq/merge/script/tun/dns/authoritative）
 │   ├── core/                    # manager / runstate / timer / tray / hotkey / logger
@@ -428,6 +428,22 @@ func (a *App) publish(kind EventKind, apply func(*Snapshot)) {
 - **日志**：环形缓冲 + 200ms 批量，视图只画可见窗口（`ui.List` 虚拟化）。
 - **连接**：500ms 拉取 + 差异合并；表格只画可见行。
 - **流量**：1Hz 采样进环形缓冲（容量 = 图表时间窗），`ui.Chart` 用实时数据接口。
+
+#### 5.1.4a 设计系统
+
+界面风格来自 `docs/desgin/index.html`（Apple 风格、毛玻璃）。实现分三层：
+
+| 层 | 位置 | 职责 |
+|---|---|---|
+| 设计令牌 | `internal/ui/theme` | 浅/深两套色板（窗口、工具栏、卡片、分隔线、三级文字、主色与语义色、图表与光晕）、尺寸常量、材质半透明变体 |
+| 复用控件 | `internal/ui/widget` | 卡片、胶囊、环形进度、流量图、空态；页面不再自己拼背景与圆角 |
+| 页面 | `internal/ui/page_*.go` | 只用令牌与控件组合布局，不出现颜色字面量 |
+
+窗口开启系统材质（`WindowOptions.Vibrancy`）时 `PaletteFor` 返回半透明色板，
+叠在材质之上；不开启时保持不透明，保证 Linux/Windows 上的文字对比度。
+
+`tools/preview` 把任意页面渲染成 PNG（`ui.Tester` + `Image()`），产物在
+`docs/design-preview/`，用于设计走查与回归对比。
 
 #### 5.1.4 主题
 
