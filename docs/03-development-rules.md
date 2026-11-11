@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 文档编号 | MYCLASH-RULE-001 |
-| 版本 | v1.0 |
+| 版本 | v1.1 |
 | 适用范围 | 全部代码、配置、文档、发布产物 |
 | 上游依据 | `docs/01-product-requirements.md` v0.3、`docs/02-technical-architecture.md` v0.2 |
 | 配套文档 | `docs/04-coding-standards.md`（代码规范）、`.specify/memory/constitution.md`（项目宪章） |
@@ -261,6 +261,37 @@ docs/01-product-requirements.md (FR 编号)
 2. 实现与需求不一致时，先改需求（PR 中同时提交需求文档修改），不要「代码即事实」。
 3. 新发现的需求缺口，补进需求文档并在 PR 中标注 `Refs: <新编号>`，不允许只存在于代码注释里。
 4. 每个里程碑（架构文档 §12）对应一个 `specs/` 目录，禁止创建无 spec 的功能 PR（除 `< 50 行`的修复）。
+
+### 5.1 AI 协作的进度交接（强制）
+
+用 AI 助手、多个会话或多次上下文切换推进同一个 feature 时，必须维护
+`specs/<nnn>-<feature>/progress.md`。目的是让下一个会话**不依赖聊天历史**也
+能继续，同时降低重复读取全文带来的 token 成本。
+
+**写入时机**：每完成一个阶段/用户故事、每次提交后、每次结束会话或切换上下文
+之前。只写一次不够，进度必须随任务勾选同步。
+
+**固定内容**（按此顺序，建议 ≤150 行）：
+
+1. 最近提交（hash + 标题）与当前分支；
+2. 已完成：按模块列，标注对应任务号或范围；
+3. 已验证的命令与结果（测试、lint、checkdoc、手工场景）；
+4. 未完成：下一批任务号（对应 `tasks.md`）与已知阻塞；
+5. 关键决策：只写结论与链接（spec/ADR），不复述需求；
+6. 环境/工作区注意：需要特殊 `GOCACHE`、未提交的无关文件、依赖网络问题等；
+7. 恢复方式：下一个会话先读哪些文件、从哪个任务开始。
+
+**规则**：
+
+- `progress.md` 是状态与证据，不是第二份 spec；不得复制 spec/plan 的正文。
+- `tasks.md` 的勾选是**权威进度**；两者不一致时以 `tasks.md` 为准，并立即修正
+  `progress.md`。
+- 每个 story/阶段结束时，把已完成任务在 `tasks.md` 中勾选，并在同一 PR/提交里
+  更新 `progress.md`；提交信息用 `docs(specs)` 或该 feature 的 type + `Refs`。
+- 新会话开始实现前，必须先读 `progress.md`、`tasks.md`、`data-model.md`（如存在）；
+  不得只凭聊天摘要继续。
+- 不得写入密钥、订阅地址、完整日志或大段代码；只引用路径与命令。
+- 会话切换不改变验收标准：`spec.md` 的 FR/SC 仍是唯一验收依据。
 
 ---
 
@@ -530,6 +561,7 @@ func TestSystemProxy_Enable_WhenNoPrivilege_ReturnsKind(t *testing.T)
 | 新增/修改功能行为 | `docs/01-product-requirements.md` 对应条目 |
 | 修改包结构/协议/数据格式 | `docs/02-technical-architecture.md` + 新 ADR |
 | 新增开发流程/门禁 | 本文件 |
+| 阶段/会话交接 | `specs/<nnn>-<feature>/progress.md`（见 §5.1） |
 | 新增代码约定 | `docs/04-coding-standards.md` |
 | 用户可见变化 | `CHANGELOG.md` |
 | 新增依赖 | `THIRD_PARTY_NOTICES.md` |
@@ -620,6 +652,7 @@ test / test-race / view-tests / size-budget / i18n-generated
 - [ ] 新文件放在规范规定的位置，没有产生「垃圾桶文件」
 - [ ] 提交信息含完整正文（问题/方案/影响面/验证）与 `Refs`
 - [ ] 文档/CHANGELOG 已同步
+- [ ] 阶段结束时已更新 `specs/<feature>/progress.md`（见 §5.1）
 - [ ] UI 变更附深色/浅色截图
 - [ ] 性能敏感变更附前后数据
 
