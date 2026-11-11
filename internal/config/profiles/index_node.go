@@ -26,7 +26,7 @@ func SaveIndex(path string, idx Index) error {
 	old := itemNodes(root)
 	for i := range idx.Items {
 		if node, ok := old[idx.Items[i].UID]; ok {
-			seq.Content = append(seq.Content, mergeNode(node, encodeNode(idx.Items[i])))
+			seq.Content = append(seq.Content, mergeItemNode(node, encodeNode(idx.Items[i])))
 			continue
 		}
 		seq.Content = append(seq.Content, encodeNode(idx.Items[i]))
@@ -116,11 +116,34 @@ func itemNodes(root *yaml.Node) map[string]*yaml.Node {
 	return out
 }
 
-// mergeNode 用新节点覆盖旧节点：映射递归合并、其他类型整体替换。
-func mergeNode(oldNode, newNode *yaml.Node) *yaml.Node {
+// itemManagedKeys 是 Item 结构体拥有的键。保存时这些键若在新值里缺失，
+// 表示字段被清空，必须从旧节点删除；只有不在此集合里的未知键才原样保留。
+var itemManagedKeys = keySet(
+	"uid", "name", "type", "url", "file", "status", "last_error", "updated",
+	"last_failed_at", "selected", "desc", "home", "icon", "editable", "option", "extra",
+)
+
+// optionManagedKeys 是 Option 结构体拥有的键。
+var optionManagedKeys = keySet(
+	"update_interval", "user_agent", "timeout", "with_proxy", "self_proxy",
+	"ignore_cert", "allow_auto_update", "enable_merge", "enable_script",
+)
+
+// keySet 把键列表转成集合。
+func keySet(keys ...string) map[string]bool {
+	out := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		out[k] = true
+	}
+	return out
+}
+
+// mergeItemNode 合并一条配置节点：已知键以新值为准（缺失即删除），未知键保留。
+func mergeItemNode(oldNode, newNode *yaml.Node) *yaml.Node {
 	if oldNode == nil || oldNode.Kind != yaml.MappingNode || newNode.Kind != yaml.MappingNode {
 		return newNode
 	}
+	removeManagedMissing(oldNode, newNode, itemManagedKeys)
 	for i := 0; i+1 < len(newNode.Content); i += 2 {
 		key, val := newNode.Content[i], newNode.Content[i+1]
 		replaced := false
@@ -128,7 +151,12 @@ func mergeNode(oldNode, newNode *yaml.Node) *yaml.Node {
 			if oldNode.Content[j].Value != key.Value {
 				continue
 			}
-			oldNode.Content[j+1] = mergeNode(oldNode.Content[j+1], val)
+			switch key.Value {
+			case "option":
+				oldNode.Content[j+1] = mergeOptionNode(oldNode.Content[j+1], val)
+			default:
+				oldNode.Content[j+1] = val
+			}
 			replaced = true
 			break
 		}
@@ -137,4 +165,50 @@ func mergeNode(oldNode, newNode *yaml.Node) *yaml.Node {
 		}
 	}
 	return oldNode
+}
+
+// mergeOptionNode 合并订阅字段节点：已知键缺失即删除，未知键保留。
+func mergeOptionNode(oldNode, newNode *yaml.Node) *yaml.Node {
+	if oldNode == nil || oldNode.Kind != yaml.MappingNode || newNode.Kind != yaml.MappingNode {
+		return newNode
+	}
+	removeManagedMissing(oldNode, newNode, optionManagedKeys)
+	for i := 0; i+1 < len(newNode.Content); i += 2 {
+		key, val := newNode.Content[i], newNode.Content[i+1]
+		replaced := false
+		for j := 0; j+1 < len(oldNode.Content); j += 2 {
+			if oldNode.Content[j].Value == key.Value {
+				oldNode.Content[j+1] = val
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			oldNode.Content = append(oldNode.Content, key, val)
+		}
+	}
+	return oldNode
+}
+
+// removeManagedMissing 删除旧映射里「受结构体管理但新值未提供」的键。
+func removeManagedMissing(oldNode, newNode *yaml.Node, managed map[string]bool) {
+	kept := oldNode.Content[:0]
+	for i := 0; i+1 < len(oldNode.Content); i += 2 {
+		key := oldNode.Content[i]
+		if managed[key.Value] && !hasMappingKey(newNode, key.Value) {
+			continue
+		}
+		kept = append(kept, key, oldNode.Content[i+1])
+	}
+	oldNode.Content = kept
+}
+
+// hasMappingKey 判断映射节点是否包含某个键。
+func hasMappingKey(node *yaml.Node, key string) bool {
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if node.Content[i].Value == key {
+			return true
+		}
+	}
+	return false
 }

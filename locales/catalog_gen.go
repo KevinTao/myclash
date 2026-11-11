@@ -1065,3 +1065,223 @@ func DuplicateCreate() string { return In(i18n.Locale()).DuplicateCreate() }
 func (msgs Messages) DuplicateCreate() string {
 	return Catalog.Format(msgs.locale, "duplicateCreate", nil)
 }
+
+// ProfilesUpdate says "Update"
+// in the language the app shows.
+func ProfilesUpdate() string { return In(i18n.Locale()).ProfilesUpdate() }
+
+// ProfilesUpdate says "Update"
+// in the language of msgs.
+func (msgs Messages) ProfilesUpdate() string {
+	return Catalog.Format(msgs.locale, "profilesUpdate", nil)
+}
+
+// ProfilesUpdateAll says "Update all"
+// in the language the app shows.
+func ProfilesUpdateAll() string { return In(i18n.Locale()).ProfilesUpdateAll() }
+
+// ProfilesUpdateAll says "Update all"
+// in the language of msgs.
+func (msgs Messages) ProfilesUpdateAll() string {
+	return Catalog.Format(msgs.locale, "profilesUpdateAll", nil)
+}
+
+// ProfilesRefresh says "Refresh"
+// in the language the app shows.
+func ProfilesRefresh() string { return In(i18n.Locale()).ProfilesRefresh() }
+
+// ProfilesRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) ProfilesRefresh() string {
+	return Catalog.Format(msgs.locale, "profilesRefresh", nil)
+}
+
+// ProfilesEditFields says "Edit fields"
+// in the language the app shows.
+func ProfilesEditFields() string { return In(i18n.Locale()).ProfilesEditFields() }
+
+// ProfilesEditFields says "Edit fields"
+// in the language of msgs.
+func (msgs Messages) ProfilesEditFields() string {
+	return Catalog.Format(msgs.locale, "profilesEditFields", nil)
+}
+
+// ProfilesRetry says "Retry"
+// in the language the app shows.
+func ProfilesRetry() string { return In(i18n.Locale()).ProfilesRetry() }
+
+// ProfilesRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) ProfilesRetry() string {
+	return Catalog.Format(msgs.locale, "profilesRetry", nil)
+}
+
+// ProfilesUpdating says "Updating…"
+// in the language the app shows.
+func ProfilesUpdating() string { return In(i18n.Locale()).ProfilesUpdating() }
+
+// ProfilesUpdating says "Updating…"
+// in the language of msgs.
+func (msgs Messages) ProfilesUpdating() string {
+	return Catalog.Format(msgs.locale, "profilesUpdating", nil)
+}
+
+// ProfileFormTitle says "Subscription fields"
+// in the language the app shows.
+func ProfileFormTitle() string { return In(i18n.Locale()).ProfileFormTitle() }
+
+// ProfileFormTitle says "Subscription fields"
+// in the language of msgs.
+func (msgs Messages) ProfileFormTitle() string {
+	return Catalog.Format(msgs.locale, "profileFormTitle", nil)
+}
+
+// ProfileFormName says "Name"
+// in the language the app shows.
+func ProfileFormName() string { return In(i18n.Locale()).ProfileFormName() }
+
+// ProfileFormName says "Name"
+// in the language of msgs.
+func (msgs Messages) ProfileFormName() string {
+	return Catalog.Format(msgs.locale, "profileFormName", nil)
+}
+
+// ProfileFormDesc says "Description"
+// in the language the app shows.
+func ProfileFormDesc() string { return In(i18n.Locale()).ProfileFormDesc() }
+
+// ProfileFormDesc says "Description"
+// in the language of msgs.
+func (msgs Messages) ProfileFormDesc() string {
+	return Catalog.Format(msgs.locale, "profileFormDesc", nil)
+}
+
+// ProfileFormURL says "Subscription URL"
+// in the language the app shows.
+func ProfileFormURL() string { return In(i18n.Locale()).ProfileFormURL() }
+
+// ProfileFormURL says "Subscription URL"
+// in the language of msgs.
+func (msgs Messages) ProfileFormURL() string {
+	return Catalog.Format(msgs.locale, "profileFormURL", nil)
+}
+
+// ProfileFormUserAgent says "User-Agent"
+// in the language the app shows.
+func ProfileFormUserAgent() string { return In(i18n.Locale()).ProfileFormUserAgent() }
+
+// ProfileFormUserAgent says "User-Agent"
+// in the language of msgs.
+func (msgs Messages) ProfileFormUserAgent() string {
+	return Catalog.Format(msgs.locale, "profileFormUserAgent", nil)
+}
+
+// ProfileFormTimeout says "Timeout (seconds)"
+// in the language the app shows.
+func ProfileFormTimeout() string { return In(i18n.Locale()).ProfileFormTimeout() }
+
+// ProfileFormTimeout says "Timeout (seconds)"
+// in the language of msgs.
+func (msgs Messages) ProfileFormTimeout() string {
+	return Catalog.Format(msgs.locale, "profileFormTimeout", nil)
+}
+
+// ProfileFormInterval says "Update interval (minutes)"
+// in the language the app shows.
+func ProfileFormInterval() string { return In(i18n.Locale()).ProfileFormInterval() }
+
+// ProfileFormInterval says "Update interval (minutes)"
+// in the language of msgs.
+func (msgs Messages) ProfileFormInterval() string {
+	return Catalog.Format(msgs.locale, "profileFormInterval", nil)
+}
+
+// ProfileFormIcon says "Icon URL"
+// in the language the app shows.
+func ProfileFormIcon() string { return In(i18n.Locale()).ProfileFormIcon() }
+
+// ProfileFormIcon says "Icon URL"
+// in the language of msgs.
+func (msgs Messages) ProfileFormIcon() string {
+	return Catalog.Format(msgs.locale, "profileFormIcon", nil)
+}
+
+// ProfileFormWithProxy says "Update via system proxy"
+// in the language the app shows.
+func ProfileFormWithProxy() string { return In(i18n.Locale()).ProfileFormWithProxy() }
+
+// ProfileFormWithProxy says "Update via system proxy"
+// in the language of msgs.
+func (msgs Messages) ProfileFormWithProxy() string {
+	return Catalog.Format(msgs.locale, "profileFormWithProxy", nil)
+}
+
+// ProfileFormSelfProxy says "Update via core proxy"
+// in the language the app shows.
+func ProfileFormSelfProxy() string { return In(i18n.Locale()).ProfileFormSelfProxy() }
+
+// ProfileFormSelfProxy says "Update via core proxy"
+// in the language of msgs.
+func (msgs Messages) ProfileFormSelfProxy() string {
+	return Catalog.Format(msgs.locale, "profileFormSelfProxy", nil)
+}
+
+// ProfileFormIgnoreCert says "Ignore certificate errors"
+// in the language the app shows.
+func ProfileFormIgnoreCert() string { return In(i18n.Locale()).ProfileFormIgnoreCert() }
+
+// ProfileFormIgnoreCert says "Ignore certificate errors"
+// in the language of msgs.
+func (msgs Messages) ProfileFormIgnoreCert() string {
+	return Catalog.Format(msgs.locale, "profileFormIgnoreCert", nil)
+}
+
+// ProfileFormAutoUpdate says "Update automatically"
+// in the language the app shows.
+func ProfileFormAutoUpdate() string { return In(i18n.Locale()).ProfileFormAutoUpdate() }
+
+// ProfileFormAutoUpdate says "Update automatically"
+// in the language of msgs.
+func (msgs Messages) ProfileFormAutoUpdate() string {
+	return Catalog.Format(msgs.locale, "profileFormAutoUpdate", nil)
+}
+
+// ProfileFormSave says "Save"
+// in the language the app shows.
+func ProfileFormSave() string { return In(i18n.Locale()).ProfileFormSave() }
+
+// ProfileFormSave says "Save"
+// in the language of msgs.
+func (msgs Messages) ProfileFormSave() string {
+	return Catalog.Format(msgs.locale, "profileFormSave", nil)
+}
+
+// ProfileFormCancel says "Cancel"
+// in the language the app shows.
+func ProfileFormCancel() string { return In(i18n.Locale()).ProfileFormCancel() }
+
+// ProfileFormCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ProfileFormCancel() string {
+	return Catalog.Format(msgs.locale, "profileFormCancel", nil)
+}
+
+// ProfileFormInvalidTimeout says "Timeout must be between 5 and 120 seconds."
+// in the language the app shows.
+func ProfileFormInvalidTimeout() string { return In(i18n.Locale()).ProfileFormInvalidTimeout() }
+
+// ProfileFormInvalidTimeout says "Timeout must be between 5 and 120 seconds."
+// in the language of msgs.
+func (msgs Messages) ProfileFormInvalidTimeout() string {
+	return Catalog.Format(msgs.locale, "profileFormInvalidTimeout", nil)
+}
+
+// ProfileFormInvalidInterval says "Update interval must be between 1440 and 43200 minutes."
+// in the language the app shows.
+func ProfileFormInvalidInterval() string { return In(i18n.Locale()).ProfileFormInvalidInterval() }
+
+// ProfileFormInvalidInterval says "Update interval must be between 1440 and 43200 minutes."
+// in the language of msgs.
+func (msgs Messages) ProfileFormInvalidInterval() string {
+	return Catalog.Format(msgs.locale, "profileFormInvalidInterval", nil)
+}

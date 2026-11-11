@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/errs"
@@ -33,7 +32,7 @@ func (a *App) FindProfileByURL(raw string) (ProfileRow, bool) {
 	if at < 0 {
 		return ProfileRow{}, false
 	}
-	return profileRow(it, idx.Current == it.UID, time.Now()), true
+	return profileRow(it, idx.Current == it.UID, a.nowTime()), true
 }
 
 // ActivateProfile 切换当前生效项并热重载内核。
@@ -248,6 +247,9 @@ func removeProfileFiles(dir, uid string) {
 
 // clearBusy 清除某 uid 的忙碌标记。
 func (a *App) clearBusy(uid string) {
+	a.mu.Lock()
+	delete(a.busy, uid)
+	a.mu.Unlock()
 	a.publish(func(s *Snapshot) {
 		if s.Profiles.Busy != nil {
 			delete(s.Profiles.Busy, uid)

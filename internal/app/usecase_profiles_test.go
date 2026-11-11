@@ -17,7 +17,8 @@ func newProfilesTestApp(t *testing.T) (*App, string) {
 	a := New()
 	a.schedule = func(*App) {}
 	a.SetDataDir(dir)
-	a.SetKernel(&fakeEngine{}, &fakeKernelClient{}, 7897)
+	// 这些用例只断言索引与正文；不注入内核，避免后台启动与临时目录清理竞争。
+	a.SetKernel(nil, nil, 0)
 	return a, dir
 }
 

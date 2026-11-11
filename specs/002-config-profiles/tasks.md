@@ -127,20 +127,20 @@ locales/  docs/  specs/002-config-profiles/
 
 ### Tests for User Story 2
 
-- [ ] T044 [P] [US2] 在 `internal/app/usecase_profile_update_test.go` 与 `scheduler_test.go` 写失败用例：到期触发、失败重试一次、手动重置、全部更新汇总、暂停跳过、启动补更新、并发去重
+- [x] T044 [P] [US2] 在 `internal/app/usecase_profile_update_test.go` 与 `scheduler_test.go` 写失败用例：到期触发、失败重试一次、手动重置、全部更新汇总、暂停跳过、启动补更新、并发去重
 
 ### Implementation for User Story 2
 
-- [ ] T045 [US2] 在 `internal/app/usecase_profile_edit.go` 实现 `SaveProfileOption`：校验 interval 1440～43200 分钟、timeout 5～120 秒、URL http(s)，持久化并更新快照
-- [ ] T046 [US2] 在 `internal/profile/update.go` 实现单条更新：拉取（尊重 UA/超时/代理/证书）→ `enhance` 校验 → 原子写正文 → 更新 `updated`/`ETag`/`Extra`；失败只写 `last_error`/`last_failed_at`
-- [ ] T047 [US2] 在 `internal/app/usecase_profile_update.go` 实现 `UpdateProfile`/`UpdateAllProfiles`：single-flight、逐条串行、汇总成功/失败、失败不覆盖旧正文
-- [ ] T048 [US2] 新建 `internal/app/scheduler.go`：30s ticker + `wake` channel、`now >= updated + interval`、`allow_auto_update`/`remote`/`!editable` 过滤、失败 10 分钟后重试一次、启动 5s 补更新、退出取消并等待在途任务
-- [ ] T049 [US2] 在 `internal/app/usecase_profile_update.go` 打通「走系统代理/走内核代理」：读取 `sysproxy.Current` 或 `127.0.0.1:<mixedPort>`；内核未就绪返回可读失败
-- [ ] T050 [US2] 在 `internal/app/snapshot_profiles.go` 填充 `UpdatedAt`/`NextUpdate`/`LastError`/`AutoUpdatePaused`/`Updating`，供列表展示
-- [ ] T051 [US2] 新建 `internal/ui/dialog/profile_form.go`：名称/描述/URL/UA/超时/间隔/两个代理开关/忽略证书/自动更新/图标字段，保存失败显示原因
-- [ ] T052 [US2] 在 `internal/ui/page_profiles.go` 增加右键菜单与动作：更新、全部更新、重试、编辑字段；暂停项显示「更新已暂停」并禁用更新入口
-- [ ] T053 [US2] 在 `locales/en.json`、`locales/zh-Hans.json` 增加 US2 文案并生成；`internal/ui/page_profiles_test.go` 补字段校验与暂停徽标用例
-- [ ] T054 [US2] 在 `internal/app/usecase_profile_update_test.go` 补集成用例：失败后旧正文仍可切换、`clash-verge.yaml` 不变；`go test ./internal/app/... ./internal/profile/...` 全绿
+- [x] T045 [US2] 在 `internal/app/usecase_profile_edit.go` 实现 `SaveProfileOption`：校验 interval 1440～43200 分钟、timeout 5～120 秒、URL http(s)，持久化并更新快照
+- [x] T046 [US2] 在 `internal/profile/update.go` 实现单条更新：拉取（尊重 UA/超时/代理/证书）→ `enhance` 校验 → 原子写正文 → 更新 `updated`/`ETag`/`Extra`；失败只写 `last_error`/`last_failed_at`
+- [x] T047 [US2] 在 `internal/app/usecase_profile_update.go` 实现 `UpdateProfile`/`UpdateAllProfiles`：single-flight、逐条串行、汇总成功/失败、失败不覆盖旧正文
+- [x] T048 [US2] 新建 `internal/app/scheduler.go`：30s ticker + `wake` channel、`now >= updated + interval`、`allow_auto_update`/`remote`/`!editable` 过滤、失败 10 分钟后重试一次、启动 5s 补更新、退出取消并等待在途任务
+- [x] T049 [US2] 在 `internal/app/usecase_profile_update.go` 打通「走系统代理/走内核代理」：读取 `sysproxy.Current` 或 `127.0.0.1:<mixedPort>`；内核未就绪返回可读失败
+- [x] T050 [US2] 在 `internal/app/snapshot_profiles.go` 填充 `UpdatedAt`/`NextUpdate`/`LastError`/`AutoUpdatePaused`/`Updating`，供列表展示
+- [x] T051 [US2] 新建 `internal/ui/dialog/profile_form.go`：名称/描述/URL/UA/超时/间隔/两个代理开关/忽略证书/自动更新/图标字段，保存失败显示原因
+- [x] T052 [US2] 在 `internal/ui/page_profiles.go` 增加右键菜单与动作：更新、全部更新、重试、编辑字段；暂停项显示「更新已暂停」并禁用更新入口
+- [x] T053 [US2] 在 `locales/en.json`、`locales/zh-Hans.json` 增加 US2 文案并生成；`internal/ui/page_profiles_test.go` 补字段校验与暂停徽标用例
+- [x] T054 [US2] 在 `internal/app/usecase_profile_update_test.go` 补集成用例：失败后旧正文仍可切换、`clash-verge.yaml` 不变；`go test ./internal/app/... ./internal/profile/...` 全绿
 
 **Checkpoint**: 配置可从远程持续更新，失败不破坏可用配置。
 

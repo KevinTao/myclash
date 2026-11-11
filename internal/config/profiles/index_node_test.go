@@ -166,3 +166,62 @@ func TestItemValidate(t *testing.T) {
 		t.Fatal("本地项缺少来源路径应被拒绝")
 	}
 }
+
+func TestSaveIndex_ClearsManagedKeysWhenEmpty(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "profiles.yaml")
+	raw := `current: a
+items:
+  - uid: a
+    name: A
+    type: remote
+    url: https://example.com/a
+    status: active
+    last_error: boom
+    last_failed_at: 1800000000
+    editable: true
+    option:
+      update_interval: 1440
+      timeout: 30
+      with_proxy: true
+      enable_merge: true
+    extra:
+      update_retry: "1"
+      next_attempt: "1800000600"
+    custom_item: keep-item
+`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	idx, err := profiles.LoadIndex(path)
+	if err != nil {
+		t.Fatalf("LoadIndex: %v", err)
+	}
+	it := idx.Items[0]
+	it.LastError = ""
+	it.LastFailedAt = 0
+	it.Editable = false
+	it.Option.WithProxy = false
+	it.Option.EnableMerge = nil
+	it.Extra = nil
+	idx.Items[0] = it
+	if err := profiles.SaveIndex(path, idx); err != nil {
+		t.Fatalf("SaveIndex: %v", err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(data)
+	for _, gone := range []string{"last_error", "last_failed_at", "editable", "with_proxy", "enable_merge", "update_retry", "next_attempt"} {
+		if strings.Contains(out, gone) {
+			t.Fatalf("清空后仍保留 %q，输出：\n%s", gone, out)
+		}
+	}
+	if !strings.Contains(out, "custom_item: keep-item") {
+		t.Fatalf("未知键被误删：\n%s", out)
+	}
+}

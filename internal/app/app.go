@@ -27,6 +27,19 @@ type App struct {
 	dir      string
 	importer importRunner
 
+	// now 返回当前时间；调度器与展示测试可注入假时钟。
+	now func() time.Time
+	// busy 记录各配置正在进行的操作，供列表展示与重复请求合并。
+	busy map[string]string
+	// updMu 保护 updating。
+	updMu sync.Mutex
+	// updating 是同一 uid 的在途更新，重复请求合并为一次。
+	updating map[string]*updateCall
+	// schedMu 保护 sched。
+	schedMu sync.Mutex
+	// sched 是自动更新调度器；未启动时为 nil。
+	sched *scheduler
+
 	proxy     sysproxyManager
 	proxyHost string
 	proxyPort int
@@ -68,6 +81,9 @@ func New() *App {
 		snap:      DefaultSnapshot(),
 		proxyHost: DefaultProxyHost,
 		proxyPort: DefaultProxyPort,
+		now:       time.Now,
+		busy:      map[string]string{},
+		updating:  map[string]*updateCall{},
 	}
 	a.pickPort = func(preferred int) (int, error) {
 		return ports.Pick(DefaultProxyHost, preferred, 20)

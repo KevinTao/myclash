@@ -104,6 +104,7 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	startTray(a, shell)
 	a.RefreshSysproxy()
 	a.Restore()
+	a.StartScheduler()
 }
 
 // closeToTray 让关闭窗口只隐藏，代理继续工作。
@@ -121,6 +122,7 @@ func closeToTray(win *mygo.Window) {
 func wireQuit(a *app.App) {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		quitting.Store(true)
+		a.StopScheduler()
 		if err := a.Shutdown(); err != nil {
 			log.Printf("退出清理失败：%v", err)
 		}

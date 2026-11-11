@@ -2,17 +2,17 @@
 
 **更新**：2026-11-12
 **分支**：`main`
-**最近提交**：`ff7307c refactor(ui/profiles): 抽出配置卡并补 US1 重启用例`
+**最近提交**：`0875ac8 docs(docs): 加入 AI 进度交接规范`（US2 提交紧随其后）
 
 ## 已完成
 
-### Foundational + US1（39/89 任务已勾选）
+### Foundational + US1 + US2（50/89 任务已勾选）
 
 - `internal/config/profiles`
   - `Option` 字段、默认值与校验（interval 1440～43200 分钟、timeout 5～120 秒、UA ≤256）
   - `Item`/`Index` 扩展：desc/home/icon/editable/last_failed_at/option/extra
   - `FindByURL`、`Move`、`RemoveMany`、`Normalize`、`Item.Validate`
-  - `yaml.Node` 级索引写回：保留未知字段与注释
+  - `yaml.Node` 级索引写回：保留未知字段与注释；**已知字段被清空时从节点删除**，避免旧的 `last_error`/`extra`/布尔开关残留
   - 文件路径 API：正文/merge/script/全局覆写/图标
 - `internal/enhance`
   - 12 阶段管道：parse → defaults → tun → dns → capture → global merge/script → profile merge/script → enforce → normalize → cleanup → validate
@@ -22,15 +22,23 @@
 - `internal/profile`
   - `FetchWith`：UA/超时/代理/忽略证书/304 条件请求/ETag
   - `subscription-userinfo` 与主页解析
+  - `Update`：拉取 → 调用方校验 → 原子写正文 → 更新 `updated`/ETag/Extra；失败只写 `last_error`/`last_failed_at`，旧正文不动
 - `internal/app`
   - Profiles/Editor/Overrides/Runtime/Notice 快照结构
   - 运行时配置 `clash-verge.yaml` 落盘与快照发布
   - 创建/切换/删除/重排/刷新用例；`writeMu` 串行写
   - 导入：URL/文件、重复 URL 更新原项、强制新建、addOnly
+  - **US2**：`SaveProfileOption` 字段校验与持久化；影响获取的字段保存后立即拉取
+  - **US2**：`UpdateProfile`/`UpdateAllProfiles`，same-UID single-flight、逐条串行、成功/失败汇总
+  - **US2**：调度器 30s tick + `wake`、启动 5s 补更新、失败 10 分钟重试一次、`editable`/`allow_auto_update`/本地项过滤、退出取消并等待
+  - **US2**：更新出口支持系统代理与内核代理（内核未就绪返回 `coreNotReady`）
+  - **US2**：列表投影填充 `Updating`，更新时间/下次更新/失败原因/暂停原因
 - `internal/ui`
   - 配置页列表、空态、切换、删除确认、新建本地配置
   - 导入对话框：剪贴板、仅添加、重复 URL 选择（更新/另建）
-  - 中英文案与生成物
+  - **US2**：订阅字段表单（名称/描述/URL/UA/超时/间隔/两个代理开关/忽略证书/自动更新/图标）
+  - **US2**：配置卡右键菜单（更新/重试/编辑字段/删除）、顶部「全部更新」「刷新」；暂停项禁用更新入口
+  - **US2**：更新中与已暂停徽标；中英文案与生成物
 
 ### 测试与门禁
 
@@ -38,27 +46,22 @@
 GOCACHE=/tmp/myclash-go-cache go test ./... -short
 GOCACHE=/tmp/myclash-go-cache go vet ./...
 GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|TestUpdate_|TestSaveProfile|TestUpdateAll|TestUpdateProxy'
 ```
 
-以上均通过。真实内核集成用例单独跑过 `TestStartKernel_PortOccupied_StartsOnFallback`。
+以上均通过（US2 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
+`TestStartKernel_PortOccupied_StartsOnFallback`。
 
-**环境说明**：本机 `GOCACHE` 默认目录在沙箱外，直接 `go test` 会报 `operation not permitted`；统一加 `GOCACHE=/tmp/myclash-go-cache`。`git commit` 的 pre-commit 也需带这个环境变量。
+**环境说明**：
+- 本机 `GOCACHE` 默认目录在沙箱外，直接 `go test` 会报 `operation not permitted`；统一加 `GOCACHE=/tmp/myclash-go-cache`。`git commit` 的 pre-commit 也需带这个环境变量。
+- `internal/ui` 的 `TestProxiesPage_300Nodes_FrameBudget`（8ms 预算）在机器负载高时会偶发 8～8.5ms；单独重跑通过，与本次改动无关。
 
 ## 未完成
 
-### US1（已完成）
-- 导入 URL/文件/剪贴板、仅添加、重复 URL 更新或另建
-- 列表、切换前管道校验、删除确认、新建本地配置
-- `widget.ProfileCard` 独立控件与重启用例
-
-### US2（下一批，T044～T054）
-- 字段编辑表单（`dialog/profile_form.go`）
-- 单条/全部更新（`profile/update.go` + `usecase_profile_update.go`）
-- 自动更新调度（`app/scheduler.go`）：30s tick、single-flight、启动补更新、手动成功重置
-- 暂停/恢复与下次更新时间展示
-
-### US3
+### US3（下一批，T055～T064）
 - YAML 编辑器、诊断、格式化、未保存拦截、3000 行基准
+- `SaveProfileBody`/`ValidateProfileBody`/`FormatProfileBody`/`SetProfileEditable`
+- 解锁编辑暂停自动更新（US2 已提供 `Editable` 过滤与暂停徽标，US3 接编辑器入口）
 
 ### US4
 - `ListState.Reorder`/`Selection` 接线、批量删除 UI
@@ -80,11 +83,13 @@ GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal
 - 手动更新成功后重置下次时间（Q4）
 - 未保存修改关闭窗口时拦截（Q5）
 - 脚本在隐藏子命令中跑 goja，不在主进程（ADR-0002）
+- 自动更新失败重试计划写入索引 `extra`（`update_retry`/`next_attempt`），成功即清除；`updated` 不因失败改变
+- 两项代理都开启时更新优先走内核代理；代理不可用直接返回可读失败
 
 ## 恢复方式
 
 1. 读 `specs/002-config-profiles/tasks.md` 与 `data-model.md`；
-2. 从 US2 的 `T044` 开始；
+2. 从 US3 的 `T055` 开始；
 3. 先写失败用例，再实现；
 4. 每完成一个故事提交一次，提交信息带 `Refs`。
 

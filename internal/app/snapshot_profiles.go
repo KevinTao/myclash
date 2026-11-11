@@ -137,10 +137,13 @@ func (a *App) loadProfiles() ProfilesVM {
 	if err != nil {
 		return ProfilesVM{EmptyKind: "failed"}
 	}
-	vm := ProfilesVM{Current: idx.Current, Busy: map[string]string{}}
-	now := time.Now()
+	busy := a.busyOps()
+	vm := ProfilesVM{Current: idx.Current, Busy: busy}
+	now := a.nowTime()
 	for _, it := range idx.Items {
-		vm.Rows = append(vm.Rows, profileRow(it, idx.Current == it.UID, now))
+		row := profileRow(it, idx.Current == it.UID, now)
+		row.Updating = busy[it.UID] == "update"
+		vm.Rows = append(vm.Rows, row)
 	}
 	if len(vm.Rows) == 0 {
 		vm.EmptyKind = "none"

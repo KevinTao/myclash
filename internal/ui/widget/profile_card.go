@@ -21,6 +21,8 @@ type ProfileCardData struct {
 	Current bool
 	// Paused 表示自动更新已暂停。
 	Paused bool
+	// Updating 表示该配置正在更新。
+	Updating bool
 }
 
 // ProfileCardActions 是配置卡上的动作。
@@ -41,6 +43,9 @@ func ProfileCard(c *mygoui.Context, p theme.Palette, data ProfileCardData, act P
 			}
 			if data.Paused {
 				Pill(c, p, locales.ProfilesPaused(), p.OrangeText, p.OrangeSoft, p.Orange)
+			}
+			if data.Updating {
+				Pill(c, p, locales.ProfilesUpdating(), p.Accent, p.AccentSoft, p.Accent)
 			}
 			mygoui.Spacer(c)
 			if !data.Current {

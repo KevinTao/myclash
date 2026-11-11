@@ -12,6 +12,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/ui/dialog"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
@@ -36,6 +37,10 @@ type Shell struct {
 	confirm dialog.Confirm
 	// pendingDelete 是等待确认删除的配置。
 	pendingDelete []string
+	// profileForm 是订阅字段表单的界面状态。
+	profileForm dialog.ProfileForm
+	// profileFormOption 保存表单打开时的完整订阅字段，避免覆盖未展示的开关。
+	profileFormOption profiles.Option
 	// duplicate 是重复 URL 对话框状态。
 	duplicate dialog.Duplicate
 	// pendingImport 是等待重复确认的导入地址。
@@ -331,6 +336,9 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURL(s.pendingImport) },
 		Create: func() { s.app.ImportURLNew(s.pendingImport) },
+	})
+	dialog.ProfileFormDialog(c, &s.profileForm, dialog.ProfileFormActions{
+		Save: s.saveProfileForm,
 	})
 	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, dialog.ImportActions{
 		Submit: func(raw string) {

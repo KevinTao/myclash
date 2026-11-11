@@ -56,3 +56,84 @@ func TestProfilesPage_Delete_OpensConfirm(t *testing.T) {
 		t.Fatalf("未打开确认框；文本 %q", tt.Texts())
 	}
 }
+
+func TestProfilesPage_ShowsUpdateAllForRemote(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{
+		Current: "a",
+		Rows: []app.ProfileRow{
+			{UID: "a", Name: "机场 A", Type: "remote", Status: "active", IsCurrent: true},
+		},
+	}
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+	for _, want := range []string{locales.ProfilesUpdateAll(), locales.ProfilesRefresh(), locales.ProfilesUpdate()} {
+		if !tt.HasText(want) {
+			t.Fatalf("缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+}
+
+func TestProfilesPage_LocalOnly_HidesUpdateAll(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{
+		Current: "b",
+		Rows: []app.ProfileRow{
+			{UID: "b", Name: "本地", Type: "local", Status: "active", IsCurrent: true},
+		},
+	}
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+	if tt.HasText(locales.ProfilesUpdateAll()) {
+		t.Fatalf("全为本地配置时不应显示「全部更新」；文本 %q", tt.Texts())
+	}
+}
+
+func TestProfilesPage_PausedAndUpdatingBadges(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{
+		Rows: []app.ProfileRow{
+			{UID: "a", Name: "暂停项", Type: "remote", AutoUpdatePaused: true},
+			{UID: "b", Name: "更新项", Type: "remote", Updating: true},
+		},
+	}
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+	for _, want := range []string{locales.ProfilesPaused(), locales.ProfilesUpdating()} {
+		if !tt.HasText(want) {
+			t.Fatalf("缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+}
+
+func TestProfilesPage_ContextMenu_OffersUpdateAndEdit(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{
+		Rows: []app.ProfileRow{{UID: "a", Name: "机场 A", Type: "remote", Status: "active"}},
+	}
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+	if err := tt.RightClick("机场 A"); err != nil {
+		t.Fatalf("右键配置卡: %v", err)
+	}
+	menu := tt.Menu()
+	for _, want := range []string{locales.ProfilesUpdate(), locales.ProfilesEditFields(), locales.ProfilesDelete()} {
+		var found bool
+		for _, item := range menu {
+			if item == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("菜单缺少 %q；菜单 %q", want, menu)
+		}
+	}
+}
