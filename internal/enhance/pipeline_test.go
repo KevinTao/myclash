@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -142,8 +143,8 @@ func TestRun_ScriptErrorIsClassified(t *testing.T) {
 	if err == nil {
 		t.Fatal("脚本失败应返回错误")
 	}
-	pe, ok := err.(*Error)
-	if !ok {
+	var pe *Error
+	if !errors.As(err, &pe) {
 		t.Fatalf("错误类型 = %T, want *Error", err)
 	}
 	if pe.Stage != "global-script" {
@@ -156,8 +157,8 @@ func TestRun_InvalidYAML_PointsLine(t *testing.T) {
 	if err == nil {
 		t.Fatal("非法 YAML 应报错")
 	}
-	pe, ok := err.(*Error)
-	if !ok || pe.Line == 0 {
+	var pe *Error
+	if !errors.As(err, &pe) || pe.Line == 0 {
 		t.Fatalf("应带行号，得到 %#v", err)
 	}
 }
@@ -221,8 +222,8 @@ func TestRun_KernelRejectsInvalidConfig(t *testing.T) {
 	if err == nil {
 		t.Fatal("内核拒绝的配置应报错")
 	}
-	pe, ok := err.(*Error)
-	if !ok || pe.Stage != "validate" {
+	var pe *Error
+	if !errors.As(err, &pe) || pe.Stage != "validate" {
 		t.Fatalf("错误 = %#v, want validate 阶段", err)
 	}
 }

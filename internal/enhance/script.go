@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -45,7 +46,9 @@ type sandboxResponse struct {
 var execSandbox = runSandboxProcess
 
 // runScript 执行脚本并把结果转回 YAML 节点。
-func runScript(ctx context.Context, script []byte, doc *yaml.Node, profileName, stage string) (*yaml.Node, error) {
+func runScript(
+	ctx context.Context, script []byte, doc *yaml.Node, profileName, stage string,
+) (*yaml.Node, error) {
 	var cfg any
 	if err := doc.Decode(&cfg); err != nil {
 		return nil, errs.Wrap(errs.KindInvalidConfig, "脚本读取配置", err)
@@ -80,15 +83,10 @@ func runScript(ctx context.Context, script []byte, doc *yaml.Node, profileName, 
 
 // runSandboxProcess 在子进程中执行脚本，并施加超时与 RSS 上限。
 func runSandboxProcess(ctx context.Context, req sandboxRequest) (sandboxResponse, error) {
-	exe, err := os.Executable()
+	cmd, stdout, stderr, err := newSandboxCommand(ctx)
 	if err != nil {
-		return sandboxResponse{}, fmt.Errorf("定位可执行文件: %w", err)
+		return sandboxResponse{}, err
 	}
-
-	cmd := exec.CommandContext(ctx, exe, "--script-sandbox")
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return sandboxResponse{}, fmt.Errorf("创建 stdin: %w", err)
@@ -97,66 +95,67 @@ func runSandboxProcess(ctx context.Context, req sandboxRequest) (sandboxResponse
 		return sandboxResponse{}, fmt.Errorf("启动脚本沙箱: %w", err)
 	}
 
-	pid := cmd.Process.Pid
 	done := make(chan struct{})
-	go watchRSS(pid, scriptMemoryLimit, done)
+	var memExceeded atomic.Bool
+	go watchRSS(cmd.Process.Pid, scriptMemoryLimit, done, &memExceeded)
 
-	writeErr := json.NewEncoder(stdin).Encode(req)
-	_ = stdin.Close()
-	if writeErr != nil {
+	if err := writeSandboxRequest(stdin, req); err != nil {
 		_ = cmd.Process.Kill()
 		<-done
 		_ = cmd.Wait()
-		return sandboxResponse{}, fmt.Errorf("写入脚本请求: %w", writeErr)
+		return sandboxResponse{}, fmt.Errorf("写入脚本请求: %w", err)
 	}
 
 	waitErr := cmd.Wait()
 	close(done)
+	if err := sandboxExitError(ctx, waitErr, stderr.String(), memExceeded.Load()); err != nil {
+		return sandboxResponse{}, err
+	}
+	return decodeSandboxResponse(stdout.Bytes())
+}
 
+// newSandboxCommand 构造隐藏子命令并接好输出缓冲。
+func newSandboxCommand(ctx context.Context) (*exec.Cmd, *bytes.Buffer, *bytes.Buffer, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("定位可执行文件: %w", err)
+	}
+	// exe 来自 os.Executable，不接受外部输入。
+	cmd := exec.CommandContext(ctx, exe, "--script-sandbox") //nolint:gosec // 同上
+	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	return cmd, stdout, stderr, nil
+}
+
+// writeSandboxRequest 把请求 JSON 写入子进程 stdin 并关闭。
+func writeSandboxRequest(stdin io.WriteCloser, req sandboxRequest) error {
+	defer func() { _ = stdin.Close() }()
+	return json.NewEncoder(stdin).Encode(req)
+}
+
+// sandboxExitError 把超时、内存超限与退出码翻译成可读错误。
+func sandboxExitError(ctx context.Context, waitErr error, stderr string, memExceeded bool) error {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return sandboxResponse{}, fmt.Errorf("脚本执行超过 %s", scriptTimeout)
+		return fmt.Errorf("脚本执行超过 %s", scriptTimeout)
 	}
-	if waitErr != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = waitErr.Error()
-		}
-		return sandboxResponse{}, fmt.Errorf("脚本沙箱退出: %s", msg)
+	if memExceeded {
+		return fmt.Errorf("脚本内存超过 %dMiB", scriptMemoryLimit>>20)
 	}
+	if waitErr == nil {
+		return nil
+	}
+	msg := strings.TrimSpace(stderr)
+	if msg == "" {
+		msg = waitErr.Error()
+	}
+	return fmt.Errorf("脚本沙箱退出: %s", msg)
+}
 
+// decodeSandboxResponse 解析子进程写回的 JSON。
+func decodeSandboxResponse(data []byte) (sandboxResponse, error) {
 	var resp sandboxResponse
-	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(data, &resp); err != nil {
 		return sandboxResponse{}, fmt.Errorf("解析脚本结果: %w", err)
 	}
 	return resp, nil
-}
-
-// watchRSS 轮询子进程 RSS，超过 limit 时终止它。
-//
-// 使用 ps 读取，避免为三个平台各写一份 proc/psapi 代码；ps 不可用时静默
-// 退化为仅超时限制。
-func watchRSS(pid int, limit int64, done <-chan struct{}) {
-	ticker := time.NewTicker(50 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-done:
-			return
-		case <-ticker.C:
-			out, err := exec.Command("ps", "-o", "rss=", "-p", strconv.Itoa(pid)).Output()
-			if err != nil {
-				continue
-			}
-			kb, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
-			if err != nil || kb <= 0 {
-				continue
-			}
-			if kb*1024 > limit {
-				if p, err := os.FindProcess(pid); err == nil {
-					_ = p.Kill()
-				}
-				return
-			}
-		}
-	}
 }

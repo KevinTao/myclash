@@ -1,0 +1,6 @@
+mixed-port: 9999
+mode: direct
+log-level: debug
+allow-lan: true
+tun:
+  enable: false

@@ -1,0 +1,16 @@
+allow-lan: true
+geox-url:
+    asn: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb
+    geoip: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat
+    geosite: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat
+    mmdb: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.metadb
+global-script: 机场 A
+log-level: info
+mixed-port: 7897
+mode: rule
+proxies: []
+proxy-groups: []
+rules:
+    - MATCH,DIRECT
+script-order: global
+bind-address: '*'

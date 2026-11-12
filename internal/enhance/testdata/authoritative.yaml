@@ -1,0 +1,6 @@
+mode: global
+log-level: info
+allow-lan: false
+tun:
+  enable: true
+proxies: []

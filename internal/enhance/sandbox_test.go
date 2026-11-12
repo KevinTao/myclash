@@ -8,13 +8,20 @@ import (
 	"time"
 )
 
-// TestMain 让测试二进制同时充当脚本沙箱子进程。
+// TestMain 让测试二进制同时充当脚本沙箱与 RSS 看门狗的辅助进程。
 func TestMain(m *testing.M) {
-	if len(os.Args) == 2 && os.Args[1] == "--script-sandbox" {
-		if err := RunSandbox(os.Stdin, os.Stdout); err != nil {
-			os.Exit(1)
+	if len(os.Args) == 2 {
+		switch os.Args[1] {
+		case "--script-sandbox":
+			if err := RunSandbox(os.Stdin, os.Stdout); err != nil {
+				os.Exit(1)
+			}
+			os.Exit(0)
+		case "--rss-helper":
+			// 被看门狗终止前一直存活，避免测试依赖真实脚本。
+			time.Sleep(30 * time.Second)
+			os.Exit(0)
 		}
-		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }

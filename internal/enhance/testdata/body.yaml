@@ -1,0 +1,12 @@
+# 用户配置：注释与键序必须保留
+mixed-port: 7890
+mode: rule
+log-level: info
+allow-lan: true
+proxies: []
+proxy-groups:
+  - name: EMPTY
+    type: select
+    proxies: []
+rules:
+  - MATCH,DIRECT

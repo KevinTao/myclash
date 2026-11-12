@@ -1,0 +1,15 @@
+# 用户配置：注释与键序必须保留
+mixed-port: 7897
+mode: rule
+log-level: info
+allow-lan: true
+proxies: []
+proxy-groups: []
+rules:
+    - MATCH,DIRECT
+geox-url:
+    asn: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb
+    geoip: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat
+    geosite: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat
+    mmdb: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.metadb
+bind-address: '*'
