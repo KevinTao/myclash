@@ -194,7 +194,7 @@
   "profileFormUserAgent": "User-Agent",
   "profileFormTimeout": "Timeout (seconds)",
   "profileFormInterval": "Update interval (minutes)",
-  "profileFormIcon": "Icon URL",
+  "profileFormIcon": "Icon URL or local file path",
   "profileFormWithProxy": "Update via system proxy",
   "profileFormSelfProxy": "Update via core proxy",
   "profileFormIgnoreCert": "Ignore certificate errors",
@@ -290,6 +290,8 @@
   "runtimeClose": "Close",
   "profilesOverrides": "Overrides",
   "profilesRuntime": "Runtime config",
+  "profilesOpenHome": "Open homepage",
+  "profilesExpireSoon": "expires in {days} days",
   "profilesConflictHint": "{fields} were overridden; UI settings win. Open runtime config to inspect.",
   "@overridesProfileHint": {
     "placeholders": {
@@ -309,6 +311,13 @@
     "placeholders": {
       "fields": {
         "type": "String"
+      }
+    }
+  },
+  "@profilesExpireSoon": {
+    "placeholders": {
+      "days": {
+        "type": "int"
       }
     }
   }

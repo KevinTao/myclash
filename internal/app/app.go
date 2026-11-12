@@ -43,6 +43,13 @@ type App struct {
 	discardMu sync.Mutex
 	// discardSeen 记录「配置|字段」最近一次提醒的 Unix 秒，避免重复打扰。
 	discardSeen map[string]int64
+	// expireMu 保护 expireSeen。
+	expireMu sync.Mutex
+	// expireSeen 记录「配置|到期时间」最近一次即将到期提醒的 Unix 秒。
+	expireSeen map[string]int64
+
+	// openExternal 在系统浏览器打开链接；测试可替换。
+	openExternal func(string) error
 
 	proxy     sysproxyManager
 	proxyHost string
@@ -88,6 +95,9 @@ func New() *App {
 		now:       time.Now,
 		busy:      map[string]string{},
 		updating:  map[string]*updateCall{},
+		openExternal: func(raw string) error {
+			return mygo.Shell.OpenExternal(raw)
+		},
 	}
 	a.pickPort = func(preferred int) (int, error) {
 		return ports.Pick(DefaultProxyHost, preferred, 20)

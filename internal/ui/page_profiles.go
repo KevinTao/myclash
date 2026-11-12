@@ -17,6 +17,7 @@ import (
 // profilesPage 渲染配置列表、空态与删除确认。
 func (s *Shell) profilesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	s.pruneProfileSelection(snap.Profiles.Rows)
+	s.profileIcons.prune(snap.Profiles.Rows)
 	s.pageShell(c, p, locales.NavProfiles(), nil, func() {
 		s.profileActions(c, p, snap)
 	}, func() {
@@ -141,13 +142,19 @@ func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palett
 		meta += " · " + row.NextUpdate
 	}
 	usage := ""
-	if row.Usage.Has {
+	if row.Type == string(profiles.SourceRemote) &&
+		(row.Usage.Used != "" || row.Usage.Total != "" || row.Usage.Expire != "") {
 		usage = row.Usage.Used + "/" + row.Usage.Total + " · " + row.Usage.Expire
+		if row.Usage.ExpiringSoon {
+			usage += " · " + locales.ProfilesExpireSoon(row.Usage.DaysLeft)
+		}
 	}
+	icon := s.profileIcons.image(row.UID, row.IconHash, row.Icon)
 
 	card := mygoui.Column(c).Children(func() {
 		widget.ProfileCard(c, p, widget.ProfileCardData{
 			Name: row.Name, Meta: meta, Error: row.LastError, Usage: usage,
+			Icon:    icon,
 			Current: row.IsCurrent, Paused: row.AutoUpdatePaused, Updating: row.Updating,
 			Selected: s.profileSel.Has(row.UID),
 		}, widget.ProfileCardActions{
@@ -156,26 +163,37 @@ func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palett
 		})
 	})
 	card.ContextMenu(func(m *mygoui.Menu) {
-		canUpdate := row.Type == string(profiles.SourceRemote) && !row.AutoUpdatePaused && !row.Updating
-		if m.Item(locales.ProfilesUpdate()).Disabled(!canUpdate).Chosen() {
+		s.profileRowMenu(m, row)
+	})
+}
+
+// profileRowMenu 绘制配置卡的右键动作；没有主页时不显示打开主页。
+func (s *Shell) profileRowMenu(m *mygoui.Menu, row app.ProfileRow) {
+	canUpdate := row.Type == string(profiles.SourceRemote) &&
+		!row.AutoUpdatePaused && !row.Updating
+	if m.Item(locales.ProfilesUpdate()).Disabled(!canUpdate).Chosen() {
+		go func() { _ = s.app.UpdateProfile(row.UID) }()
+	}
+	if row.LastError != "" {
+		if m.Item(locales.ProfilesRetry()).Disabled(!canUpdate).Chosen() {
 			go func() { _ = s.app.UpdateProfile(row.UID) }()
 		}
-		if row.LastError != "" {
-			if m.Item(locales.ProfilesRetry()).Disabled(!canUpdate).Chosen() {
-				go func() { _ = s.app.UpdateProfile(row.UID) }()
-			}
+	}
+	if m.Item(locales.ProfilesEditFields()).Chosen() {
+		s.editProfile(row.UID)
+	}
+	if m.Item(locales.ProfilesEditYaml()).Chosen() {
+		s.openProfileEditor(row.UID)
+	}
+	if row.Home != "" {
+		if m.Item(locales.ProfilesOpenHome()).Chosen() {
+			go func() { _ = s.app.OpenProfileHome(row.UID) }()
 		}
-		if m.Item(locales.ProfilesEditFields()).Chosen() {
-			s.editProfile(row.UID)
-		}
-		if m.Item(locales.ProfilesEditYaml()).Chosen() {
-			s.openProfileEditor(row.UID)
-		}
-		m.Separator()
-		if m.Item(locales.ProfilesDelete()).Danger().Chosen() {
-			s.confirmDelete(row)
-		}
-	})
+	}
+	m.Separator()
+	if m.Item(locales.ProfilesDelete()).Danger().Chosen() {
+		s.confirmDelete(row)
+	}
 }
 
 // confirmDelete 打开删除确认框；只有删除当前项时才提示转发会停止。

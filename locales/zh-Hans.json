@@ -163,7 +163,7 @@
   "profileFormUserAgent": "User-Agent",
   "profileFormTimeout": "超时（秒）",
   "profileFormInterval": "更新间隔（分钟）",
-  "profileFormIcon": "图标地址",
+  "profileFormIcon": "图标地址或本地文件",
   "profileFormWithProxy": "通过系统代理更新",
   "profileFormSelfProxy": "通过内核代理更新",
   "profileFormIgnoreCert": "忽略证书错误",
@@ -259,6 +259,8 @@
   "runtimeClose": "关闭",
   "profilesOverrides": "覆写",
   "profilesRuntime": "运行时配置",
+  "profilesOpenHome": "打开主页",
+  "profilesExpireSoon": "{days} 天后到期",
   "profilesConflictHint": "{fields} 已被覆写，但最终以界面设置为准；打开运行时配置可核对。",
   "@overridesProfileHint": {
     "placeholders": {
@@ -278,6 +280,13 @@
     "placeholders": {
       "fields": {
         "type": "String"
+      }
+    }
+  },
+  "@profilesExpireSoon": {
+    "placeholders": {
+      "days": {
+        "type": "int"
       }
     }
   }

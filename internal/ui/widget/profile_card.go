@@ -18,6 +18,8 @@ type ProfileCardData struct {
 	Error string
 	// Usage 是用量/到期文本；空表示不展示。
 	Usage string
+	// Icon 是解码后的订阅图标；nil 时回退内置图标。
+	Icon mygoui.ImageSource
 	// Current 表示当前生效项。
 	Current bool
 	// Paused 表示自动更新已暂停。
@@ -61,6 +63,7 @@ func profileCardHeader(
 	c *mygoui.Context, p theme.Palette, data ProfileCardData, act ProfileCardActions,
 ) {
 	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
+		profileCardIcon(c, p, data)
 		if data.Selected {
 			mygoui.Icon(c, icons.Check).FontSize(13).TextColor(p.Accent)
 		}
@@ -78,6 +81,15 @@ func profileCardHeader(
 			act.Delete()
 		}
 	})
+}
+
+// profileCardIcon 绘制订阅图标；没有图标或解码失败时使用内置图标。
+func profileCardIcon(c *mygoui.Context, p theme.Palette, data ProfileCardData) {
+	if data.Icon == nil {
+		IconTile(c, 28, 8, p.Accent, p.Purple, p.AccentText, icons.Profiles, 15)
+		return
+	}
+	mygoui.Image(c, data.Icon).Size(28, 28).Radius(8).Label(data.Name)
 }
 
 // profileCardBadges 绘制当前/暂停/更新中徽标。

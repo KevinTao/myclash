@@ -6,7 +6,7 @@
 
 ## 已完成
 
-### Foundational + US1 + US2 + US3 + US4 + US5（72/89 任务已勾选）
+### Foundational + US1 + US2 + US3 + US4 + US5 + US6（78/89 任务已勾选）
 
 - `internal/config/verge`
   - `Config` 增加 `enable_global_merge`/`enable_global_script`（指针三态，缺省「文件存在即启用」）与 `Path`
@@ -24,6 +24,8 @@
 - `internal/profile`
   - `FetchWith`：UA/超时/代理/忽略证书/304 条件请求/ETag
   - `subscription-userinfo` 与主页解析
+  - **US6**：`icon.go` 图标缓存：本地复制/远程下载（10s、1MiB、png/jpeg/webp）、`icons/<uid>.<ext>`、路径穿越拒绝、替换后清理旧扩展名
+  - **US6**：`LoadIcon`/`RemoveIcon`；uid 只能是普通文件名，来源拒绝 `..` 与空值
   - `Update`：拉取 → 调用方校验 → 原子写正文 → 更新 `updated`/ETag/Extra；失败只写 `last_error`/`last_failed_at`，旧正文不动
   - `Update` 的 304 分支保留旧缓存头与用量元数据；200 缺字段时清理，避免过期条件
   - 401/403 文案区分；403 提示检查地址、限流与 User-Agent；重复导入会清理旧 ETag 与重试计划
@@ -43,6 +45,10 @@
   - **US4**：`ReorderProfiles`/`ReorderProfilesMany` 校验下标后重排并节点级写回；`Index.MoveMany` 支持多选整体移动（`to` 为移动前下标，`len` 表示末尾）
   - **US4**：`DeleteProfiles` 事务化：先备份正文/merge/script/icon，再逐个删除，最后写索引；文件删除或索引写入任一失败则整体回滚
   - **US4**：删除当前项优先取原下标处的下一项，当前项是末尾时取上一项；`ProfileDeleteSummary` 返回选中数量与是否含当前项，供确认文案使用
+  - **US6**：`SaveProfileOption` 图标先缓存再写索引；下载/校验失败时索引与旧缓存都不变
+  - **US6**：`ProfileRow` 增加 `Home`/`Icon`/`IconHash`；列表从 `icons/` 读取图标
+  - **US6**：`usageOf` 计算 `upload+download`、缺失显示 `—`、到期前 3 天标记；通知按 `uid|expire` 24 小时去重
+  - **US6**：`OpenProfileHome` 只接受 http(s)，经 `mygo.Shell.OpenExternal` 打开，失败写入通知
 - `internal/ui`
   - 配置页列表、空态、切换、删除确认、新建本地配置
   - 导入对话框：剪贴板、仅添加、重复 URL 选择（更新/另建）
@@ -57,6 +63,9 @@
   - **US5**：`dialog/overrides`：全局/当前配置页签 × Merge/Script 两个编辑器 + 启用开关 + 保存；错误直接显示管道阶段与行号
   - **US5**：`dialog/runtime_config`：只读编辑器、复制、生成时间、hash 摘要与被覆盖字段清单
   - **US5**：配置页工具栏增加「覆写」「运行时配置」入口；存在丢弃键时顶部横幅列出字段并可直达运行时配置
+  - **US6**：配置卡显示订阅图标；`ui.DecodeImage` 按 `uid+sha256` 缓存，失败回退内置图标
+  - **US6**：用量/到期始终展示，缺失为 `—`；到期前 3 天追加提示文案
+  - **US6**：右键菜单仅在 `home` 非空时显示「打开主页」
 
 ### 测试与门禁
 
@@ -73,9 +82,12 @@ GOCACHE=/tmp/myclash-go-cache go test ./internal/config/profiles -run 'TestMoveM
 GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'BenchmarkProfileEditor_3000Lines' -benchmem
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestLoadOverrides|TestSaveOverrides'
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui ./internal/ui/dialog -run 'TestOverrides_|TestRuntimeConfig_|TestProfilesPage_RuntimeEntry|TestProfilesPage_ConflictBanner'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/profile -run 'TestCacheIcon|TestRemoveIcon|TestLoadIcon'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestSaveProfileOption_CachesIcon|TestSaveProfileOption_IconFailure|TestUsageOf|TestRefreshProfiles_Expiring|TestOpenProfileHome'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui -run 'TestProfileIconCache|TestProfilesPage_ContextMenu_OpenHome|TestProfilesPage_Usage|TestProfilesPage_BadIcon'
 ```
 
-以上均通过（US4/US5 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
+以上均通过（US4/US5/US6 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
 `TestStartKernel_PortOccupied_StartsOnFallback`。
 
 `internal/app` 的 `TestStartKernel_PublishesGroupsAndRows` 在整包并行跑时偶发读到
@@ -86,9 +98,6 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui ./internal/ui/dialog -
 - `internal/ui` 的 `TestProxiesPage_300Nodes_FrameBudget`（8ms 预算）在机器负载高时会偶发 8～8.5ms；单独重跑通过，与本次改动无关。
 
 ## 未完成
-
-### US6
-- 图标缓存、用量/到期、打开主页
 
 ### Polish
 - `docs/02` 与 README 同步、验收记录、全量门禁、性能基准
@@ -115,11 +124,16 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui ./internal/ui/dialog -
 - 覆写保存顺序与正文一致：先管道校验、再内核应用，成功后才写文件与开关；失败不落盘、不改变运行时
 - 全局覆写开关存 `verge.yaml`（指针三态，缺省启用）；配置级开关存 item option；停用只影响执行，不删内容
 - 丢弃键提醒按「uid|字段」去重 24 小时，通知带 `open-runtime`；`Snapshot.Runtime.Discarded` 始终保留最近一次结果
+- 图标缓存文件名固定 `<uid>.<ext>`，uid 拒绝绝对路径/分隔符/点目录；本地来源允许绝对路径但拒绝 `..`，远程仅 http(s)
+- 图标先写缓存再写索引；写入成功后才清理同一 uid 的旧扩展名与 `.bak`，失败保留旧图标
+- 用量缺失统一显示 `—`；到期提醒按 `uid|到期时间` 去重 24 小时，避免每次刷新重复打扰
+- 打开主页仅接受 http(s)，没有 `home` 时界面不显示入口
+- 列表图标按 `uid+sha256` 在 Shell 内缓存解码结果；内容变化自动重解码，失败回退内置图标
 
 ## 恢复方式
 
 1. 读 `specs/002-config-profiles/tasks.md` 与 `data-model.md`；
-2. 从 US6 的 `T077` 开始；
+2. 从 Polish 的 `T083` 开始；
 3. 先写失败用例，再实现；
 4. 每完成一个故事提交一次，提交信息带 `Refs`。
 

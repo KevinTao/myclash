@@ -224,15 +224,15 @@ locales/  docs/  specs/002-config-profiles/
 
 ### Tests for User Story 6
 
-- [ ] T077 [P] [US6] 在 `internal/profile/icon_test.go` 写失败用例：本地复制、远程下载、1MiB 上限、路径穿越、非图片拒绝、替换清理
+- [x] T077 [P] [US6] 在 `internal/profile/icon_test.go` 写失败用例：本地复制、远程下载、1MiB 上限、路径穿越、非图片拒绝、替换清理
 
 ### Implementation for User Story 6
 
-- [ ] T078 [US6] 在 `internal/profile/icon.go` 实现图标获取：http(s) 10s 超时、1MiB 上限、`image.DecodeConfig` 仅 png/jpeg/webp、`icons/<uid>.<ext>`、拒绝 `..`/绝对路径/空名、替换后删旧文件
-- [ ] T079 [US6] 在 `internal/ui/widget/profile_card.go` 与 `page_profiles.go` 接入图标：`ui.DecodeImage` 解码并按 `uid+hash` 缓存，失败回退内置图标
-- [ ] T080 [US6] 在 `internal/app/snapshot_profiles.go` 格式化用量/到期（`used=upload+download`、缺失显示占位），到期前 3 天显示一次提示
-- [ ] T081 [US6] 在 `internal/app/usecase_profiles.go` 实现 `OpenProfileHome`，使用 `mygo.Shell.OpenExternal`；无 `home` 时隐藏入口
-- [ ] T082 [US6] 在 `locales/en.json`、`locales/zh-Hans.json` 增加图标/用量/主页文案并生成；补视图与图标用例
+- [x] T078 [US6] 在 `internal/profile/icon.go` 实现图标获取：http(s) 10s 超时、1MiB 上限、`image.DecodeConfig` 仅 png/jpeg/webp、`icons/<uid>.<ext>`、拒绝 `..`/绝对路径/空名、替换后删旧文件
+- [x] T079 [US6] 在 `internal/ui/widget/profile_card.go` 与 `page_profiles.go` 接入图标：`ui.DecodeImage` 解码并按 `uid+hash` 缓存，失败回退内置图标
+- [x] T080 [US6] 在 `internal/app/snapshot_profiles.go` 格式化用量/到期（`used=upload+download`、缺失显示占位），到期前 3 天显示一次提示
+- [x] T081 [US6] 在 `internal/app/usecase_profiles.go` 实现 `OpenProfileHome`，使用 `mygo.Shell.OpenExternal`；无 `home` 时隐藏入口
+- [x] T082 [US6] 在 `locales/en.json`、`locales/zh-Hans.json` 增加图标/用量/主页文案并生成；补视图与图标用例
 
 **Checkpoint**: 配置列表具备完整辨识信息与轻量元数据展示。
 

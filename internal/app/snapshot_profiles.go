@@ -1,12 +1,24 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/profile"
+)
+
+const (
+	// usagePlaceholder 是订阅未提供用量/到期信息时的展示占位。
+	usagePlaceholder = "—"
+	// expireWarnWindow 是「即将到期」的提醒窗口。
+	expireWarnWindow = 72 * time.Hour
+	// expireNoticeWindow 是同一到期时间重复提醒的最短间隔。
+	expireNoticeWindow = 24 * time.Hour
 )
 
 // ProfileRow 是配置页的一行展示数据。
@@ -29,6 +41,10 @@ type ProfileRow struct {
 	LastError string
 	// Icon 是图标的原始字节；nil 表示没有图标。
 	Icon []byte
+	// IconHash 是图标内容的 sha256，供界面按 uid+hash 复用解码结果。
+	IconHash string
+	// Home 是订阅主页；空表示没有。
+	Home string
 	// Usage 是订阅用量与到期信息。
 	Usage ProfileUsage
 	// IsCurrent 表示是否为当前生效项。
@@ -43,12 +59,16 @@ type ProfileRow struct {
 
 // ProfileUsage 是订阅用量与到期的展示文本。
 type ProfileUsage struct {
-	// Used 与 Total 是已用/总量；空表示订阅未提供。
+	// Used 与 Total 是已用/总量；缺失时为占位符。
 	Used, Total string
-	// Expire 是到期时间；空表示未提供。
+	// Expire 是到期时间；缺失时为占位符。
 	Expire string
 	// Has 表示至少有一项可用。
 	Has bool
+	// ExpiringSoon 表示将在 3 天内到期。
+	ExpiringSoon bool
+	// DaysLeft 是距到期的天数（向上取整）。
+	DaysLeft int
 }
 
 // ProfilesVM 是配置页的展示数据。
@@ -148,8 +168,12 @@ func (a *App) loadProfiles() ProfilesVM {
 	now := a.nowTime()
 	for _, it := range idx.Items {
 		row := profileRow(it, idx.Current == it.UID, now)
+		row.Icon, row.IconHash = profileIcon(dir, it.UID)
 		row.Updating = busy[it.UID] == "update"
 		vm.Rows = append(vm.Rows, row)
+		if it.Type == profiles.SourceRemote {
+			a.notifyExpiring(it, now)
+		}
 	}
 	if len(vm.Rows) == 0 {
 		vm.EmptyKind = "none"
@@ -167,44 +191,52 @@ func profileRow(it profiles.Item, current bool, now time.Time) ProfileRow {
 		URL:       it.URL,
 		Status:    string(it.Status),
 		LastError: it.LastError,
+		Home:      it.Home,
 		IsCurrent: current,
 		Editable:  it.Editable,
 		Icon:      nil,
-		Usage:     usageOf(it),
+		Usage:     usageOf(it, now),
 	}
 	if it.Updated > 0 {
 		row.UpdatedAt = time.Unix(it.Updated, 0).Format("2006-01-02 15:04")
 	}
-	if it.Type == profiles.SourceRemote && it.Option.AutoUpdateEnabled() {
-		switch {
-		case it.Editable:
-			row.AutoUpdatePaused = true
-			row.NextUpdate = "更新已暂停"
-		case it.Updated > 0:
-			next := time.Unix(it.Updated, 0).Add(time.Duration(it.Option.UpdateInterval) * time.Minute)
-			if next.Before(now) {
-				row.NextUpdate = "即将更新"
-			} else {
-				row.NextUpdate = next.Format("2006-01-02 15:04")
-			}
-		default:
-			row.NextUpdate = "尚未更新"
-		}
-	}
+	row.AutoUpdatePaused, row.NextUpdate = updateSchedule(it, now)
 	return row
 }
 
-// usageOf 把 extra 里的 userinfo 转成展示文本。
-func usageOf(it profiles.Item) ProfileUsage {
-	u := ProfileUsage{}
+// updateSchedule 返回自动更新是否暂停与下次更新文案。
+func updateSchedule(it profiles.Item, now time.Time) (paused bool, text string) {
+	if it.Type != profiles.SourceRemote || !it.Option.AutoUpdateEnabled() {
+		return false, ""
+	}
+	if it.Editable {
+		return true, "更新已暂停"
+	}
+	if it.Updated <= 0 {
+		return false, "尚未更新"
+	}
+	next := time.Unix(it.Updated, 0).Add(time.Duration(it.Option.UpdateInterval) * time.Minute)
+	if next.Before(now) {
+		return false, "即将更新"
+	}
+	return false, next.Format("2006-01-02 15:04")
+}
+
+// usageOf 把 extra 里的 userinfo 转成展示文本；缺失字段显示占位符。
+func usageOf(it profiles.Item, now time.Time) ProfileUsage {
+	u := ProfileUsage{
+		Used:   usagePlaceholder,
+		Total:  usagePlaceholder,
+		Expire: usagePlaceholder,
+	}
 	if it.Extra == nil {
 		return u
 	}
-	if up, ok := it.Extra["upload"]; ok {
-		if down, ok := it.Extra["download"]; ok {
-			u.Used = humanBytes(parseInt(up) + parseInt(down))
-			u.Has = true
-		}
+	up, hasUp := it.Extra["upload"]
+	down, hasDown := it.Extra["download"]
+	if hasUp && hasDown {
+		u.Used = humanBytes(parseInt(up) + parseInt(down))
+		u.Has = true
 	}
 	if total, ok := it.Extra["total"]; ok && total != "0" {
 		u.Total = humanBytes(parseInt(total))
@@ -212,11 +244,56 @@ func usageOf(it profiles.Item) ProfileUsage {
 	}
 	if exp, ok := it.Extra["expire"]; ok {
 		if ts := parseInt(exp); ts > 0 {
-			u.Expire = time.Unix(ts, 0).Format("2006-01-02")
+			expireAt := time.Unix(ts, 0)
+			u.Expire = expireAt.Format("2006-01-02")
 			u.Has = true
+			if remaining := expireAt.Sub(now); remaining > 0 && remaining <= expireWarnWindow {
+				u.ExpiringSoon = true
+				u.DaysLeft = int((remaining + 24*time.Hour - 1) / (24 * time.Hour))
+			}
 		}
 	}
 	return u
+}
+
+// notifyExpiring 在订阅到期前 3 天提示一次，同一到期时间一天内不重复。
+func (a *App) notifyExpiring(it profiles.Item, now time.Time) {
+	exp := parseInt(it.Extra["expire"])
+	if exp <= 0 {
+		return
+	}
+	expireAt := time.Unix(exp, 0)
+	remaining := expireAt.Sub(now)
+	if remaining <= 0 || remaining > expireWarnWindow {
+		return
+	}
+	key := it.UID + "|" + strconv.FormatInt(exp, 10)
+	a.expireMu.Lock()
+	if a.expireSeen == nil {
+		a.expireSeen = map[string]int64{}
+	}
+	if at, ok := a.expireSeen[key]; ok && now.Sub(time.Unix(at, 0)) < expireNoticeWindow {
+		a.expireMu.Unlock()
+		return
+	}
+	a.expireSeen[key] = now.Unix()
+	a.expireMu.Unlock()
+
+	days := int((remaining + 24*time.Hour - 1) / (24 * time.Hour))
+	a.notify("warning", "订阅即将到期",
+		fmt.Sprintf("%s 将在 %d 天后到期（%s）。", it.Name, days, expireAt.Format("2006-01-02")),
+		"open-profiles")
+}
+
+// profileIcon 读取图标缓存并返回内容摘要；失败时返回 nil，由列表回退到
+// 内置图标。
+func profileIcon(dir, uid string) ([]byte, string) {
+	data, _, err := profile.LoadIcon(dir, uid)
+	if err != nil || len(data) == 0 {
+		return nil, ""
+	}
+	sum := sha256.Sum256(data)
+	return data, hex.EncodeToString(sum[:])
 }
 
 // parseInt 把十进制字符串转成 int64；非法值返回 0。

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/errs"
+	"github.com/myclash/myclash/internal/profile"
 )
 
 // ProfileEdit 是订阅字段表单提交的全部可编辑字段。
@@ -60,20 +62,17 @@ func (a *App) SaveProfileOption(uid string, edit ProfileEdit) error {
 	}
 
 	old := item
-	item.Name = strings.TrimSpace(edit.Name)
-	item.Desc = strings.TrimSpace(edit.Desc)
-	item.URL = strings.TrimSpace(edit.URL)
-	item.Icon = strings.TrimSpace(edit.Icon)
-	item.Option = edit.Option
-	if err := item.Validate(); err != nil {
+	item, err = applyProfileEdit(old, edit)
+	if err != nil {
 		a.writeMu.Unlock()
 		return errs.Wrap(errs.KindInvalidConfig, "保存订阅字段", err)
 	}
-	if old.URL != item.URL {
-		// 地址变了，旧地址的缓存校验头不能带到新地址。
-		item.Extra = cloneExtraMap(item.Extra)
-		delete(item.Extra, "etag")
-		delete(item.Extra, "last_modified")
+	if old.Icon != item.Icon {
+		// 图标先落缓存再写索引；下载/校验失败时索引与旧缓存都不动。
+		if err := a.syncProfileIcon(dir, item); err != nil {
+			a.writeMu.Unlock()
+			return err
+		}
 	}
 
 	idx.Items[at] = item
@@ -99,6 +98,57 @@ func fetchFieldsChanged(old, item profiles.Item) bool {
 		old.Option.WithProxy != item.Option.WithProxy ||
 		old.Option.SelfProxy != item.Option.SelfProxy ||
 		old.Option.IgnoreCert != item.Option.IgnoreCert
+}
+
+// applyProfileEdit 把表单值合并进索引项，并清理地址变更后失效的条件请求头。
+func applyProfileEdit(old profiles.Item, edit ProfileEdit) (profiles.Item, error) {
+	item := old
+	item.Name = strings.TrimSpace(edit.Name)
+	item.Desc = strings.TrimSpace(edit.Desc)
+	item.URL = strings.TrimSpace(edit.URL)
+	item.Icon = strings.TrimSpace(edit.Icon)
+	item.Option = edit.Option
+	if err := item.Validate(); err != nil {
+		return profiles.Item{}, err
+	}
+	if old.URL != item.URL {
+		// 地址变了，旧地址的缓存校验头不能带到新地址。
+		item.Extra = cloneExtraMap(item.Extra)
+		delete(item.Extra, "etag")
+		delete(item.Extra, "last_modified")
+	}
+	return item, nil
+}
+
+// syncProfileIcon 把新图标写入缓存；清空图标时删除旧缓存。
+//
+// 远程图标沿用订阅的代理与证书选项，本地图片直接读取。
+func (a *App) syncProfileIcon(dir string, item profiles.Item) error {
+	source := strings.TrimSpace(item.Icon)
+	if source == "" {
+		return profile.RemoveIcon(dir, item.UID)
+	}
+	var proxyURL *url.URL
+	if isHTTPIconSource(source) {
+		proxy, err := a.updateProxy(context.Background(), item)
+		if err != nil {
+			return err
+		}
+		proxyURL = proxy
+	}
+	_, err := profile.CacheIcon(context.Background(), profile.IconOptions{
+		Dir: dir, UID: item.UID, Source: source,
+		Timeout:    profile.DefaultIconTimeout,
+		Proxy:      proxyURL,
+		IgnoreCert: item.Option.IgnoreCert,
+	})
+	return err
+}
+
+// isHTTPIconSource 判断图标地址是否是 http(s) URL。
+func isHTTPIconSource(raw string) bool {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")
 }
 
 // cloneExtraMap 复制 Extra，避免改写索引里的共享 map。

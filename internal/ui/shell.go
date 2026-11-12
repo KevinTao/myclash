@@ -35,6 +35,8 @@ type Shell struct {
 	profileList mygoui.ListState
 	// profileSel 是配置页多选的稳定键（uid）；批量删除后清空。
 	profileSel mygoui.Selection[string]
+	// profileIcons 按 uid+hash 缓存配置页图标，避免每帧解码。
+	profileIcons profileIconCache
 	// confirm 是当前确认框状态。
 	confirm dialog.Confirm
 	// pendingDelete 是等待确认删除的配置。

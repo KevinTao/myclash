@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,34 @@ import (
 	"github.com/myclash/myclash/internal/config/store"
 	"github.com/myclash/myclash/internal/errs"
 )
+
+// OpenProfileHome 用系统浏览器打开订阅主页；没有主页或不是 http(s) 时拒绝。
+func (a *App) OpenProfileHome(uid string) error {
+	item, err := a.profileItem(uid)
+	if err != nil {
+		return err
+	}
+	home := strings.TrimSpace(item.Home)
+	if home == "" {
+		return errs.Wrap(errs.KindInvalidConfig, "打开订阅主页",
+			errors.New("这份配置没有订阅主页"))
+	}
+	u, err := url.Parse(home)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errs.Wrap(errs.KindInvalidConfig, "打开订阅主页",
+			fmt.Errorf("主页地址不是有效的 http(s) URL：%q", home))
+	}
+	if a.openExternal == nil {
+		return errs.Wrap(errs.KindUnsupported, "打开订阅主页",
+			errors.New("当前平台不支持打开外部链接"))
+	}
+	if err := a.openExternal(home); err != nil {
+		wrapped := errs.Wrap(errs.KindUnknown, "打开订阅主页", err)
+		a.notify("error", "打开订阅主页失败", wrapped.Error(), "")
+		return wrapped
+	}
+	return nil
+}
 
 // RefreshProfiles 重新读取索引并发布配置页数据。
 func (a *App) RefreshProfiles() {
@@ -34,7 +63,9 @@ func (a *App) FindProfileByURL(raw string) (ProfileRow, bool) {
 	if at < 0 {
 		return ProfileRow{}, false
 	}
-	return profileRow(it, idx.Current == it.UID, a.nowTime()), true
+	row := profileRow(it, idx.Current == it.UID, a.nowTime())
+	row.Icon, row.IconHash = profileIcon(dir, it.UID)
+	return row, true
 }
 
 // ActivateProfile 切换当前生效项并热重载内核。

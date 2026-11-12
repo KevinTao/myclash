@@ -1292,11 +1292,11 @@ func (msgs Messages) ProfileFormInterval() string {
 	return Catalog.Format(msgs.locale, "profileFormInterval", nil)
 }
 
-// ProfileFormIcon says "Icon URL"
+// ProfileFormIcon says "Icon URL or local file path"
 // in the language the app shows.
 func ProfileFormIcon() string { return In(i18n.Locale()).ProfileFormIcon() }
 
-// ProfileFormIcon says "Icon URL"
+// ProfileFormIcon says "Icon URL or local file path"
 // in the language of msgs.
 func (msgs Messages) ProfileFormIcon() string {
 	return Catalog.Format(msgs.locale, "profileFormIcon", nil)
@@ -1832,6 +1832,26 @@ func ProfilesRuntime() string { return In(i18n.Locale()).ProfilesRuntime() }
 // in the language of msgs.
 func (msgs Messages) ProfilesRuntime() string {
 	return Catalog.Format(msgs.locale, "profilesRuntime", nil)
+}
+
+// ProfilesOpenHome says "Open homepage"
+// in the language the app shows.
+func ProfilesOpenHome() string { return In(i18n.Locale()).ProfilesOpenHome() }
+
+// ProfilesOpenHome says "Open homepage"
+// in the language of msgs.
+func (msgs Messages) ProfilesOpenHome() string {
+	return Catalog.Format(msgs.locale, "profilesOpenHome", nil)
+}
+
+// ProfilesExpireSoon says "expires in {days} days"
+// in the language the app shows.
+func ProfilesExpireSoon(days int) string { return In(i18n.Locale()).ProfilesExpireSoon(days) }
+
+// ProfilesExpireSoon says "expires in {days} days"
+// in the language of msgs.
+func (msgs Messages) ProfilesExpireSoon(days int) string {
+	return Catalog.Format(msgs.locale, "profilesExpireSoon", map[string]any{"days": days})
 }
 
 // ProfilesConflictHint says "{fields} were overridden; UI settings win. Open runtime config to inspect."
