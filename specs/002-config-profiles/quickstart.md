@@ -44,7 +44,7 @@ go tool mygo generate && git diff --exit-code locales/
 
 ```bash
 go test ./internal/config/profiles/...    # 模型、迁移、路径
-go test ./internal/enhance/...            # 12 阶段、丢弃键、脚本
+go test ./internal/enhance/...            # 13 阶段、丢弃键、脚本
 go test ./internal/profile/...            # 拉取、元数据、更新、图标
 go test ./internal/app/...                # 用例、调度、并发
 go test ./internal/ui/...                 # 配置页、对话框、拦截

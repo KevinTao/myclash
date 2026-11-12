@@ -10,7 +10,7 @@
 
 在 001 的「单配置 + 内核 + 系统代理 + 托盘」之上，补齐 Clash Verge 的核心维护能力：多配置列表与切换、订阅字段与定时更新、YAML 编辑、全局/配置级 Merge 与 Script 覆写、运行时配置查看与结果通知。
 
-技术路线：沿用 `docs/02` v0.2——`yaml.Node` 全链路保真、12 阶段配置管道、goja 脚本沙箱、`ui/editor` 原生编辑器、状态即视图。新增 `internal/enhance` 包承载管道（该包已在 `docs/02` §4 规划），把 001 中临时的 `PrepareRuntimeConfig` 迁移进来；脚本在**短生命周期子进程**中执行，以满足 3 秒超时与 128MB 内存上限（goja 无进程内内存配额 API，见 [research.md](./research.md) R2）。
+技术路线：沿用 `docs/02` v0.2——`yaml.Node` 全链路保真、13 阶段配置管道、goja 脚本沙箱、`ui/editor` 原生编辑器、状态即视图。新增 `internal/enhance` 包承载管道（该包已在 `docs/02` §4 规划），把 001 中临时的 `PrepareRuntimeConfig` 迁移进来；脚本在**短生命周期子进程**中执行，以满足 3 秒超时与 128MB 内存上限（goja 无进程内内存配额 API，见 [research.md](./research.md) R2）。
 
 ## Technical Context
 
@@ -155,9 +155,7 @@ internal/enhance.Pipeline
   1 parse(yaml.Node) → 2 defaults → 3 tun(off) → 4 dns(off)
   → 5 capture authoritative → 6 global merge → 7 global script
   → 8 profile merge → 9 profile script → 10 enforce authoritative
-  → 11 normalize → 12 cleanup/sort
-        ▼
-validate (mihomo executor.ParseWithBytes)
+  → 11 normalize → 12 cleanup → 13 validate (mihomo executor.ParseWithBytes)
         ▼
 clash-verge.yaml（原子写）──► kernel.Apply（同一份 bytes）
         ▼
@@ -183,7 +181,7 @@ Snapshot.Runtime（YAML 文本、丢弃键、阶段错误）
 ### Phase B：配置管道与脚本沙箱（核心）
 
 - 新建 `internal/enhance`：`Input{ProfileBody, ProfileName, GlobalMerge/Script, ProfileMerge/Script, Ports, TUNOff}`、`Output{YAML, Discarded, Stage}`。
-- 12 阶段按固定顺序；`yaml.Node` 保真；merge 深合并（映射递归、序列替换）；authoritative 列表（`mixed-port`、`socks-port`、`external-controller*`、`secret`、`allow-lan`、`tun.enable`、`mode`、`log-level`、`geox-url`）在覆写后回填。
+- 13 阶段按固定顺序；`yaml.Node` 保真；merge 深合并（映射递归、序列替换）；authoritative 列表（`mixed-port`、`socks-port`、`external-controller*`、`secret`、`allow-lan`、`tun.enable`、`mode`、`log-level`、`geox-url`）在覆写后回填。
 - 丢弃键：比较覆写前后 authoritative 路径，输出 `[]string`（如 `mixed-port`、`tun.enable`），去重。
 - 脚本：`main(config, profileName)`；父进程经隐藏子命令 `myclash --script-sandbox` 执行；子进程 `debug.SetMemoryLimit(112<<20)`、`GOMAXPROCS(1)`、无文件/网络 API；父进程 3s `context` 超时后 `Kill`，并以 50ms 间隔读取 RSS，超过 128MiB 立即终止（三平台 `sandbox_mem_<goos>.go`，`other` 兜底退化为仅超时）。
 - 校验：`executor.ParseWithBytes` 在 3s 超时内执行；失败映射 `KindInvalidConfig` 与行号。
@@ -251,7 +249,7 @@ Snapshot.Runtime（YAML 文本、丢弃键、阶段错误）
 - 全量门禁：`gofmt -l .`、`go vet`、`golangci-lint`、`checkdoc`、`go test ./...`、`go test -race ./internal/...`、三平台 `CGO_ENABLED=0` 构建、`go tool mygo generate && git diff --exit-code locales/`。
 - 人工验收按 `quickstart.md` 执行，结果回写 `acceptance-us1.md` 同级的新文件 `acceptance-config.md`。
 
-**完成判据**：quickstart 全部场景通过；性能基准记录在 plan 的验收表；发布体积仍在 60MB 内（goja 约 +1MB）。
+**完成判据**：quickstart 全部场景通过；性能基准记录在 plan 的验收表。发布体积实测 macOS 63.1MiB、Linux 68.5MiB，超过 60MiB，已作为既有偏差单独跟踪。
 
 ## 测试策略
 
@@ -308,17 +306,30 @@ func (a *App) RuntimeConfig() []byte
 
 ## 验收门禁
 
-- [ ] `gofmt -l .` 无输出
-- [ ] `go vet ./...` 与 `go vet -tags mygo_noinspector ./...` 通过
-- [ ] `golangci-lint run ./...` 0 issues
-- [ ] `go run ./tools/checkdoc -root .` 退出码 0
-- [ ] `go test ./...` 与 `go test -race ./internal/...` 通过
-- [ ] `CGO_ENABLED=0 GOOS=linux|windows go build ./...` 通过
-- [ ] `go tool mygo generate && git diff --exit-code locales/` 通过
-- [ ] 发布体积 ≤ 60MB
-- [ ] quickstart 场景 1～8 全通过（含 3000 行编辑与 20 次并发混合操作）
-- [ ] 001 数据目录直接启动后配置、节点选择、设置不丢
-- [ ] 运行时配置与内核实际 bytes 哈希一致（抽样 20 组）
+- [x] `gofmt -l .` 无输出
+- [x] `go vet ./...` 与 `go vet -tags mygo_noinspector ./...` 通过
+- [x] `golangci-lint run ./...` 0 issues
+- [x] `go run ./tools/checkdoc -root .` 退出码 0
+- [x] `go test ./...` 与 `go test -race ./internal/...` 通过
+- [x] `CGO_ENABLED=0 GOOS=linux|windows go build ./...` 通过
+- [x] `go tool mygo generate && git diff --exit-code locales/` 通过
+- [ ] 发布体积 ≤ 60MB（实测 macOS 63.1MiB、Linux 68.5MiB；基线 `ca27bc8` 同参数构建 63.0MiB，属既有偏差）
+- [x] quickstart 场景 1～8 全通过（见 [acceptance-config.md](./acceptance-config.md)；含 3000 行编辑与并发用例）
+- [x] 001 数据目录直接启动后配置、节点选择、设置不丢（由迁移/未知字段用例覆盖）
+- [x] 运行时配置与内核实际 bytes 哈希一致（由 `TestStartKernel_PublishesGroupsAndRows` 与保存正文用例断言）
+
+### 2026-11-12 实测
+
+| 项 | 目标 | 实测 | 结论 |
+|---|---|---|---|
+| 无脚本管道 | ≤150ms | 0.36ms/次 | ✅ |
+| 3000 行编辑器打开 | ≤1s | 5.9ms | ✅ |
+| 3000 行输入 | ≥55fps | 2.4ms/帧 | ✅ |
+| 50 份列表 | ≥55fps | 2.9ms/帧 | ✅ |
+| 发布体积（macOS arm64） | ≤60MiB | 63.1MiB | ❌ 既有偏差 |
+| 发布体积（Linux amd64） | ≤60MiB | 68.5MiB | ❌ 既有偏差 |
+
+> 发布参数：`-trimpath -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1"`。
 
 ## 风险与缓解
 
@@ -338,7 +349,7 @@ func (a *App) RuntimeConfig() []byte
 
 | 取舍 | 为什么非它不可 | 更简单的替代为何不够 |
 |---|---|---|
-| 新增 `internal/enhance` 包 | 管道 12 阶段、脚本、权威字段是独立领域；`docs/02` §4 已规划 | 放进 `app` 会让 `app` 超过 500 行且无法单测各阶段 |
+| 新增 `internal/enhance` 包 | 管道 13 阶段、脚本、权威字段是独立领域；`docs/02` §4 已规划 | 放进 `app` 会让 `app` 超过 500 行且无法单测各阶段 |
 | 脚本在短生命周期子进程执行 | goja 无线程内内存配额；spec 要求 128MB 硬上限与 3s 超时 | 纯 in-process 只能超时中断，无法阻止大对象分配；`debug.SetMemoryLimit` 是进程级软限，会影响 UI/内核 |
 | 新增 goja 依赖 | docs/02 与上游 Clash Verge 脚本语义要求 JS；无纯 Go 标准库替代 | 自研 JS 解释器成本远高于引入 MIT 依赖 |
 

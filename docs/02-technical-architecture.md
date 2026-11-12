@@ -271,10 +271,12 @@ myclash/
 ├── locales/                     # ARB/ICU 目录（14 语言）+ 生成的 Go 包
 ├── internal/
 │   ├── app/                     # ★ 应用层：状态、用例、发布器
-│   │   ├── app.go               # App 结构体、构造、生命周期
+│   │   ├── app.go               # App 结构体、构造、writeMu 串行写
 │   │   ├── snapshot.go          # 视图状态（Snapshot/ViewModel）
+│   │   ├── snapshot_profiles.go # 配置页/编辑器/覆写/运行时/通知视图
 │   │   ├── publish.go           # 合并推送：RunOnMain + Invalidate
-│   │   ├── usecase_*.go         # 按领域拆分的用例方法
+│   │   ├── usecase_profile*.go  # 配置列表、订阅字段、正文编辑、更新
+│   │   ├── scheduler.go         # 自动更新 ticker、single-flight、启动补更新
 │   │   └── lifecycle.go         # 启动顺序、退出清理、单实例、深链分发
 │   ├── ui/                      # ★ 表现层
 │   │   ├── shell.go             # 窗口骨架：顶栏 + 标签栏 + 内容区 + 覆盖层
@@ -292,7 +294,13 @@ myclash/
 │   │   ├── dialog/              # 全部对话框（导入、以及后续的端口/TUN/备份…）
 │   │   └── icons/               # 线性图标（SVG 路径）
 │   ├── config/                  # verge / profiles / runtime / dns / store(原子写)
-│   ├── enhance/                 # 配置管道（seq/merge/script/tun/dns/authoritative）
+│   │   └── profiles/            # 索引 yaml.Node 补丁、订阅字段、迁移、文件路径
+│   ├── profile/                 # 订阅获取、元数据、更新、图标缓存
+│   ├── enhance/                 # 配置管道：13 阶段、yaml.Node 保真、脚本子进程沙箱
+│   │   ├── pipeline.go          # 阶段编排与错误定位（阶段 + 行号）
+│   │   ├── stage_defaults.go    # 默认值/TUN/DNS/权威回填/归一化/清理
+│   │   ├── script.go            # 父进程：3s 超时、RSS 看门狗、错误分类
+│   │   └── sandbox*.go          # 隐藏子命令、goja、三平台 RSS 读取
 │   ├── core/                    # manager / runstate / timer / tray / hotkey / logger
 │   ├── mihomo/                  # client(REST+WS) / embed / sidecar / Engine 接口
 │   ├── net/                     # sysproxy / pac / ports / guard
@@ -529,29 +537,33 @@ var settingsSchema = []Field{ /* … 75 条 … */ }
 
 与上游同序（需求 DM-09），阶段化 + 不可变节点：
 
+`internal/enhance` 是全链路唯一的配置加工入口，固定 13 个阶段：
+
 ```go
 type Stage struct {
     Name string
-    Run  func(ctx context.Context, in *Input) (*yaml.Node, error)
+    Run  func(ctx context.Context, in *Input) error
 }
 
-func Pipeline() []Stage {
-    return []Stage{
-        {"seq", applySeqItems}, {"defaults", mergeDefaultConfig},
-        {"builtin", applyBuiltinScripts}, {"tun", applyTun}, {"dns", applyDNS},
-        {"authoritative", captureAuthoritative},
-        {"global-merge", mergeGlobal}, {"global-script", runGlobalScript},
-        {"profile-merge", mergeProfile}, {"profile-script", runProfileScript},
-        {"enforce", enforceAuthoritative}, {"normalize", ensureLanBindAddress},
-        {"cleanup", cleanupProxyGroups}, {"sort", useSort},
-    }
+var stages = []Stage{
+    {"parse", stageParse}, {"defaults", stageDefaults},
+    {"tun", stageTun}, {"dns", stageDNS},
+    {"capture-authoritative", stageCaptureAuthoritative},
+    {"global-merge", stageGlobalMerge}, {"global-script", stageGlobalScript},
+    {"profile-merge", stageProfileMerge}, {"profile-script", stageProfileScript},
+    {"enforce-authoritative", stageEnforceAuthoritative},
+    {"normalize", stageNormalize}, {"cleanup", stageCleanup},
+    {"validate", stageValidate},
 }
 ```
 
-- **YAML 保真**：`yaml.Node` 全链路，写运行配置时才展开。
-- **脚本**：goja 沙箱，3s 超时 + 内存上限；错误带阶段与行号，直接映射到 `ui` 的错误提示。
-- **校验回滚**：`executor.ParseWithBytes` 预校验；失败保留上一版并弹通知。
-- **防抖与串行**：300ms 定时器 + 互斥，避免用户连点端口设置导致多次重启。
+- **YAML 保真**：`yaml.Node` 全链路，Merge 只改目标键；Script 之外的阶段不丢注释、键序与未知字段。
+- **脚本沙箱**：goja 运行在 `myclash --script-sandbox` 子进程中，父进程 3s 超时、50ms 轮询
+  RSS（Linux `/proc`、macOS `ps`、Windows `GetProcessMemoryInfo`），超过 128MiB 直接 Kill；
+  子进程只收纯 JSON，没有文件/网络/进程 API。
+- **校验回滚**：`executor.ParseWithBytes` 预校验，失败带行号并保留上一版；成功后的同一份
+  `[]byte` 原子写 `clash-verge.yaml` 并交给内核。
+- **串行**：所有写路径经 `App.writeMu`，避免更新/保存/切换交叉写。
 
 ### 5.5 内核托管
 
@@ -691,15 +703,21 @@ OnBeforeQuit:
 
 ## 6. 数据与文件布局
 
-与需求文档 §6.2 一致，新增一项：
+与需求文档 §6.2 及 Clash Verge 布局一致；002 起真正落盘运行时配置：
 
 | 文件 | 用途 |
 |---|---|
-| `ui_state.json` | 界面状态（导航顺序、列宽/列显隐、折叠状态、上次页面、图表时间窗）——替代原 localStorage |
+| `profiles.yaml` | 配置索引：`current` + `items[]`（顺序、订阅字段、用量元数据） |
+| `profiles/<uid>.yaml` | 配置正文 |
+| `profiles/<uid>-merge.yaml` | 配置级 Merge（可选） |
+| `profiles/<uid>.js` | 配置级 Script（可选） |
+| `merge.yaml` / `script.js` | 全局 Merge / Script（可选） |
+| `clash-verge.yaml` | 管道生成的最终运行配置，与传给内核的 bytes 相同 |
+| `icons/<uid>.<ext>` | 订阅图标缓存（≤1MiB） |
+| `ui_state.json` | 界面状态（导航顺序、列宽/列显隐、折叠状态、上次页面、图表时间窗） |
 
-其余（`verge.yaml`、`profiles.yaml`、`profiles/`、`clash-verge.yaml`、`clash-verge-check.yaml`、`dns_config.yaml`、`window_state.json`、`logs/`、`icons/`、`backups/`）保持兼容。
-
-写入一律「临时文件 + fsync + rename + .bak」。
+未知字段与注释按 `yaml.Node` 保留；索引写入是节点级补丁，不整体重排。
+写入一律「临时文件 + fsync + rename + .bak」；先写正文/覆写，最后写索引。
 
 ---
 
@@ -707,11 +725,11 @@ OnBeforeQuit:
 
 | 面 | 措施 | 相较 v0.1 的变化 |
 |---|---|---|
-| 攻击面 | **无 WebView、无 JS 运行时、无本地 HTTP 暴露 UI** | 显著缩小（原 CLI 需要防护 XSS/任意页面调用） |
+| 攻击面 | **无 WebView、无内嵌页面；JS 脚本只在隔离子进程执行** | 显著缩小（原 CLI 需要防护 XSS/任意页面调用） |
 | 外部控制器 | 默认 unix socket；开 TCP 时强制 `127.0.0.1` + 随机 secret | 不变 |
 | 单实例 | mygo 框架实现 | 不再自建 HTTP 通道（除非 PAC 需要） |
 | 提权服务 | 对端 UID + 白名单操作，不提供任意命令执行 | 新设计 |
-| 脚本 | goja 沙箱：无文件/网络/require，超时 + 内存上限 | 不变 |
+| 脚本 | goja 子进程：无文件/网络/require；3s 超时、128MiB RSS 看门狗 | 沙箱化（不再与 UI/内核同进程） |
 | 内嵌 Web 面板 | 仅显示外部面板时创建；禁用绑定调用（`ui.WebView` 不 Bind，或 `PageOptions` 不信任） | 新增（原方案不存在） |
 | 凭证 | OS 密钥串（Keychain/DPAPI/libsecret） | 不变 |
 | 更新 | 签名校验 + 内核 sha256 | 不变 |
@@ -830,7 +848,7 @@ CI 流水线：
 |---|---|---|---|
 | **M0 骨架** | 窗口 + 标签栏 + 路由 + 主题 + i18n 框架 + Snapshot/Publisher | `ui` 布局、Router、主题、ARB 迁移脚本、测试脚手架 | 1.5 周 |
 | **M1 垂直切片** | 首页 + 代理页 + 系统代理开关 + 托盘 + 设置「系统」组 | embed 内核、节点选择、测速、sysproxy（三平台） | 3 周 |
-| **M2 配置与内核** | 配置页 + 编辑/可视化编辑 + 管道 + 订阅更新 | 12 阶段管道、goja、yaml.Node、`ui/editor` 接入 | 3.5 周 |
+| **M2 配置与内核** | 配置页 + 编辑/可视化编辑 + 管道 + 订阅更新 | 13 阶段管道、goja、yaml.Node、`ui/editor` 接入 | 3.5 周 |
 | **M3 观测** | 连接表 + 规则 + 日志 + 流量图 | `ui.Table` 列管理、环形缓冲、批量推送 | 2.5 周 |
 | **M4 接管与提权** | 服务安装/迁移 + TUN + 守卫 + 网络监视 | helper 协议/安装器/三平台 | 3 周 |
 | **M5 设置全量** | 其余 6 组设置 + 12 个对话框 + 设置搜索 | schema 驱动渲染 | 2.5 周 |

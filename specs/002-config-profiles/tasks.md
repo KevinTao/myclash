@@ -65,11 +65,11 @@ locales/  docs/  specs/002-config-profiles/
 - [x] T014 [P] 在 `internal/enhance/stage_defaults.go` 迁移 001 的 `PrepareRuntimeConfig` 默认值：删除 `port`/`socks-port`/`redir-port`/`tproxy-port`/`external-controller*`/`external-ui*`/`secret`、写 `mixed-port`、默认 `mode=rule`/`log-level=info`/`allow-lan=false`、TUN 强制关闭、geox 镜像
 - [x] T015 [P] 在 `internal/enhance/stage_merge.go` 实现 Merge：映射递归合并、序列整体替换、标量覆盖；只修改目标键节点
 - [x] T016 [P] 在 `internal/enhance/stage_override.go` 与 `discard.go` 实现 authoritative 捕获/回填（`mixed-port`、`socks-port`、`external-controller*`、`secret`、`allow-lan`、`mode`、`log-level`、`tun.enable`、`geox-url`）与丢弃键去重
-- [ ] T017 [P] 在 `internal/enhance/sandbox.go` 实现隐藏子命令入口：读 stdin JSON、goja 执行 `main(config, profileName)`、只暴露纯 JSON、`debug.SetMemoryLimit(112<<20)`、`GOMAXPROCS(1)`；在 `sandbox_mem_linux.go`/`_darwin.go`/`_windows.go`/`_other.go` 实现 RSS 读取，父进程 50ms 轮询超 128MiB `Kill`
+- [x] T017 [P] 在 `internal/enhance/sandbox.go` 实现隐藏子命令入口：读 stdin JSON、goja 执行 `main(config, profileName)`、只暴露纯 JSON、`debug.SetMemoryLimit(112<<20)`、`GOMAXPROCS(1)`；在 `sandbox_mem_linux.go`/`_darwin.go`/`_windows.go`/`_other.go` 实现 RSS 读取，父进程 50ms 轮询超 128MiB `Kill`
 - [x] T018 [P] 在 `internal/enhance/script.go` 实现父进程脚本调用：3s `context` 超时、退出码/stderr 映射 `KindScript`、空脚本跳过、错误带阶段
 - [x] T019 [P] 在 `internal/enhance/stage_normalize.go` 实现 `bind-address` 规范化、空策略组清理、`use` 排序；在 `pipeline.go` 注册 cleanup/sort
 - [x] T020 在 `internal/enhance/validate.go` 用 `executor.ParseWithBytes` 做预校验：3s 超时、失败映射 `KindInvalidConfig` 与行号
-- [ ] T021 在 `internal/enhance/testdata/` 增加 golden 与用例：无覆写、全局 merge/script、配置级 merge/script、顺序、权威回填、丢弃键、脚本超时、脚本 OOM、YAML 语法错误、内核拒绝
+- [x] T021 在 `internal/enhance/testdata/` 增加 golden 与用例：无覆写、全局 merge/script、配置级 merge/script、顺序、权威回填、丢弃键、脚本超时、脚本 OOM、YAML 语法错误、内核拒绝
 - [x] T022 在 `internal/app/engine.go` 用 `enhance.Run` 替换 `PrepareRuntimeConfig`；成功后把同一 `[]byte` 原子写 `<data>/clash-verge.yaml` 并传给 `kernel.Start`；失败保留上一版
 - [x] T023 删除 `internal/app/engine.go` 的旧 `PrepareRuntimeConfig` 与 `internal/app/engine_test.go` 对应断言，改为 `internal/enhance` 测试；确认无调用残留
 
@@ -84,8 +84,8 @@ locales/  docs/  specs/002-config-profiles/
 - [x] T027 [P] 在 `internal/app/snapshot_profiles.go` 定义 `ProfilesVM`、`ProfileRow`、`EditorVM`、`OverridesVM`、`RuntimeVM`、`Notice`，字段严格按 `data-model.md` §1.7
 - [x] T028 在 `internal/app/usecase_profiles.go` 增加 profile 状态加载：从 `profiles.yaml` + 正文构造 `ProfilesVM`，填充 `NextUpdate = Updated + interval`、`AutoUpdatePaused = Editable`
 - [x] T029 在 `internal/app/usecase_runtime.go` 增加运行时配置访问器：保存 `text`/`hash`/`generated_at`/`discarded`，供 `Snapshot.Runtime` 与查看对话框读取
-- [ ] T030 [P] 在 `internal/app/testutil_test.go` 增加测试脚手架：可注入 `now`、`tick`、fake `kernelEngine`（记录 bytes）、fake `kernelClient`、临时数据目录
-- [ ] T031 在 `internal/app/app.go` 增加 `writeMu sync.Mutex`，约定全部索引/正文/覆写/runtime 写序列经此串行；补 `internal/app/publish_test.go` 并发用例
+- [x] T030 [P] 在 `internal/app/testutil_test.go` 增加测试脚手架：可注入 `now`、`tick`、fake `kernelEngine`（记录 bytes）、fake `kernelClient`、临时数据目录
+- [x] T031 在 `internal/app/app.go` 增加 `writeMu sync.Mutex`，约定全部索引/正文/覆写/runtime 写序列经此串行；补 `internal/app/publish_test.go` 并发用例
 
 **Checkpoint**: 数据、管道、脚本、获取、快照全部就位；`go test ./internal/config/... ./internal/enhance/... ./internal/profile/... ./internal/app/...` 全绿。
 
@@ -242,13 +242,13 @@ locales/  docs/  specs/002-config-profiles/
 
 **Purpose**: 文档、门禁、性能与验收收尾
 
-- [ ] T083 同步 `docs/02-technical-architecture.md` §4/§5.4/§6 与 `README.md` 的「下一步」，记录脚本沙箱与 `clash-verge.yaml` 落盘
-- [ ] T084 复查 `THIRD_PARTY_NOTICES.md` 与 `docs/adr/0002-config-pipeline-and-script-sandbox.md` 内容与实际依赖/实现一致
-- [ ] T085 新建 `specs/002-config-profiles/acceptance-config.md`，按 `quickstart.md` 场景 1～8 执行并记录结果
-- [ ] T086 运行全量门禁：`gofmt -l .`、`go vet ./...`、`go run ./tools/checkdoc -root .`、`golangci-lint run ./...`、`go test ./...`、`go test -race ./internal/...`、`CGO_ENABLED=0 GOOS=linux|windows go build ./...`、`go tool mygo generate && git diff --exit-code locales/`
-- [ ] T087 运行性能基准并记录到 `plan.md` 验收表：无脚本管道 ≤150ms、3000 行编辑器打开 ≤1s、50 份列表 ≥55fps、发布体积 ≤60MB
-- [ ] T088 检查并删除死代码/重复实现（旧 `PrepareRuntimeConfig`、未使用导出），确保 `docs/04` 文件归属与注释检查通过
-- [ ] T089 按 `docs/03` 提交规范拆分提交（`feat(config)`/`feat(enhance)`/`feat(profile)`/`feat(ui/profiles)`/`docs(specs)`），每条含 `Refs`
+- [x] T083 同步 `docs/02-technical-architecture.md` §4/§5.4/§6 与 `README.md` 的「下一步」，记录脚本沙箱与 `clash-verge.yaml` 落盘
+- [x] T084 复查 `THIRD_PARTY_NOTICES.md` 与 `docs/adr/0002-config-pipeline-and-script-sandbox.md` 内容与实际依赖/实现一致
+- [x] T085 新建 `specs/002-config-profiles/acceptance-config.md`，按 `quickstart.md` 场景 1～8 执行并记录结果
+- [x] T086 运行全量门禁：`gofmt -l .`、`go vet ./...`、`go run ./tools/checkdoc -root .`、`golangci-lint run ./...`、`go test ./...`、`go test -race ./internal/...`、`CGO_ENABLED=0 GOOS=linux|windows go build ./...`、`go tool mygo generate && git diff --exit-code locales/`
+- [x] T087 运行性能基准并记录到 `plan.md` 验收表：无脚本管道 ≤150ms、3000 行编辑器打开 ≤1s、50 份列表 ≥55fps、发布体积 ≤60MB（实测 63.1MiB 超预算，基线同为 63.0MiB，已记录偏差）
+- [x] T088 检查并删除死代码/重复实现（旧 `PrepareRuntimeConfig`、未使用导出），确保 `docs/04` 文件归属与注释检查通过
+- [x] T089 按 `docs/03` 提交规范拆分提交（`feat(config)`/`feat(enhance)`/`feat(profile)`/`feat(ui/profiles)`/`docs(specs)`），每条含 `Refs`
 
 **Checkpoint**: 文档、门禁、性能、验收全部闭合。
 

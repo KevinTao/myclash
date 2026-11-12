@@ -11,15 +11,15 @@
 
 需要回答三个问题：
 
-1. 12 阶段管道放在哪个包，按什么顺序执行；
+1. 13 阶段管道放在哪个包，按什么顺序执行；
 2. JavaScript 用哪个运行时，在哪里执行；
 3. 「运行时配置」如何保证与内核实际收到的一致。
 
 ## 决策
 
 1. **管道归属**：新建 `internal/enhance`，以 `yaml.Node` 为全链路载体，固定 12 个阶段：
-   `parse → defaults → tun(off) → dns(off) → capture-authoritative → global-merge → global-script → profile-merge → profile-script → enforce-authoritative → normalize → cleanup/sort`。
-   阶段函数统一为 `func(ctx, *Input) (*yaml.Node, error)`，错误带阶段名与行号。
+   `parse → defaults → tun(off) → dns(off) → capture-authoritative → global-merge → global-script → profile-merge → profile-script → enforce-authoritative → normalize → cleanup → validate`。
+   阶段函数统一为 `func(ctx, *Input) error`，错误带阶段名与行号。
 2. **脚本运行时**：采用 `github.com/dop251/goja`（MIT），脚本约定 `main(config, profileName)`。
 3. **脚本执行位置**：goja **运行在短生命周期子进程中**，由同一二进制的隐藏子命令承载（`myclash --script-sandbox`）。父进程通过 stdin/stdout 传 JSON；子进程 3 秒超时、128MiB RSS 看门狗（父进程每 50ms 读取）、只注入纯 JSON 与 `main`，不提供文件/网络/进程 API。
 4. **运行时配置**：管道成功后，同一份 `[]byte` 同时写入 `<data>/clash-verge.yaml` 并传给内核；`Snapshot.Runtime` 保存文本与 sha256，查看内容与内核实际 bytes 必须一致。
