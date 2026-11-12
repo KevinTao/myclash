@@ -69,6 +69,9 @@ func TestProxiesPage_TestingRowShowsProgress(t *testing.T) {
 // TestProxiesPage_300Nodes_FrameBudget 是 SC-004 的量化检查：
 // 300 个节点时每帧耗时远低于 16.7ms（60fps）。
 func TestProxiesPage_300Nodes_FrameBudget(t *testing.T) {
+	if raceDetectorEnabled {
+		t.Skip("竞态检测会放大帧耗时，性能预算不适用于 -race")
+	}
 	snap := proxiesSnapshot()
 	shell := New(app.NewWithState(snap))
 	tt := mygoui.NewTester(shell.View, 1180, 760)

@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 
@@ -413,4 +415,42 @@ func TestProfilesPage_ConflictBanner_ListsOverriddenFields(t *testing.T) {
 	if !tt.HasText(want) {
 		t.Fatalf("缺少冲突提示 %q；文本 %q", want, tt.Texts())
 	}
+}
+
+// TestProfilesPage_50Rows_FrameBudget 是 SC-003 的量化检查：
+// 50 份配置时每帧耗时远低于 55fps 的 18ms 预算。
+func TestProfilesPage_50Rows_FrameBudget(t *testing.T) {
+	if raceDetectorEnabled {
+		t.Skip("竞态检测会放大帧耗时，性能预算不适用于 -race")
+	}
+	rows := make([]app.ProfileRow, 50)
+	for i := range rows {
+		rows[i] = app.ProfileRow{
+			UID: fmt.Sprintf("uid%02d", i), Name: fmt.Sprintf("机场 %02d", i),
+			Type: "remote", Status: "active", IsCurrent: i == 0,
+			UpdatedAt: "2026-11-12 10:00", NextUpdate: "2026-11-13 10:00",
+			Usage: app.ProfileUsage{Used: "1.2 GB", Total: "10 GB", Expire: "2026-12-01", Has: true},
+		}
+	}
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{Current: "uid00", Rows: rows}
+
+	shell := New(app.NewWithState(snap))
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+
+	const frames = 20
+	start := time.Now()
+	for i := range frames {
+		tt.SetSize(1180+i%2, 760)
+	}
+	perFrame := time.Since(start) / frames
+
+	// 8ms 比 55fps 的 18ms 更严格，用于抓「数量级错误」而不是精确性能。
+	if perFrame > 8*time.Millisecond {
+		t.Fatalf("50 份配置每帧 %v，超过 8ms 预算", perFrame)
+	}
+	t.Logf("50 份配置每帧耗时 %v", perFrame)
 }
