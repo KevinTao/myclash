@@ -3,6 +3,7 @@ package widget
 import (
 	mygoui "github.com/egoist/mygo/ui"
 
+	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/locales"
 )
@@ -23,6 +24,8 @@ type ProfileCardData struct {
 	Paused bool
 	// Updating 表示该配置正在更新。
 	Updating bool
+	// Selected 表示该配置被多选，用于批量删除。
+	Selected bool
 }
 
 // ProfileCardActions 是配置卡上的动作。
@@ -35,32 +38,12 @@ type ProfileCardActions struct {
 
 // ProfileCard 绘制一张配置卡。
 func ProfileCard(c *mygoui.Context, p theme.Palette, data ProfileCardData, act ProfileCardActions) {
-	Card(c, p).Padding(14).Gap(6).Children(func() {
-		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Text(c, data.Name).FontSize(14).FontWeight(600).TextColor(p.Text).SingleLine()
-			if data.Current {
-				Pill(c, p, locales.ProfilesCurrent(), p.GreenText, p.GreenSoft, p.Green)
-			}
-			if data.Paused {
-				Pill(c, p, locales.ProfilesPaused(), p.OrangeText, p.OrangeSoft, p.Orange)
-			}
-			if data.Updating {
-				Pill(c, p, locales.ProfilesUpdating(), p.Accent, p.AccentSoft, p.Accent)
-			}
-			mygoui.Spacer(c)
-			if !data.Current {
-				if SmallButton(c, p, nil, locales.ProfilesSwitch(), false).Clicked() {
-					if act.Switch != nil {
-						act.Switch()
-					}
-				}
-			}
-			if SmallButton(c, p, nil, locales.ProfilesDelete(), false).Clicked() {
-				if act.Delete != nil {
-					act.Delete()
-				}
-			}
-		})
+	card := Card(c, p)
+	if data.Selected {
+		card = card.Border(1, p.AccentBorder)
+	}
+	card.Padding(14).Gap(6).Children(func() {
+		profileCardHeader(c, p, data, act)
 		if data.Meta != "" {
 			mygoui.Text(c, data.Meta).FontSize(11).TextColor(p.TextMuted).SingleLine()
 		}
@@ -71,4 +54,41 @@ func ProfileCard(c *mygoui.Context, p theme.Palette, data ProfileCardData, act P
 			mygoui.Text(c, data.Usage).FontSize(11).TextColor(p.TextMuted).SingleLine()
 		}
 	})
+}
+
+// profileCardHeader 绘制名称、状态徽标与切换/删除按钮。
+func profileCardHeader(
+	c *mygoui.Context, p theme.Palette, data ProfileCardData, act ProfileCardActions,
+) {
+	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
+		if data.Selected {
+			mygoui.Icon(c, icons.Check).FontSize(13).TextColor(p.Accent)
+		}
+		mygoui.Text(c, data.Name).FontSize(14).FontWeight(600).TextColor(p.Text).SingleLine()
+		profileCardBadges(c, p, data)
+		mygoui.Spacer(c)
+		if !data.Current {
+			switchBtn := SmallButton(c, p, nil, locales.ProfilesSwitch(), false)
+			if switchBtn.Clicked() && act.Switch != nil {
+				act.Switch()
+			}
+		}
+		deleteBtn := SmallButton(c, p, nil, locales.ProfilesDelete(), false)
+		if deleteBtn.Clicked() && act.Delete != nil {
+			act.Delete()
+		}
+	})
+}
+
+// profileCardBadges 绘制当前/暂停/更新中徽标。
+func profileCardBadges(c *mygoui.Context, p theme.Palette, data ProfileCardData) {
+	if data.Current {
+		Pill(c, p, locales.ProfilesCurrent(), p.GreenText, p.GreenSoft, p.Green)
+	}
+	if data.Paused {
+		Pill(c, p, locales.ProfilesPaused(), p.OrangeText, p.OrangeSoft, p.Orange)
+	}
+	if data.Updating {
+		Pill(c, p, locales.ProfilesUpdating(), p.Accent, p.AccentSoft, p.Accent)
+	}
 }

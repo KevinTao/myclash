@@ -180,14 +180,14 @@ locales/  docs/  specs/002-config-profiles/
 
 ### Tests for User Story 4
 
-- [ ] T065 [P] [US4] 在 `internal/app/usecase_profiles_test.go` 写失败用例：`Reorder` 持久化、批量删除回滚、含当前项确认、删除后无孤立文件
+- [x] T065 [P] [US4] 在 `internal/app/usecase_profiles_test.go` 写失败用例：`Reorder` 持久化、批量删除回滚、含当前项确认、删除后无孤立文件
 
 ### Implementation for User Story 4
 
-- [ ] T066 [US4] 在 `internal/app/usecase_profiles.go` 实现 `ReorderProfiles`：校验下标、重排 `Index.Items`、节点级写回
-- [ ] T067 [US4] 在 `internal/app/usecase_profiles.go` 实现 `DeleteProfiles` 的事务语义：操作前快照索引、逐项删正文/merge/script/icon、失败整体回滚
-- [ ] T068 [US4] 在 `internal/ui/page_profiles.go` 配置 `ListState.Reorder` 与 `ListState.Selection`，接 `ReorderProfiles`/批量删除；确认框文案说明「将停止当前配置转发」
-- [ ] T069 [US4] 在 `locales/en.json`、`locales/zh-Hans.json` 增加排序/批量删除文案并生成；补视图用例覆盖多选与拖拽回调
+- [x] T066 [US4] 在 `internal/app/usecase_profiles.go` 实现 `ReorderProfiles`：校验下标、重排 `Index.Items`、节点级写回
+- [x] T067 [US4] 在 `internal/app/usecase_profiles.go` 实现 `DeleteProfiles` 的事务语义：操作前快照索引、逐项删正文/merge/script/icon、失败整体回滚
+- [x] T068 [US4] 在 `internal/ui/page_profiles.go` 配置 `ListState.Reorder` 与 `ListState.Selection`，接 `ReorderProfiles`/批量删除；确认框文案说明「将停止当前配置转发」
+- [x] T069 [US4] 在 `locales/en.json`、`locales/zh-Hans.json` 增加排序/批量删除文案并生成；补视图用例覆盖多选与拖拽回调
 
 **Checkpoint**: 列表可长期维护，排序与删除不会留下孤立数据。
 

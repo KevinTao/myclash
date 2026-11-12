@@ -986,14 +986,110 @@ func (msgs Messages) ProfilesDeleteTitle() string {
 	return Catalog.Format(msgs.locale, "profilesDeleteTitle", nil)
 }
 
-// ProfilesDeleteBody says "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated."
+// ProfilesDeleteBody says "“{name}” and its files will be removed."
 // in the language the app shows.
 func ProfilesDeleteBody(name string) string { return In(i18n.Locale()).ProfilesDeleteBody(name) }
 
-// ProfilesDeleteBody says "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated."
+// ProfilesDeleteBody says "“{name}” and its files will be removed."
 // in the language of msgs.
 func (msgs Messages) ProfilesDeleteBody(name string) string {
 	return Catalog.Format(msgs.locale, "profilesDeleteBody", map[string]any{"name": name})
+}
+
+// ProfilesDeleteCurrentBody says "“{name}” is in use. Deleting it stops traffic and activates another configuration."
+// in the language the app shows.
+func ProfilesDeleteCurrentBody(name string) string {
+	return In(i18n.Locale()).ProfilesDeleteCurrentBody(name)
+}
+
+// ProfilesDeleteCurrentBody says "“{name}” is in use. Deleting it stops traffic and activates another configuration."
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteCurrentBody(name string) string {
+	return Catalog.Format(msgs.locale, "profilesDeleteCurrentBody", map[string]any{"name": name})
+}
+
+// ProfilesDeleteConfirm says "Confirm delete"
+// in the language the app shows.
+func ProfilesDeleteConfirm() string { return In(i18n.Locale()).ProfilesDeleteConfirm() }
+
+// ProfilesDeleteConfirm says "Confirm delete"
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "profilesDeleteConfirm", nil)
+}
+
+// ProfilesDeleteMany says "Delete selected"
+// in the language the app shows.
+func ProfilesDeleteMany() string { return In(i18n.Locale()).ProfilesDeleteMany() }
+
+// ProfilesDeleteMany says "Delete selected"
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteMany() string {
+	return Catalog.Format(msgs.locale, "profilesDeleteMany", nil)
+}
+
+// ProfilesDeleteManyTitle says "Delete {count} configurations?"
+// in the language the app shows.
+func ProfilesDeleteManyTitle(count int) string {
+	return In(i18n.Locale()).ProfilesDeleteManyTitle(count)
+}
+
+// ProfilesDeleteManyTitle says "Delete {count} configurations?"
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteManyTitle(count int) string {
+	return Catalog.Format(msgs.locale, "profilesDeleteManyTitle", map[string]any{"count": count})
+}
+
+// ProfilesDeleteManyBody says "{count} configurations and their files will be removed."
+// in the language the app shows.
+func ProfilesDeleteManyBody(count int) string { return In(i18n.Locale()).ProfilesDeleteManyBody(count) }
+
+// ProfilesDeleteManyBody says "{count} configurations and their files will be removed."
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteManyBody(count int) string {
+	return Catalog.Format(msgs.locale, "profilesDeleteManyBody", map[string]any{"count": count})
+}
+
+// ProfilesDeleteManyCurrentBody says "{count} configurations and their files will be removed. One is in use: traffic stops and another configuration is act…"
+// in the language the app shows.
+func ProfilesDeleteManyCurrentBody(count int) string {
+	return In(i18n.Locale()).ProfilesDeleteManyCurrentBody(count)
+}
+
+// ProfilesDeleteManyCurrentBody says "{count} configurations and their files will be removed. One is in use: traffic stops and another configuration is act…"
+// in the language of msgs.
+func (msgs Messages) ProfilesDeleteManyCurrentBody(count int) string {
+	return Catalog.Format(msgs.locale, "profilesDeleteManyCurrentBody", map[string]any{"count": count})
+}
+
+// ProfilesSelected says "{count} selected"
+// in the language the app shows.
+func ProfilesSelected(count int) string { return In(i18n.Locale()).ProfilesSelected(count) }
+
+// ProfilesSelected says "{count} selected"
+// in the language of msgs.
+func (msgs Messages) ProfilesSelected(count int) string {
+	return Catalog.Format(msgs.locale, "profilesSelected", map[string]any{"count": count})
+}
+
+// ProfilesClearSelection says "Clear selection"
+// in the language the app shows.
+func ProfilesClearSelection() string { return In(i18n.Locale()).ProfilesClearSelection() }
+
+// ProfilesClearSelection says "Clear selection"
+// in the language of msgs.
+func (msgs Messages) ProfilesClearSelection() string {
+	return Catalog.Format(msgs.locale, "profilesClearSelection", nil)
+}
+
+// ProfilesReorderHint says "Drag to reorder"
+// in the language the app shows.
+func ProfilesReorderHint() string { return In(i18n.Locale()).ProfilesReorderHint() }
+
+// ProfilesReorderHint says "Drag to reorder"
+// in the language of msgs.
+func (msgs Messages) ProfilesReorderHint() string {
+	return Catalog.Format(msgs.locale, "profilesReorderHint", nil)
 }
 
 // ProfilesUpdatedAt says "Updated {time}"

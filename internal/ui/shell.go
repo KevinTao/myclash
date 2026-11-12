@@ -33,6 +33,8 @@ type Shell struct {
 	proxyList mygoui.ListState
 	// profileList 是配置页列表的滚动与选择状态。
 	profileList mygoui.ListState
+	// profileSel 是配置页多选的稳定键（uid）；批量删除后清空。
+	profileSel mygoui.Selection[string]
 	// confirm 是当前确认框状态。
 	confirm dialog.Confirm
 	// pendingDelete 是等待确认删除的配置。
@@ -335,8 +337,13 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.ConfirmDialog(c, &s.confirm, func() {
 		if len(s.pendingDelete) > 0 {
-			s.app.DeleteProfiles(s.pendingDelete)
+			uids := s.pendingDelete
 			s.pendingDelete = nil
+			if err := s.app.DeleteProfiles(uids); err == nil {
+				for _, uid := range uids {
+					s.profileSel.Remove(uid)
+				}
+			}
 		}
 	})
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{

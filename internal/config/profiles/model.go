@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/myclash/myclash/internal/config/store"
@@ -139,6 +140,46 @@ func (idx *Index) Move(from, to int) error {
 	idx.Items = append(rest, Item{})
 	copy(idx.Items[to+1:], idx.Items[to:])
 	idx.Items[to] = it
+	return nil
+}
+
+// MoveMany 把 rows 指定的项按原顺序移动到 to 之前（to 为移动前的下标，
+// len(Items) 表示末尾）；任一下标越界或重复时返回错误且不改动。
+func (idx *Index) MoveMany(rows []int, to int) error {
+	n := len(idx.Items)
+	if to < 0 || to > n {
+		return fmt.Errorf("目标下标 %d 越界", to)
+	}
+	if len(rows) == 0 {
+		return errors.New("未指定要移动的配置")
+	}
+	drop := make([]bool, n)
+	for _, r := range rows {
+		if r < 0 || r >= n {
+			return fmt.Errorf("源下标 %d 越界", r)
+		}
+		if drop[r] {
+			return fmt.Errorf("源下标 %d 重复", r)
+		}
+		drop[r] = true
+	}
+	moved := make([]Item, 0, len(rows))
+	rest := make([]Item, 0, n-len(rows))
+	at := 0
+	for i, it := range idx.Items {
+		if i == to {
+			at = len(rest)
+		}
+		if drop[i] {
+			moved = append(moved, it)
+			continue
+		}
+		rest = append(rest, it)
+	}
+	if to == n {
+		at = len(rest)
+	}
+	idx.Items = slices.Insert(rest, at, moved...)
 	return nil
 }
 

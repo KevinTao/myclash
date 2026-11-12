@@ -164,7 +164,16 @@
   "profilesSwitch": "Switch",
   "profilesDelete": "Delete",
   "profilesDeleteTitle": "Delete configuration?",
-  "profilesDeleteBody": "“{name}” will be removed. If it is in use, traffic stops and another configuration is activated.",
+  "profilesDeleteBody": "“{name}” and its files will be removed.",
+  "profilesDeleteCurrentBody": "“{name}” is in use. Deleting it stops traffic and activates another configuration.",
+  "profilesDeleteConfirm": "Confirm delete",
+  "profilesDeleteMany": "Delete selected",
+  "profilesDeleteManyTitle": "Delete {count} configurations?",
+  "profilesDeleteManyBody": "{count} configurations and their files will be removed.",
+  "profilesDeleteManyCurrentBody": "{count} configurations and their files will be removed. One is in use: traffic stops and another configuration is activated.",
+  "profilesSelected": "{count} selected",
+  "profilesClearSelection": "Clear selection",
+  "profilesReorderHint": "Drag to reorder",
   "profilesUpdatedAt": "Updated {time}",
   "importPaste": "Paste from clipboard",
   "importAddOnly": "Add to list only",
@@ -226,6 +235,34 @@
     "placeholders": {
       "reason": {
         "type": "String"
+      }
+    }
+  },
+  "@profilesDeleteManyTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@profilesDeleteManyBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@profilesDeleteManyCurrentBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@profilesSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

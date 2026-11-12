@@ -133,7 +133,16 @@
   "profilesSwitch": "切换",
   "profilesDelete": "删除",
   "profilesDeleteTitle": "删除配置？",
-  "profilesDeleteBody": "将删除「{name}」。若它正在使用，转发会停止并自动切换到另一份配置。",
+  "profilesDeleteBody": "将删除「{name}」及其文件。",
+  "profilesDeleteCurrentBody": "「{name}」正在使用。删除后转发会停止，并自动切换到另一份配置。",
+  "profilesDeleteConfirm": "确认删除",
+  "profilesDeleteMany": "删除所选",
+  "profilesDeleteManyTitle": "删除 {count} 份配置？",
+  "profilesDeleteManyBody": "将删除 {count} 份配置及其文件。",
+  "profilesDeleteManyCurrentBody": "将删除 {count} 份配置及其文件。其中包含正在使用的配置，转发会停止并自动切换到另一份配置。",
+  "profilesSelected": "已选 {count} 项",
+  "profilesClearSelection": "取消选择",
+  "profilesReorderHint": "拖动可排序",
   "profilesUpdatedAt": "更新于 {time}",
   "importPaste": "从剪贴板粘贴",
   "importAddOnly": "仅加入列表",
@@ -195,6 +204,34 @@
     "placeholders": {
       "reason": {
         "type": "String"
+      }
+    }
+  },
+  "@profilesDeleteManyTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@profilesDeleteManyBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@profilesDeleteManyCurrentBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@profilesSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

@@ -103,6 +103,70 @@ func TestRemove_ClearsCurrentWhenRemovingIt(t *testing.T) {
 	}
 }
 
+func uidOrder(idx profiles.Index) []string {
+	out := make([]string, 0, len(idx.Items))
+	for _, it := range idx.Items {
+		out = append(out, it.UID)
+	}
+	return out
+}
+
+func TestMoveMany_MovesRowsTogetherBeforeTarget(t *testing.T) {
+	t.Parallel()
+
+	idx := profiles.Index{Items: []profiles.Item{{UID: "a"}, {UID: "b"}, {UID: "c"}, {UID: "d"}}}
+	if err := idx.MoveMany([]int{0, 2}, 3); err != nil {
+		t.Fatalf("MoveMany: %v", err)
+	}
+	got, want := uidOrder(idx), []string{"b", "a", "c", "d"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("顺序 = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestMoveMany_EndAppendsRows(t *testing.T) {
+	t.Parallel()
+
+	idx := profiles.Index{Items: []profiles.Item{{UID: "a"}, {UID: "b"}, {UID: "c"}}}
+	if err := idx.MoveMany([]int{1}, 3); err != nil {
+		t.Fatalf("MoveMany: %v", err)
+	}
+	got, want := uidOrder(idx), []string{"a", "c", "b"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("顺序 = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestMoveMany_InvalidInputDoesNotChange(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		rows []int
+		to   int
+	}{
+		{"空选择", nil, 0},
+		{"重复下标", []int{0, 0}, 2},
+		{"源越界", []int{4}, 1},
+		{"负下标", []int{-1}, 1},
+		{"目标越界", []int{0}, 5},
+		{"负目标", []int{0}, -1},
+	}
+	for _, tc := range cases {
+		idx := profiles.Index{Items: []profiles.Item{{UID: "a"}, {UID: "b"}, {UID: "c"}}}
+		if err := idx.MoveMany(tc.rows, tc.to); err == nil {
+			t.Fatalf("%s：应报错", tc.name)
+		}
+		if got := uidOrder(idx); len(got) != 3 || got[0] != "a" || got[1] != "b" || got[2] != "c" {
+			t.Fatalf("%s：顺序被改动 %v", tc.name, got)
+		}
+	}
+}
+
 func TestWriteBody_ThenReadBody_RoundTrips(t *testing.T) {
 	t.Parallel()
 

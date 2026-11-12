@@ -6,7 +6,7 @@
 
 ## 已完成
 
-### Foundational + US1 + US2 + US3（60/89 任务已勾选）
+### Foundational + US1 + US2 + US3 + US4（65/89 任务已勾选）
 
 - `internal/config/profiles`
   - `Option` 字段、默认值与校验（interval 1440～43200 分钟、timeout 5～120 秒、UA ≤256）
@@ -38,6 +38,9 @@
   - **US3**：`SaveProfileBody` 按「管道校验 → 内核应用 → 写正文 → 写索引」执行，失败不落盘
   - **US3**：`ValidateProfileBody` 返回 `Diagnostic{Line,Column,Message}`；`FormatProfileBody` 用 `yaml.Node` 往返保留注释与键序
   - **US3**：`SetProfileEditable` 解锁即暂停自动更新，保存或重新锁定恢复；本地配置拒绝该字段
+  - **US4**：`ReorderProfiles`/`ReorderProfilesMany` 校验下标后重排并节点级写回；`Index.MoveMany` 支持多选整体移动（`to` 为移动前下标，`len` 表示末尾）
+  - **US4**：`DeleteProfiles` 事务化：先备份正文/merge/script/icon，再逐个删除，最后写索引；文件删除或索引写入任一失败则整体回滚
+  - **US4**：删除当前项优先取原下标处的下一项，当前项是末尾时取上一项；`ProfileDeleteSummary` 返回选中数量与是否含当前项，供确认文案使用
 - `internal/ui`
   - 配置页列表、空态、切换、删除确认、新建本地配置
   - 导入对话框：剪贴板、仅添加、重复 URL 选择（更新/另建）
@@ -47,6 +50,8 @@
   - **US3**：YAML 编辑器对话框（行号、YAML 高亮、诊断定位、格式化、只读/解锁）
   - **US3**：Shell 编辑器会话与未保存拦截：切换配置、离开配置页、关闭窗口、退出应用
   - **US3**：3000 行基准：打开约 8.8ms、输入约 2.4ms/帧、格式化约 0.34ms
+  - **US4**：配置页多选与拖拽：`ListState.Selection`（Cmd/Shift 点选）、`ListState.Reorder`；工具栏显示已选数量、批量删除与取消选择，选中卡显示对勾与强调边框
+  - **US4**：批量删除确认按是否含当前项切换文案（「转发会停止」只在含当前项时出现）；右键菜单不改变多选；删除成功后清空对应选中键
 
 ### 测试与门禁
 
@@ -57,10 +62,13 @@ GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestScheduler_|TestUpdate_|TestSaveProfile|TestUpdateAll|TestUpdateProxy'
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestSaveProfileBody|TestFormatProfileBody|TestSetProfileEditable|TestLoadProfileEditor'
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui ./internal/ui/dialog -run 'TestShell_CanCloseWindow|TestShell_Navigate|TestShell_CanQuit|TestShell_ActivateProfile|TestProfilesPage_ContextMenu_EditYAML|TestProfileEditor|TestUnsaved'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestDeleteProfiles|TestReorder|TestProfileDeleteSummary|TestImportSwitchRestart'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui -run 'TestProfilesPage|TestShell_CanCloseWindow|TestShell_Navigate'
+GOCACHE=/tmp/myclash-go-cache go test ./internal/config/profiles -run 'TestMoveMany|TestMove|TestRemoveMany'
 GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'BenchmarkProfileEditor_3000Lines' -benchmem
 ```
 
-以上均通过（US3 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
+以上均通过（US4 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
 `TestStartKernel_PortOccupied_StartsOnFallback`。
 
 `internal/app` 的 `TestStartKernel_PublishesGroupsAndRows` 在整包并行跑时偶发读到
@@ -72,11 +80,7 @@ GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'Ben
 
 ## 未完成
 
-### US4（下一批，T065～T069）
-- `Reorder` 持久化、批量删除回滚、含当前项确认
-- `ListState.Reorder`/`Selection` 接线、批量删除 UI
-
-### US5
+### US5（下一批，T070～T076）
 - Merge/Script 对话框、运行时配置查看、丢弃键通知
 
 ### US6
@@ -99,11 +103,16 @@ GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'Ben
 - 自动更新失败重试计划写入索引 `extra`（`update_retry`/`next_attempt`），成功即清除；`updated` 不因失败改变
 - 两项代理都开启时更新优先走内核代理；代理不可用直接返回可读失败
 - 校验必须与内核使用同一 `HomeDir`，否则 GEOIP 规则会去默认目录找 MMDB 并报 `open : no such file or directory`
+- 删除事务：文件内容先读入内存备份 → 删除 → 最后写索引；任一步失败用 `store.WriteFileAtomic` 写回备份，索引保持操作前的版本
+- 删除当前项的相邻规则：原下标处的下一项，没有下一项则上一项；批量删除时按「当前项之前的被删数量」折算新下标
+- 多选状态只存在 Shell（`Selection[string]`，键为 uid），不进快照；每帧按最新行清理失效键，避免计数失真
+- 拖拽排序把 List 的 `rows`/`to` 原样交给 `Index.MoveMany`（`to` 是移动前下标），因此多选可整体拖动
+- 删除确认区分「含当前项」与「不含当前项」，只有前者提示转发会停止；确认按钮统一为「确认删除」
 
 ## 恢复方式
 
 1. 读 `specs/002-config-profiles/tasks.md` 与 `data-model.md`；
-2. 从 US4 的 `T065` 开始；
+2. 从 US5 的 `T070` 开始；
 3. 先写失败用例，再实现；
 4. 每完成一个故事提交一次，提交信息带 `Refs`。
 

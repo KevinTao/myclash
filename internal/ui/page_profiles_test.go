@@ -141,6 +141,194 @@ func TestProfilesPage_ContextMenu_OffersUpdateAndEdit(t *testing.T) {
 	}
 }
 
+// newProfilesView 构造配置页测试环境：临时数据目录、给定行与快照。
+func newProfilesView(t *testing.T, current string, rows []app.ProfileRow) (*Shell, *mygoui.Tester, string) {
+	t.Helper()
+	dir := t.TempDir()
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{Current: current, Rows: rows}
+	a := app.NewWithState(snap)
+	a.SetDataDir(dir)
+	a.SetKernel(nil, nil, 0)
+	shell := New(a)
+	shell.router.Push("/profiles")
+	return shell, mygoui.NewTester(shell.View, 1180, 760), dir
+}
+
+// seedProfilesView 按 uids 写入正文与索引，供排序/删除用例使用。
+func seedProfilesView(t *testing.T, dir, current string, uids ...string) {
+	t.Helper()
+	idx := profiles.Index{Current: current}
+	for _, uid := range uids {
+		if err := profiles.WriteBody(dir, uid, []byte("proxies: []\n")); err != nil {
+			t.Fatalf("WriteBody(%s): %v", uid, err)
+		}
+		idx.Items = append(idx.Items, profiles.Item{
+			UID: uid, Name: uid, Type: profiles.SourceLocal, URL: uid,
+			File: uid + ".yaml", Status: profiles.StatusActive,
+		})
+	}
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		t.Fatalf("SaveIndex: %v", err)
+	}
+}
+
+func profileRows(uids ...string) []app.ProfileRow {
+	rows := make([]app.ProfileRow, 0, len(uids))
+	for _, uid := range uids {
+		rows = append(rows, app.ProfileRow{UID: uid, Name: uid, Type: "local", Status: "active"})
+	}
+	return rows
+}
+
+func viewIndex(t *testing.T, dir string) profiles.Index {
+	t.Helper()
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		t.Fatalf("LoadIndex: %v", err)
+	}
+	return idx
+}
+
+func TestProfilesPage_Selection_ShowsBatchActions(t *testing.T) {
+	rows := profileRows("机场 A", "机场 B", "机场 C")
+	rows[0].IsCurrent = true
+	shell, tt, _ := newProfilesView(t, "机场 A", rows)
+
+	if err := tt.Click("机场 B"); err != nil {
+		t.Fatalf("点击配置 B: %v", err)
+	}
+	if err := tt.ClickWith(mygoui.Cmd, "机场 C"); err != nil {
+		t.Fatalf("Cmd 点击配置 C: %v", err)
+	}
+	if got := shell.profileSel.Len(); got != 2 {
+		t.Fatalf("选中项数 = %d, want 2", got)
+	}
+	for _, want := range []string{
+		locales.ProfilesSelected(2), locales.ProfilesDeleteMany(), locales.ProfilesClearSelection(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+
+	if err := tt.Click(locales.ProfilesClearSelection()); err != nil {
+		t.Fatalf("清除选择: %v", err)
+	}
+	if got := shell.profileSel.Len(); got != 0 {
+		t.Fatalf("清除后仍有 %d 项被选中", got)
+	}
+}
+
+func TestProfilesPage_BatchDelete_IncludesCurrent_ConfirmsAndDeletes(t *testing.T) {
+	rows := profileRows("a", "b", "c")
+	rows[0].IsCurrent = true
+	shell, tt, dir := newProfilesView(t, "a", rows)
+	seedProfilesView(t, dir, "a", "a", "b", "c")
+
+	if err := tt.Click("a"); err != nil {
+		t.Fatalf("点击配置 a: %v", err)
+	}
+	if err := tt.ClickWith(mygoui.Cmd, "b"); err != nil {
+		t.Fatalf("Cmd 点击配置 b: %v", err)
+	}
+	if err := tt.Click(locales.ProfilesDeleteMany()); err != nil {
+		t.Fatalf("点击批量删除: %v", err)
+	}
+	for _, want := range []string{
+		locales.ProfilesDeleteManyTitle(2), locales.ProfilesDeleteManyCurrentBody(2),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("确认框缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+
+	if err := tt.Click(locales.ProfilesDeleteConfirm()); err != nil {
+		t.Fatalf("确认删除: %v", err)
+	}
+	idx := viewIndex(t, dir)
+	if idx.Current != "c" || len(idx.Items) != 1 || idx.Items[0].UID != "c" {
+		t.Fatalf("删除后索引 = %+v", idx)
+	}
+	if got := shell.profileSel.Len(); got != 0 {
+		t.Fatalf("删除成功后选中项未清空：%d", got)
+	}
+}
+
+func TestProfilesPage_BatchDelete_WithoutCurrent_OmitsTrafficWarning(t *testing.T) {
+	rows := profileRows("a", "b", "c")
+	rows[0].IsCurrent = true
+	_, tt, dir := newProfilesView(t, "a", rows)
+	seedProfilesView(t, dir, "a", "a", "b", "c")
+
+	if err := tt.Click("b"); err != nil {
+		t.Fatalf("点击配置 b: %v", err)
+	}
+	if err := tt.ClickWith(mygoui.Cmd, "c"); err != nil {
+		t.Fatalf("Cmd 点击配置 c: %v", err)
+	}
+	if err := tt.Click(locales.ProfilesDeleteMany()); err != nil {
+		t.Fatalf("点击批量删除: %v", err)
+	}
+	if !tt.HasText(locales.ProfilesDeleteManyBody(2)) {
+		t.Fatalf("确认框缺少通用说明；文本 %q", tt.Texts())
+	}
+	if tt.HasText(locales.ProfilesDeleteManyCurrentBody(2)) {
+		t.Fatalf("不含当前项却提示了「停止转发」；文本 %q", tt.Texts())
+	}
+}
+
+func TestProfilesPage_DeleteCurrent_ConfirmSaysTrafficStops(t *testing.T) {
+	rows := profileRows("机场 A", "机场 B")
+	rows[0].IsCurrent = true
+	_, tt, _ := newProfilesView(t, "机场 A", rows)
+
+	if err := tt.RightClick("机场 A"); err != nil {
+		t.Fatalf("右键配置 A: %v", err)
+	}
+	if err := tt.ChooseMenuItem(locales.ProfilesDelete()); err != nil {
+		t.Fatalf("选择删除: %v", err)
+	}
+	if !tt.HasText(locales.ProfilesDeleteCurrentBody("机场 A")) {
+		t.Fatalf("删除当前项未提示停止转发；文本 %q", tt.Texts())
+	}
+}
+
+func TestProfilesPage_Reorder_DragPersists(t *testing.T) {
+	rows := profileRows("机场 A", "机场 B", "机场 C")
+	rows[0].IsCurrent = true
+	_, tt, dir := newProfilesView(t, "机场 A", rows)
+	seedProfilesView(t, dir, "机场 A", "机场 A", "机场 B", "机场 C")
+
+	from, ok := tt.Find("机场 A")
+	if !ok {
+		t.Fatalf("找不到配置 A；文本 %q", tt.Texts())
+	}
+	to, ok := tt.Find("机场 C")
+	if !ok {
+		t.Fatalf("找不到配置 C；文本 %q", tt.Texts())
+	}
+	// 把 A 拖到 C 的下半区：落到列表末尾。列表行的可视高度大于文字，
+	// 因此以文字底边再下移一段，确保落在 C 的中线以下。
+	startY := from.Y + from.H/2
+	endY := to.Y + to.H + 28
+	tt.Press(from.X, startY)
+	for k := 1; k <= 4; k++ {
+		f := float32(k) / 4
+		tt.Move(from.X, startY+(endY-startY)*f)
+	}
+	tt.Release(to.X, endY)
+
+	idx := viewIndex(t, dir)
+	got := []string{idx.Items[0].UID, idx.Items[1].UID, idx.Items[2].UID}
+	want := []string{"机场 B", "机场 C", "机场 A"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("拖拽后顺序 = %v, want %v", got, want)
+		}
+	}
+}
+
 func TestProfilesPage_ContextMenu_EditYAMLOpensEditor(t *testing.T) {
 	dir := t.TempDir()
 	body := []byte("mixed-port: 7897\nmode: rule\nproxies: []\n")

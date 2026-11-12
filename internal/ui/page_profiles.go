@@ -16,6 +16,7 @@ import (
 
 // profilesPage 渲染配置列表、空态与删除确认。
 func (s *Shell) profilesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	s.pruneProfileSelection(snap.Profiles.Rows)
 	s.pageShell(c, p, locales.NavProfiles(), nil, func() {
 		s.profileActions(c, p, snap)
 	}, func() {
@@ -23,7 +24,7 @@ func (s *Shell) profilesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 	})
 }
 
-// profileActions 绘制导入、新建、全部更新与刷新入口。
+// profileActions 绘制导入、新建、全部更新、刷新与多选动作。
 func (s *Shell) profileActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
 	if widget.SmallButton(c, p, icons.File, locales.HomeImportUrl(), false).Clicked() {
 		s.importDlg.Open = true
@@ -39,6 +40,44 @@ func (s *Shell) profileActions(c *mygoui.Context, p theme.Palette, snap app.Snap
 	if widget.SmallButton(c, p, icons.Refresh, locales.ProfilesRefresh(), false).Clicked() {
 		s.app.RefreshProfiles()
 	}
+	if n := s.profileSel.Len(); n > 0 {
+		mygoui.Text(c, locales.ProfilesSelected(n)).FontSize(11.5).TextColor(p.TextMuted).SingleLine()
+		if widget.SmallButton(c, p, icons.Check, locales.ProfilesDeleteMany(), false).Clicked() {
+			s.confirmDeleteSelected(snap.Profiles.Rows)
+		}
+		if widget.SmallButton(c, p, nil, locales.ProfilesClearSelection(), false).Clicked() {
+			s.profileSel.Clear()
+		}
+	} else if len(snap.Profiles.Rows) > 1 {
+		mygoui.Text(c, locales.ProfilesReorderHint()).FontSize(11).TextColor(p.TextFaint).SingleLine()
+	}
+}
+
+// pruneProfileSelection 去掉已不在列表中的选中键，避免计数与删除目标失真。
+func (s *Shell) pruneProfileSelection(rows []app.ProfileRow) {
+	if s.profileSel.Len() == 0 {
+		return
+	}
+	keep := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		keep[row.UID] = true
+	}
+	for uid := range s.profileSel.All() {
+		if !keep[uid] {
+			s.profileSel.Remove(uid)
+		}
+	}
+}
+
+// selectedUIDs 按列表顺序返回选中的 uid。
+func (s *Shell) selectedUIDs(rows []app.ProfileRow) []string {
+	out := make([]string, 0, s.profileSel.Len())
+	for _, row := range rows {
+		if s.profileSel.Has(row.UID) {
+			out = append(out, row.UID)
+		}
+	}
+	return out
 }
 
 // hasRemoteProfile 判断列表中是否至少有一份远程订阅。
@@ -72,6 +111,12 @@ func (s *Shell) profilesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 		}
 		return rows[i].UID
 	}
+	s.profileList.Selection = &s.profileSel
+	// 右键菜单只作用于被点的行，不改变多选，避免编辑字段后留下意外选中。
+	s.profileList.MenuKeepsSelection = true
+	s.profileList.Reorder = func(moved []int, to int) {
+		_ = s.app.ReorderProfilesMany(moved, to)
+	}
 	mygoui.List(c, &s.profileList, len(rows), func(i int) {
 		s.profileRow(c, rows[i], p)
 	}).Grow(1)
@@ -95,6 +140,7 @@ func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palett
 		widget.ProfileCard(c, p, widget.ProfileCardData{
 			Name: row.Name, Meta: meta, Error: row.LastError, Usage: usage,
 			Current: row.IsCurrent, Paused: row.AutoUpdatePaused, Updating: row.Updating,
+			Selected: s.profileSel.Has(row.UID),
 		}, widget.ProfileCardActions{
 			Switch: func() { s.activateProfile(row.UID) },
 			Delete: func() { s.confirmDelete(row) },
@@ -123,13 +169,39 @@ func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palett
 	})
 }
 
-// confirmDelete 打开删除确认框。
+// confirmDelete 打开删除确认框；只有删除当前项时才提示转发会停止。
 func (s *Shell) confirmDelete(row app.ProfileRow) {
+	body := locales.ProfilesDeleteBody(row.Name)
+	if row.IsCurrent {
+		body = locales.ProfilesDeleteCurrentBody(row.Name)
+	}
 	s.pendingDelete = []string{row.UID}
 	s.confirm = dialog.Confirm{
 		Open: true, Title: locales.ProfilesDeleteTitle(),
-		Body:         locales.ProfilesDeleteBody(row.Name),
-		ConfirmLabel: locales.ProfilesDelete(), Danger: true,
+		Body:         body,
+		ConfirmLabel: locales.ProfilesDeleteConfirm(), Danger: true,
+	}
+}
+
+// confirmDeleteSelected 打开批量删除确认框；含当前项时说明转发会停止。
+func (s *Shell) confirmDeleteSelected(rows []app.ProfileRow) {
+	uids := s.selectedUIDs(rows)
+	if len(uids) == 0 {
+		return
+	}
+	count, withCurrent := s.app.ProfileDeleteSummary(uids)
+	if count == 0 {
+		s.profileSel.Clear()
+		return
+	}
+	body := locales.ProfilesDeleteManyBody(count)
+	if withCurrent {
+		body = locales.ProfilesDeleteManyCurrentBody(count)
+	}
+	s.pendingDelete = uids
+	s.confirm = dialog.Confirm{
+		Open: true, Title: locales.ProfilesDeleteManyTitle(count),
+		Body: body, ConfirmLabel: locales.ProfilesDeleteConfirm(), Danger: true,
 	}
 }
 
