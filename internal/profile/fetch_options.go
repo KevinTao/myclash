@@ -51,7 +51,6 @@ func (f *Fetcher) FetchWith(ctx context.Context, opt Options) (Result, error) {
 	if err := validateURL(opt.URL); err != nil {
 		return Result{}, err
 	}
-
 	timeout := opt.Timeout
 	if timeout <= 0 {
 		timeout = f.timeout()
@@ -59,9 +58,26 @@ func (f *Fetcher) FetchWith(ctx context.Context, opt Options) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	req, err := f.buildRequest(ctx, opt)
+	if err != nil {
+		return Result{}, err
+	}
+	resp, err := f.httpClient(opt, timeout).Do(req)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return Result{}, errs.Wrap(errs.KindTimeout, "拉取订阅", err)
+		}
+		return Result{}, errs.Wrap(errs.KindNetwork, "拉取订阅", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return parseFetchResponse(resp)
+}
+
+// buildRequest 构造带 UA 与条件请求头的 GET 请求。
+func (f *Fetcher) buildRequest(ctx context.Context, opt Options) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, opt.URL, nil)
 	if err != nil {
-		return Result{}, errs.Wrap(errs.KindInvalidConfig, "构造订阅请求", err)
+		return nil, errs.Wrap(errs.KindInvalidConfig, "构造订阅请求", err)
 	}
 	ua := opt.UserAgent
 	if ua == "" {
@@ -75,31 +91,29 @@ func (f *Fetcher) FetchWith(ctx context.Context, opt Options) (Result, error) {
 	if opt.LastModified != "" {
 		req.Header.Set("If-Modified-Since", opt.LastModified)
 	}
+	return req, nil
+}
 
+// httpClient 按代理与证书选项构造客户端。
+func (f *Fetcher) httpClient(opt Options, timeout time.Duration) *http.Client {
 	client := &http.Client{Timeout: timeout}
 	if opt.Proxy != nil {
 		client.Transport = &http.Transport{Proxy: http.ProxyURL(opt.Proxy)}
 	}
-	if opt.IgnoreCert {
-		transport := client.Transport
-		if transport == nil {
-			transport = &http.Transport{}
-		}
-		if t, ok := transport.(*http.Transport); ok {
-			t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // 用户显式开启
-		}
-		client.Transport = transport
+	if !opt.IgnoreCert {
+		return client
 	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return Result{}, errs.Wrap(errs.KindTimeout, "拉取订阅", err)
-		}
-		return Result{}, errs.Wrap(errs.KindNetwork, "拉取订阅", err)
+	transport, _ := client.Transport.(*http.Transport)
+	if transport == nil {
+		transport = &http.Transport{}
 	}
-	defer func() { _ = resp.Body.Close() }()
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // 用户显式开启
+	client.Transport = transport
+	return client
+}
 
+// parseFetchResponse 把响应转换为 Result，并处理 304 与错误状态码。
+func parseFetchResponse(resp *http.Response) (Result, error) {
 	out := Result{
 		ETag:         resp.Header.Get("ETag"),
 		LastModified: resp.Header.Get("Last-Modified"),

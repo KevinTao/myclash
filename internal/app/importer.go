@@ -42,7 +42,9 @@ func (im *Importer) ImportURL(ctx context.Context, rawURL string) (profiles.Item
 // ImportURLWith 导入订阅；addOnly 为 true 时只加入列表，不切换当前项。
 //
 // 同一 URL 已存在时更新原项，而不是制造重复条目。
-func (im *Importer) ImportURLWith(ctx context.Context, rawURL string, addOnly bool) (profiles.Item, error) {
+func (im *Importer) ImportURLWith(
+	ctx context.Context, rawURL string, addOnly bool,
+) (profiles.Item, error) {
 	body, err := im.fetcher.Fetch(ctx, rawURL)
 	if err != nil {
 		return profiles.Item{}, err
@@ -75,7 +77,9 @@ func (im *Importer) ImportURLNew(ctx context.Context, rawURL string) (profiles.I
 }
 
 // updateExisting 用新正文更新已有项，保留 uid、名称与顺序。
-func (im *Importer) updateExisting(idx profiles.Index, old profiles.Item, body []byte, addOnly bool) (profiles.Item, error) {
+func (im *Importer) updateExisting(
+	idx profiles.Index, old profiles.Item, body []byte, addOnly bool,
+) (profiles.Item, error) {
 	if err := profiles.WriteBody(im.dir, old.UID, body); err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindUnknown, "保存配置正文", err)
 	}

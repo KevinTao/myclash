@@ -14,10 +14,10 @@ import (
 )
 
 // seedUpdate 在临时数据目录里写入一份远程配置与正文。
-func seedUpdate(t *testing.T, dir string, item profiles.Item, body string) profiles.Item {
+func seedUpdate(t *testing.T, dir string, item profiles.Item) profiles.Item {
 	t.Helper()
 	item.Normalize()
-	if err := profiles.WriteBody(dir, item.UID, []byte(body)); err != nil {
+	if err := profiles.WriteBody(dir, item.UID, []byte("proxies: []\n")); err != nil {
 		t.Fatalf("WriteBody: %v", err)
 	}
 	idx := profiles.Index{Current: item.UID, Items: []profiles.Item{item}}
@@ -52,7 +52,7 @@ func TestUpdate_Success_WritesBodyAndMetadata(t *testing.T) {
 	item := seedUpdate(t, dir, profiles.Item{
 		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: srv.URL,
 		Status: profiles.StatusActive, Updated: now.Add(-48 * time.Hour).Unix(),
-	}, "proxies: []\n")
+	})
 
 	res, err := profile.Update(context.Background(), profile.UpdateOptions{
 		Dir: dir, Item: item, Now: now,
@@ -100,7 +100,7 @@ func TestUpdate_ValidationFailure_KeepsOldBody(t *testing.T) {
 	item := seedUpdate(t, dir, profiles.Item{
 		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: srv.URL,
 		Status: profiles.StatusActive, Updated: now.Add(-48 * time.Hour).Unix(),
-	}, "proxies: []\n")
+	})
 
 	validation := errs.Wrap(errs.KindInvalidConfig, "校验", errors.New("内核拒绝"))
 	_, err := profile.Update(context.Background(), profile.UpdateOptions{
@@ -139,7 +139,7 @@ func TestUpdate_HTTPFailure_KeepsOldBodyAndRecordsRetry(t *testing.T) {
 	item := seedUpdate(t, dir, profiles.Item{
 		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: srv.URL,
 		Status: profiles.StatusActive, Updated: now.Add(-48 * time.Hour).Unix(),
-	}, "proxies: []\n")
+	})
 
 	_, err := profile.Update(context.Background(), profile.UpdateOptions{
 		Dir: dir, Item: item, Now: now, Auto: true,
@@ -186,7 +186,7 @@ func TestUpdate_NotModified_RefreshesTimeWithoutWriting(t *testing.T) {
 			"etag": "etag-1", "upload": "10", "download": "20",
 			"total": "100", "expire": "1767225600",
 		},
-	}, "proxies: []\n")
+	})
 	res, err := profile.Update(context.Background(), profile.UpdateOptions{
 		Dir: dir, Item: item, Now: now,
 	})
@@ -221,7 +221,7 @@ func TestUpdate_SuccessWithoutETag_ClearsStaleHeader(t *testing.T) {
 		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: srv.URL,
 		Status: profiles.StatusActive, Updated: now.Add(-48 * time.Hour).Unix(),
 		Extra: map[string]string{"etag": "etag-old", "upload": "10"},
-	}, "proxies: []\n")
+	})
 
 	if _, err := profile.Update(context.Background(), profile.UpdateOptions{
 		Dir: dir, Item: item, Now: now,

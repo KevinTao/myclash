@@ -119,16 +119,9 @@ func (a *App) startUpdate(uid string) {
 
 // performUpdate 执行一次完整的拉取、校验、落盘与生效。
 func (a *App) performUpdate(ctx context.Context, uid string, mode updateMode) error {
-	item, err := a.profileItem(uid)
+	item, err := a.profileForUpdate(uid)
 	if err != nil {
 		return err
-	}
-	if item.Type != profiles.SourceRemote {
-		return errs.Wrap(errs.KindInvalidConfig, "更新订阅", errors.New("本地配置不支持更新"))
-	}
-	if item.Editable {
-		return errs.Wrap(errs.KindConflict, "更新订阅",
-			errors.New("配置已解锁编辑，更新已暂停"))
 	}
 
 	proxy, err := a.updateProxy(ctx, item)
@@ -144,9 +137,41 @@ func (a *App) performUpdate(ctx context.Context, uid string, mode updateMode) er
 		a.RefreshProfiles()
 	}()
 
-	now := a.nowTime()
+	res, err := a.applyProfileUpdate(ctx, item, proxy, a.nowTime(), mode)
+	if err != nil {
+		a.notifyUpdateFailure(mode, item, err)
+		a.WakeScheduler()
+		return err
+	}
+	a.finishUpdate(uid, item, res, mode)
+	return nil
+}
+
+// profileForUpdate 读取可更新的远程项；本地项与暂停项直接返回错误。
+func (a *App) profileForUpdate(uid string) (profiles.Item, error) {
+	item, err := a.profileItem(uid)
+	if err != nil {
+		return profiles.Item{}, err
+	}
+	if item.Type != profiles.SourceRemote {
+		return profiles.Item{}, errs.Wrap(
+			errs.KindInvalidConfig, "更新订阅", errors.New("本地配置不支持更新"),
+		)
+	}
+	if item.Editable {
+		return profiles.Item{}, errs.Wrap(errs.KindConflict, "更新订阅",
+			errors.New("配置已解锁编辑，更新已暂停"))
+	}
+	return item, nil
+}
+
+// applyProfileUpdate 在写锁内拉取、校验并写回索引。
+func (a *App) applyProfileUpdate(
+	ctx context.Context, item profiles.Item, proxy *url.URL, now time.Time, mode updateMode,
+) (profile.UpdateResult, error) {
 	a.writeMu.Lock()
-	res, err := profile.Update(ctx, profile.UpdateOptions{
+	defer a.writeMu.Unlock()
+	return profile.Update(ctx, profile.UpdateOptions{
 		Dir:      a.DataDir(),
 		Item:     item,
 		Proxy:    proxy,
@@ -155,13 +180,12 @@ func (a *App) performUpdate(ctx context.Context, uid string, mode updateMode) er
 		Retry:    mode == updateRetry,
 		Validate: a.validateUpdateBody(item),
 	})
-	a.writeMu.Unlock()
-	if err != nil {
-		a.notifyUpdateFailure(mode, item, err)
-		a.WakeScheduler()
-		return err
-	}
+}
 
+// finishUpdate 刷新列表、唤醒调度器，并在需要时重新应用当前配置。
+func (a *App) finishUpdate(
+	uid string, item profiles.Item, res profile.UpdateResult, mode updateMode,
+) {
 	if res.Changed && a.isCurrent(uid) {
 		a.startKernelForItem(res.Item, res.Body)
 	}
@@ -170,7 +194,6 @@ func (a *App) performUpdate(ctx context.Context, uid string, mode updateMode) er
 	if mode == updateManual && res.Changed {
 		a.notify("success", "订阅已更新", item.Name, "")
 	}
-	return nil
 }
 
 // validateUpdateBody 用配置管道校验新正文；失败时不落盘。

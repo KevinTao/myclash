@@ -99,7 +99,9 @@ func (a *App) ActivateProfile(uid string) {
 		a.clearBusy(uid)
 		return
 	}
-	if _, err := a.prepareRuntimeConfig(context.Background(), body, a.preferredPort(), item); err != nil {
+	if _, err := a.prepareRuntimeConfig(
+		context.Background(), body, a.preferredPort(), item,
+	); err != nil {
 		a.notify("error", "切换配置失败", err.Error(), "retry")
 		a.clearBusy(uid)
 		return
@@ -301,7 +303,8 @@ func (a *App) CreateLocalProfile(name string) {
 		a.notify("error", "创建配置失败", err.Error(), "")
 		return
 	}
-	body := []byte("mixed-port: 7897\nmode: rule\nproxies: []\nproxy-groups: []\nrules:\n  - MATCH,DIRECT\n")
+	body := []byte("mixed-port: 7897\nmode: rule\nproxies: []\n" +
+		"proxy-groups: []\nrules:\n  - MATCH,DIRECT\n")
 	item := profiles.Item{
 		UID: uid, Name: name, Type: profiles.SourceLocal, URL: name,
 		File: uid + ".yaml", Status: profiles.StatusActive,

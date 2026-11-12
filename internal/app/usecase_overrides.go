@@ -91,51 +91,13 @@ func (a *App) SaveOverrides(edit OverridesEdit) error {
 		return errs.Wrap(errs.KindInvalidConfig, "保存覆写", errors.New("找不到目标配置"))
 	}
 
-	// 没有目标配置时，用当前项校验全局覆写的效果；配置级内容沿用磁盘上的值。
-	target := item
-	inputs := overrideInputs{}
-	if !hasProfile {
-		if current, ok := idx.CurrentItem(); ok {
-			target = current
-			base, loadErr := a.loadOverrideInputs(current)
-			if loadErr != nil {
-				return loadErr
-			}
-			inputs.profileMerge = base.profileMerge
-			inputs.profileScript = base.profileScript
-		}
+	target, inputs, err := a.overrideTarget(edit, idx, item, hasProfile)
+	if err != nil {
+		return err
 	}
-	if edit.Global.MergeEnabled {
-		inputs.globalMerge = overrideBytes(edit.Global.Merge)
+	if err := a.applyOverridesToRuntime(target, idx, inputs); err != nil {
+		return err
 	}
-	if edit.Global.ScriptEnabled {
-		inputs.globalScript = overrideBytes(edit.Global.Script)
-	}
-	if hasProfile {
-		if edit.Profile.MergeEnabled {
-			inputs.profileMerge = overrideBytes(edit.Profile.Merge)
-		}
-		if edit.Profile.ScriptEnabled {
-			inputs.profileScript = overrideBytes(edit.Profile.Script)
-		}
-	}
-
-	if target.UID != "" {
-		body, readErr := profiles.ReadBody(dir, target.UID)
-		if readErr != nil {
-			return errs.Wrap(errs.KindInvalidConfig, "读取配置正文", readErr)
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
-		defer cancel()
-		out, runErr := a.runPipeline(ctx, body, a.preferredPort(), target, inputs)
-		if runErr != nil {
-			return runErr
-		}
-		if applyErr := a.applyEditedBody(ctx, target.UID, target.UID == idx.Current, out); applyErr != nil {
-			return applyErr
-		}
-	}
-
 	if err := persistOverrideFiles(dir, edit, hasProfile); err != nil {
 		return err
 	}
@@ -155,6 +117,67 @@ func (a *App) SaveOverrides(edit OverridesEdit) error {
 	a.WakeScheduler()
 	a.notify("success", "覆写已保存", "运行配置已按新的覆写规则重新生成。", "")
 	return nil
+}
+
+// overrideTarget 选出本次校验使用的配置，并合并表单里的两层覆写。
+func (a *App) overrideTarget(
+	edit OverridesEdit, idx profiles.Index, item profiles.Item, hasProfile bool,
+) (profiles.Item, overrideInputs, error) {
+	inputs := overrideInputs{}
+	target := item
+	if !hasProfile {
+		current, ok := idx.CurrentItem()
+		if !ok {
+			return target, inputs, nil
+		}
+		target = current
+		base, err := a.loadOverrideInputs(current)
+		if err != nil {
+			return profiles.Item{}, overrideInputs{}, err
+		}
+		inputs.profileMerge = base.profileMerge
+		inputs.profileScript = base.profileScript
+	}
+	return target, applyOverrideEdit(inputs, edit, hasProfile), nil
+}
+
+// applyOverrideEdit 用表单内容覆盖已启用的层。
+func applyOverrideEdit(in overrideInputs, edit OverridesEdit, hasProfile bool) overrideInputs {
+	if edit.Global.MergeEnabled {
+		in.globalMerge = overrideBytes(edit.Global.Merge)
+	}
+	if edit.Global.ScriptEnabled {
+		in.globalScript = overrideBytes(edit.Global.Script)
+	}
+	if hasProfile && edit.Profile.MergeEnabled {
+		in.profileMerge = overrideBytes(edit.Profile.Merge)
+	}
+	if hasProfile && edit.Profile.ScriptEnabled {
+		in.profileScript = overrideBytes(edit.Profile.Script)
+	}
+	return in
+}
+
+// applyOverridesToRuntime 用新覆写重新生成当前配置并下发给内核。
+func (a *App) applyOverridesToRuntime(
+	target profiles.Item, idx profiles.Index, inputs overrideInputs,
+) error {
+	if target.UID == "" {
+		return nil
+	}
+	dir := a.DataDir()
+	body, err := profiles.ReadBody(dir, target.UID)
+	if err != nil {
+		return errs.Wrap(errs.KindInvalidConfig, "读取配置正文", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
+	defer cancel()
+	out, runErr := a.runPipeline(ctx, body, a.preferredPort(), target, inputs)
+	if runErr != nil {
+		return runErr
+	}
+	isCurrent := target.UID == idx.Current
+	return a.applyEditedBody(ctx, target.UID, isCurrent, out)
 }
 
 // persistOverrideFiles 写入四份覆写内容；空白内容删除对应文件。

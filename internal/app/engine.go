@@ -101,7 +101,9 @@ func (a *App) beginKernelStart(port int, fallback bool) {
 }
 
 // runKernel 启动内核并读出策略组；失败时记录原因。
-func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port int, item profiles.Item) {
+func (a *App) runKernel(
+	eng kernelEngine, cli kernelClient, body []byte, port int, item profiles.Item,
+) {
 	// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
 	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
 	defer cancel()

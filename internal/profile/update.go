@@ -79,20 +79,7 @@ func Update(ctx context.Context, opt UpdateOptions) (UpdateResult, error) {
 	if fetcher == nil {
 		fetcher = New()
 	}
-	etag, lastMod := "", ""
-	if item.Extra != nil {
-		etag, lastMod = item.Extra[extraETag], item.Extra[extraLastMod]
-	}
-
-	fetched, err := fetcher.FetchWith(ctx, Options{
-		URL:          item.URL,
-		UserAgent:    item.Option.UserAgent,
-		Timeout:      time.Duration(item.Option.Timeout) * time.Second,
-		Proxy:        opt.Proxy,
-		IgnoreCert:   item.Option.IgnoreCert,
-		ETag:         etag,
-		LastModified: lastMod,
-	})
+	fetched, err := fetchItem(ctx, fetcher, item, opt.Proxy)
 	if err != nil {
 		recErr := recordFailure(opt, now, err)
 		return UpdateResult{}, errors.Join(err, recErr)
@@ -106,16 +93,9 @@ func Update(ctx context.Context, opt UpdateOptions) (UpdateResult, error) {
 		Body:         fetched.Body,
 	}
 	if !fetched.NotModified {
-		if opt.Validate != nil {
-			if err := opt.Validate(ctx, fetched.Body); err != nil {
-				recErr := recordFailure(opt, now, err)
-				return UpdateResult{}, errors.Join(err, recErr)
-			}
-		}
-		if err := profiles.WriteBody(opt.Dir, item.UID, fetched.Body); err != nil {
-			wrapped := errs.Wrap(errs.KindUnknown, "保存配置正文", err)
-			recErr := recordFailure(opt, now, wrapped)
-			return UpdateResult{}, errors.Join(wrapped, recErr)
+		if err := applyFetchedBody(ctx, opt, item.UID, fetched.Body); err != nil {
+			recErr := recordFailure(opt, now, err)
+			return UpdateResult{}, errors.Join(err, recErr)
 		}
 		out.Changed = true
 	}
@@ -128,8 +108,42 @@ func Update(ctx context.Context, opt UpdateOptions) (UpdateResult, error) {
 	return out, nil
 }
 
+// fetchItem 用配置项里的 UA/超时/证书与缓存头发起一次条件请求。
+func fetchItem(
+	ctx context.Context, fetcher *Fetcher, item profiles.Item, proxy *url.URL,
+) (Result, error) {
+	etag, lastMod := "", ""
+	if item.Extra != nil {
+		etag, lastMod = item.Extra[extraETag], item.Extra[extraLastMod]
+	}
+	return fetcher.FetchWith(ctx, Options{
+		URL:          item.URL,
+		UserAgent:    item.Option.UserAgent,
+		Timeout:      time.Duration(item.Option.Timeout) * time.Second,
+		Proxy:        proxy,
+		IgnoreCert:   item.Option.IgnoreCert,
+		ETag:         etag,
+		LastModified: lastMod,
+	})
+}
+
+// applyFetchedBody 校验并原子写入新正文；校验失败时不落盘。
+func applyFetchedBody(ctx context.Context, opt UpdateOptions, uid string, body []byte) error {
+	if opt.Validate != nil {
+		if err := opt.Validate(ctx, body); err != nil {
+			return err
+		}
+	}
+	if err := profiles.WriteBody(opt.Dir, uid, body); err != nil {
+		return errs.Wrap(errs.KindUnknown, "保存配置正文", err)
+	}
+	return nil
+}
+
 // recordSuccess 把成功结果写回索引：刷新时间、ETag、元数据并清除失败状态。
-func recordSuccess(dir, uid string, res *UpdateResult, now time.Time, notModified bool) (profiles.Item, error) {
+func recordSuccess(
+	dir, uid string, res *UpdateResult, now time.Time, notModified bool,
+) (profiles.Item, error) {
 	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
 	if err != nil {
 		return profiles.Item{}, errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)

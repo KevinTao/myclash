@@ -70,28 +70,47 @@ func (a *App) loadOverrideInputs(item profiles.Item) (overrideInputs, error) {
 		return overrideInputs{}, errs.Wrap(errs.KindInvalidConfig, "读取应用设置", err)
 	}
 
-	var in overrideInputs
-	if cfg.GlobalMergeEnabled() {
-		if in.globalMerge, err = readOptional(profiles.GlobalMergePath(dir)); err != nil {
-			return overrideInputs{}, errs.Wrap(errs.KindInvalidConfig, "读取全局 Merge", err)
-		}
+	in := overrideInputs{}
+	in.globalMerge, err = readEnabledOverride(
+		cfg.GlobalMergeEnabled(), profiles.GlobalMergePath(dir), "全局 Merge",
+	)
+	if err != nil {
+		return overrideInputs{}, err
 	}
-	if cfg.GlobalScriptEnabled() {
-		if in.globalScript, err = readOptional(profiles.GlobalScriptPath(dir)); err != nil {
-			return overrideInputs{}, errs.Wrap(errs.KindInvalidConfig, "读取全局 Script", err)
-		}
+	in.globalScript, err = readEnabledOverride(
+		cfg.GlobalScriptEnabled(), profiles.GlobalScriptPath(dir), "全局 Script",
+	)
+	if err != nil {
+		return overrideInputs{}, err
 	}
-	if item.UID != "" && item.Option.MergeEnabled() {
-		if in.profileMerge, err = readOptional(profiles.MergePath(dir, item.UID)); err != nil {
-			return overrideInputs{}, errs.Wrap(errs.KindInvalidConfig, "读取配置级 Merge", err)
-		}
+	if item.UID == "" {
+		return in, nil
 	}
-	if item.UID != "" && item.Option.ScriptEnabled() {
-		if in.profileScript, err = readOptional(profiles.ScriptPath(dir, item.UID)); err != nil {
-			return overrideInputs{}, errs.Wrap(errs.KindInvalidConfig, "读取配置级 Script", err)
-		}
+	in.profileMerge, err = readEnabledOverride(
+		item.Option.MergeEnabled(), profiles.MergePath(dir, item.UID), "配置级 Merge",
+	)
+	if err != nil {
+		return overrideInputs{}, err
+	}
+	in.profileScript, err = readEnabledOverride(
+		item.Option.ScriptEnabled(), profiles.ScriptPath(dir, item.UID), "配置级 Script",
+	)
+	if err != nil {
+		return overrideInputs{}, err
 	}
 	return in, nil
+}
+
+// readEnabledOverride 只在启用时读取覆写文件；未启用返回 nil。
+func readEnabledOverride(enabled bool, path, label string) ([]byte, error) {
+	if !enabled {
+		return nil, nil
+	}
+	data, err := readOptional(path)
+	if err != nil {
+		return nil, errs.Wrap(errs.KindInvalidConfig, "读取"+label, err)
+	}
+	return data, nil
 }
 
 // writeRuntimeConfig 把同一份运行配置原子落盘，供查看与排障。
