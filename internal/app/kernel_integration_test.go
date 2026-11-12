@@ -30,6 +30,9 @@ func TestStartKernel_PortOccupied_StartsOnFallback(t *testing.T) {
 	if testing.Short() {
 		t.Skip("启动真实内核，-short 下跳过")
 	}
+	if raceDetectorEnabled {
+		t.Skip("mihomo 的真实监听器在 -race 下会报告上游竞态，性能/集成验证单独运行")
+	}
 
 	// 占用一个随机端口，并把它当作「首选端口」。
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

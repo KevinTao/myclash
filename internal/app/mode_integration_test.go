@@ -15,6 +15,9 @@ func TestSetMode_RealKernel_SwitchesAndReadsBack(t *testing.T) {
 	if testing.Short() {
 		t.Skip("启动真实内核，-short 下跳过")
 	}
+	if raceDetectorEnabled {
+		t.Skip("mihomo 的真实监听器在 -race 下会报告上游竞态，性能/集成验证单独运行")
+	}
 
 	dir, err := os.MkdirTemp("", "mc")
 	if err != nil {

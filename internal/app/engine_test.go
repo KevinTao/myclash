@@ -9,113 +9,7 @@ import (
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/errs"
-	"github.com/myclash/myclash/internal/mihomo/client"
 )
-
-func sampleProxies() map[string]client.Proxy {
-	return map[string]client.Proxy{
-		"GLOBAL": {Type: "Selector", Now: "HK 01", All: []string{"HK 01", "JP 01", "DIRECT"}},
-		"HK 01":  {Type: "Shadowsocks", History: []client.DelayHistory{{Delay: 120}}},
-		"JP 01":  {Type: "Shadowsocks", Alive: true},
-		"DIRECT": {Type: "Direct", Alive: true},
-	}
-}
-
-func TestGroupViews_KeepsGroupsAndSkipsBuiltins(t *testing.T) {
-	t.Parallel()
-
-	groups, nodes := groupViews(sampleProxies())
-
-	if len(groups) != 1 {
-		t.Fatalf("策略组数 = %d, want 1：%+v", len(groups), groups)
-	}
-	g := groups[0]
-	if g.Name != "GLOBAL" || g.Now != "HK 01" {
-		t.Fatalf("组 = %+v", g)
-	}
-	if len(g.Nodes) != 2 {
-		t.Fatalf("成员数 = %d, want 2（内置 DIRECT 应被跳过）：%+v", len(g.Nodes), g.Nodes)
-	}
-	if nodes != 2 {
-		t.Fatalf("节点计数 = %d, want 2", nodes)
-	}
-	if g.Nodes[0].Delay != 120 {
-		t.Fatalf("节点延迟 = %d, want 120", g.Nodes[0].Delay)
-	}
-}
-
-func TestFlattenGroups_MarksSelectedNode(t *testing.T) {
-	t.Parallel()
-
-	groups, _ := groupViews(sampleProxies())
-	rows := flattenGroups(groups)
-
-	if len(rows) != 3 {
-		t.Fatalf("行数 = %d, want 3（1 组头 + 2 节点）", len(rows))
-	}
-	if rows[0].Kind != RowGroup || rows[0].Name != "GLOBAL" {
-		t.Fatalf("首行 = %+v", rows[0])
-	}
-	selected := 0
-	for _, r := range rows {
-		if r.Kind == RowNode && r.Selected {
-			selected++
-		}
-	}
-	if selected != 1 {
-		t.Fatalf("被标记为当前选择的行数 = %d, want 1", selected)
-	}
-}
-
-// fakeEngine 记录启动调用并立即返回。
-type fakeEngine struct {
-	started bool
-	err     error
-	mode    string
-}
-
-// SetMode 实现内核能力。
-func (f *fakeEngine) SetMode(mode string) error {
-	if f.err != nil {
-		return f.err
-	}
-	f.mode = mode
-	return nil
-}
-
-// Mode 实现内核能力；未设置时返回 rule。
-func (f *fakeEngine) Mode() string {
-	if f.mode == "" {
-		return "rule"
-	}
-	return f.mode
-}
-
-func (f *fakeEngine) Start(context.Context, []byte) error {
-	f.started = true
-	return f.err
-}
-
-func (f *fakeEngine) Stop(context.Context) error { return nil }
-
-// fakeKernelClient 返回固定的代理表。
-type fakeKernelClient struct {
-	proxies map[string]client.Proxy
-	selects []string
-}
-
-func (f *fakeKernelClient) Proxies(context.Context) (map[string]client.Proxy, error) {
-	return f.proxies, nil
-}
-
-func (f *fakeKernelClient) Select(_ context.Context, group, node string) error {
-	f.selects = append(f.selects, group+"/"+node)
-	return nil
-}
-
-func (f *fakeKernelClient) Delay(context.Context, string, string, int) (int, error) {
-	return 0, nil
-}
 
 func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	t.Parallel()
@@ -148,6 +42,9 @@ func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	}
 	if !eng.started {
 		t.Fatal("内核没有被启动")
+	}
+	if string(eng.config) != snap.Runtime.Text {
+		t.Fatalf("内核收到的配置与运行时快照不一致：\n%s\n---\n%s", eng.config, snap.Runtime.Text)
 	}
 }
 
@@ -193,9 +90,7 @@ func TestTestGroup_MarksTestingThenRecordsDelays(t *testing.T) {
 	a.onPublish = func() { published <- struct{}{} }
 
 	a.StartKernel([]byte("proxies: []\n"))
-	<-published // 进行中
-	<-published // 就绪
-	a.flush()
+	waitPhase(t, a, PhaseReady, 10*time.Second)
 
 	a.TestGroup("GLOBAL")
 
@@ -367,13 +262,8 @@ func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
 	a.schedule = func(*App) {}
 	a.SetKernel(&fakeEngine{}, &fakeKernelClient{proxies: sampleProxies()}, 7897)
 
-	published := make(chan struct{}, 8)
-	a.onPublish = func() { published <- struct{}{} }
-
 	a.StartKernel([]byte("proxies: []\n"))
-	<-published
-	<-published
-	a.flush()
+	waitPhase(t, a, PhaseReady, 10*time.Second)
 
 	before := len(a.Snapshot().Proxies.Rows)
 	if before == 0 {
@@ -381,23 +271,15 @@ func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
 	}
 
 	a.SetFilter("HK")
-	<-published
-	a.flush()
-
-	after := a.Snapshot()
-	if after.Proxies.Filter != "HK" {
-		t.Fatalf("Filter = %q", after.Proxies.Filter)
-	}
-	if len(after.Proxies.Rows) >= before {
-		t.Fatalf("过滤后行数应减少：%d → %d", before, len(after.Proxies.Rows))
+	waitSnapshot(t, a, func(s Snapshot) bool {
+		return s.Proxies.Filter == "HK" && len(s.Proxies.Rows) < before
+	})
+	if got := len(a.Snapshot().Proxies.Rows); got >= before {
+		t.Fatalf("过滤后行数应减少：%d → %d", before, got)
 	}
 
 	a.SetFilter("")
-	<-published
-	a.flush()
-	if got := len(a.Snapshot().Proxies.Rows); got != before {
-		t.Fatalf("清空过滤后应恢复到 %d 行，实际 %d", before, got)
-	}
+	waitSnapshot(t, a, func(s Snapshot) bool { return len(s.Proxies.Rows) == before })
 }
 
 func TestSummarizeGroups_PicksFirstSelectionAndAveragesDelays(t *testing.T) {

@@ -1,0 +1,259 @@
+package app
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/mihomo/client"
+)
+
+// newTestApp 建一个不依赖墙钟时间的应用：提交由测试显式触发。
+func newTestApp() *App {
+	a := New()
+	a.schedule = func(*App) {} // 不注册定时器，测试手动 flush
+	return a
+}
+
+// newProfilesTestApp 建一个带临时数据目录、不启动内核的应用。
+func newProfilesTestApp(t *testing.T) (*App, string) {
+	t.Helper()
+	dir := t.TempDir()
+	a := newTestApp()
+	a.SetDataDir(dir)
+	// 这些用例只断言索引与正文；不注入内核，避免后台启动与临时目录清理竞争。
+	a.SetKernel(nil, nil, 0)
+	return a, dir
+}
+
+// sampleProxies 返回固定的代理表，供快照与列表用例复用。
+func sampleProxies() map[string]client.Proxy {
+	return map[string]client.Proxy{
+		"GLOBAL": {Type: "Selector", Now: "HK 01", All: []string{"HK 01", "JP 01", "DIRECT"}},
+		"HK 01":  {Type: "Shadowsocks", History: []client.DelayHistory{{Delay: 120}}},
+		"JP 01":  {Type: "Shadowsocks", Alive: true},
+		"DIRECT": {Type: "Direct", Alive: true},
+	}
+}
+
+// fakeEngine 记录启动配置与模式切换。
+type fakeEngine struct {
+	started bool
+	err     error
+	mode    string
+	config  []byte
+}
+
+// SetMode 实现内核能力。
+func (f *fakeEngine) SetMode(mode string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.mode = mode
+	return nil
+}
+
+// Mode 实现内核能力；未设置时返回 rule。
+func (f *fakeEngine) Mode() string {
+	if f.mode == "" {
+		return "rule"
+	}
+	return f.mode
+}
+
+// Start 记录内核收到的配置字节。
+func (f *fakeEngine) Start(_ context.Context, cfg []byte) error {
+	f.started = true
+	f.config = append([]byte(nil), cfg...)
+	return f.err
+}
+
+// Stop 实现内核能力。
+func (f *fakeEngine) Stop(context.Context) error { return nil }
+
+// fakeKernelClient 返回固定的代理表。
+type fakeKernelClient struct {
+	proxies map[string]client.Proxy
+	selects []string
+}
+
+// Proxies 返回固定代理表。
+func (f *fakeKernelClient) Proxies(context.Context) (map[string]client.Proxy, error) {
+	return f.proxies, nil
+}
+
+// Select 记录节点切换。
+func (f *fakeKernelClient) Select(_ context.Context, group, node string) error {
+	f.selects = append(f.selects, group+"/"+node)
+	return nil
+}
+
+// Delay 返回固定延迟。
+func (f *fakeKernelClient) Delay(context.Context, string, string, int) (int, error) {
+	return 0, nil
+}
+
+// testClock 是可手动推进的时钟，避免测试依赖墙钟时间。
+type testClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+// Now 返回当前测试时间。
+func (c *testClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+// Advance 把测试时间向前推进 d。
+func (c *testClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+// newUpdateTestApp 建一个使用注入时钟、不启动内核的应用。
+func newUpdateTestApp(t *testing.T) (*App, string, *testClock) {
+	t.Helper()
+	dir := t.TempDir()
+	clock := &testClock{t: time.Unix(1_800_000_000, 0)}
+	a := newTestApp()
+	a.now = clock.Now
+	a.SetDataDir(dir)
+	t.Cleanup(a.StopScheduler)
+	return a, dir, clock
+}
+
+// seedItem 在数据目录写入一份配置与正文。
+func seedItem(t *testing.T, dir string, item profiles.Item, body string) profiles.Item {
+	t.Helper()
+	item.Normalize()
+	if err := profiles.WriteBody(dir, item.UID, []byte(body)); err != nil {
+		t.Fatalf("WriteBody: %v", err)
+	}
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		t.Fatalf("LoadIndex: %v", err)
+	}
+	idx.Upsert(item)
+	idx.Current = item.UID
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		t.Fatalf("SaveIndex: %v", err)
+	}
+	return item
+}
+
+// seedProfiles 写入按 uids 顺序的本地配置与索引，并设置当前项。
+func seedProfiles(t *testing.T, dir, current string, uids ...string) {
+	t.Helper()
+	idx := profiles.Index{Current: current}
+	for _, uid := range uids {
+		it := profiles.Item{
+			UID: uid, Name: uid, Type: profiles.SourceLocal, URL: uid,
+			File: uid + ".yaml", Status: profiles.StatusActive,
+		}
+		if err := profiles.WriteBody(dir, uid, []byte("proxies: []\n")); err != nil {
+			t.Fatalf("WriteBody(%s): %v", uid, err)
+		}
+		idx.Items = append(idx.Items, it)
+	}
+	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
+		t.Fatalf("SaveIndex: %v", err)
+	}
+}
+
+// writeTestFile 创建父目录并写入测试文件。
+func writeTestFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// loadTestIndex 读取索引并在失败时终止用例。
+func loadTestIndex(t *testing.T, dir string) profiles.Index {
+	t.Helper()
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	if err != nil {
+		t.Fatalf("LoadIndex: %v", err)
+	}
+	return idx
+}
+
+// waitBody 轮询配置正文直到等于 want，用于等待后台更新落盘。
+func waitBody(t *testing.T, dir, uid, want string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		body, err := profiles.ReadBody(dir, uid)
+		if err == nil && string(body) == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("等待正文超时；最后正文 = %q (err=%v)", body, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// waitIndex 轮询索引直到条件成立，用于等待后台更新落盘。
+func waitIndex(t *testing.T, dir string, cond func(profiles.Index) bool) profiles.Index {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+		if err == nil && cond(idx) {
+			return idx
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("等待索引超时；最后索引 = %+v (err=%v)", idx, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// startTestScheduler 用测试通道启动调度器，避免真实 30s/5s 计时。
+func startTestScheduler(t *testing.T, a *App) (tick, startup chan time.Time) {
+	t.Helper()
+	tick = make(chan time.Time)
+	startup = make(chan time.Time)
+	a.startScheduler(schedulerConfig{tick: tick, startup: startup})
+	t.Cleanup(a.StopScheduler)
+	return tick, startup
+}
+
+// stepScheduler 发送一个 tick，并用第二个 tick 作为「上一轮已处理完」的屏障。
+func stepScheduler(t *testing.T, tick chan time.Time, now time.Time) {
+	t.Helper()
+	for range 2 {
+		select {
+		case tick <- now:
+		case <-time.After(time.Second):
+			t.Fatal("调度器未接收 tick")
+		}
+	}
+}
+
+// waitSnapshot 驱动 flush 直到快照满足条件；用于等待后台用例落定。
+func waitSnapshot(t *testing.T, a *App, cond func(Snapshot) bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		a.flush()
+		if cond(a.Snapshot()) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("等待快照超时：%+v", a.Snapshot())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

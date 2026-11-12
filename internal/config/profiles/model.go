@@ -136,9 +136,11 @@ func (idx *Index) Move(from, to int) error {
 		return nil
 	}
 	it := idx.Items[from]
-	rest := append(idx.Items[:from:from], idx.Items[from+1:]...)
-	idx.Items = append(rest, Item{})
-	copy(idx.Items[to+1:], idx.Items[to:])
+	if from < to {
+		copy(idx.Items[from:to], idx.Items[from+1:to+1])
+	} else {
+		copy(idx.Items[to+1:from+1], idx.Items[to:from])
+	}
 	idx.Items[to] = it
 	return nil
 }
@@ -267,8 +269,6 @@ func (idx *Index) Remove(uid string) {
 	}
 }
 
-// SaveIndex 写入索引文件；由 index_node.go 实现节点级补丁以保留未知字段。
-//
 // LoadIndex 读取索引文件；文件不存在时返回空索引且不报错。
 func LoadIndex(path string) (Index, error) {
 	var idx Index

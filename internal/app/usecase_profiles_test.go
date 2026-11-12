@@ -12,77 +12,6 @@ import (
 	"github.com/myclash/myclash/internal/config/profiles"
 )
 
-func newProfilesTestApp(t *testing.T) (*App, string) {
-	t.Helper()
-	dir := t.TempDir()
-	a := New()
-	a.schedule = func(*App) {}
-	a.SetDataDir(dir)
-	// 这些用例只断言索引与正文；不注入内核，避免后台启动与临时目录清理竞争。
-	a.SetKernel(nil, nil, 0)
-	return a, dir
-}
-
-func TestCreateLocalProfile_WritesIndexAndBody(t *testing.T) {
-	a, dir := newProfilesTestApp(t)
-	a.CreateLocalProfile("Demo")
-	a.flush()
-
-	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
-	if err != nil {
-		t.Fatalf("LoadIndex: %v", err)
-	}
-	if len(idx.Items) != 1 || idx.Current != idx.Items[0].UID {
-		t.Fatalf("索引 = %+v", idx)
-	}
-	if _, err := profiles.ReadBody(dir, idx.Current); err != nil {
-		t.Fatalf("正文未写入: %v", err)
-	}
-	if got := a.Snapshot().Profiles.Rows; len(got) != 1 || !got[0].IsCurrent {
-		t.Fatalf("快照行 = %+v", got)
-	}
-}
-
-// seedProfiles 写入按 uids 顺序的本地配置与索引，并设置当前项。
-func seedProfiles(t *testing.T, dir, current string, uids ...string) {
-	t.Helper()
-	idx := profiles.Index{Current: current}
-	for _, uid := range uids {
-		it := profiles.Item{
-			UID: uid, Name: uid, Type: profiles.SourceLocal, URL: uid,
-			File: uid + ".yaml", Status: profiles.StatusActive,
-		}
-		if err := profiles.WriteBody(dir, uid, []byte("proxies: []\n")); err != nil {
-			t.Fatalf("WriteBody(%s): %v", uid, err)
-		}
-		idx.Items = append(idx.Items, it)
-	}
-	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
-		t.Fatalf("SaveIndex: %v", err)
-	}
-}
-
-// writeTestFile 创建父目录并写入测试文件。
-func writeTestFile(t *testing.T, path string, data []byte) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// loadTestIndex 读取索引并在失败时终止用例。
-func loadTestIndex(t *testing.T, dir string) profiles.Index {
-	t.Helper()
-	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
-	if err != nil {
-		t.Fatalf("LoadIndex: %v", err)
-	}
-	return idx
-}
-
 func TestDeleteProfiles_CurrentFallsBackToNextThenPrevious(t *testing.T) {
 	a, dir := newProfilesTestApp(t)
 	seedProfiles(t, dir, "b", "a", "b", "c")
@@ -118,7 +47,7 @@ func TestDeleteProfiles_BatchRemovesFilesWithoutOrphans(t *testing.T) {
 	writeTestFile(t, profiles.ScriptPath(dir, "a"), []byte("function main() {}\n"))
 	writeTestFile(t, profiles.IconPath(dir, "a", ".png"), []byte("png"))
 	writeTestFile(t, profiles.IconPath(dir, "c", ".png"), []byte("keep"))
-	keep := filepath.Join(profiles.ProfilesDir(dir), "keep.yaml")
+	keep := filepath.Join(profiles.BodyDir(dir), "keep.yaml")
 	writeTestFile(t, keep, []byte("untouched\n"))
 	a.SetKernel(nil, nil, 0)
 

@@ -17,90 +17,6 @@ import (
 	"github.com/myclash/myclash/internal/net/sysproxy"
 )
 
-// testClock 是可手动推进的时钟，避免测试依赖墙钟时间。
-type testClock struct {
-	mu sync.Mutex
-	t  time.Time
-}
-
-// Now 返回当前测试时间。
-func (c *testClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.t
-}
-
-// Advance 把测试时间向前推进 d。
-func (c *testClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	c.t = c.t.Add(d)
-	c.mu.Unlock()
-}
-
-// newUpdateTestApp 建一个使用注入时钟、不启动内核的应用。
-func newUpdateTestApp(t *testing.T) (*App, string, *testClock) {
-	t.Helper()
-	dir := t.TempDir()
-	clock := &testClock{t: time.Unix(1_800_000_000, 0)}
-	a := New()
-	a.schedule = func(*App) {}
-	a.now = clock.Now
-	a.SetDataDir(dir)
-	t.Cleanup(a.StopScheduler)
-	return a, dir, clock
-}
-
-// seedItem 在数据目录写入一份配置与正文。
-func seedItem(t *testing.T, dir string, item profiles.Item, body string) profiles.Item {
-	t.Helper()
-	item.Normalize()
-	if err := profiles.WriteBody(dir, item.UID, []byte(body)); err != nil {
-		t.Fatalf("WriteBody: %v", err)
-	}
-	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
-	if err != nil {
-		t.Fatalf("LoadIndex: %v", err)
-	}
-	idx.Upsert(item)
-	idx.Current = item.UID
-	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
-		t.Fatalf("SaveIndex: %v", err)
-	}
-	return item
-}
-
-// waitBody 轮询配置正文直到等于 want，用于等待后台更新落盘。
-func waitBody(t *testing.T, dir, uid, want string) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		body, err := profiles.ReadBody(dir, uid)
-		if err == nil && string(body) == want {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("等待正文超时；最后正文 = %q (err=%v)", body, err)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// waitIndex 轮询索引直到条件成立，用于等待后台更新落盘。
-func waitIndex(t *testing.T, dir string, cond func(profiles.Index) bool) profiles.Index {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
-		if err == nil && cond(idx) {
-			return idx
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("等待索引超时；最后索引 = %+v (err=%v)", idx, err)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
 func TestUpdateAllProfiles_Summarizes(t *testing.T) {
 	dir := t.TempDir()
 	clock := &testClock{t: time.Unix(1_800_000_000, 0)}
@@ -265,7 +181,7 @@ func TestSaveProfileOption_FetchFieldChange_TriggersUpdate(t *testing.T) {
 	defer okSrv.Close()
 	item := seedItem(t, dir, profiles.Item{
 		UID: "u1", Name: "A", Type: profiles.SourceRemote, URL: "https://example.com/old",
-		Status: profiles.StatusActive, Updated: a.now().Unix(),
+		Status: profiles.StatusActive, Updated: a.now().Add(-time.Hour).Unix(),
 	}, "proxies: []\n")
 
 	edit := ProfileEdit{Name: item.Name, URL: okSrv.URL, Option: item.Option}
@@ -273,6 +189,10 @@ func TestSaveProfileOption_FetchFieldChange_TriggersUpdate(t *testing.T) {
 		t.Fatalf("SaveProfileOption: %v", err)
 	}
 	waitBody(t, dir, "u1", "proxies: []\nlog-level: debug\n")
+	waitIndex(t, dir, func(idx profiles.Index) bool {
+		it, at := idx.Find("u1")
+		return at >= 0 && it.Updated == a.now().Unix()
+	})
 }
 
 func TestUpdateProxy_SelfProxyRequiresCore(t *testing.T) {

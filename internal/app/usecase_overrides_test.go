@@ -285,7 +285,6 @@ func TestSaveOverrides_DiscardNoticeOncePerPathPerDay(t *testing.T) {
 		},
 		Profile: OverrideLayer{MergeEnabled: true, ScriptEnabled: true},
 	}
-	saves := 0
 	discardNotices := func() int {
 		a.flush()
 		n := 0
@@ -298,16 +297,14 @@ func TestSaveOverrides_DiscardNoticeOncePerPathPerDay(t *testing.T) {
 	}
 
 	if err := a.SaveOverrides(edit); err != nil {
-		t.Fatalf("第 %d 次保存: %v", saves+1, err)
+		t.Fatalf("保存: %v", err)
 	}
-	saves++
 	if got := discardNotices(); got != 1 {
 		t.Fatalf("首次冲突通知数 = %d, want 1（%+v）", got, a.Snapshot().Notices)
 	}
 	if err := a.SaveOverrides(edit); err != nil {
-		t.Fatalf("第 %d 次保存: %v", saves+1, err)
+		t.Fatalf("保存: %v", err)
 	}
-	saves++
 	if got := discardNotices(); got != 1 {
 		t.Fatalf("同一路径 24 小时内重复通知：%d", got)
 	}
@@ -315,9 +312,8 @@ func TestSaveOverrides_DiscardNoticeOncePerPathPerDay(t *testing.T) {
 	// 时钟推进一天后，同一冲突可以再次提醒。
 	clock.Advance(24*time.Hour + time.Second)
 	if err := a.SaveOverrides(edit); err != nil {
-		t.Fatalf("第 %d 次保存: %v", saves+1, err)
+		t.Fatalf("保存: %v", err)
 	}
-	saves++
 	if got := discardNotices(); got != 2 {
 		t.Fatalf("24 小时后的通知数 = %d, want 2", got)
 	}

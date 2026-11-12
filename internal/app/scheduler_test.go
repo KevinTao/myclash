@@ -10,28 +10,6 @@ import (
 	"github.com/myclash/myclash/internal/config/profiles"
 )
 
-// startTestScheduler 用测试通道启动调度器，避免真实 30s/5s 计时。
-func startTestScheduler(t *testing.T, a *App) (tick, startup chan time.Time) {
-	t.Helper()
-	tick = make(chan time.Time)
-	startup = make(chan time.Time)
-	a.startScheduler(schedulerConfig{tick: tick, startup: startup})
-	t.Cleanup(a.StopScheduler)
-	return tick, startup
-}
-
-// stepScheduler 发送一个 tick，并用第二个 tick 作为「上一轮已处理完」的屏障。
-func stepScheduler(t *testing.T, tick chan time.Time, now time.Time) {
-	t.Helper()
-	for range 2 {
-		select {
-		case tick <- now:
-		case <-time.After(time.Second):
-			t.Fatal("调度器未接收 tick")
-		}
-	}
-}
-
 func TestScheduler_UpdatesDueProfile(t *testing.T) {
 	dir := t.TempDir()
 	clock := &testClock{t: time.Unix(1_800_000_000, 0)}

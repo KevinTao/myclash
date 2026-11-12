@@ -44,8 +44,8 @@ func IconPath(dir, uid, ext string) string {
 	return filepath.Join(dir, iconsDir, uid+ext)
 }
 
-// ProfilesDir 返回配置正文目录。
-func ProfilesDir(dir string) string { return filepath.Join(dir, profilesDir) }
+// BodyDir 返回配置正文目录。
+func BodyDir(dir string) string { return filepath.Join(dir, profilesDir) }
 
 // IconsDir 返回图标缓存目录。
 func IconsDir(dir string) string { return filepath.Join(dir, iconsDir) }
