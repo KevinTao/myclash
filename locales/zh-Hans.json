@@ -234,5 +234,51 @@
         "type": "int"
       }
     }
+  },
+  "overridesTitle": "覆写规则",
+  "overridesGlobal": "全局",
+  "overridesProfile": "当前配置",
+  "overridesGlobalHint": "对所有配置生效，先于配置级覆写执行。",
+  "overridesProfileHint": "仅对「{name}」生效，在全局覆写之后执行。",
+  "overridesMerge": "Merge",
+  "overridesScript": "Script",
+  "overridesEnableMerge": "启用 Merge",
+  "overridesEnableScript": "启用 Script",
+  "overridesSave": "保存",
+  "overridesClose": "关闭",
+  "overridesNoProfile": "请先切换到一份配置，再编辑它的覆写。",
+  "overridesSaved": "已保存，运行配置已同步。",
+  "runtimeTitle": "运行时配置",
+  "runtimeEmpty": "还没有运行配置。",
+  "runtimeEmptyHint": "配置首次生效后会出现在这里。",
+  "runtimeCopy": "复制",
+  "runtimeCopied": "已复制到剪贴板。",
+  "runtimeHash": "SHA-256",
+  "runtimeGeneratedAt": "生成于 {time}",
+  "runtimeDiscarded": "被界面设置覆盖的字段",
+  "runtimeClose": "关闭",
+  "profilesOverrides": "覆写",
+  "profilesRuntime": "运行时配置",
+  "profilesConflictHint": "{fields} 已被覆写，但最终以界面设置为准；打开运行时配置可核对。",
+  "@overridesProfileHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@runtimeGeneratedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@profilesConflictHint": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
   }
 }

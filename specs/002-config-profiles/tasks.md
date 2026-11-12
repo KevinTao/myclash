@@ -201,16 +201,16 @@ locales/  docs/  specs/002-config-profiles/
 
 ### Tests for User Story 5
 
-- [ ] T070 [P] [US5] 在 `internal/app/usecase_overrides_test.go` 与 `internal/ui/dialog/overrides_test.go` 写失败用例：读写/启用停用、固定顺序、脚本错误、冲突提示去重
+- [x] T070 [P] [US5] 在 `internal/app/usecase_overrides_test.go` 与 `internal/ui/dialog/overrides_test.go` 写失败用例：读写/启用停用、固定顺序、脚本错误、冲突提示去重
 
 ### Implementation for User Story 5
 
-- [ ] T071 [US5] 在 `internal/app/usecase_overrides.go` 实现全局/配置级 Merge/Script 的读取、保存（原子写）、启用/停用（`verge.yaml` 与 item option）；空内容删除文件
-- [ ] T072 [US5] 在 `internal/app/usecase_overrides.go` 把启用状态接入 `enhance.Input`；保存后触发当前项重新生效
-- [ ] T073 [US5] 新建 `internal/ui/dialog/overrides.go`：`ui.Tabs`（全局/当前配置）× Merge/Script 两个 `ui/editor` + 启用开关 + 保存；错误显示阶段与行
-- [ ] T074 [US5] 新建 `internal/ui/dialog/runtime_config.go`：只读 `ui/editor` 显示 `Snapshot.Runtime.Text`、复制按钮、生成时间与 hash 摘要
-- [ ] T075 [US5] 在 `internal/app/usecase_runtime.go` 与 `snapshot_profiles.go` 实现丢弃键通知：同一配置同一路径 24 小时内只提示一次，通知含 `action=open-runtime`
-- [ ] T076 [US5] 在 `locales/en.json`、`locales/zh-Hans.json` 增加覆写/运行时文案并生成；`go test ./internal/app/... ./internal/ui/...` 全绿
+- [x] T071 [US5] 在 `internal/app/usecase_overrides.go` 实现全局/配置级 Merge/Script 的读取、保存（原子写）、启用/停用（`verge.yaml` 与 item option）；空内容删除文件
+- [x] T072 [US5] 在 `internal/app/usecase_overrides.go` 把启用状态接入 `enhance.Input`；保存后触发当前项重新生效
+- [x] T073 [US5] 新建 `internal/ui/dialog/overrides.go`：`ui.Tabs`（全局/当前配置）× Merge/Script 两个 `ui/editor` + 启用开关 + 保存；错误显示阶段与行
+- [x] T074 [US5] 新建 `internal/ui/dialog/runtime_config.go`：只读 `ui/editor` 显示 `Snapshot.Runtime.Text`、复制按钮、生成时间与 hash 摘要
+- [x] T075 [US5] 在 `internal/app/usecase_runtime.go` 与 `snapshot_profiles.go` 实现丢弃键通知：同一配置同一路径 24 小时内只提示一次，通知含 `action=open-runtime`
+- [x] T076 [US5] 在 `locales/en.json`、`locales/zh-Hans.json` 增加覆写/运行时文案并生成；`go test ./internal/app/... ./internal/ui/...` 全绿
 
 **Checkpoint**: 用户能解释「YAML 写了什么」与「内核收到什么」，冲突不再静默。
 

@@ -45,6 +45,10 @@ type Shell struct {
 	profileFormOption profiles.Option
 	// editor 是 YAML 编辑器会话；正文缓冲只在这里持有。
 	editor dialog.ProfileEditor
+	// overrides 是全局/配置级覆写对话框的编辑状态。
+	overrides dialog.Overrides
+	// runtimeDlg 是运行时配置查看对话框的状态。
+	runtimeDlg dialog.RuntimeConfig
 	// unsaved 是未保存修改的保存/放弃/取消提示。
 	unsaved dialog.Unsaved
 	// pendingAction 是处理完未保存修改后要继续执行的动作。
@@ -354,6 +358,8 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 		Save: s.saveProfileForm,
 	})
 	dialog.ProfileEditorDialog(c, &s.editor, s.profileEditorActions())
+	dialog.OverridesDialog(c, &s.overrides, s.overridesActions())
+	dialog.RuntimeConfigDialog(c, &s.runtimeDlg, snap.Runtime, s.runtimeActions())
 	dialog.UnsavedDialog(c, &s.unsaved, dialog.UnsavedActions{
 		Save: func() error {
 			if err := s.saveEditor(); err != nil {

@@ -374,3 +374,43 @@ func TestProfilesPage_ContextMenu_EditYAMLOpensEditor(t *testing.T) {
 		t.Fatalf("编辑器缓冲 = %q, want %q", got, body)
 	}
 }
+
+func TestProfilesPage_RuntimeEntry_ShowsRuntimeDialog(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Runtime = app.RuntimeVM{
+		Available: true, Text: "mixed-port: 7897\n",
+		Hash: "abcdef0123456789", Discarded: []string{"mixed-port"},
+	}
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+	if err := tt.Click(locales.ProfilesRuntime()); err != nil {
+		t.Fatalf("点击运行时配置: %v", err)
+	}
+	for _, want := range []string{
+		locales.RuntimeTitle(), locales.RuntimeCopy(), locales.RuntimeDiscarded(),
+		"mixed-port",
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+}
+
+func TestProfilesPage_ConflictBanner_ListsOverriddenFields(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Profiles = app.ProfilesVM{
+		Current: "a",
+		Rows:    []app.ProfileRow{{UID: "a", Name: "机场 A", Type: "local", IsCurrent: true}},
+	}
+	snap.Runtime = app.RuntimeVM{Available: true, Text: "mixed-port: 7897\n", Discarded: []string{"mixed-port", "log-level"}}
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProfiles()); err != nil {
+		t.Fatalf("点击配置导航: %v", err)
+	}
+	want := locales.ProfilesConflictHint("mixed-port, log-level")
+	if !tt.HasText(want) {
+		t.Fatalf("缺少冲突提示 %q；文本 %q", want, tt.Texts())
+	}
+}

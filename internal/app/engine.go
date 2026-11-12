@@ -119,7 +119,7 @@ func (a *App) runKernel(eng kernelEngine, cli kernelClient, body []byte, port in
 		a.failRun(errs.KindOf(err), err.Error())
 		return
 	}
-	a.publishRuntime(out)
+	a.publishRuntime(item.UID, out)
 
 	proxies, err := cli.Proxies(ctx)
 	if err != nil {

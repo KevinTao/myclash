@@ -7,6 +7,7 @@ package verge
 import (
 	"errors"
 	"io/fs"
+	"path/filepath"
 
 	"github.com/myclash/myclash/internal/config/store"
 )
@@ -21,6 +22,10 @@ type Config struct {
 	StartPage string `yaml:"start_page"`
 	// TrayClick 取 showWindow、menu 或 none。
 	TrayClick string `yaml:"tray_event"`
+	// EnableGlobalMerge 控制全局 Merge 是否启用；nil 表示文件存在即启用。
+	EnableGlobalMerge *bool `yaml:"enable_global_merge,omitempty"`
+	// EnableGlobalScript 控制全局 Script 是否启用；nil 表示文件存在即启用。
+	EnableGlobalScript *bool `yaml:"enable_global_script,omitempty"`
 }
 
 // 设置项的默认值与合法取值。
@@ -44,6 +49,22 @@ func Default() Config {
 		TrayClick: TrayShowWindow,
 	}
 }
+
+// Bool 返回 v 的指针，便于给 Config 的布尔字段赋值。
+func Bool(v bool) *bool { return &v }
+
+// GlobalMergeEnabled 返回全局 Merge 是否启用；未设置时默认启用。
+func (c Config) GlobalMergeEnabled() bool {
+	return c.EnableGlobalMerge == nil || *c.EnableGlobalMerge
+}
+
+// GlobalScriptEnabled 返回全局 Script 是否启用；未设置时默认启用。
+func (c Config) GlobalScriptEnabled() bool {
+	return c.EnableGlobalScript == nil || *c.EnableGlobalScript
+}
+
+// Path 返回数据目录下的 verge.yaml 路径。
+func Path(dir string) string { return filepath.Join(dir, "verge.yaml") }
 
 // Normalize 把非法或缺失的值回落到默认值，并保证 StartPage 非空。
 func (c Config) Normalize() Config {

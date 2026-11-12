@@ -5,6 +5,8 @@ import (
 	"sort"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/myclash/myclash/internal/errs"
 )
 
 // defaultDeleteKeys 是订阅里会与已安装客户端抢端口/控制器的键。
@@ -102,7 +104,7 @@ func stageProfileMerge(_ context.Context, in *Input) error {
 func applyMerge(in *Input, body []byte) error {
 	doc, err := parseDocument(body)
 	if err != nil {
-		return err
+		return errs.Wrap(errs.KindInvalidConfig, "解析 Merge", err)
 	}
 	mergeInto(in.doc, doc)
 	return nil

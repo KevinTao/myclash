@@ -39,6 +39,10 @@ type App struct {
 	schedMu sync.Mutex
 	// sched 是自动更新调度器；未启动时为 nil。
 	sched *scheduler
+	// discardMu 保护 discardSeen。
+	discardMu sync.Mutex
+	// discardSeen 记录「配置|字段」最近一次提醒的 Unix 秒，避免重复打扰。
+	discardSeen map[string]int64
 
 	proxy     sysproxyManager
 	proxyHost string

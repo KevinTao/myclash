@@ -169,7 +169,7 @@ func (a *App) SaveProfileBody(uid, text string) error {
 		return err
 	}
 
-	if err := a.applyEditedBody(ctx, idx.Current == uid, out); err != nil {
+	if err := a.applyEditedBody(ctx, uid, idx.Current == uid, out); err != nil {
 		return err
 	}
 
@@ -193,25 +193,27 @@ func (a *App) SaveProfileBody(uid, text string) error {
 }
 
 // applyEditedBody 在当前项保存成功时下发配置；非当前项只落盘正文。
-func (a *App) applyEditedBody(ctx context.Context, current bool, out enhance.Output) error {
+func (a *App) applyEditedBody(
+	ctx context.Context, uid string, current bool, out enhance.Output,
+) error {
 	if !current {
 		return nil
 	}
 	eng, cli := a.kernelDeps()
 	if eng != nil {
-		return a.applyRuntimeConfig(ctx, eng, cli, out)
+		return a.applyRuntimeConfig(ctx, eng, cli, uid, out)
 	}
 	// 内核尚未启动时仍落盘运行配置，供「运行时配置」查看与排障。
 	if err := a.writeRuntimeConfig(out.YAML); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入运行时配置", err)
 	}
-	a.publishRuntime(out)
+	a.publishRuntime(uid, out)
 	return nil
 }
 
 // applyRuntimeConfig 把已校验的配置下发给内核并发布运行状态。
 func (a *App) applyRuntimeConfig(
-	ctx context.Context, eng kernelEngine, cli kernelClient, out enhance.Output,
+	ctx context.Context, eng kernelEngine, cli kernelClient, uid string, out enhance.Output,
 ) error {
 	if err := eng.Start(ctx, out.YAML); err != nil {
 		return err
@@ -219,7 +221,7 @@ func (a *App) applyRuntimeConfig(
 	if err := a.writeRuntimeConfig(out.YAML); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入运行时配置", err)
 	}
-	a.publishRuntime(out)
+	a.publishRuntime(uid, out)
 
 	if cli != nil {
 		if proxies, err := cli.Proxies(ctx); err != nil {

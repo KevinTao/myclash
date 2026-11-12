@@ -1593,3 +1593,255 @@ func UnsavedCancel() string { return In(i18n.Locale()).UnsavedCancel() }
 func (msgs Messages) UnsavedCancel() string {
 	return Catalog.Format(msgs.locale, "unsavedCancel", nil)
 }
+
+// OverridesTitle says "Override rules"
+// in the language the app shows.
+func OverridesTitle() string { return In(i18n.Locale()).OverridesTitle() }
+
+// OverridesTitle says "Override rules"
+// in the language of msgs.
+func (msgs Messages) OverridesTitle() string {
+	return Catalog.Format(msgs.locale, "overridesTitle", nil)
+}
+
+// OverridesGlobal says "Global"
+// in the language the app shows.
+func OverridesGlobal() string { return In(i18n.Locale()).OverridesGlobal() }
+
+// OverridesGlobal says "Global"
+// in the language of msgs.
+func (msgs Messages) OverridesGlobal() string {
+	return Catalog.Format(msgs.locale, "overridesGlobal", nil)
+}
+
+// OverridesProfile says "Current profile"
+// in the language the app shows.
+func OverridesProfile() string { return In(i18n.Locale()).OverridesProfile() }
+
+// OverridesProfile says "Current profile"
+// in the language of msgs.
+func (msgs Messages) OverridesProfile() string {
+	return Catalog.Format(msgs.locale, "overridesProfile", nil)
+}
+
+// OverridesGlobalHint says "Applies to every configuration, before profile-level overrides."
+// in the language the app shows.
+func OverridesGlobalHint() string { return In(i18n.Locale()).OverridesGlobalHint() }
+
+// OverridesGlobalHint says "Applies to every configuration, before profile-level overrides."
+// in the language of msgs.
+func (msgs Messages) OverridesGlobalHint() string {
+	return Catalog.Format(msgs.locale, "overridesGlobalHint", nil)
+}
+
+// OverridesProfileHint says "Applies only to “{name}”, after global overrides."
+// in the language the app shows.
+func OverridesProfileHint(name string) string { return In(i18n.Locale()).OverridesProfileHint(name) }
+
+// OverridesProfileHint says "Applies only to “{name}”, after global overrides."
+// in the language of msgs.
+func (msgs Messages) OverridesProfileHint(name string) string {
+	return Catalog.Format(msgs.locale, "overridesProfileHint", map[string]any{"name": name})
+}
+
+// OverridesMerge says "Merge"
+// in the language the app shows.
+func OverridesMerge() string { return In(i18n.Locale()).OverridesMerge() }
+
+// OverridesMerge says "Merge"
+// in the language of msgs.
+func (msgs Messages) OverridesMerge() string {
+	return Catalog.Format(msgs.locale, "overridesMerge", nil)
+}
+
+// OverridesScript says "Script"
+// in the language the app shows.
+func OverridesScript() string { return In(i18n.Locale()).OverridesScript() }
+
+// OverridesScript says "Script"
+// in the language of msgs.
+func (msgs Messages) OverridesScript() string {
+	return Catalog.Format(msgs.locale, "overridesScript", nil)
+}
+
+// OverridesEnableMerge says "Enable Merge"
+// in the language the app shows.
+func OverridesEnableMerge() string { return In(i18n.Locale()).OverridesEnableMerge() }
+
+// OverridesEnableMerge says "Enable Merge"
+// in the language of msgs.
+func (msgs Messages) OverridesEnableMerge() string {
+	return Catalog.Format(msgs.locale, "overridesEnableMerge", nil)
+}
+
+// OverridesEnableScript says "Enable Script"
+// in the language the app shows.
+func OverridesEnableScript() string { return In(i18n.Locale()).OverridesEnableScript() }
+
+// OverridesEnableScript says "Enable Script"
+// in the language of msgs.
+func (msgs Messages) OverridesEnableScript() string {
+	return Catalog.Format(msgs.locale, "overridesEnableScript", nil)
+}
+
+// OverridesSave says "Save"
+// in the language the app shows.
+func OverridesSave() string { return In(i18n.Locale()).OverridesSave() }
+
+// OverridesSave says "Save"
+// in the language of msgs.
+func (msgs Messages) OverridesSave() string {
+	return Catalog.Format(msgs.locale, "overridesSave", nil)
+}
+
+// OverridesClose says "Close"
+// in the language the app shows.
+func OverridesClose() string { return In(i18n.Locale()).OverridesClose() }
+
+// OverridesClose says "Close"
+// in the language of msgs.
+func (msgs Messages) OverridesClose() string {
+	return Catalog.Format(msgs.locale, "overridesClose", nil)
+}
+
+// OverridesNoProfile says "Activate a configuration first to edit its overrides."
+// in the language the app shows.
+func OverridesNoProfile() string { return In(i18n.Locale()).OverridesNoProfile() }
+
+// OverridesNoProfile says "Activate a configuration first to edit its overrides."
+// in the language of msgs.
+func (msgs Messages) OverridesNoProfile() string {
+	return Catalog.Format(msgs.locale, "overridesNoProfile", nil)
+}
+
+// OverridesSaved says "Saved. The runtime config is up to date."
+// in the language the app shows.
+func OverridesSaved() string { return In(i18n.Locale()).OverridesSaved() }
+
+// OverridesSaved says "Saved. The runtime config is up to date."
+// in the language of msgs.
+func (msgs Messages) OverridesSaved() string {
+	return Catalog.Format(msgs.locale, "overridesSaved", nil)
+}
+
+// RuntimeTitle says "Runtime configuration"
+// in the language the app shows.
+func RuntimeTitle() string { return In(i18n.Locale()).RuntimeTitle() }
+
+// RuntimeTitle says "Runtime configuration"
+// in the language of msgs.
+func (msgs Messages) RuntimeTitle() string {
+	return Catalog.Format(msgs.locale, "runtimeTitle", nil)
+}
+
+// RuntimeEmpty says "No runtime configuration yet."
+// in the language the app shows.
+func RuntimeEmpty() string { return In(i18n.Locale()).RuntimeEmpty() }
+
+// RuntimeEmpty says "No runtime configuration yet."
+// in the language of msgs.
+func (msgs Messages) RuntimeEmpty() string {
+	return Catalog.Format(msgs.locale, "runtimeEmpty", nil)
+}
+
+// RuntimeEmptyHint says "It appears after the first configuration is applied."
+// in the language the app shows.
+func RuntimeEmptyHint() string { return In(i18n.Locale()).RuntimeEmptyHint() }
+
+// RuntimeEmptyHint says "It appears after the first configuration is applied."
+// in the language of msgs.
+func (msgs Messages) RuntimeEmptyHint() string {
+	return Catalog.Format(msgs.locale, "runtimeEmptyHint", nil)
+}
+
+// RuntimeCopy says "Copy"
+// in the language the app shows.
+func RuntimeCopy() string { return In(i18n.Locale()).RuntimeCopy() }
+
+// RuntimeCopy says "Copy"
+// in the language of msgs.
+func (msgs Messages) RuntimeCopy() string {
+	return Catalog.Format(msgs.locale, "runtimeCopy", nil)
+}
+
+// RuntimeCopied says "Copied to clipboard."
+// in the language the app shows.
+func RuntimeCopied() string { return In(i18n.Locale()).RuntimeCopied() }
+
+// RuntimeCopied says "Copied to clipboard."
+// in the language of msgs.
+func (msgs Messages) RuntimeCopied() string {
+	return Catalog.Format(msgs.locale, "runtimeCopied", nil)
+}
+
+// RuntimeHash says "SHA-256"
+// in the language the app shows.
+func RuntimeHash() string { return In(i18n.Locale()).RuntimeHash() }
+
+// RuntimeHash says "SHA-256"
+// in the language of msgs.
+func (msgs Messages) RuntimeHash() string {
+	return Catalog.Format(msgs.locale, "runtimeHash", nil)
+}
+
+// RuntimeGeneratedAt says "Generated {time}"
+// in the language the app shows.
+func RuntimeGeneratedAt(time_ string) string { return In(i18n.Locale()).RuntimeGeneratedAt(time_) }
+
+// RuntimeGeneratedAt says "Generated {time}"
+// in the language of msgs.
+func (msgs Messages) RuntimeGeneratedAt(time_ string) string {
+	return Catalog.Format(msgs.locale, "runtimeGeneratedAt", map[string]any{"time": time_})
+}
+
+// RuntimeDiscarded says "Fields overridden by UI settings"
+// in the language the app shows.
+func RuntimeDiscarded() string { return In(i18n.Locale()).RuntimeDiscarded() }
+
+// RuntimeDiscarded says "Fields overridden by UI settings"
+// in the language of msgs.
+func (msgs Messages) RuntimeDiscarded() string {
+	return Catalog.Format(msgs.locale, "runtimeDiscarded", nil)
+}
+
+// RuntimeClose says "Close"
+// in the language the app shows.
+func RuntimeClose() string { return In(i18n.Locale()).RuntimeClose() }
+
+// RuntimeClose says "Close"
+// in the language of msgs.
+func (msgs Messages) RuntimeClose() string {
+	return Catalog.Format(msgs.locale, "runtimeClose", nil)
+}
+
+// ProfilesOverrides says "Overrides"
+// in the language the app shows.
+func ProfilesOverrides() string { return In(i18n.Locale()).ProfilesOverrides() }
+
+// ProfilesOverrides says "Overrides"
+// in the language of msgs.
+func (msgs Messages) ProfilesOverrides() string {
+	return Catalog.Format(msgs.locale, "profilesOverrides", nil)
+}
+
+// ProfilesRuntime says "Runtime config"
+// in the language the app shows.
+func ProfilesRuntime() string { return In(i18n.Locale()).ProfilesRuntime() }
+
+// ProfilesRuntime says "Runtime config"
+// in the language of msgs.
+func (msgs Messages) ProfilesRuntime() string {
+	return Catalog.Format(msgs.locale, "profilesRuntime", nil)
+}
+
+// ProfilesConflictHint says "{fields} were overridden; UI settings win. Open runtime config to inspect."
+// in the language the app shows.
+func ProfilesConflictHint(fields string) string {
+	return In(i18n.Locale()).ProfilesConflictHint(fields)
+}
+
+// ProfilesConflictHint says "{fields} were overridden; UI settings win. Open runtime config to inspect."
+// in the language of msgs.
+func (msgs Messages) ProfilesConflictHint(fields string) string {
+	return Catalog.Format(msgs.locale, "profilesConflictHint", map[string]any{"fields": fields})
+}

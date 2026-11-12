@@ -40,6 +40,14 @@ func (s *Shell) profileActions(c *mygoui.Context, p theme.Palette, snap app.Snap
 	if widget.SmallButton(c, p, icons.Refresh, locales.ProfilesRefresh(), false).Clicked() {
 		s.app.RefreshProfiles()
 	}
+	overridesBtn := widget.SmallButton(c, p, icons.Sliders, locales.ProfilesOverrides(), false)
+	overridesBtn.Disabled(snap.Profiles.Current == "")
+	if overridesBtn.Clicked() && snap.Profiles.Current != "" {
+		s.openOverrides(snap.Profiles.Current)
+	}
+	if widget.SmallButton(c, p, icons.File, locales.ProfilesRuntime(), false).Clicked() {
+		s.openRuntime()
+	}
 	if n := s.profileSel.Len(); n > 0 {
 		mygoui.Text(c, locales.ProfilesSelected(n)).FontSize(11.5).TextColor(p.TextMuted).SingleLine()
 		if widget.SmallButton(c, p, icons.Check, locales.ProfilesDeleteMany(), false).Clicked() {
@@ -105,6 +113,7 @@ func (s *Shell) profilesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 		return
 	}
 	rows := snap.Profiles.Rows
+	s.conflictBanner(c, p, snap.Runtime.Discarded)
 	s.profileList.Key = func(i int) any {
 		if i < 0 || i >= len(rows) {
 			return i

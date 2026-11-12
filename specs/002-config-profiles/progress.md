@@ -6,8 +6,10 @@
 
 ## 已完成
 
-### Foundational + US1 + US2 + US3 + US4（65/89 任务已勾选）
+### Foundational + US1 + US2 + US3 + US4 + US5（72/89 任务已勾选）
 
+- `internal/config/verge`
+  - `Config` 增加 `enable_global_merge`/`enable_global_script`（指针三态，缺省「文件存在即启用」）与 `Path`
 - `internal/config/profiles`
   - `Option` 字段、默认值与校验（interval 1440～43200 分钟、timeout 5～120 秒、UA ≤256）
   - `Item`/`Index` 扩展：desc/home/icon/editable/last_failed_at/option/extra
@@ -52,6 +54,9 @@
   - **US3**：3000 行基准：打开约 8.8ms、输入约 2.4ms/帧、格式化约 0.34ms
   - **US4**：配置页多选与拖拽：`ListState.Selection`（Cmd/Shift 点选）、`ListState.Reorder`；工具栏显示已选数量、批量删除与取消选择，选中卡显示对勾与强调边框
   - **US4**：批量删除确认按是否含当前项切换文案（「转发会停止」只在含当前项时出现）；右键菜单不改变多选；删除成功后清空对应选中键
+  - **US5**：`dialog/overrides`：全局/当前配置页签 × Merge/Script 两个编辑器 + 启用开关 + 保存；错误直接显示管道阶段与行号
+  - **US5**：`dialog/runtime_config`：只读编辑器、复制、生成时间、hash 摘要与被覆盖字段清单
+  - **US5**：配置页工具栏增加「覆写」「运行时配置」入口；存在丢弃键时顶部横幅列出字段并可直达运行时配置
 
 ### 测试与门禁
 
@@ -66,9 +71,11 @@ GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestDeleteProfi
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui -run 'TestProfilesPage|TestShell_CanCloseWindow|TestShell_Navigate'
 GOCACHE=/tmp/myclash-go-cache go test ./internal/config/profiles -run 'TestMoveMany|TestMove|TestRemoveMany'
 GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'BenchmarkProfileEditor_3000Lines' -benchmem
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app -run 'TestLoadOverrides|TestSaveOverrides'
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/ui ./internal/ui/dialog -run 'TestOverrides_|TestRuntimeConfig_|TestProfilesPage_RuntimeEntry|TestProfilesPage_ConflictBanner'
 ```
 
-以上均通过（US4 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
+以上均通过（US4/US5 新增用例在 `-race` 下无告警）。真实内核集成用例单独跑过
 `TestStartKernel_PortOccupied_StartsOnFallback`。
 
 `internal/app` 的 `TestStartKernel_PublishesGroupsAndRows` 在整包并行跑时偶发读到
@@ -79,9 +86,6 @@ GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'Ben
 - `internal/ui` 的 `TestProxiesPage_300Nodes_FrameBudget`（8ms 预算）在机器负载高时会偶发 8～8.5ms；单独重跑通过，与本次改动无关。
 
 ## 未完成
-
-### US5（下一批，T070～T076）
-- Merge/Script 对话框、运行时配置查看、丢弃键通知
 
 ### US6
 - 图标缓存、用量/到期、打开主页
@@ -108,11 +112,14 @@ GOCACHE=/tmp/myclash-go-cache go test ./internal/ui/dialog -run '^$' -bench 'Ben
 - 多选状态只存在 Shell（`Selection[string]`，键为 uid），不进快照；每帧按最新行清理失效键，避免计数失真
 - 拖拽排序把 List 的 `rows`/`to` 原样交给 `Index.MoveMany`（`to` 是移动前下标），因此多选可整体拖动
 - 删除确认区分「含当前项」与「不含当前项」，只有前者提示转发会停止；确认按钮统一为「确认删除」
+- 覆写保存顺序与正文一致：先管道校验、再内核应用，成功后才写文件与开关；失败不落盘、不改变运行时
+- 全局覆写开关存 `verge.yaml`（指针三态，缺省启用）；配置级开关存 item option；停用只影响执行，不删内容
+- 丢弃键提醒按「uid|字段」去重 24 小时，通知带 `open-runtime`；`Snapshot.Runtime.Discarded` 始终保留最近一次结果
 
 ## 恢复方式
 
 1. 读 `specs/002-config-profiles/tasks.md` 与 `data-model.md`；
-2. 从 US5 的 `T070` 开始；
+2. 从 US6 的 `T077` 开始；
 3. 先写失败用例，再实现；
 4. 每完成一个故事提交一次，提交信息带 `Refs`。
 

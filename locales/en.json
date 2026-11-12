@@ -265,5 +265,51 @@
         "type": "int"
       }
     }
+  },
+  "overridesTitle": "Override rules",
+  "overridesGlobal": "Global",
+  "overridesProfile": "Current profile",
+  "overridesGlobalHint": "Applies to every configuration, before profile-level overrides.",
+  "overridesProfileHint": "Applies only to “{name}”, after global overrides.",
+  "overridesMerge": "Merge",
+  "overridesScript": "Script",
+  "overridesEnableMerge": "Enable Merge",
+  "overridesEnableScript": "Enable Script",
+  "overridesSave": "Save",
+  "overridesClose": "Close",
+  "overridesNoProfile": "Activate a configuration first to edit its overrides.",
+  "overridesSaved": "Saved. The runtime config is up to date.",
+  "runtimeTitle": "Runtime configuration",
+  "runtimeEmpty": "No runtime configuration yet.",
+  "runtimeEmptyHint": "It appears after the first configuration is applied.",
+  "runtimeCopy": "Copy",
+  "runtimeCopied": "Copied to clipboard.",
+  "runtimeHash": "SHA-256",
+  "runtimeGeneratedAt": "Generated {time}",
+  "runtimeDiscarded": "Fields overridden by UI settings",
+  "runtimeClose": "Close",
+  "profilesOverrides": "Overrides",
+  "profilesRuntime": "Runtime config",
+  "profilesConflictHint": "{fields} were overridden; UI settings win. Open runtime config to inspect.",
+  "@overridesProfileHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@runtimeGeneratedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@profilesConflictHint": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
   }
 }
