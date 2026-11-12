@@ -27,37 +27,54 @@ func (s *Shell) profilesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 
 // profileActions 绘制导入、新建、全部更新、刷新与多选动作。
 func (s *Shell) profileActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
+	s.profileTopActions(c, p, snap)
+	s.profileSelectionActions(c, p, snap)
+}
+
+// profileTopActions 绘制顶部的列表级按钮。
+func (s *Shell) profileTopActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
 	if widget.SmallButton(c, p, icons.File, locales.HomeImportUrl(), false).Clicked() {
 		s.importDlg.Open = true
 	}
 	if widget.SmallButton(c, p, icons.Plus, locales.ProfilesNew(), false).Clicked() {
 		s.app.CreateLocalProfile(locales.ProfilesNewName())
 	}
-	if hasRemoteProfile(snap.Profiles.Rows) {
-		if widget.SmallButton(c, p, icons.Refresh, locales.ProfilesUpdateAll(), false).Clicked() {
-			go s.app.UpdateAllProfiles()
-		}
+	if hasRemoteProfile(snap.Profiles.Rows) &&
+		widget.SmallButton(c, p, icons.Refresh, locales.ProfilesUpdateAll(), false).Clicked() {
+		go s.app.UpdateAllProfiles()
 	}
 	if widget.SmallButton(c, p, icons.Refresh, locales.ProfilesRefresh(), false).Clicked() {
 		s.app.RefreshProfiles()
 	}
-	overridesBtn := widget.SmallButton(c, p, icons.Sliders, locales.ProfilesOverrides(), false)
-	overridesBtn.Disabled(snap.Profiles.Current == "")
-	if overridesBtn.Clicked() && snap.Profiles.Current != "" {
-		s.openOverrides(snap.Profiles.Current)
-	}
+	s.profileOverrideButton(c, p, snap)
 	if widget.SmallButton(c, p, icons.File, locales.ProfilesRuntime(), false).Clicked() {
 		s.openRuntime()
 	}
+}
+
+// profileOverrideButton 绘制「覆写」入口；无当前配置时禁用。
+func (s *Shell) profileOverrideButton(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
+	btn := widget.SmallButton(c, p, icons.Sliders, locales.ProfilesOverrides(), false)
+	btn.Disabled(snap.Profiles.Current == "")
+	if btn.Clicked() && snap.Profiles.Current != "" {
+		s.openOverrides(snap.Profiles.Current)
+	}
+}
+
+// profileSelectionActions 绘制多选计数、批量删除与取消选择。
+func (s *Shell) profileSelectionActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
 	if n := s.profileSel.Len(); n > 0 {
-		mygoui.Text(c, locales.ProfilesSelected(n)).FontSize(11.5).TextColor(p.TextMuted).SingleLine()
+		mygoui.Text(c, locales.ProfilesSelected(n)).
+			FontSize(11.5).TextColor(p.TextMuted).SingleLine()
 		if widget.SmallButton(c, p, icons.Check, locales.ProfilesDeleteMany(), false).Clicked() {
 			s.confirmDeleteSelected(snap.Profiles.Rows)
 		}
 		if widget.SmallButton(c, p, nil, locales.ProfilesClearSelection(), false).Clicked() {
 			s.profileSel.Clear()
 		}
-	} else if len(snap.Profiles.Rows) > 1 {
+		return
+	}
+	if len(snap.Profiles.Rows) > 1 {
 		mygoui.Text(c, locales.ProfilesReorderHint()).FontSize(11).TextColor(p.TextFaint).SingleLine()
 	}
 }

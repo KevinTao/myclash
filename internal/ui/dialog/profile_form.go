@@ -94,11 +94,13 @@ func profileFormFields(c *mygoui.Context, st *ProfileForm) {
 	})
 	mygoui.Row(c).Gap(10).Children(func() {
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
-			mygoui.Text(c, locales.ProfileFormTimeout()).FontSize(11).TextColor(theme.PaletteFor(c).TextMuted)
+			mygoui.Text(c, locales.ProfileFormTimeout()).
+				FontSize(11).TextColor(theme.PaletteFor(c).TextMuted)
 			mygoui.TextInput(c, &st.Timeout).FillWidth()
 		})
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
-			mygoui.Text(c, locales.ProfileFormInterval()).FontSize(11).TextColor(theme.PaletteFor(c).TextMuted)
+			mygoui.Text(c, locales.ProfileFormInterval()).
+				FontSize(11).TextColor(theme.PaletteFor(c).TextMuted)
 			mygoui.TextInput(c, &st.Interval).FillWidth()
 		})
 	})
@@ -126,7 +128,9 @@ func formLabel(c *mygoui.Context, label string, field func()) {
 }
 
 // profileFormButtons 绘制取消与保存。
-func profileFormButtons(c *mygoui.Context, p theme.Palette, st *ProfileForm, act ProfileFormActions) {
+func profileFormButtons(
+	c *mygoui.Context, p theme.Palette, st *ProfileForm, act ProfileFormActions,
+) {
 	mygoui.Row(c).Gap(8).Justify(mygoui.End).Children(func() {
 		if widget.SmallButton(c, p, nil, locales.ProfileFormCancel(), false).Clicked() {
 			st.Open = false

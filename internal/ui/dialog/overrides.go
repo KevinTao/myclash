@@ -163,10 +163,14 @@ func overridesHeader(c *mygoui.Context, p theme.Palette, st *Overrides) {
 
 // overridesLayerView 绘制一层覆写的 Merge 与 Script 两个编辑器。
 func overridesLayerView(c *mygoui.Context, p theme.Palette, layer *OverridesLayer) {
-	overridesEditorLabel(c, p, locales.OverridesMerge(), locales.OverridesEnableMerge(), &layer.MergeEnabled)
+	overridesEditorLabel(
+		c, p, locales.OverridesMerge(), locales.OverridesEnableMerge(), &layer.MergeEnabled,
+	)
 	editor.View(c, layer.MergeState).FillWidth().Height(200)
 	mygoui.Box(c).Height(1).Background(p.Separator)
-	overridesEditorLabel(c, p, locales.OverridesScript(), locales.OverridesEnableScript(), &layer.ScriptEnabled)
+	overridesEditorLabel(
+		c, p, locales.OverridesScript(), locales.OverridesEnableScript(), &layer.ScriptEnabled,
+	)
 	editor.View(c, layer.ScriptState).FillWidth().Height(200)
 }
 
