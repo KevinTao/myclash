@@ -184,3 +184,36 @@ func TestWriteBody_ThenReadBody_RoundTrips(t *testing.T) {
 		t.Fatalf("读回 %q, want %q", got, want)
 	}
 }
+
+func TestItemValidate_RejectsPathTraversal(t *testing.T) {
+	t.Parallel()
+
+	cases := []profiles.Item{
+		{UID: "../evil", Name: "bad", Type: profiles.SourceLocal},
+		{UID: "ok", Name: "bad", Type: profiles.SourceLocal, File: "../secret.yaml"},
+		{UID: "ok", Name: "bad", Type: profiles.SourceLocal, File: "sub/dir.yaml"},
+	}
+	for _, it := range cases {
+		if err := it.Validate(); err == nil {
+			t.Fatalf("应拒绝越界路径 %+v", it)
+		}
+	}
+}
+
+func TestItemBody_HonorsCustomFile(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	it := profiles.Item{UID: "u1", File: "verge-custom.yaml"}
+	want := []byte("mode: rule\n")
+	if err := profiles.WriteItemBody(dir, it, want); err != nil {
+		t.Fatalf("WriteItemBody: %v", err)
+	}
+	got, err := profiles.ReadItemBody(dir, it)
+	if err != nil {
+		t.Fatalf("ReadItemBody: %v", err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("ReadItemBody = %q, want %q", got, want)
+	}
+}

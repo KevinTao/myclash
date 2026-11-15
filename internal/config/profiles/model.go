@@ -227,6 +227,12 @@ func (it Item) Validate() error {
 	if strings.TrimSpace(it.UID) == "" {
 		return errors.New("配置缺少 uid")
 	}
+	if !IsSafeName(it.UID) {
+		return fmt.Errorf("配置标识 %q 包含非法路径字符", it.UID)
+	}
+	if it.File != "" && !IsSafeName(it.File) {
+		return fmt.Errorf("配置文件名 %q 包含非法路径字符", it.File)
+	}
 	if it.Name == "" {
 		return errors.New("配置名称不能为空")
 	}
@@ -291,7 +297,22 @@ func ReadBody(dir, uid string) ([]byte, error) {
 	return data, nil
 }
 
+// ReadItemBody 按 Item.File（若安全有效）或回退到 uid 读取配置正文。
+func ReadItemBody(dir string, it Item) ([]byte, error) {
+	path := ItemBodyPath(dir, it)
+	data, err := os.ReadFile(path) //nolint:gosec // 路径经过 IsSafeName 校验
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
 // WriteBody 原子写入某 uid 的配置正文。
 func WriteBody(dir, uid string, data []byte) error {
 	return store.WriteFileAtomic(BodyPath(dir, uid), data, 0o600)
+}
+
+// WriteItemBody 按 Item.File（若安全有效）或回退到 uid 原子写入配置正文。
+func WriteItemBody(dir string, it Item, data []byte) error {
+	return store.WriteFileAtomic(ItemBodyPath(dir, it), data, 0o600)
 }

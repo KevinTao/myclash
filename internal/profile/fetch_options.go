@@ -64,13 +64,30 @@ func (f *Fetcher) FetchWith(ctx context.Context, opt Options) (Result, error) {
 	}
 	resp, err := f.httpClient(opt, timeout).Do(req)
 	if err != nil {
+		safeErr := redactURLError(err)
 		if errors.Is(err, context.DeadlineExceeded) {
-			return Result{}, errs.Wrap(errs.KindTimeout, "拉取订阅", err)
+			return Result{}, errs.Wrap(errs.KindTimeout, "拉取订阅", safeErr)
 		}
-		return Result{}, errs.Wrap(errs.KindNetwork, "拉取订阅", err)
+		return Result{}, errs.Wrap(errs.KindNetwork, "拉取订阅", safeErr)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return parseFetchResponse(resp)
+}
+
+// redactURLError 去除 *url.Error 中可能含 token 的查询参数、片段与用户信息，防止泄露订阅凭证。
+func redactURLError(err error) error {
+	var ue *url.Error
+	if !errors.As(err, &ue) || ue.URL == "" {
+		return err
+	}
+	u, parseErr := url.Parse(ue.URL)
+	if parseErr != nil {
+		return &url.Error{Op: ue.Op, URL: "<redacted>", Err: ue.Err}
+	}
+	u.User = nil
+	u.RawQuery = ""
+	u.Fragment = ""
+	return &url.Error{Op: ue.Op, URL: u.String(), Err: ue.Err}
 }
 
 // buildRequest 构造带 UA 与条件请求头的 GET 请求。
@@ -154,6 +171,9 @@ func ParseMeta(h http.Header) map[string]string {
 	}
 	if home := strings.TrimSpace(h.Get("profile-web-page-url")); home != "" {
 		out["home"] = home
+	}
+	if interval := strings.TrimSpace(h.Get("profile-update-interval")); isNumber(interval) {
+		out["update_interval"] = interval
 	}
 	return out
 }

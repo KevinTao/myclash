@@ -15,10 +15,11 @@ import (
 
 // 索引 extra 里与更新相关的保留键。
 const (
-	extraETag        = "etag"
-	extraLastMod     = "last_modified"
-	extraRetry       = "update_retry"
-	extraNextAttempt = "next_attempt"
+	extraETag          = "etag"
+	extraLastMod       = "last_modified"
+	extraRetry         = "update_retry"
+	extraNextAttempt   = "next_attempt"
+	extraLocalModified = "local_modified"
 )
 
 // retryDelay 是自动更新首次失败后的重试间隔。
@@ -50,6 +51,8 @@ type UpdateResult struct {
 	Changed bool
 	// NotModified 表示服务端返回 304。
 	NotModified bool
+	// OverwroteLocal 表示这次更新覆盖了用户之前解锁编辑并保存的内容。
+	OverwroteLocal bool
 	// ETag 与 LastModified 是响应头，供下次条件请求。
 	ETag, LastModified string
 	// Meta 是 subscription-userinfo 等元数据。
@@ -161,6 +164,10 @@ func recordSuccess(
 	item.Extra = cloneExtra(item.Extra)
 	delete(item.Extra, extraRetry)
 	delete(item.Extra, extraNextAttempt)
+	if !notModified && item.Extra[extraLocalModified] == "1" {
+		res.OverwroteLocal = true
+		delete(item.Extra, extraLocalModified)
+	}
 
 	// 304 通常不带缓存头与订阅元数据，此时保留旧值；200 才以响应为准。
 	if res.ETag != "" {

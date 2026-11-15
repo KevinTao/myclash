@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -72,7 +74,7 @@ func checkStatus(resp *http.Response) error {
 	return nil
 }
 
-// Validate 检查正文是否有配置的样子：非空且含顶层映射。
+// Validate 检查正文是否有配置的样子：非空且为合法的 YAML 顶层映射。
 func Validate(body []byte) error {
 	trimmed := strings.TrimSpace(string(body))
 	if trimmed == "" {
@@ -80,6 +82,10 @@ func Validate(body []byte) error {
 	}
 	if !strings.Contains(trimmed, ":") {
 		return errs.Wrap(errs.KindInvalidConfig, "校验订阅内容", errors.New("内容不是 YAML 配置"))
+	}
+	var top map[string]any
+	if err := yaml.Unmarshal(body, &top); err != nil || len(top) == 0 {
+		return errs.Wrap(errs.KindInvalidConfig, "校验订阅内容", errors.New("内容不是有效的 YAML 配置"))
 	}
 	return nil
 }
