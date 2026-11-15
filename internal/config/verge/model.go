@@ -26,6 +26,8 @@ type Config struct {
 	EnableGlobalMerge *bool `yaml:"enable_global_merge,omitempty"`
 	// EnableGlobalScript 控制全局 Script 是否启用；nil 表示文件存在即启用。
 	EnableGlobalScript *bool `yaml:"enable_global_script,omitempty"`
+	// AutoCloseConnection 控制链路变更时是否自动关闭活动连接；nil 等价开启。
+	AutoCloseConnection *bool `yaml:"auto_close_connection,omitempty"`
 }
 
 // 设置项的默认值与合法取值。
@@ -61,6 +63,11 @@ func (c Config) GlobalMergeEnabled() bool {
 // GlobalScriptEnabled 返回全局 Script 是否启用；未设置时默认启用。
 func (c Config) GlobalScriptEnabled() bool {
 	return c.EnableGlobalScript == nil || *c.EnableGlobalScript
+}
+
+// ShouldAutoCloseConnection 返回链路变化时是否自动关闭旧连接；未设置时默认开启。
+func (c Config) ShouldAutoCloseConnection() bool {
+	return c.AutoCloseConnection == nil || *c.AutoCloseConnection
 }
 
 // Path 返回数据目录下的 verge.yaml 路径。

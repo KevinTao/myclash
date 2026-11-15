@@ -74,3 +74,43 @@ func TestSave_KeepsUnknownKeys(t *testing.T) {
 		t.Fatalf("未知键被丢弃：%s", data)
 	}
 }
+
+func TestAutoCloseConnection_DefaultsAndRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	var def verge.Config
+	if !def.ShouldAutoCloseConnection() {
+		t.Fatal("AutoCloseConnection 为 nil 时应默认返回 true")
+	}
+	if !verge.Default().ShouldAutoCloseConnection() {
+		t.Fatal("Default().ShouldAutoCloseConnection 应返回 true")
+	}
+
+	path := filepath.Join(t.TempDir(), "verge.yaml")
+	if err := os.WriteFile(path, []byte("theme_mode: dark\ncustom_unknown: keep-me\n"), 0o600); err != nil {
+		t.Fatalf("写入初始文件: %v", err)
+	}
+	cfg := verge.Default()
+	cfg.AutoCloseConnection = verge.Bool(false)
+	if err := verge.Save(path, cfg); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	got, err := verge.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got.ShouldAutoCloseConnection() {
+		t.Fatal("显式设置 false 后 ShouldAutoCloseConnection() 仍返回 true")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("读取文件: %v", err)
+	}
+	if !strings.Contains(string(raw), "custom_unknown: keep-me") {
+		t.Fatalf("未知键被丢失：%s", raw)
+	}
+	if !strings.Contains(string(raw), "auto_close_connection: false") {
+		t.Fatalf("未写入 auto_close_connection: false：%s", raw)
+	}
+}

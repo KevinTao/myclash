@@ -1,0 +1,90 @@
+package uistate
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+
+	"github.com/myclash/myclash/internal/config/store"
+)
+
+const fileName = "ui_state.json"
+
+// Path 返回数据目录下 ui_state.json 的完整路径。
+func Path(dir string) string {
+	return filepath.Join(dir, fileName)
+}
+
+// Load 读取并归一化界面持久状态。
+//
+// 文件不存在时返回默认配置且不报错；读取或 JSON 解析失败时记录警告日志、
+// 保留磁盘原文件不动，并返回默认状态及错误供调用方感知。
+func Load(path string) (State, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // 路径由应用数据目录决定
+	if errors.Is(err, os.ErrNotExist) {
+		return Default(), nil
+	}
+	if err != nil {
+		slog.Warn("读取界面状态失败，回退默认配置", "path", path, "err", err)
+		return Default(), fmt.Errorf("读取 %s: %w", filepath.Base(path), err)
+	}
+	return decodeState(path, data)
+}
+
+// decodeState 解析 ui_state.json 原始字节并抽取已知结构与未知扩展键。
+func decodeState(path string, data []byte) (State, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
+		if err == nil {
+			err = errors.New("顶层不是 JSON 对象")
+		}
+		slog.Warn("解析界面状态失败，回退默认配置", "path", path, "err", err)
+		return Default(), fmt.Errorf("解析 %s: %w", filepath.Base(path), err)
+	}
+
+	var conn ConnectionsState
+	if connRaw, ok := raw["connections"]; ok {
+		if err := json.Unmarshal(connRaw, &conn); err != nil {
+			slog.Warn("解析连接列偏好失败，回退默认配置", "path", path, "err", err)
+			return Default(), fmt.Errorf("解析 %s connections: %w", filepath.Base(path), err)
+		}
+	}
+
+	unknown := make(map[string]json.RawMessage, len(raw))
+	for k, v := range raw {
+		if k != "connections" {
+			unknown[k] = append([]byte(nil), v...)
+		}
+	}
+
+	st := State{
+		Connections: conn,
+		Unknown:     unknown,
+	}
+	return st.Normalize(), nil
+}
+
+// Save 归一化并原子写入 ui_state.json（0600 权限 + .bak 备份），保留所有未知键。
+func Save(path string, s State) error {
+	norm := s.Normalize()
+	out := make(map[string]json.RawMessage, len(norm.Unknown)+1)
+	for k, v := range norm.Unknown {
+		out[k] = append([]byte(nil), v...)
+	}
+
+	connBytes, err := json.Marshal(norm.Connections)
+	if err != nil {
+		return fmt.Errorf("编码 %s connections: %w", filepath.Base(path), err)
+	}
+	out["connections"] = connBytes
+
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return fmt.Errorf("编码 %s: %w", filepath.Base(path), err)
+	}
+	data = append(data, '\n')
+	return store.WriteFileAtomic(path, data, 0o600)
+}
