@@ -145,6 +145,6 @@ GOCACHE=/tmp/myclash-go-cache go tool mygo generate && git diff --exit-code loca
 
 ## 工作区注意
 
-- `tray.go` 与 `resources/mygo-proxy-tray.svg`、`resources/tray-template.png` 是 002
-  之前遗留的改动，**不要一起提交**。
+- `tray.go` 与 `resources/mygo-proxy-tray.svg`、`resources/tray-template.png` 已在
+  003 收尾时单独提交（`016ce7d feat(tray)`），不再作为遗留改动。
 - `goja` 现在已是 `go.mod` 的直接依赖。

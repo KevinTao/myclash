@@ -2,7 +2,7 @@
 
 **更新**：2026-11-15
 **分支**：`main`
-**最近代码提交**：`eda3809 feat(ui/shell): 交付观测三页并按设计稿重做全局界面`
+**最近代码提交**：`016ce7d feat(tray): 按平台使用模板或彩色托盘图标`
 **任务状态**：`tasks.md` 38/38 已勾选（T001～T038 全部完成）
 
 ## 已完成
@@ -192,12 +192,14 @@ go test -coverprofile=coverage.out ./internal/...       # 整体 81.8%
 | `913136d feat(mihomo)` | 连接、规则、流式日志客户端与内核配置串行化 |
 | `d5f9b69 feat(core)` | 连接/规则/日志用例、自动断连与内核重启 |
 | `eda3809 feat(ui/shell)` | 观测三页、全局 UI 设计重构与预览图 |
-| `docs(specs)` | 本文件、ADR-0003、`docs/02` 与 `docs/04` 登记 |
+| `a22aeba docs(specs)` | 本文件、ADR-0003、`docs/02` 与 `docs/04` 登记 |
+| `016ce7d feat(tray)` | 托盘模板/彩色图标按平台切换（收尾补交） |
 
 ## 工作区注意
 
-- `tray.go` 与 `resources/mygo-proxy-tray.svg`、`resources/tray-template.png` 是
-  003 之前遗留的托盘模板改动，**未纳入本切片提交**，不要顺手混入。
+- `tray.go` 与 `resources/mygo-proxy-tray.svg`、`resources/tray-template.png`
+  已在 003 收尾时单独提交（`016ce7d`），不再作为遗留改动；模板着色仍需
+  macOS/Windows 真机目视确认。
 - `locales/catalog_gen.go` 为生成物；修改 `locales/*.json` 后必须运行
   `go tool mygo generate` 并提交生成结果。
 - 真实内核/帧预算用例在 `-race` 下可能被放大耗时，非 race 模式单独跑基准。
