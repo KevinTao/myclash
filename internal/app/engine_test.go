@@ -9,6 +9,7 @@ import (
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/errs"
+	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
 func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
@@ -20,8 +21,13 @@ func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	cli := &fakeKernelClient{proxies: sampleProxies()}
 	a.SetKernel(eng, cli, 7897)
 
-	published := make(chan struct{}, 4)
-	a.onPublish = func() { published <- struct{}{} }
+	published := make(chan struct{}, 16)
+	a.onPublish = func() {
+		select {
+		case published <- struct{}{}:
+		default:
+		}
+	}
 
 	a.StartKernel([]byte("proxies: []\n"))
 	<-published // 进行中
@@ -30,10 +36,7 @@ func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 		t.Fatalf("Phase = %q, want %q", got, PhaseStarting)
 	}
 
-	<-published // 就绪
-	a.flush()
-
-	snap := a.Snapshot()
+	snap := waitKernelReady(t, a, published)
 	if snap.Run.Phase != PhaseReady {
 		t.Fatalf("Phase = %q, want %q（%s）", snap.Run.Phase, PhaseReady, snap.Run.Failure)
 	}
@@ -185,8 +188,13 @@ func TestStartKernel_ReportsPortFallback(t *testing.T) {
 	a.SetKernel(&fakeEngine{}, &fakeKernelClient{proxies: sampleProxies()}, 7897)
 	a.pickPort = func(int) (int, error) { return 17897, nil }
 
-	published := make(chan struct{}, 8)
-	a.onPublish = func() { published <- struct{}{} }
+	published := make(chan struct{}, 16)
+	a.onPublish = func() {
+		select {
+		case published <- struct{}{}:
+		default:
+		}
+	}
 
 	a.StartKernel([]byte("proxies: []\n"))
 	<-published // 进行中（含端口信息）
@@ -197,8 +205,23 @@ func TestStartKernel_ReportsPortFallback(t *testing.T) {
 		t.Fatalf("端口信息 = %+v", snap)
 	}
 
-	<-published // 就绪
-	a.flush()
+	_ = waitKernelReady(t, a, published)
+}
+
+func waitKernelReady(t *testing.T, a *App, published <-chan struct{}) Snapshot {
+	t.Helper()
+	deadline := time.After(2 * time.Second)
+	for {
+		a.flush()
+		if snap := a.Snapshot(); snap.Run.Phase != PhaseStarting {
+			return snap
+		}
+		select {
+		case <-published:
+		case <-deadline:
+			t.Fatalf("等待内核脱离 starting 超时，当前阶段 = %q", a.Snapshot().Run.Phase)
+		}
+	}
 }
 
 func TestStartKernel_PortPickFailure_ReportsPortInUse(t *testing.T) {
@@ -299,5 +322,33 @@ func TestSummarizeGroups_PicksFirstSelectionAndAveragesDelays(t *testing.T) {
 	}
 	if v.AverageDelay != 200 {
 		t.Fatalf("平均延迟 = %d, want 200", v.AverageDelay)
+	}
+}
+
+func TestGroupViews_MarksNestedGroupMembers(t *testing.T) {
+	t.Parallel()
+	proxies := map[string]client.Proxy{
+		"G":   {Type: "Selector", Now: "SUB", All: []string{"SUB", "HK"}},
+		"SUB": {Type: "URLTest", Now: "HK", All: []string{"HK"}},
+		"HK":  {Type: "Shadowsocks", History: []client.DelayHistory{{Delay: 42}}},
+	}
+	groups, _ := groupViews(proxies)
+	if len(groups) != 2 {
+		t.Fatalf("组 = %d, want 2", len(groups))
+	}
+	var outer GroupView
+	for _, g := range groups {
+		if g.Name == "G" {
+			outer = g
+		}
+	}
+	if outer.Name == "" || len(outer.Nodes) != 2 {
+		t.Fatalf("外层组 = %+v", outer)
+	}
+	if outer.Nodes[0].Name != "SUB" || outer.Nodes[0].GroupType != "URLTest" {
+		t.Fatalf("嵌套组标记 = %+v", outer.Nodes[0])
+	}
+	if outer.Nodes[1].Name != "HK" || outer.Nodes[1].GroupType != "" {
+		t.Fatalf("普通节点标记 = %+v", outer.Nodes[1])
 	}
 }

@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,6 +14,9 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/config/uistate"
+	"github.com/myclash/myclash/internal/config/verge"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/net/ports"
 )
 
@@ -23,6 +27,10 @@ type App struct {
 	win  *mygo.Window
 	// writeMu 串行化索引、正文、覆写与运行配置的写入。
 	writeMu sync.Mutex
+	// kernelMu 串行化内核启停与重放流程，避免并发激活竞态。
+	kernelMu sync.Mutex
+	// noticeSeq 在 mu 保护下生成单调递增的通知 ID。
+	noticeSeq uint64
 
 	dir      string
 	importer importRunner
@@ -50,16 +58,35 @@ type App struct {
 
 	// openExternal 在系统浏览器打开链接；测试可替换。
 	openExternal func(string) error
+	// openPath 在系统文件管理器中打开目录或文件；无窗口测试可替换。
+	openPath func(string) error
+	// writeClipboard 写入系统剪贴板；无窗口测试可替换。
+	writeClipboard func(string) error
 
 	proxy     sysproxyManager
 	proxyHost string
 	proxyPort int
 
-	kernel       kernelEngine
-	kernelClient kernelClient
-	mixedPort    int
+	kernel         kernelEngine
+	kernelClient   kernelClient
+	mixedPort      int
+	lastKernelCfg  []byte
+	lastKernelItem profiles.Item
 	// pickPort 探测可用端口；测试可替换成确定实现。
 	pickPort func(preferred int) (int, error)
+
+	uistatePath string
+	appLogger   *logger.Logger
+	logDir      string
+	appLogUnsub func()
+
+	obsMu       sync.Mutex
+	connsActive bool
+	connsCancel context.CancelFunc
+	conns       *connsRuntime
+	rules       *rulesRuntime
+	logs        *logsRuntime
+	logsCancel  context.CancelFunc
 
 	// allGroups 是未过滤的策略组，作为行投影的唯一来源（只在主线程读写）。
 	allGroups []GroupView
@@ -98,6 +125,13 @@ func New() *App {
 		openExternal: func(raw string) error {
 			return mygo.Shell.OpenExternal(raw)
 		},
+		openPath: func(path string) error {
+			return mygo.Shell.OpenPath(path)
+		},
+		writeClipboard: func(text string) error {
+			mygo.Clipboard.WriteText(text)
+			return nil
+		},
 	}
 	a.pickPort = func(preferred int) (int, error) {
 		return ports.Pick(DefaultProxyHost, preferred, 20)
@@ -135,16 +169,69 @@ type importRunner interface {
 	ImportURLWith(ctx context.Context, rawURL string, addOnly bool) (profiles.Item, error)
 	// ImportURLNew 强制新建一份订阅。
 	ImportURLNew(ctx context.Context, rawURL string) (profiles.Item, error)
+	// ImportURLNewWith 强制新建一份订阅；addOnly 为 true 时只加入列表。
+	ImportURLNewWith(ctx context.Context, rawURL string, addOnly bool) (profiles.Item, error)
 	// ImportFile 导入本地配置文件并使其生效。
 	ImportFile(ctx context.Context, path string) (profiles.Item, error)
 }
 
-// SetDataDir 设置应用数据目录，并据此创建导入器。
+// SetDataDir 设置应用数据目录，并加载界面列偏好、开关及导入器。
 func (a *App) SetDataDir(dir string) {
+	im := NewImporter(dir)
+	im.writeMu = &a.writeMu
+	uiPath := uistate.Path(dir)
+	uiSt, _ := uistate.Load(uiPath)
+	vCfg, _ := verge.Load(verge.Path(dir))
+
+	cols := make([]ConnColumnVM, len(uiSt.Connections.Columns))
+	for i, c := range uiSt.Connections.Columns {
+		cols[i] = ConnColumnVM{ID: c.ID, Visible: c.Visible}
+	}
+
 	a.mu.Lock()
 	a.dir = dir
-	a.importer = NewImporter(dir)
+	a.importer = im
+	a.uistatePath = uiPath
+	if a.logDir == "" {
+		a.logDir = filepath.Join(dir, "logs")
+	}
+	a.snap.Conns.Columns = cols
+	a.snap.Conns.Sort = uiSt.Connections.Sort
+	a.snap.Verge.AutoCloseConnection = vCfg.ShouldAutoCloseConnection()
 	a.mu.Unlock()
+}
+
+// SetOpenPathFunc 替换打开目录的实现，供无窗口测试注入。
+func (a *App) SetOpenPathFunc(fn func(string) error) {
+	a.mu.Lock()
+	a.openPath = fn
+	a.mu.Unlock()
+}
+
+// SetClipboardFunc 替换写入剪贴板的实现，供无窗口测试注入。
+func (a *App) SetClipboardFunc(fn func(string) error) {
+	a.mu.Lock()
+	a.writeClipboard = fn
+	a.mu.Unlock()
+}
+
+// SetAppLogger 注入应用日志器及其所在目录，并订阅环形缓冲更新通知。
+func (a *App) SetAppLogger(lg *logger.Logger, logDir string) {
+	a.mu.Lock()
+	prevUnsub := a.appLogUnsub
+	a.appLogUnsub = nil
+	a.appLogger = lg
+	if logDir != "" {
+		a.logDir = logDir
+	}
+	a.mu.Unlock()
+
+	if prevUnsub != nil {
+		prevUnsub()
+	}
+	if lg != nil {
+		a.startAppLogSubscription(lg)
+	}
 }
 
 // DataDir 返回应用数据目录；未设置时为空。

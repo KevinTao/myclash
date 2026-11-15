@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"path/filepath"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/net/ports"
 
 	"github.com/myclash/myclash/internal/errs"
@@ -76,6 +78,11 @@ func (a *App) startKernel(cfg []byte, item profiles.Item) {
 		return
 	}
 
+	a.mu.Lock()
+	a.lastKernelCfg = append([]byte(nil), cfg...)
+	a.lastKernelItem = item
+	a.mu.Unlock()
+
 	a.beginKernelStart(port, fallback)
 	go a.runKernel(eng, cli, cfg, port, item)
 }
@@ -104,6 +111,9 @@ func (a *App) beginKernelStart(port int, fallback bool) {
 func (a *App) runKernel(
 	eng kernelEngine, cli kernelClient, body []byte, port int, item profiles.Item,
 ) {
+	a.kernelMu.Lock()
+	defer a.kernelMu.Unlock()
+
 	// 内核就绪有上限：起不来要能转成明确的失败，而不是一直转圈（FR-026）。
 	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
 	defer cancel()
@@ -136,6 +146,8 @@ func (a *App) runKernel(
 	a.publishReady(proxies)
 	a.startTraffic(cli)
 	a.syncMode(eng)
+	a.onKernelReady(cli)
+	slog.Info("内核启动就绪", "uid", item.UID, "port", port)
 }
 
 // publishReady 把就绪状态与策略组写入快照。
@@ -174,6 +186,7 @@ func (a *App) SetFilter(text string) {
 
 // failRun 记录一次启动失败。
 func (a *App) failRun(kind errs.Kind, detail string) {
+	slog.Error("内核启动失败", "kind", string(kind), "err", logger.Sanitize(detail))
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseFailed
 		s.Run.Failure = string(kind)
@@ -210,6 +223,7 @@ func (a *App) SelectProxy(group, node string) {
 			a.applyGroups(s, groups)
 		})
 		a.rememberSelection(group, node)
+		a.maybeAutoCloseConnections("proxy:" + group)
 	}()
 }
 
@@ -220,6 +234,9 @@ func (a *App) rememberSelection(group, node string) {
 		return
 	}
 	path := filepath.Join(dir, "profiles.yaml")
+
+	a.writeMu.Lock()
+	defer a.writeMu.Unlock()
 
 	idx, err := profiles.LoadIndex(path)
 	if err != nil {
@@ -243,7 +260,9 @@ func (a *App) replaySelections(cli kernelClient) {
 	if dir == "" {
 		return
 	}
+	a.writeMu.Lock()
 	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	a.writeMu.Unlock()
 	if err != nil {
 		return
 	}
@@ -251,8 +270,16 @@ func (a *App) replaySelections(cli kernelClient) {
 	if at < 0 {
 		return
 	}
+	replaySelectedMap(cli, item.Selected)
+}
+
+// replaySelectedMap 把给定的策略组选择映射回放到内核。
+func replaySelectedMap(cli kernelClient, selected map[string]string) {
+	if len(selected) == 0 {
+		return
+	}
 	ctx := context.Background()
-	for group, node := range item.Selected {
+	for group, node := range selected {
 		_ = cli.Select(ctx, group, node)
 	}
 }
@@ -276,6 +303,7 @@ func (a *App) SetMode(mode string) {
 		s.Run.Failure = ""
 		s.Run.FailureDetail = ""
 	})
+	a.maybeAutoCloseConnections("mode:" + actual)
 }
 
 // syncMode 把内核当前模式同步进快照，供启动时使用。
@@ -317,10 +345,15 @@ func (a *App) effectivePort() (port int, fallback bool, err error) {
 	if pickErr != nil {
 		return 0, false, pickErr
 	}
+	reapplySysproxy := false
 	if got != configured {
 		a.mu.Lock()
+		reapplySysproxy = a.snap.Sysproxy.Enabled && a.proxyPort != got
 		a.proxyPort = got
 		a.mu.Unlock()
+	}
+	if reapplySysproxy {
+		a.ApplySysproxy(true)
 	}
 	return got, got != configured, nil
 }
@@ -367,13 +400,19 @@ func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
 			}
 			delay := 0
 			available := true
+			groupType := ""
 			if mp, ok := proxies[member]; ok {
 				delay = mp.LastDelay()
 				available = mp.Alive || delay > 0
+				if groupTypes[toLower(mp.Type)] {
+					groupType = mp.Type
+				}
 			}
-			members = append(members, NodeView{Name: member, Delay: delay, Available: available})
+			members = append(members, NodeView{
+				Name: member, Delay: delay, Available: available, GroupType: groupType,
+			})
 		}
-		groups = append(groups, GroupView{Name: name, Now: p.Now, Nodes: members})
+		groups = append(groups, GroupView{Name: name, Type: p.Type, Now: p.Now, Nodes: members})
 		nodes += len(members)
 	}
 	return groups, nodes

@@ -8,14 +8,16 @@ import (
 	"crypto/rand"
 	_ "embed"
 	"encoding/hex"
-	"log"
+	"log/slog"
 	"os"
+	"path/filepath"
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/mihomo/client"
 	"github.com/myclash/myclash/internal/mihomo/embed"
@@ -37,7 +39,7 @@ func main() {
 	// 脚本沙箱：由配置管道拉起，不初始化 UI、托盘或内核。
 	if len(os.Args) == 2 && os.Args[1] == "--script-sandbox" {
 		if err := enhance.RunSandbox(os.Stdin, os.Stdout); err != nil {
-			log.Printf("脚本沙箱失败：%v", err)
+			slog.Error("脚本沙箱失败", "err", err)
 			os.Exit(1)
 		}
 		return
@@ -58,7 +60,8 @@ func main() {
 	mygo.App.WhenReady(func() { setupWindow(a, shell) })
 
 	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
+		slog.Error("应用运行失败", "err", err)
+		os.Exit(1)
 	}
 }
 
@@ -66,18 +69,25 @@ func main() {
 func setupRuntime(a *app.App) {
 	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
-		log.Printf("无法获取数据目录，导入功能不可用：%v", err)
+		slog.Warn("无法获取数据目录，导入功能不可用", "err", err)
 		return
 	}
 	a.SetDataDir(dir)
-	log.Printf("数据目录：%s", dir)
+	logDir := filepath.Join(dir, "logs")
+	if lg, logErr := logger.New(logger.Options{Dir: logDir}); logErr != nil {
+		slog.Warn("初始化文件日志器失败", "dir", logDir, "err", logErr)
+	} else {
+		slog.SetDefault(slog.New(lg.Handler()))
+		a.SetAppLogger(lg, logDir)
+	}
+	slog.Info("应用初始化完成", "dir", dir)
 
 	a.SetSysproxy(sysproxy.Default(), app.DefaultProxyHost, app.DefaultProxyPort)
 
 	socket := embed.SocketPath(dir)
 	secret, secretErr := randomSecret()
 	if secretErr != nil {
-		log.Printf("生成内核访问令牌失败：%v", secretErr)
+		slog.Warn("生成内核访问令牌失败", "err", secretErr)
 	}
 	engine := embed.New(embed.Options{SocketPath: socket, Secret: secret, HomeDir: dir})
 	a.SetKernel(engine, client.NewUnix(socket, secret), app.DefaultMixedPort)
@@ -126,7 +136,7 @@ func wireQuit(a *app.App, shell *appui.Shell) {
 		if quitting.Load() {
 			a.StopScheduler()
 			if err := a.Shutdown(); err != nil {
-				log.Printf("退出清理失败：%v", err)
+				slog.Warn("退出清理失败", "err", err)
 			}
 			return
 		}
@@ -141,7 +151,7 @@ func wireQuit(a *app.App, shell *appui.Shell) {
 		quitting.Store(true)
 		a.StopScheduler()
 		if err := a.Shutdown(); err != nil {
-			log.Printf("退出清理失败：%v", err)
+			slog.Warn("退出清理失败", "err", err)
 		}
 	})
 }

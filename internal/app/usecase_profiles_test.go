@@ -314,3 +314,32 @@ func TestImportSwitchRestart_KeepsCurrent(t *testing.T) {
 		t.Fatalf("重启后列表 = %+v", snap.Profiles.Rows)
 	}
 }
+
+func TestDismissNotice_RemovesByIDAndCaps(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	for i := range 10 {
+		a.notify("info", "标题", string(rune('a'+i)), "")
+	}
+	a.flush()
+
+	notices := a.Snapshot().Notices
+	if len(notices) != maxNotices {
+		t.Fatalf("通知容量 = %d, want %d", len(notices), maxNotices)
+	}
+	target := notices[0].ID
+	a.DismissNotice(target)
+	a.flush()
+
+	after := a.Snapshot().Notices
+	if len(after) != maxNotices-1 {
+		t.Fatalf("关闭后通知数 = %d, want %d", len(after), maxNotices-1)
+	}
+	for _, n := range after {
+		if n.ID == target {
+			t.Fatalf("关闭的通知仍在队列中: %+v", n)
+		}
+	}
+}

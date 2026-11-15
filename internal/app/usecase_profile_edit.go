@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/profile"
@@ -25,6 +27,8 @@ type ProfileEdit struct {
 	URL string
 	// Icon 是图标地址或缓存名，可为空。
 	Icon string
+	// Local 表示该配置是本地配置，不具备远程订阅字段。
+	Local bool
 	// Option 是获取与更新偏好。
 	Option profiles.Option
 }
@@ -37,6 +41,7 @@ func (a *App) LoadProfileEdit(uid string) (ProfileEdit, error) {
 	}
 	return ProfileEdit{
 		Name: item.Name, Desc: item.Desc, URL: item.URL, Icon: item.Icon,
+		Local:  item.Type != profiles.SourceRemote,
 		Option: item.Option,
 	}, nil
 }
@@ -173,7 +178,7 @@ func (a *App) LoadProfileEditor(uid string) (EditorVM, error) {
 	if err != nil {
 		return EditorVM{}, err
 	}
-	body, err := profiles.ReadBody(dir, uid)
+	body, err := profiles.ReadItemBody(dir, item)
 	if err != nil {
 		return EditorVM{}, errs.Wrap(errs.KindInvalidConfig, "读取配置正文", err)
 	}
@@ -196,6 +201,8 @@ func (a *App) SaveProfileBody(uid, text string) error {
 	if strings.TrimSpace(text) == "" {
 		return errs.Wrap(errs.KindInvalidConfig, "保存配置正文", errors.New("配置内容不能为空"))
 	}
+	a.kernelMu.Lock()
+	defer a.kernelMu.Unlock()
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 
@@ -216,42 +223,61 @@ func (a *App) SaveProfileBody(uid, text string) error {
 	defer cancel()
 	out, err := a.prepareRuntimeConfig(ctx, []byte(text), a.preferredPort(), item)
 	if err != nil {
+		slog.Warn("保存配置校验失败", "uid", uid, "err", logger.Sanitize(err.Error()))
 		return err
 	}
-
-	if err := a.applyEditedBody(ctx, uid, idx.Current == uid, out); err != nil {
+	if err := a.applyEditedBody(ctx, uid, idx.Current == uid, item.Selected, out); err != nil {
+		slog.Error("应用编辑配置失败", "uid", uid, "err", logger.Sanitize(err.Error()))
 		return err
 	}
-
-	if err := profiles.WriteBody(dir, uid, []byte(text)); err != nil {
+	if err := profiles.WriteItemBody(dir, item, []byte(text)); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入配置正文", err)
 	}
 	// 保存成功即恢复自动更新：解锁期间暂停，保存或重新锁定后恢复。
 	item.Editable = false
+	markRemoteModified(&item)
 	idx.Items[at] = item
 	if err := profiles.SaveIndex(profiles.IndexPath(dir), idx); err != nil {
 		return errs.Wrap(errs.KindUnknown, "保存配置索引", err)
 	}
 	a.RefreshProfiles()
 	a.WakeScheduler()
+	slog.Info("保存配置正文", "uid", uid, "name", item.Name)
+	a.notify("success", "配置已保存", savedBodyNotice(item), "")
+	return nil
+}
+
+// markRemoteModified 为已编辑保存的远程订阅写入本地修改标记。
+func markRemoteModified(item *profiles.Item) {
+	if item.Type != profiles.SourceRemote {
+		return
+	}
+	item.Extra = cloneExtraMap(item.Extra)
+	if item.Extra == nil {
+		item.Extra = map[string]string{}
+	}
+	item.Extra["local_modified"] = "1"
+}
+
+// savedBodyNotice 构造保存配置正文后的非阻塞提示正文。
+func savedBodyNotice(item profiles.Item) string {
 	body := item.Name + " 已通过校验并生效。"
 	if item.Type == profiles.SourceRemote {
-		body += "下次订阅更新会覆盖这些修改。"
+		return body + "下次订阅更新会覆盖这些修改。"
 	}
-	a.notify("success", "配置已保存", body, "")
-	return nil
+	return body
 }
 
 // applyEditedBody 在当前项保存成功时下发配置；非当前项只落盘正文。
 func (a *App) applyEditedBody(
-	ctx context.Context, uid string, current bool, out enhance.Output,
+	ctx context.Context, uid string, current bool, selected map[string]string, out enhance.Output,
 ) error {
 	if !current {
 		return nil
 	}
 	eng, cli := a.kernelDeps()
 	if eng != nil {
-		return a.applyRuntimeConfig(ctx, eng, cli, uid, out)
+		return a.applyRuntimeConfig(ctx, eng, cli, uid, selected, out)
 	}
 	// 内核尚未启动时仍落盘运行配置，供「运行时配置」查看与排障。
 	if err := a.writeRuntimeConfig(out.YAML); err != nil {
@@ -263,7 +289,12 @@ func (a *App) applyEditedBody(
 
 // applyRuntimeConfig 把已校验的配置下发给内核并发布运行状态。
 func (a *App) applyRuntimeConfig(
-	ctx context.Context, eng kernelEngine, cli kernelClient, uid string, out enhance.Output,
+	ctx context.Context,
+	eng kernelEngine,
+	cli kernelClient,
+	uid string,
+	selected map[string]string,
+	out enhance.Output,
 ) error {
 	if err := eng.Start(ctx, out.YAML); err != nil {
 		return err
@@ -277,7 +308,7 @@ func (a *App) applyRuntimeConfig(
 		if proxies, err := cli.Proxies(ctx); err != nil {
 			a.failRun(errs.KindOf(err), err.Error())
 		} else {
-			a.replaySelections(cli)
+			replaySelectedMap(cli, selected)
 			if refreshed, ok := a.refreshAfterReplay(cli); ok {
 				proxies = refreshed
 			}
@@ -342,6 +373,8 @@ func (a *App) SetProfileEditable(uid string, editable bool) error {
 		return errs.Wrap(errs.KindUnknown, "设置编辑状态", errors.New("数据目录未初始化"))
 	}
 
+	a.kernelMu.Lock()
+	defer a.kernelMu.Unlock()
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 

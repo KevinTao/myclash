@@ -21,6 +21,11 @@ func (a *App) ImportURLNew(raw string) {
 	a.importWith(raw, false, true)
 }
 
+// ImportURLNewWith 强制新建一份订阅；addOnly 为 true 时只加入列表，不切换当前项。
+func (a *App) ImportURLNewWith(raw string, addOnly bool) {
+	a.importWith(raw, addOnly, true)
+}
+
 // ImportURLWith 导入订阅；addOnly 为 true 时只加入列表，不切换当前项。
 func (a *App) ImportURLWith(raw string, addOnly bool) {
 	a.importWith(raw, addOnly, false)
@@ -33,7 +38,7 @@ func (a *App) importWith(raw string, addOnly, forceNew bool) {
 	a.mu.RUnlock()
 
 	if im == nil {
-		a.finishImport(profiles.Item{}, errs.Wrap(errs.KindUnknown, "导入订阅", errNoDataDir))
+		a.finishImport(profiles.Item{}, errs.Wrap(errs.KindUnknown, "导入订阅", errNoDataDir), addOnly)
 		return
 	}
 
@@ -45,11 +50,11 @@ func (a *App) importWith(raw string, addOnly, forceNew bool) {
 		var item profiles.Item
 		var err error
 		if forceNew {
-			item, err = im.ImportURLNew(context.Background(), raw)
+			item, err = im.ImportURLNewWith(context.Background(), raw, addOnly)
 		} else {
 			item, err = im.ImportURLWith(context.Background(), raw, addOnly)
 		}
-		a.finishImport(item, err)
+		a.finishImport(item, err, addOnly)
 	}()
 }
 
@@ -60,7 +65,7 @@ func (a *App) ImportFile(path string) {
 	a.mu.RUnlock()
 
 	if im == nil {
-		a.finishImport(profiles.Item{}, errs.Wrap(errs.KindUnknown, "导入本地配置", errNoDataDir))
+		a.finishImport(profiles.Item{}, errs.Wrap(errs.KindUnknown, "导入本地配置", errNoDataDir), false)
 		return
 	}
 
@@ -70,7 +75,7 @@ func (a *App) ImportFile(path string) {
 
 	go func() {
 		item, err := im.ImportFile(context.Background(), path)
-		a.finishImport(item, err)
+		a.finishImport(item, err, false)
 	}()
 }
 
@@ -110,7 +115,7 @@ func (a *App) Restore() {
 }
 
 // finishImport 把导入结果写入快照：成功时更新配置卡，失败时只记录错误。
-func (a *App) finishImport(item profiles.Item, err error) {
+func (a *App) finishImport(item profiles.Item, err error, addOnly bool) {
 	if err != nil {
 		kind := errs.KindOf(err)
 		detail := err.Error()
@@ -122,16 +127,21 @@ func (a *App) finishImport(item profiles.Item, err error) {
 
 	vm := a.loadProfiles()
 	a.publish(func(s *Snapshot) {
-		s.Home.Profile = ProfileView{
-			HasProfile: true,
-			Name:       item.Name,
-			UpdatedAt:  time.Unix(item.Updated, 0).Format("2006-01-02 15:04"),
-			Usable:     item.Status == profiles.StatusActive,
+		if !addOnly {
+			s.Home.Profile = ProfileView{
+				HasProfile: true,
+				Name:       item.Name,
+				UpdatedAt:  time.Unix(item.Updated, 0).Format("2006-01-02 15:04"),
+				Usable:     item.Status == profiles.StatusActive,
+			}
 		}
 		s.Home.Import = ImportState{Done: true}
 		s.Profiles = vm
 	})
 
+	if addOnly {
+		return
+	}
 	a.startKernelFor(item)
 }
 
@@ -143,7 +153,7 @@ func (a *App) startKernelFor(item profiles.Item) {
 	if dir == "" {
 		return
 	}
-	body, err := profiles.ReadBody(dir, item.UID)
+	body, err := profiles.ReadItemBody(dir, item)
 	if err != nil {
 		return
 	}

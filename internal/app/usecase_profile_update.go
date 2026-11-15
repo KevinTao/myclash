@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"sync/atomic"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/profile"
 )
@@ -191,7 +193,11 @@ func (a *App) finishUpdate(
 	}
 	a.RefreshProfiles()
 	a.WakeScheduler()
-	if mode == updateManual && res.Changed {
+	slog.Info("订阅更新成功", "uid", uid, "name", res.Item.Name, "changed", res.Changed)
+	switch {
+	case res.OverwroteLocal:
+		a.notify("warning", "订阅更新已覆盖本地修改", item.Name+"：已拉取最新订阅内容。", "")
+	case mode == updateManual && res.Changed:
 		a.notify("success", "订阅已更新", item.Name, "")
 	}
 }
@@ -206,6 +212,7 @@ func (a *App) validateUpdateBody(item profiles.Item) func(context.Context, []byt
 
 // notifyUpdateFailure 把更新失败反馈给用户；批量更新由汇总负责。
 func (a *App) notifyUpdateFailure(mode updateMode, item profiles.Item, err error) {
+	slog.Warn("更新订阅失败", "uid", item.UID, "name", item.Name, "err", logger.Sanitize(err.Error()))
 	if mode == updateBatch {
 		return
 	}

@@ -31,6 +31,11 @@ func (f *fakeImporter) ImportURLNew(context.Context, string) (profiles.Item, err
 	return f.item, f.err
 }
 
+func (f *fakeImporter) ImportURLNewWith(context.Context, string, bool) (profiles.Item, error) {
+	defer close(f.done)
+	return f.item, f.err
+}
+
 func (f *fakeImporter) ImportFile(context.Context, string) (profiles.Item, error) {
 	defer close(f.done)
 	return f.item, f.err

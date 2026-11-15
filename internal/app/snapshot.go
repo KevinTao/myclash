@@ -41,6 +41,8 @@ type Settings struct {
 	StartPage string
 	// TrayClick 取 showWindow、menu 或 none。
 	TrayClick string
+	// AutoCloseConnection 控制切换节点、模式或系统代理时是否自动断开活动连接。
+	AutoCloseConnection bool
 }
 
 // ProfileView 是当前配置的展示信息。
@@ -65,12 +67,16 @@ type NodeView struct {
 	Delay int
 	// Available 表示最近一次测试是否成功。
 	Available bool
+	// GroupType 是成员本身为策略组时的内核类型；空表示具体节点。
+	GroupType string
 }
 
 // GroupView 是一个策略组。
 type GroupView struct {
 	// Name 是组名。
 	Name string
+	// Type 是内核给出的组类型，如 Selector、URLTest；界面据此判断能否手动选节点。
+	Type string
 	// Now 是当前选中的节点名；空表示未选择。
 	Now string
 	// Nodes 是组内成员。
@@ -128,10 +134,17 @@ type ProxiesView struct {
 	Online int
 	// Total 是节点总数。
 	Total int
+	// LocatedGroup 是规则页或连接页请求跨页定位高亮的目标策略组名。
+	LocatedGroup string
+	// LocateSeq 为单调递增定位序号，代理页据此区分「新一轮跨页跳转定位」。
+	LocateSeq uint64
 }
 
 // TrafficSamples 是流量图保留的每秒采样数。
 const TrafficSamples = 60
+
+// TrafficMinutes 是流量统计保留的每分钟桶数。
+const TrafficMinutes = 60
 
 // TrafficView 是实时流量与累计流量的展示数据。
 type TrafficView struct {
@@ -149,7 +162,7 @@ type TrafficView struct {
 	UpUnit string
 	// DownHistory 与 UpHistory 是最近 60 秒的速率，旧到新。
 	DownHistory, UpHistory [TrafficSamples]float64
-	// Count 是有效采样数，历史从数组尾部向前取。
+	// Count 是有效采样数，历史从数组开头向后取。
 	Count int
 	// Active 是当前活动连接数。
 	Active int
@@ -157,6 +170,32 @@ type TrafficView struct {
 	TotalDown, TotalUp int64
 	// TotalDownText 与 TotalUpText 是累计流量的展示文本。
 	TotalDownText, TotalUpText string
+	// TotalDownValue 与 TotalDownUnit 是累计下行流量的数值与单位。
+	TotalDownValue string
+	// TotalDownUnit 是累计下行流量的单位。
+	TotalDownUnit string
+	// TotalUpValue 是累计上行流量的数值。
+	TotalUpValue string
+	// TotalUpUnit 是累计上行流量的单位。
+	TotalUpUnit string
+	// PeakDownText 是最近 60 秒的下行峰值，已带单位。
+	PeakDownText string
+	// PeakUpText 是最近 60 秒的上行峰值，已带单位。
+	PeakUpText string
+	// AvgDownText 是最近 60 秒的下行均值，已带单位。
+	AvgDownText string
+	// AvgUpText 是最近 60 秒的上行均值，已带单位。
+	AvgUpText string
+	// MinuteDown 与 MinuteUp 是最近每分钟的流量（字节），旧到新。
+	MinuteDown, MinuteUp [TrafficMinutes]float64
+	// MinuteCount 是有效分钟桶数。
+	MinuteCount int
+	// MinutePeakText 是单分钟下载与上传合计的峰值，已带单位。
+	MinutePeakText string
+	// MinuteYMax 是分钟柱状图的纵轴上限。
+	MinuteYMax float64
+	// MinuteYLabels 是从上到下的 5 个分钟刻度文本。
+	MinuteYLabels [5]string
 	// YMax 是图表纵轴上限。
 	YMax float64
 	// YLabels 是从上到下的 5 个刻度文本。
@@ -195,6 +234,8 @@ type HomeView struct {
 	Profile ProfileView
 	// Import 是导入状态。
 	Import ImportState
+	// RulesCount 为当前内核加载的生效规则总数，与规则页头部保持完全一致。
+	RulesCount int
 }
 
 // Snapshot 是窗口绘制所需的全部数据。
@@ -221,6 +262,12 @@ type Snapshot struct {
 	Overrides OverridesVM
 	// Runtime 是运行时配置。
 	Runtime RuntimeVM
+	// Conns 是连接观测页的数据。
+	Conns ConnectionsVM
+	// Rules 是规则与规则集页的数据。
+	Rules RulesVM
+	// Logs 是实时日志页的数据。
+	Logs LogsVM
 	// Notices 是待展示的非阻塞通知。
 	Notices []Notice
 }
@@ -229,6 +276,8 @@ type Snapshot struct {
 func DefaultSnapshot() Snapshot {
 	return Snapshot{
 		Run:   RunState{Phase: PhaseNotRunning, Mode: "rule"},
-		Verge: Settings{ThemeMode: "system", StartPage: "/"},
+		Verge: Settings{ThemeMode: "system", StartPage: "/", AutoCloseConnection: true},
+		Conns: defaultConnectionsVM(),
+		Logs:  defaultLogsVM(),
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/config/store"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -43,10 +45,16 @@ func (a *App) OpenProfileHome(uid string) error {
 	return nil
 }
 
-// RefreshProfiles 重新读取索引并发布配置页数据。
+// RefreshProfiles 重新读取索引并同步配置页列表与首页配置卡片。
 func (a *App) RefreshProfiles() {
-	vm := a.loadProfiles()
-	a.publish(func(s *Snapshot) { s.Profiles = vm })
+	if a.DataDir() == "" {
+		return
+	}
+	vm, card := a.loadProfilesAndCard()
+	a.publish(func(s *Snapshot) {
+		s.Profiles = vm
+		s.Home.Profile = card
+	})
 }
 
 // FindProfileByURL 按 URL 查找已有配置，供导入时判断是否重复。
@@ -82,7 +90,9 @@ func (a *App) ActivateProfile(uid string) {
 	})
 
 	im := NewImporter(dir)
+	im.writeMu = &a.writeMu
 	if err := im.Activate(uid); err != nil {
+		slog.Warn("切换生效配置失败", "uid", uid, "err", logger.Sanitize(err.Error()))
 		a.notify("error", "切换配置失败", err.Error(), "retry")
 		a.clearBusy(uid)
 		return
@@ -93,7 +103,7 @@ func (a *App) ActivateProfile(uid string) {
 		a.clearBusy(uid)
 		return
 	}
-	body, err := profiles.ReadBody(dir, uid)
+	body, err := profiles.ReadItemBody(dir, item)
 	if err != nil {
 		a.notify("error", "读取配置正文失败", err.Error(), "retry")
 		a.clearBusy(uid)
@@ -108,7 +118,9 @@ func (a *App) ActivateProfile(uid string) {
 	}
 	a.clearBusy(uid)
 	a.RefreshProfiles()
+	slog.Info("切换生效配置", "uid", uid, "name", item.Name)
 	a.startKernelForItem(item, body)
+	a.maybeAutoCloseConnections("profile:" + uid)
 }
 
 // ProfileDeleteSummary 返回选中项在索引中的数量，以及是否包含当前生效项。
@@ -186,9 +198,9 @@ func (a *App) DeleteProfiles(uids []string) error {
 
 // removeProfileData 备份并删除被删配置的文件，最后写索引；任一步失败回滚文件。
 func (a *App) removeProfileData(dir string, removed []profiles.Item, idx profiles.Index) error {
-	paths := make([]string, 0, len(removed)*3)
+	paths := make([]string, 0, len(removed)*4)
 	for _, it := range removed {
-		paths = append(paths, profileFilePaths(dir, it.UID)...)
+		paths = append(paths, profileFilePathsForItem(dir, it)...)
 	}
 	backups, err := snapshotFiles(paths)
 	if err != nil {
@@ -212,16 +224,21 @@ func (a *App) removeProfileData(dir string, removed []profiles.Item, idx profile
 func (a *App) applyCurrentAfterDelete(dir string, idx profiles.Index) {
 	if idx.Current != "" {
 		if item, ok := idx.CurrentItem(); ok {
-			if body, err := profiles.ReadBody(dir, item.UID); err == nil {
+			if body, err := profiles.ReadItemBody(dir, item); err == nil {
 				a.startKernelForItem(item, body)
 				return
 			}
 		}
 	}
-	_ = a.Shutdown()
+	a.stopRuntime()
 	a.publish(func(s *Snapshot) {
 		s.Home.Profile = ProfileView{}
 		s.Runtime = RuntimeVM{}
+		s.Proxies = ProxiesView{}
+		a.applyGroups(s, nil)
+		s.Run.Nodes = 0
+		s.Run.Failure = ""
+		s.Run.FailureDetail = ""
 	})
 }
 
@@ -349,14 +366,19 @@ func (a *App) profileItem(uid string) (profiles.Item, error) {
 	return it, nil
 }
 
-// profileFilePaths 返回某 uid 的正文、配置级覆写与全部图标缓存路径。
-func profileFilePaths(dir, uid string) []string {
-	matches, _ := filepath.Glob(profiles.IconPath(dir, uid, ".*"))
-	paths := make([]string, 0, 3+len(matches))
+// profileFilePathsForItem 返回配置项的正文、配置级覆写与全部图标缓存路径。
+func profileFilePathsForItem(dir string, it profiles.Item) []string {
+	matches, _ := filepath.Glob(profiles.IconPath(dir, it.UID, ".*"))
+	paths := make([]string, 0, 4+len(matches))
+	bodyPath := profiles.BodyPath(dir, it.UID)
+	itemBodyPath := profiles.ItemBodyPath(dir, it)
+	paths = append(paths, bodyPath)
+	if itemBodyPath != bodyPath {
+		paths = append(paths, itemBodyPath)
+	}
 	paths = append(paths,
-		profiles.BodyPath(dir, uid),
-		profiles.MergePath(dir, uid),
-		profiles.ScriptPath(dir, uid),
+		profiles.MergePath(dir, it.UID),
+		profiles.ScriptPath(dir, it.UID),
 	)
 	return append(paths, matches...)
 }
@@ -421,12 +443,38 @@ func (a *App) clearBusy(uid string) {
 	})
 }
 
+// maxNotices 是待展示通知队列的最大容量，超出时丢弃最早的通知。
+const maxNotices = 8
+
+// DismissNotice 从通知队列里移除指定 id 的通知。
+func (a *App) DismissNotice(id string) {
+	if id == "" {
+		return
+	}
+	a.publish(func(s *Snapshot) {
+		kept := make([]Notice, 0, len(s.Notices))
+		for _, n := range s.Notices {
+			if n.ID != id {
+				kept = append(kept, n)
+			}
+		}
+		s.Notices = kept
+	})
+}
+
 // notify 追加一条非阻塞通知。
 func (a *App) notify(kind, title, body, action string) {
 	a.publish(func(s *Snapshot) {
+		a.noticeSeq++
 		s.Notices = append(s.Notices, Notice{
-			ID:   fmt.Sprintf("%d-%d", len(s.Notices), len(title)+len(body)),
-			Kind: kind, Title: title, Body: body, Action: action,
+			ID:     fmt.Sprintf("notice-%d", a.noticeSeq),
+			Kind:   kind,
+			Title:  title,
+			Body:   body,
+			Action: action,
 		})
+		if len(s.Notices) > maxNotices {
+			s.Notices = append([]Notice(nil), s.Notices[len(s.Notices)-maxNotices:]...)
+		}
 	})
 }

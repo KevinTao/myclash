@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"sync"
-
-	"github.com/myclash/myclash/internal/errs"
+	"log/slog"
 )
 
 // Shutdown 停止内核并还原系统代理，供退出流程调用。
@@ -13,29 +11,39 @@ import (
 // 只用于日志，不应阻止退出。
 func (a *App) Shutdown() error {
 	a.shutdownOnce.Do(func() {
-		a.stopTraffic()
-		ctx := context.Background()
-
-		a.mu.RLock()
-		eng := a.kernel
-		proxy := a.proxy
-		proxyOn := a.snap.Sysproxy.Enabled
-		a.mu.RUnlock()
-
-		a.stopSysproxyWatch()
-		if eng != nil {
-			_ = eng.Stop(ctx)
-		}
-		if proxy != nil && proxyOn {
-			_ = proxy.Disable(ctx)
-			a.writeSysproxyMarker(false)
-		}
-		a.publish(func(s *Snapshot) {
-			s.Run.Phase = PhaseNotRunning
-			s.Sysproxy = SysproxyView{}
-		})
+		slog.Info("应用正在关闭并清理运行环境")
+		a.StopScheduler()
+		a.stopRuntime()
+		a.closeAppLogger()
 	})
 	return nil
+}
+
+// stopRuntime 停止内核、采样与日志流并还原系统代理，但不消耗退出用的 shutdownOnce。
+func (a *App) stopRuntime() {
+	a.stopTraffic()
+	a.stopConnectionsSampler()
+	a.stopKernelLogStream()
+	ctx := context.Background()
+
+	a.mu.RLock()
+	eng := a.kernel
+	proxy := a.proxy
+	proxyOn := a.snap.Sysproxy.Enabled
+	a.mu.RUnlock()
+
+	a.stopSysproxyWatch()
+	if eng != nil {
+		_ = eng.Stop(ctx)
+	}
+	if proxy != nil && proxyOn {
+		_ = proxy.Disable(ctx)
+		a.writeSysproxyMarker(false)
+	}
+	a.publish(func(s *Snapshot) {
+		s.Run.Phase = PhaseNotRunning
+		s.Sysproxy = SysproxyView{}
+	})
 }
 
 // SetSnapshotHook 注册状态变更后的回调，用于同步托盘等外部界面。
@@ -55,13 +63,4 @@ func (a *App) notifySnapshot() {
 	if fn != nil {
 		fn(a.Snapshot())
 	}
-}
-
-// RestartKernel 重新启动内核（托盘菜单用）。
-func (a *App) RestartKernel() {
-	if err := a.Shutdown(); err != nil {
-		_ = errs.KindOf(err)
-	}
-	a.shutdownOnce = sync.Once{}
-	a.Restore()
 }

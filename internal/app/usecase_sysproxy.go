@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/net/sysproxy"
 )
@@ -44,7 +45,7 @@ func (a *App) SetSysproxy(m sysproxyManager, host string, port int) {
 // 它反映系统真实值：用户在系统设置里手动改过之后，这里也随之变化（FR-019）。
 func (a *App) RefreshSysproxy() {
 	a.mu.RLock()
-	m := a.proxy
+	m, wantPort := a.proxy, a.proxyPort
 	a.mu.RUnlock()
 
 	if m == nil {
@@ -63,7 +64,11 @@ func (a *App) RefreshSysproxy() {
 			})
 			return
 		}
-		next := SysproxyView{Enabled: st.Enabled, Host: st.Host, Port: st.Port}
+		enabled := st.Enabled
+		if enabled && wantPort > 0 && st.Port > 0 && st.Port != wantPort {
+			enabled = false
+		}
+		next := SysproxyView{Enabled: enabled, Host: st.Host, Port: st.Port}
 		a.publish(func(s *Snapshot) {
 			// 值没变就不写，避免每 5 秒触发一次无意义重绘。
 			if s.Sysproxy == next {
@@ -129,7 +134,7 @@ func (a *App) adoptLeftoverSysproxy() {
 		_ = m.Disable(context.Background())
 	}
 	_ = os.Remove(path)
-	log.Printf("检测到上次异常退出，已还原系统代理")
+	slog.Info("检测到上次异常退出，已还原系统代理")
 }
 
 // sysproxyMarkerPath 返回残留标记的路径；没有数据目录时为空。
@@ -152,7 +157,7 @@ func (a *App) writeSysproxyMarker(active bool) {
 		return
 	}
 	if err := os.WriteFile(path, []byte("active\n"), 0o600); err != nil {
-		log.Printf("写入系统代理标记失败：%v", err)
+		slog.Warn("写入系统代理标记失败", "err", err)
 	}
 }
 
@@ -180,11 +185,13 @@ func (a *App) ApplySysproxy(enabled bool) {
 	go func() {
 		var err error
 		if enabled {
-			err = m.Enable(context.Background(), sysproxy.Config{Host: host, Port: port})
+			cfg := sysproxy.Config{Host: host, Port: port, Bypass: sysproxy.DefaultBypass()}
+			err = m.Enable(context.Background(), cfg)
 		} else {
 			err = m.Disable(context.Background())
 		}
 		if err != nil {
+			slog.Warn("应用系统代理失败", "enabled", enabled, "err", logger.Sanitize(err.Error()))
 			kind := errs.KindOf(err)
 			a.publish(func(s *Snapshot) {
 				s.Sysproxy.Busy = false
@@ -193,8 +200,10 @@ func (a *App) ApplySysproxy(enabled bool) {
 			return
 		}
 		a.writeSysproxyMarker(enabled)
+		slog.Info("系统代理已更新", "enabled", enabled, "host", host, "port", port)
 		a.publish(func(s *Snapshot) {
 			s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
 		})
+		a.maybeAutoCloseConnections("sysproxy")
 	}()
 }

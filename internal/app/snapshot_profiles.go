@@ -155,13 +155,19 @@ type RuntimeVM struct {
 
 // loadProfiles 从索引构造配置页数据；失败返回空列表而不是崩溃。
 func (a *App) loadProfiles() ProfilesVM {
+	vm, _ := a.loadProfilesAndCard()
+	return vm
+}
+
+// loadProfilesAndCard 同时构造配置页列表与首页当前配置卡片。
+func (a *App) loadProfilesAndCard() (ProfilesVM, ProfileView) {
 	dir := a.DataDir()
 	if dir == "" {
-		return ProfilesVM{EmptyKind: "none"}
+		return ProfilesVM{EmptyKind: "none"}, ProfileView{}
 	}
 	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
 	if err != nil {
-		return ProfilesVM{EmptyKind: "failed"}
+		return ProfilesVM{EmptyKind: "failed"}, ProfileView{}
 	}
 	busy := a.busyOps()
 	vm := ProfilesVM{Current: idx.Current, Busy: busy}
@@ -178,7 +184,26 @@ func (a *App) loadProfiles() ProfilesVM {
 	if len(vm.Rows) == 0 {
 		vm.EmptyKind = "none"
 	}
-	return vm
+	return vm, profileCardOf(idx)
+}
+
+// profileCardOf 根据索引的 CurrentItem 构造首页当前配置卡片。
+func profileCardOf(idx profiles.Index) ProfileView {
+	cur, ok := idx.CurrentItem()
+	if !ok {
+		return ProfileView{}
+	}
+	updatedAt := ""
+	if cur.Updated > 0 {
+		updatedAt = time.Unix(cur.Updated, 0).Format("2006-01-02 15:04")
+	}
+	return ProfileView{
+		HasProfile: true,
+		Name:       cur.Name,
+		UpdatedAt:  updatedAt,
+		Usable:     cur.Status == profiles.StatusActive,
+		Reason:     cur.LastError,
+	}
 }
 
 // profileRow 把配置项转成展示行。

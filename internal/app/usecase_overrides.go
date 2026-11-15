@@ -78,6 +78,8 @@ func (a *App) SaveOverrides(edit OverridesEdit) error {
 	if dir == "" {
 		return errNoDataDir
 	}
+	a.kernelMu.Lock()
+	defer a.kernelMu.Unlock()
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 
@@ -166,7 +168,7 @@ func (a *App) applyOverridesToRuntime(
 		return nil
 	}
 	dir := a.DataDir()
-	body, err := profiles.ReadBody(dir, target.UID)
+	body, err := profiles.ReadItemBody(dir, target)
 	if err != nil {
 		return errs.Wrap(errs.KindInvalidConfig, "读取配置正文", err)
 	}
@@ -177,7 +179,7 @@ func (a *App) applyOverridesToRuntime(
 		return runErr
 	}
 	isCurrent := target.UID == idx.Current
-	return a.applyEditedBody(ctx, target.UID, isCurrent, out)
+	return a.applyEditedBody(ctx, target.UID, isCurrent, target.Selected, out)
 }
 
 // persistOverrideFiles 写入四份覆写内容；空白内容删除对应文件。

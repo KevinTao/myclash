@@ -217,3 +217,22 @@ func TestAdoptLeftoverSysproxy_NoMarker_DoesNothing(t *testing.T) {
 	default:
 	}
 }
+
+func TestRefreshSysproxy_IgnoresMismatchedPort(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	f := &fakeProxy{
+		done:   make(chan struct{}, 2),
+		status: sysproxy.Status{Enabled: true, Host: "127.0.0.1", Port: 9999},
+	}
+	a.SetSysproxy(f, "127.0.0.1", 7897)
+	a.RefreshSysproxy()
+	<-f.done
+	a.flush()
+
+	if a.Snapshot().Sysproxy.Enabled {
+		t.Fatalf("系统代理端口与内核不一致时不应显示已开启：%+v", a.Snapshot().Sysproxy)
+	}
+}
