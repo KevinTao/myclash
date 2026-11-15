@@ -81,7 +81,10 @@ func runtimeHeader(c *mygoui.Context, p theme.Palette, st *RuntimeConfig, vm app
 	mygoui.Row(c).Gap(12).AlignItems(mygoui.Center).Children(func() {
 		widget.IconTile(c, 36, 10, p.Accent, p.Purple, p.AccentText, icons.File, 18)
 		mygoui.Column(c).Grow(1).Gap(2).Children(func() {
-			mygoui.Text(c, locales.RuntimeTitle()).FontSize(16).FontWeight(600).TextColor(p.Text)
+			mygoui.Text(c, locales.RuntimeTitle()).
+				FontSize(theme.TextTitle).
+				FontWeight(600).
+				TextColor(p.Text)
 			if vm.Available {
 				mygoui.Text(c, locales.RuntimeGeneratedAt(runtimeTime(st.GeneratedAt))).
 					FontSize(11.5).TextColor(p.TextMuted).SingleLine()
@@ -120,17 +123,26 @@ func runtimeMeta(c *mygoui.Context, p theme.Palette, st *RuntimeConfig) {
 		short = short[:12]
 	}
 	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Text(c, locales.RuntimeHash()).FontSize(11).FontWeight(600).TextColor(p.TextMuted)
-		mygoui.Text(c, short).FontSize(11).TextColor(p.TextMuted).SingleLine()
+		mygoui.Text(c, locales.RuntimeHash()).
+			FontSize(theme.TextMicro).
+			FontWeight(600).
+			TextColor(p.TextMuted)
+		mygoui.Text(c, short).FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
 	})
 }
 
 // runtimeDiscarded 绘制被界面字段覆盖的键。
 func runtimeDiscarded(c *mygoui.Context, p theme.Palette, st *RuntimeConfig) {
 	mygoui.Column(c).Gap(3).Padding(8, 10).Radius(8).Background(p.OrangeSoft).Children(func() {
-		mygoui.Text(c, locales.RuntimeDiscarded()).FontSize(11).FontWeight(600).TextColor(p.OrangeText)
+		mygoui.Text(c, locales.RuntimeDiscarded()).
+			FontSize(theme.TextMicro).
+			FontWeight(600).
+			TextColor(p.OrangeText)
 		for _, path := range st.Discarded {
-			mygoui.Text(c, fmt.Sprintf("· %s", path)).FontSize(11).TextColor(p.OrangeText).SingleLine()
+			mygoui.Text(c, fmt.Sprintf("· %s", path)).
+				FontSize(theme.TextMicro).
+				TextColor(p.OrangeText).
+				SingleLine()
 		}
 	})
 }
@@ -139,9 +151,9 @@ func runtimeDiscarded(c *mygoui.Context, p theme.Palette, st *RuntimeConfig) {
 func runtimeError(c *mygoui.Context, p theme.Palette, st *RuntimeConfig) {
 	switch {
 	case st.Error != "":
-		mygoui.Text(c, st.Error).FontSize(11.5).TextColor(p.RedText).Lines(0, 3)
+		mygoui.Text(c, st.Error).FontSize(theme.TextBody).TextColor(p.RedText).Lines(0, 3)
 	case st.Copied:
-		mygoui.Text(c, locales.RuntimeCopied()).FontSize(11.5).TextColor(p.GreenText)
+		mygoui.Text(c, locales.RuntimeCopied()).FontSize(theme.TextBody).TextColor(p.GreenText)
 	}
 }
 

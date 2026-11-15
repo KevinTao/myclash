@@ -188,6 +188,14 @@
     margin-left: 4px;
   }
 
+  .topbar-label {
+    margin-right: -4px;
+    color: var(--label-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
   .spacer { flex: 1; }
 
   /* 代理开关 */
@@ -805,6 +813,305 @@
   }
 
   /* ============================================================
+     首页快捷控制
+     ============================================================ */
+  .quick-card {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 0.5px solid var(--card-border);
+    box-shadow: var(--shadow-card);
+    position: relative;
+    z-index: 10;
+  }
+
+  .quick-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    position: relative;
+  }
+  .quick-field.mode-field { flex: none; }
+  .quick-field.group-field { flex: 1 1 220px; }
+  .quick-field.node-field { flex: 1.35 1 300px; }
+
+  .quick-label {
+    padding-left: 2px;
+    color: var(--label-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .quick-divider {
+    width: 0.5px;
+    align-self: stretch;
+    flex: none;
+    margin: 2px 0;
+    background: var(--separator);
+  }
+
+  .quick-card .segmented { height: 28px; }
+  .quick-card .segmented button { height: 24px; }
+
+  .select-trigger {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 28px;
+    min-width: 0;
+    padding: 0 9px;
+    border: 0.5px solid var(--card-border);
+    border-radius: 7px;
+    background: var(--card-bg-2);
+    color: var(--label);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--card-hi);
+    transition: background 0.14s, box-shadow 0.14s;
+  }
+  .select-trigger:hover {
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: inset 0 1px 0 var(--card-hi), 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+  html[data-theme="dark"] .select-trigger:hover { background: rgba(74, 74, 80, 0.72); }
+  .select-trigger:focus-visible,
+  .select-option:focus-visible,
+  .menu-action:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .select-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .select-glyph { flex: none; font-size: 13px; line-height: 1; }
+  .select-meta {
+    flex: none;
+    color: var(--label-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .chevron { flex: none; width: 10px; height: 10px; color: var(--label-3); }
+
+  .node-control { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .node-control .select-trigger { flex: 1; }
+  .node-state-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.12);
+  }
+  .node-control.readonly .select-trigger {
+    border-style: dashed;
+    background: var(--fill);
+  }
+  .node-control.readonly .node-state-dot {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .type-badge {
+    flex: none;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .type-badge.type-auto { background: var(--accent-soft); color: #005bb5; }
+  html[data-theme="dark"] .type-badge.type-auto {
+    background: rgba(10, 132, 255, 0.22);
+    color: #6bb7ff;
+  }
+  .type-badge.type-fallback { background: rgba(255, 149, 0, 0.12); color: #b26a00; }
+  html[data-theme="dark"] .type-badge.type-fallback {
+    background: rgba(255, 159, 10, 0.16);
+    color: #ffb340;
+  }
+  .type-badge.type-balance { background: rgba(175, 82, 222, 0.12); color: #8e3fc2; }
+  html[data-theme="dark"] .type-badge.type-balance {
+    background: rgba(191, 90, 242, 0.16);
+    color: #d18cff;
+  }
+
+  .select-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 90;
+    display: none;
+    width: 300px;
+    max-height: 330px;
+    overflow: auto;
+    padding: 6px;
+    border: 0.5px solid var(--card-border);
+    border-radius: 12px;
+    background: var(--card-bg);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(32px) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 var(--card-hi),
+      0 14px 40px rgba(0, 0, 0, 0.16);
+  }
+  html[data-theme="dark"] .select-menu {
+    background: rgba(44, 44, 48, 0.92);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 18px 48px rgba(0, 0, 0, 0.50);
+  }
+  .select-menu.open { display: block; animation: menuIn 0.16s cubic-bezier(0.32, 0.72, 0, 1) both; }
+  .select-menu::-webkit-scrollbar { width: 8px; }
+  .select-menu::-webkit-scrollbar-track { background: transparent; }
+  .select-menu::-webkit-scrollbar-thumb {
+    background: var(--fill-strong);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  @keyframes menuIn {
+    from { opacity: 0; transform: translateY(-3px) scale(0.99); }
+    to   { opacity: 1; transform: none; }
+  }
+  .select-menu.node-menu { right: 0; left: auto; width: 320px; }
+
+  .select-menu-head {
+    padding: 6px 8px 8px;
+    color: var(--label-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .select-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--label);
+    font-family: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .select-option:hover { background: var(--fill); }
+  .select-option.selected { background: var(--accent-soft); }
+  .select-option.readonly { cursor: default; }
+  .select-option.readonly:hover { background: var(--fill); }
+  .option-main {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .option-sub {
+    display: block;
+    margin-top: 1px;
+    color: var(--label-2);
+    font-size: 10.5px;
+    font-weight: 400;
+  }
+  .option-meta {
+    flex: none;
+    color: var(--label-2);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .option-check {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--accent);
+    opacity: 0;
+  }
+  .select-option.selected .option-check { opacity: 1; }
+  .option-badge { flex: none; color: #005bb5; font-size: 10px; font-weight: 600; }
+  html[data-theme="dark"] .option-badge { color: #6bb7ff; }
+  .select-menu-foot {
+    margin-top: 4px;
+    padding: 7px 8px 5px;
+    border-top: 0.5px solid var(--separator);
+    color: var(--label-2);
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+  .menu-action {
+    width: 100%;
+    height: 28px;
+    margin-top: 4px;
+    border: none;
+    border-radius: 7px;
+    background: var(--fill);
+    color: #0066d6;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  html[data-theme="dark"] .menu-action { color: #6bb7ff; }
+  .menu-action:hover { background: var(--fill-strong); }
+
+  /* ============================================================
+     首页双图
+     ============================================================ */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .chart-card {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+  .chart-card .traffic-chart-wrap { height: 132px; }
+  .chart-card .traffic-summary { margin-top: auto; }
+
+  .control-label {
+    margin-right: -4px;
+    color: var(--label-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .group-head .type-badge { margin-left: 2px; }
+  .group-now {
+    max-width: 210px;
+    overflow: hidden;
+    color: var(--label-2);
+    font-size: 11px;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================================
      策略组卡片
      ============================================================ */
   .group-card {
@@ -1400,6 +1707,17 @@
   /* ============================================================
      响应式
      ============================================================ */
+  @media (max-width: 860px) {
+    .chart-grid { grid-template-columns: 1fr; }
+    .quick-card { flex-wrap: wrap; align-items: flex-end; }
+    .quick-divider { display: none; }
+    .quick-field.mode-field { flex: 1 1 100%; }
+    .quick-field.group-field,
+    .quick-field.node-field { flex: 1 1 calc(50% - 8px); }
+    .select-menu,
+    .select-menu.node-menu { width: min(320px, 82vw); }
+  }
+
   @media (max-width: 920px) {
     .tab span { display: none; }
     .tab { padding: 0 11px; }
@@ -1411,6 +1729,7 @@
     .hero-ring { width: 66px; height: 66px; }
     .traffic-metrics { gap: 14px; }
     .traffic-metric-value { font-size: 17px; }
+    .topbar-label { display: none; }
   }
 </style>
 </head>
@@ -1438,7 +1757,8 @@
 
     <div class="spacer"></div>
 
-    <div class="segmented" id="proxy-mode">
+    <span class="topbar-label">接管方式</span>
+    <div class="segmented" id="proxy-mode" title="接管方式：系统代理 / TUN">
       <button class="active">系统代理</button>
       <button>TUN 模式</button>
     </div>
@@ -1459,7 +1779,15 @@
 
   <!-- ================= 标签导航 ================= -->
   <nav class="tabbar" id="tabbar">
-    <button class="tab active" data-page="proxy">
+    <button class="tab active" data-page="home">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7.5 8 3l5 4.5V13H3V7.5Z"/>
+        <path d="M6.5 13V9.5h3V13"/>
+      </svg>
+      <span>首页</span>
+    </button>
+    <button class="tab" data-page="proxy">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
            stroke-linecap="round" stroke-linejoin="round">
         <path d="M8 2.5v11M5 5.5 8 2.5l3 3M11 10.5 8 13.5l-3-3"/>
@@ -1508,8 +1836,185 @@
   <!-- ================= 内容区 ================= -->
   <main class="content">
 
+    <!-- ---------- 首页 ---------- -->
+    <section class="page-wrap active" id="page-home">
+      <header class="toolbar">
+        <span class="page-title">首页</span>
+        <div class="spacer"></div>
+        <span class="pill">混合端口 7890</span>
+        <button class="btn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 9.5 9.5 6.5M5.2 11.8l-1 1a2.2 2.2 0 0 1-3.1-3.1l1-1M10.8 4.2l1-1a2.2 2.2 0 0 1 3.1 3.1l-1 1"/>
+          </svg>
+          导入配置
+        </button>
+      </header>
+
+      <div class="page">
+
+        <!-- Hero：只保留当前出口、订阅与状态 -->
+        <div class="hero">
+          <div class="hero-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>
+            </svg>
+          </div>
+          <div class="hero-body">
+            <div class="hero-eyebrow">当前出口</div>
+            <div class="hero-title" id="hero-title">🇭🇰 香港 01 · IPLC</div>
+            <div class="hero-pills">
+              <span class="pill pill-green" id="hero-status"><span class="dot"></span>在线</span>
+              <span class="pill">订阅 Airport · 主订阅</span>
+            </div>
+          </div>
+          <div class="hero-ring">
+            <svg viewBox="0 0 100 100">
+              <circle class="ring-track" cx="50" cy="50" r="42"/>
+              <circle class="ring-fill" cx="50" cy="50" r="42" stroke="url(#ringGrad)"/>
+            </svg>
+            <div class="ring-text">
+              <div class="ring-num" id="ring-num">42</div>
+              <div class="ring-unit">ms</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 快捷控制：模式 / 策略组 / 节点 -->
+        <div class="quick-card">
+          <div class="quick-field mode-field">
+            <div class="quick-label">模式</div>
+            <div class="segmented" data-role="home-mode" id="home-mode" title="对应配置 mode">
+              <button class="active" data-mode="rule">规则</button>
+              <button data-mode="global">全局</button>
+              <button data-mode="direct">直连</button>
+            </div>
+          </div>
+
+          <div class="quick-divider"></div>
+
+          <div class="quick-field group-field">
+            <div class="quick-label">策略组</div>
+            <button class="select-trigger" id="group-trigger" aria-haspopup="listbox"
+                    aria-expanded="false" aria-label="选择策略组">
+              <span class="select-glyph" id="group-glyph">🚀</span>
+              <span class="select-value" id="group-value">节点选择</span>
+              <span class="type-badge type-manual" id="group-type">手动</span>
+              <svg class="chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>
+              </svg>
+            </button>
+            <div class="select-menu" id="group-menu" role="listbox" aria-label="策略组列表"></div>
+          </div>
+
+          <div class="quick-divider"></div>
+
+          <div class="quick-field node-field">
+            <div class="quick-label">节点</div>
+            <div class="node-control" id="node-control">
+              <button class="select-trigger" id="node-trigger" aria-haspopup="listbox"
+                      aria-expanded="false" aria-label="选择节点">
+                <span class="node-state-dot"></span>
+                <span class="select-value" id="node-value">🇭🇰 香港 01 · IPLC</span>
+                <span class="select-meta" id="node-delay">42 ms</span>
+                <svg class="chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>
+                </svg>
+              </button>
+              <button class="icon-btn" id="node-test" title="测速本组">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M13.2 8A5.2 5.2 0 1 1 11.5 4.3M13.2 2.4v2.8h-2.8"/>
+                </svg>
+              </button>
+            </div>
+            <div class="select-menu node-menu" id="node-menu" role="listbox" aria-label="节点列表"></div>
+          </div>
+        </div>
+
+        <!-- 实时网速 + 流量统计 -->
+        <div class="chart-grid">
+          <div class="traffic-card chart-card">
+            <div class="traffic-head">
+              <div>
+                <div class="traffic-title">实时网速</div>
+                <div class="traffic-sub">最近 60 秒 · 每秒刷新</div>
+              </div>
+              <div class="spacer"></div>
+              <div class="traffic-metrics">
+                <div class="traffic-metric">
+                  <div class="traffic-metric-label"><span class="traffic-dot down"></span>下载</div>
+                  <div class="traffic-metric-value" id="live-down">8.61 <small>MB/s</small></div>
+                </div>
+                <div class="traffic-metric">
+                  <div class="traffic-metric-label"><span class="traffic-dot up"></span>上传</div>
+                  <div class="traffic-metric-value" id="live-up">1.24 <small>MB/s</small></div>
+                </div>
+              </div>
+            </div>
+            <div class="traffic-chart-wrap">
+              <canvas class="traffic-canvas" id="proxy-chart" role="img"
+                      aria-label="最近 60 秒上下行速率图"></canvas>
+            </div>
+            <div class="traffic-axis">
+              <span>60 秒前</span>
+              <span>45 秒前</span>
+              <span>30 秒前</span>
+              <span>15 秒前</span>
+              <span>现在</span>
+            </div>
+            <div class="traffic-summary">
+              <span>峰值下载 <b id="home-peak-down">—</b></span>
+              <span>峰值上传 <b id="home-peak-up">—</b></span>
+              <span>均值下载 <b id="home-avg-down">—</b></span>
+              <span>均值上传 <b id="home-avg-up">—</b></span>
+            </div>
+          </div>
+
+          <div class="traffic-card chart-card">
+            <div class="traffic-head">
+              <div>
+                <div class="traffic-title">流量统计</div>
+                <div class="traffic-sub">最近 60 分钟 · 每分钟聚合</div>
+              </div>
+              <div class="spacer"></div>
+              <div class="traffic-metrics">
+                <div class="traffic-metric">
+                  <div class="traffic-metric-label"><span class="traffic-dot down"></span>本次下载</div>
+                  <div class="traffic-metric-value" id="session-down">1.2 <small>GB</small></div>
+                </div>
+                <div class="traffic-metric">
+                  <div class="traffic-metric-label"><span class="traffic-dot up"></span>本次上传</div>
+                  <div class="traffic-metric-value" id="session-up">340 <small>MB</small></div>
+                </div>
+              </div>
+            </div>
+            <div class="traffic-chart-wrap">
+              <canvas class="traffic-canvas" id="volume-chart" role="img"
+                      aria-label="最近 60 分钟每分钟流量柱状图"></canvas>
+            </div>
+            <div class="traffic-axis">
+              <span>60 分钟前</span>
+              <span>45 分钟前</span>
+              <span>30 分钟前</span>
+              <span>15 分钟前</span>
+              <span>现在</span>
+            </div>
+            <div class="traffic-summary">
+              <span><b>18</b> 个活动连接</span>
+              <span>峰值 <b id="volume-peak">—</b></span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
     <!-- ---------- 代理 ---------- -->
-    <section class="page-wrap active" id="page-proxy">
+    <section class="page-wrap" id="page-proxy">
       <header class="toolbar">
         <span class="page-title">代理</span>
         <div class="search-wrap">
@@ -1521,10 +2026,11 @@
           <input class="search" id="node-search" type="text" placeholder="搜索全部节点">
         </div>
         <div class="spacer"></div>
+        <span class="control-label">模式</span>
         <div class="segmented" data-role="route">
-          <button class="active">规则</button>
-          <button>全局</button>
-          <button>直连</button>
+          <button class="active" data-mode="rule">规则</button>
+          <button data-mode="global">全局</button>
+          <button data-mode="direct">直连</button>
         </div>
         <button class="btn">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -1537,78 +2043,16 @@
 
       <div class="page">
 
-        <!-- Hero -->
-        <div class="hero">
-          <div class="hero-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>
-            </svg>
-          </div>
-          <div class="hero-body">
-            <div class="hero-eyebrow">当前出口</div>
-            <div class="hero-title">🇭🇰 香港 01 · IPLC</div>
-            <div class="hero-pills">
-              <span class="pill pill-green" id="hero-status"><span class="dot"></span>在线</span>
-              <span class="pill pill-blue">规则模式</span>
-              <span class="pill">↓ <span id="hero-down">8.61</span> MB/s</span>
-              <span class="pill">↑ <span id="hero-up">1.24</span> MB/s</span>
-            </div>
-          </div>
-          <div class="hero-ring">
-            <svg viewBox="0 0 100 100">
-              <circle class="ring-track" cx="50" cy="50" r="42"/>
-              <circle class="ring-fill" cx="50" cy="50" r="42" stroke="url(#ringGrad)"/>
-            </svg>
-            <div class="ring-text">
-              <div class="ring-num">42</div>
-              <div class="ring-unit">ms</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 实时流量折线图 -->
-        <div class="traffic-card">
-          <div class="traffic-head">
-            <div>
-              <div class="traffic-title">实时流量</div>
-              <div class="traffic-sub">最近 60 秒 · 每秒刷新</div>
-            </div>
-            <div class="spacer"></div>
-            <div class="traffic-metrics">
-              <div class="traffic-metric">
-                <div class="traffic-metric-label"><span class="traffic-dot down"></span>下载</div>
-                <div class="traffic-metric-value" id="live-down">8.61 <small>MB/s</small></div>
-              </div>
-              <div class="traffic-metric">
-                <div class="traffic-metric-label"><span class="traffic-dot up"></span>上传</div>
-                <div class="traffic-metric-value" id="live-up">1.24 <small>MB/s</small></div>
-              </div>
-            </div>
-          </div>
-          <div class="traffic-chart-wrap">
-            <canvas class="traffic-canvas" id="proxy-chart"></canvas>
-          </div>
-          <div class="traffic-axis">
-            <span>60 秒前</span>
-            <span>45 秒前</span>
-            <span>30 秒前</span>
-            <span>15 秒前</span>
-            <span>现在</span>
-          </div>
-        </div>
+        <div class="section-title">策略组 · 3</div>
 
         <!-- ===== 策略组 1（节点多，演示折叠与组内搜索） ===== -->
         <section class="group-card">
           <div class="group-head">
             <span class="group-title">🚀 节点选择</span>
             <span class="badge">12</span>
+            <span class="type-badge type-manual">手动</span>
+            <span class="group-now">当前：🇭🇰 香港 01 · IPLC</span>
             <div class="spacer"></div>
-            <div class="segmented" data-role="strategy">
-              <button>自动选择</button>
-              <button class="active">手动选择</button>
-              <button>故障转移</button>
-            </div>
             <button class="icon-btn group-search-toggle" title="筛选本组节点">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
                    stroke-linecap="round">
@@ -1742,11 +2186,9 @@
           <div class="group-head">
             <span class="group-title">♻️ 自动选择</span>
             <span class="badge">3</span>
+            <span class="type-badge type-auto">自动</span>
+            <span class="group-now">当前：🇭🇰 香港 01 · IPLC</span>
             <div class="spacer"></div>
-            <div class="segmented" data-role="strategy">
-              <button class="active">延迟优先</button>
-              <button>可用性</button>
-            </div>
             <button class="icon-btn group-search-toggle" title="筛选本组节点">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
                    stroke-linecap="round">
@@ -1798,11 +2240,9 @@
           <div class="group-head">
             <span class="group-title">🌍 国外流量</span>
             <span class="badge">2</span>
+            <span class="type-badge type-manual">手动</span>
+            <span class="group-now">当前：♻️ 自动选择</span>
             <div class="spacer"></div>
-            <div class="segmented" data-role="strategy">
-              <button class="active">跟随规则</button>
-              <button>直连</button>
-            </div>
             <button class="icon-btn group-search-toggle" title="筛选本组节点">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
                    stroke-linecap="round">
@@ -1983,7 +2423,7 @@
         <div class="traffic-card">
           <div class="traffic-head">
             <div>
-              <div class="traffic-title">流量统计</div>
+              <div class="traffic-title">实时网速</div>
               <div class="traffic-sub">最近 60 秒 · 实时刷新</div>
             </div>
             <div class="spacer"></div>
@@ -2276,6 +2716,33 @@
     traffic.up.push(traffic.genUp());
   }
 
+  // 每分钟聚合流量，单位 MB；60 个桶对应最近 60 分钟。
+  var VOLUME_POINTS = 60;
+  var volume = {
+    down: [],
+    up: [],
+    genDown: makeGenerator(18, 8, 0.12, 32),
+    genUp: makeGenerator(5.5, 2.5, 0.10, 9)
+  };
+  for (var v = 0; v < VOLUME_POINTS; v++) {
+    volume.down.push(volume.genDown());
+    volume.up.push(volume.genUp());
+  }
+  // 把随机序列归一到本次会话的展示量，避免每次刷新总量大幅跳动。
+  (function normalizeVolumeTotals() {
+    var sumDown = 0, sumUp = 0;
+    for (var k = 0; k < VOLUME_POINTS; k++) {
+      sumDown += volume.down[k];
+      sumUp += volume.up[k];
+    }
+    var downScale = sumDown > 0 ? 1230 / sumDown : 1;
+    var upScale = sumUp > 0 ? 340 / sumUp : 1;
+    for (var m = 0; m < VOLUME_POINTS; m++) {
+      volume.down[m] *= downScale;
+      volume.up[m] *= upScale;
+    }
+  })();
+
   /* ============================================================
      图表绘制
      ============================================================ */
@@ -2444,14 +2911,115 @@
     return true;
   }
 
+  // 圆角矩形，兼容没有 roundRect 的浏览器。
+  function fillRoundedRect(ctx, x, y, w, h, r) {
+    if (h <= 0 || w <= 0) return;
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 最近 60 分钟每分钟流量：下载在下、上传在上的堆叠柱。
+  function drawVolumeChart(canvas) {
+    if (!canvas || !volume || volume.down.length < 2) return false;
+
+    var rect = canvas.getBoundingClientRect();
+    var w = rect.width;
+    var h = rect.height;
+    if (w < 40 || h < 30) return false;
+
+    var dpr = window.devicePixelRatio || 1;
+    var pw = Math.round(w * dpr);
+    var ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var P = isDark() ? palette.dark : palette.light;
+    var padL = 40;
+    var padR = 10;
+    var padT = 10;
+    var padB = 8;
+    var plotW = w - padL - padR;
+    var plotH = h - padT - padB;
+    if (plotW < 10 || plotH < 10) return false;
+
+    var n = Math.min(volume.down.length, volume.up.length);
+    var peak = 0;
+    for (var i = 0; i < n; i++) {
+      peak = Math.max(peak, volume.down[i] + volume.up[i]);
+    }
+    var yMax = niceMax(peak * 1.12);
+
+    ctx.font = "10px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    var steps = 4;
+    for (var g = 0; g <= steps; g++) {
+      var val = yMax * (1 - g / steps);
+      var gy = padT + (plotH / steps) * g;
+
+      ctx.strokeStyle = P.grid;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, gy);
+      ctx.lineTo(w - padR, gy);
+      ctx.stroke();
+
+      ctx.fillStyle = P.axis;
+      var label = g === steps ? "0" : Math.round(val) + "M";
+      ctx.fillText(label, padL - 7, gy);
+    }
+
+    var slot = plotW / n;
+    var barW = Math.max(2, Math.min(12, slot * 0.62));
+    var baseY = padT + plotH;
+
+    for (var b = 0; b < n; b++) {
+      var downH = (volume.down[b] / yMax) * plotH;
+      var upH = (volume.up[b] / yMax) * plotH;
+      var x = padL + b * slot + (slot - barW) / 2;
+
+      ctx.globalAlpha = b === n - 1 ? 0.98 : 0.72;
+      ctx.fillStyle = P.down;
+      fillRoundedRect(ctx, x, baseY - downH, barW, downH, Math.min(2, barW / 2));
+      ctx.fillStyle = P.up;
+      fillRoundedRect(ctx, x, baseY - downH - upH, barW, upH, Math.min(2, barW / 2));
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.strokeStyle = P.grid;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(padL, baseY + 0.5);
+    ctx.lineTo(w - padR, baseY + 0.5);
+    ctx.stroke();
+
+    return true;
+  }
+
   var proxyChart = document.getElementById("proxy-chart");
   var connChart = document.getElementById("conn-chart");
+  var volumeChart = document.getElementById("volume-chart");
 
   function drawAll() {
     if (!traffic || !traffic.down || traffic.down.length < 2) return false;
     var ok1 = drawChart(proxyChart, traffic.down, traffic.up);
     var ok2 = drawChart(connChart, traffic.down, traffic.up);
-    return ok1 || ok2;
+    var ok3 = drawVolumeChart(volumeChart);
+    return ok1 || ok2 || ok3;
   }
 
   // 如果尺寸还没就绪，自动重试
@@ -2555,9 +3123,318 @@
   });
 
   /* ============================================================
+     首页快捷控制：模式 / 策略组 / 节点
+     ============================================================ */
+  var strategies = [
+    {
+      glyph: "🚀", name: "节点选择", type: "manual", typeLabel: "手动",
+      now: "🇭🇰 香港 01 · IPLC", delay: 42,
+      nodes: [
+        { name: "🇭🇰 香港 01 · IPLC", delay: 42 },
+        { name: "🇭🇰 香港 02 · IPLC", delay: 48 },
+        { name: "🇭🇰 香港 03 · BGP", delay: 58 },
+        { name: "🇯🇵 东京 01", delay: 86 },
+        { name: "🇯🇵 东京 02", delay: 92 },
+        { name: "🇯🇵 大阪 01", delay: 104 },
+        { name: "🇸🇬 新加坡 01", delay: 163 },
+        { name: "🇸🇬 新加坡 02", delay: 178 },
+        { name: "🇺🇸 洛杉矶 01", delay: 186 },
+        { name: "🇺🇸 洛杉矶 03", delay: 0, timeout: true },
+        { name: "🇩🇪 法兰克福 01", delay: 248 },
+        { name: "🇬🇧 伦敦 01", delay: 0, timeout: true }
+      ]
+    },
+    {
+      glyph: "♻️", name: "自动选择", type: "auto", typeLabel: "自动",
+      now: "🇭🇰 香港 01 · IPLC", delay: 42,
+      nodes: [
+        { name: "🇭🇰 香港 01 · IPLC", delay: 42 },
+        { name: "🇭🇰 香港 02", delay: 58 },
+        { name: "🇯🇵 东京 02", delay: 86 }
+      ]
+    },
+    {
+      glyph: "🌍", name: "国外流量", type: "manual", typeLabel: "手动",
+      now: "🇭🇰 香港 01 · IPLC", delay: 42,
+      nodes: [
+        { name: "🇭🇰 香港 01 · IPLC", delay: 42 },
+        { name: "🚀 节点选择", delay: 42, groupType: "manual" },
+        { name: "♻️ 自动选择", delay: 42, groupType: "auto" },
+        { name: "🛟 故障转移", delay: 48, groupType: "fallback" }
+      ]
+    },
+    {
+      glyph: "🛟", name: "故障转移", type: "fallback", typeLabel: "故障转移",
+      now: "🇭🇰 香港 01 · IPLC", delay: 42,
+      nodes: [
+        { name: "🇭🇰 香港 01 · IPLC", delay: 42 },
+        { name: "🇭🇰 香港 02 · IPLC", delay: 48 },
+        { name: "🇯🇵 东京 01", delay: 86 },
+        { name: "🇸🇬 新加坡 01", delay: 163 }
+      ]
+    }
+  ];
+  var currentStrategy = 0;
+
+  var groupTrigger = document.getElementById("group-trigger");
+  var groupMenu = document.getElementById("group-menu");
+  var groupGlyph = document.getElementById("group-glyph");
+  var groupValue = document.getElementById("group-value");
+  var groupType = document.getElementById("group-type");
+  var nodeTrigger = document.getElementById("node-trigger");
+  var nodeMenu = document.getElementById("node-menu");
+  var nodeControl = document.getElementById("node-control");
+  var nodeValue = document.getElementById("node-value");
+  var nodeDelay = document.getElementById("node-delay");
+  var nodeTest = document.getElementById("node-test");
+  var heroTitle = document.getElementById("hero-title");
+  var ringNum = document.getElementById("ring-num");
+
+  var checkSvg = '<svg class="option-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="m3.4 8.3 3 3 6.2-6.6"/></svg>';
+
+  function typeLabelOf(type) {
+    if (type === "auto") return "自动";
+    if (type === "fallback") return "故障转移";
+    if (type === "balance") return "负载均衡";
+    return "手动";
+  }
+
+  function delayTextOf(node) {
+    if (node.timeout || node.delay <= 0) return "超时";
+    return node.delay + " ms";
+  }
+
+  function renderGroupMenu() {
+    var html = '<div class="select-menu-head">策略组</div>';
+    strategies.forEach(function (g, i) {
+      var selected = i === currentStrategy;
+      html += '<button class="select-option' + (selected ? " selected" : "") +
+        '" data-group-index="' + i + '" role="option" aria-selected="' + selected + '">' +
+        checkSvg +
+        '<span class="select-glyph">' + g.glyph + '</span>' +
+        '<span class="option-main">' + g.name +
+          '<span class="option-sub">当前：' + g.now + '</span>' +
+        '</span>' +
+        '<span class="type-badge type-' + g.type + '">' + g.typeLabel + '</span>' +
+        '</button>';
+    });
+    html += '<div class="select-menu-foot">手动组可选节点，自动组由内核按延迟自动选择。</div>';
+    groupMenu.innerHTML = html;
+  }
+
+  function renderNodeMenu() {
+    var g = strategies[currentStrategy];
+    var readonly = g.type !== "manual";
+    var html = '<div class="select-menu-head">节点 · ' + g.name + '</div>';
+    var limit = readonly ? g.nodes.length : Math.min(g.nodes.length, 8);
+
+    for (var i = 0; i < limit; i++) {
+      var n = g.nodes[i];
+      var selected = n.name === g.now;
+      html += '<button class="select-option' + (selected ? " selected" : "") +
+        (readonly ? " readonly" : "") + '" data-node-index="' + i +
+        '" role="option" aria-selected="' + selected + '">' +
+        checkSvg +
+        '<span class="option-main">' + n.name +
+          (n.groupType ? '<span class="option-sub">策略组</span>' : '') +
+        '</span>' +
+        (n.groupType ? '<span class="type-badge type-' + n.groupType + '">' + typeLabelOf(n.groupType) + '</span>' : '') +
+        (readonly && selected ? '<span class="option-badge">当前</span>' : '') +
+        '<span class="option-meta">' + delayTextOf(n) + '</span>' +
+        '</button>';
+    }
+
+    if (!readonly && g.nodes.length > limit) {
+      html += '<button class="menu-action" data-action="all-nodes">查看全部 ' +
+        g.nodes.length + ' 个节点</button>';
+    }
+    if (readonly) {
+      var note = g.type === "auto"
+        ? "由内核按延迟自动选择，不能手动指定。"
+        : "由内核按策略自动选择，不能手动指定。";
+      html += '<div class="select-menu-foot">' + note + '</div>' +
+        '<button class="menu-action" data-action="to-manual">改为手动选择</button>';
+    } else {
+      html += '<button class="menu-action" data-action="test-group">测速本组</button>';
+    }
+    nodeMenu.innerHTML = html;
+  }
+
+  function updateQuickControls() {
+    var g = strategies[currentStrategy];
+    groupGlyph.textContent = g.glyph;
+    groupValue.textContent = g.name;
+    groupType.textContent = g.typeLabel;
+    groupType.className = "type-badge type-" + g.type;
+    nodeValue.textContent = g.now;
+    nodeDelay.textContent = g.delay > 0 ? g.delay + " ms" : "—";
+    nodeControl.classList.toggle("readonly", g.type !== "manual");
+    nodeTrigger.title = g.type === "manual" ? "选择节点" : "自动选择，由内核决定";
+    if (heroTitle) heroTitle.textContent = g.now;
+    if (ringNum) ringNum.textContent = g.delay > 0 ? String(g.delay) : "—";
+    renderGroupMenu();
+    renderNodeMenu();
+  }
+
+  function fitMenu(menu, trigger) {
+    var page = document.querySelector(".page-wrap.active .page");
+    if (!page) return;
+    var pageRect = page.getBoundingClientRect();
+    var rect = trigger.getBoundingClientRect();
+    var available = pageRect.bottom - rect.bottom - 20;
+    menu.style.maxHeight = Math.max(120, Math.min(330, available)) + "px";
+  }
+
+  function closeQuickMenus() {
+    document.querySelectorAll(".select-menu.open").forEach(function (m) {
+      m.classList.remove("open");
+    });
+    groupTrigger.setAttribute("aria-expanded", "false");
+    nodeTrigger.setAttribute("aria-expanded", "false");
+  }
+
+  function runNodeTest() {
+    if (nodeTest.classList.contains("spinning")) return;
+    nodeTest.classList.add("spinning");
+    var g = strategies[currentStrategy];
+
+    setTimeout(function () {
+      g.nodes.forEach(function (n) {
+        if (Math.random() < 0.08) {
+          n.timeout = true;
+          n.delay = 0;
+        } else {
+          n.timeout = false;
+          n.delay = Math.floor(24 + Math.random() * 190);
+        }
+      });
+
+      if (g.type === "auto") {
+        var best = null;
+        g.nodes.forEach(function (n) {
+          if (!n.timeout && (!best || n.delay < best.delay)) best = n;
+        });
+        if (best) {
+          g.now = best.name;
+          g.delay = best.delay;
+        }
+      } else {
+        g.nodes.forEach(function (n) {
+          if (n.name === g.now) g.delay = n.delay;
+        });
+      }
+
+      nodeTest.classList.remove("spinning");
+      updateQuickControls();
+    }, 900);
+  }
+
+  groupTrigger.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = groupMenu.classList.contains("open");
+    closeQuickMenus();
+    if (!open) {
+      fitMenu(groupMenu, groupTrigger);
+      groupMenu.classList.add("open");
+      groupTrigger.setAttribute("aria-expanded", "true");
+    }
+  });
+
+  nodeTrigger.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = nodeMenu.classList.contains("open");
+    closeQuickMenus();
+    if (!open) {
+      fitMenu(nodeMenu, nodeTrigger);
+      nodeMenu.classList.add("open");
+      nodeTrigger.setAttribute("aria-expanded", "true");
+    }
+  });
+
+  groupMenu.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var opt = e.target.closest("[data-group-index]");
+    if (!opt) return;
+    currentStrategy = parseInt(opt.dataset.groupIndex, 10);
+    updateQuickControls();
+    closeQuickMenus();
+  });
+
+  nodeMenu.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var action = e.target.closest("[data-action]");
+    if (action) {
+      var act = action.dataset.action;
+      if (act === "all-nodes") {
+        closeQuickMenus();
+        var proxyTab = document.querySelector('.tab[data-page="proxy"]');
+        if (proxyTab) proxyTab.click();
+      } else if (act === "test-group") {
+        closeQuickMenus();
+        runNodeTest();
+      } else if (act === "to-manual") {
+        currentStrategy = 0;
+        updateQuickControls();
+        closeQuickMenus();
+      }
+      return;
+    }
+
+    var opt = e.target.closest("[data-node-index]");
+    if (!opt) return;
+    var g = strategies[currentStrategy];
+    if (g.type !== "manual") return;
+    var n = g.nodes[parseInt(opt.dataset.nodeIndex, 10)];
+    if (!n) return;
+    g.now = n.name;
+    g.delay = n.delay;
+    updateQuickControls();
+    closeQuickMenus();
+  });
+
+  nodeTest.addEventListener("click", function (e) {
+    e.stopPropagation();
+    runNodeTest();
+  });
+
+  document.addEventListener("click", function () {
+    closeQuickMenus();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeQuickMenus();
+  });
+
+  document.querySelectorAll(".page").forEach(function (p) {
+    p.addEventListener("scroll", closeQuickMenus, { passive: true });
+  });
+
+  window.addEventListener("resize", closeQuickMenus);
+
+  function setMode(mode) {
+    document.querySelectorAll('[data-role="home-mode"] button, [data-role="route"] button')
+      .forEach(function (b) {
+        b.classList.toggle("active", b.dataset.mode === mode);
+      });
+  }
+
+  document.querySelectorAll('[data-role="home-mode"], [data-role="route"]').forEach(function (seg) {
+    seg.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn || !btn.dataset.mode) return;
+      setMode(btn.dataset.mode);
+    });
+  });
+
+  updateQuickControls();
+
+  /* ============================================================
      分段控件
      ============================================================ */
   document.querySelectorAll(".segmented").forEach(function (seg) {
+    if (seg.dataset.role === "home-mode" || seg.dataset.role === "route") return;
     seg.addEventListener("click", function (e) {
       var btn = e.target.closest("button");
       if (!btn || btn.dataset.themeVal) return;
@@ -2769,10 +3646,34 @@
   var elPeakUp = document.getElementById("peak-up");
   var elAvgDown = document.getElementById("avg-down");
   var elAvgUp = document.getElementById("avg-up");
+  var elHomePeakDown = document.getElementById("home-peak-down");
+  var elHomePeakUp = document.getElementById("home-peak-up");
+  var elHomeAvgDown = document.getElementById("home-avg-down");
+  var elHomeAvgUp = document.getElementById("home-avg-up");
+  var elSessionDown = document.getElementById("session-down");
+  var elSessionUp = document.getElementById("session-up");
+  var elVolumePeak = document.getElementById("volume-peak");
 
   function fmt(v) {
     if (v >= 10) return v.toFixed(1);
     return v.toFixed(2);
+  }
+
+  function fmtVolume(mb) {
+    if (mb >= 1024) return (mb / 1024).toFixed(2) + " <small>GB</small>";
+    return Math.round(mb) + " <small>MB</small>";
+  }
+
+  function renderVolumeTotals() {
+    var down = 0, up = 0, peak = 0;
+    for (var i = 0; i < volume.down.length; i++) {
+      down += volume.down[i];
+      up += volume.up[i];
+      peak = Math.max(peak, volume.down[i] + volume.up[i]);
+    }
+    if (elSessionDown) elSessionDown.innerHTML = fmtVolume(down);
+    if (elSessionUp) elSessionUp.innerHTML = fmtVolume(up);
+    if (elVolumePeak) elVolumePeak.textContent = Math.round(peak) + " MB / 分钟";
   }
 
   function updateNumbers() {
@@ -2788,34 +3689,55 @@
     if (elConnLiveDown) elConnLiveDown.innerHTML = fmt(d) + " <small>MB/s</small>";
     if (elConnLiveUp) elConnLiveUp.innerHTML = fmt(u) + " <small>MB/s</small>";
 
-    if (elPeakDown && elPeakUp && elAvgDown && elAvgUp) {
-      var pd = 0, pu = 0, sd = 0, su = 0;
-      for (var i = 0; i < traffic.down.length; i++) {
-        if (traffic.down[i] > pd) pd = traffic.down[i];
-        sd += traffic.down[i];
-      }
-      for (var j = 0; j < traffic.up.length; j++) {
-        if (traffic.up[j] > pu) pu = traffic.up[j];
-        su += traffic.up[j];
-      }
-      var len = traffic.down.length || 1;
-      elPeakDown.textContent = fmt(pd) + " MB/s";
-      elPeakUp.textContent = fmt(pu) + " MB/s";
-      elAvgDown.textContent = fmt(sd / len) + " MB/s";
-      elAvgUp.textContent = fmt(su / len) + " MB/s";
+    var pd = 0, pu = 0, sd = 0, su = 0;
+    for (var i = 0; i < traffic.down.length; i++) {
+      if (traffic.down[i] > pd) pd = traffic.down[i];
+      sd += traffic.down[i];
     }
+    for (var j = 0; j < traffic.up.length; j++) {
+      if (traffic.up[j] > pu) pu = traffic.up[j];
+      su += traffic.up[j];
+    }
+    var len = traffic.down.length || 1;
+    var peakDownText = fmt(pd) + " MB/s";
+    var peakUpText = fmt(pu) + " MB/s";
+    var avgDownText = fmt(sd / len) + " MB/s";
+    var avgUpText = fmt(su / len) + " MB/s";
+
+    if (elPeakDown) elPeakDown.textContent = peakDownText;
+    if (elPeakUp) elPeakUp.textContent = peakUpText;
+    if (elAvgDown) elAvgDown.textContent = avgDownText;
+    if (elAvgUp) elAvgUp.textContent = avgUpText;
+    if (elHomePeakDown) elHomePeakDown.textContent = peakDownText;
+    if (elHomePeakUp) elHomePeakUp.textContent = peakUpText;
+    if (elHomeAvgDown) elHomeAvgDown.textContent = avgDownText;
+    if (elHomeAvgUp) elHomeAvgUp.textContent = avgUpText;
   }
+
+  var volumeTicks = 0;
 
   function tick() {
     traffic.down.push(traffic.genDown());
     traffic.up.push(traffic.genUp());
     if (traffic.down.length > MAX_POINTS) traffic.down.shift();
     if (traffic.up.length > MAX_POINTS) traffic.up.shift();
+
+    volumeTicks++;
+    if (volumeTicks >= 60) {
+      volumeTicks = 0;
+      volume.down.shift();
+      volume.up.shift();
+      volume.down.push(volume.genDown());
+      volume.up.push(volume.genUp());
+      renderVolumeTotals();
+    }
+
     updateNumbers();
     drawAll();
   }
 
   updateNumbers();
+  renderVolumeTotals();
   requestAnimationFrame(function () {
     requestAnimationFrame(drawAllWithRetry);
   });

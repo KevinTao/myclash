@@ -35,8 +35,12 @@ func TestShell_LayoutFitsWindow(t *testing.T) {
 			locales.HomeEmptyTitle(), locales.HomeEmptyBody(), locales.HomeImportUrl(), locales.HomeImportFile(),
 		}, false},
 		{"home-ready", "/", layoutSnapshot(), []string{
-			"CURRENT PROFILE", "Airport · 主订阅", "Rule", "7890",
-			locales.TrafficTitle(), "Download", "Upload", "ACTIVE PROFILE",
+			locales.HeroEyebrow(), "🇭🇰 香港 01 · IPLC",
+			locales.HomeSubscription("Airport · 主订阅"),
+			locales.HomeQuickMode(), locales.HomeQuickGroup(), locales.HomeQuickNode(),
+			locales.TrafficTitle(), locales.HomeVolumeTitle(),
+			locales.HomePeakDown(), "9.6 MB/s",
+			locales.HomeSessionDown(), locales.HomeActiveConnectionsSuffix(),
 		}, false},
 		{"proxies-ready", "/proxies", layoutSnapshot(), []string{
 			"🚀 节点选择", "🇭🇰 香港 01 · IPLC", "42 ms", locales.ProxiesTestAll(),
@@ -47,8 +51,8 @@ func TestShell_LayoutFitsWindow(t *testing.T) {
 		{"proxies-empty", "/proxies", app.DefaultSnapshot(), []string{
 			locales.ProxiesEmptyTitle(), locales.ProxiesEmptyBody(), locales.HomeImportUrl(),
 		}, false},
-		{"placeholder", "/connections", layoutSnapshot(), []string{
-			locales.PlaceholderTitle(), "v0.3", locales.NavConnections(),
+		{"placeholder", "/unlock", layoutSnapshot(), []string{
+			locales.PlaceholderTitle(), "v0.4", locales.NavUnlock(),
 		}, false},
 	}
 	for _, tc := range cases {
@@ -88,7 +92,7 @@ func layoutSnapshot() app.Snapshot {
 	snap.Sysproxy = app.SysproxyView{Enabled: true, Host: "127.0.0.1", Port: 7890}
 
 	groups := []app.GroupView{
-		{Name: "🚀 节点选择", Now: "🇭🇰 香港 01 · IPLC", Nodes: []app.NodeView{
+		{Name: "🚀 节点选择", Type: "Selector", Now: "🇭🇰 香港 01 · IPLC", Nodes: []app.NodeView{
 			{Name: "🇭🇰 香港 01 · IPLC", Delay: 42, Available: true},
 			{Name: "🇭🇰 香港 02 · IPLC", Delay: 48, Available: true},
 			{Name: "🇭🇰 香港 03 · BGP", Delay: 58, Available: true},
@@ -102,14 +106,14 @@ func layoutSnapshot() app.Snapshot {
 			{Name: "🇩🇪 法兰克福 01", Delay: 248, Available: true},
 			{Name: "🇬🇧 伦敦 01", Available: false},
 		}},
-		{Name: "♻️ 自动选择", Now: "🇭🇰 香港 01 · IPLC", Nodes: []app.NodeView{
+		{Name: "♻️ 自动选择", Type: "URLTest", Now: "🇭🇰 香港 01 · IPLC", Nodes: []app.NodeView{
 			{Name: "🇭🇰 香港 01 · IPLC", Delay: 42, Available: true},
 			{Name: "🇭🇰 香港 02", Delay: 58, Available: true},
 			{Name: "🇯🇵 东京 02", Delay: 86, Available: true},
 		}},
-		{Name: "🌍 国外流量", Now: "♻️ 自动选择", Nodes: []app.NodeView{
-			{Name: "🚀 节点选择", Delay: 42, Available: true},
-			{Name: "♻️ 自动选择", Delay: 42, Available: true},
+		{Name: "🌍 国外流量", Type: "Fallback", Now: "♻️ 自动选择", Nodes: []app.NodeView{
+			{Name: "🚀 节点选择", Delay: 42, Available: true, GroupType: "Selector"},
+			{Name: "♻️ 自动选择", Delay: 42, Available: true, GroupType: "URLTest"},
 		}},
 	}
 
@@ -129,9 +133,21 @@ func layoutSnapshot() app.Snapshot {
 	snap.Traffic.DownValue, snap.Traffic.DownUnit = "8.61", "MB/s"
 	snap.Traffic.UpValue, snap.Traffic.UpUnit = "1.24", "MB/s"
 	snap.Traffic.TotalDownText, snap.Traffic.TotalUpText = "1.2 GB", "340 MB"
+	snap.Traffic.TotalDownValue, snap.Traffic.TotalDownUnit = "1.2", "GB"
+	snap.Traffic.TotalUpValue, snap.Traffic.TotalUpUnit = "340", "MB"
+	snap.Traffic.PeakDownText, snap.Traffic.PeakUpText = "9.6 MB/s", "1.8 MB/s"
+	snap.Traffic.AvgDownText, snap.Traffic.AvgUpText = "6.9 MB/s", "1.2 MB/s"
 	snap.Traffic.Active = 18
 	snap.Traffic.YMax = 16 * 1024 * 1024
 	snap.Traffic.YLabels = [5]string{"16M", "12M", "8.0M", "4.0M", "0"}
+	for i := range snap.Traffic.MinuteDown {
+		snap.Traffic.MinuteDown[i] = float64(120+i%40) * 1024 * 1024
+		snap.Traffic.MinuteUp[i] = float64(20+i%15) * 1024 * 1024
+	}
+	snap.Traffic.MinuteCount = app.TrafficMinutes
+	snap.Traffic.MinutePeakText = "180 MB"
+	snap.Traffic.MinuteYMax = 200 * 1024 * 1024
+	snap.Traffic.MinuteYLabels = [5]string{"200M", "150M", "100M", "50M", "0"}
 
 	snap.Proxies.Groups = groups
 	snap.Proxies.Total = 17
@@ -177,7 +193,8 @@ func TestShell_NarrowLayoutFitsWindow(t *testing.T) {
 			if tc.route == "/proxies" {
 				labels = append(labels, "🚀 节点选择", locales.ProxiesTestAll())
 			} else {
-				labels = append(labels, locales.TrafficTitle(), "Download", "Upload")
+				labels = append(labels, locales.TrafficTitle(), locales.TrafficDown(),
+					locales.TrafficUp(), locales.HomeVolumeTitle())
 			}
 			checkLayout(t, tt, 900, 600, labels)
 		})

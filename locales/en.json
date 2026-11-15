@@ -64,7 +64,7 @@
   "proxiesTesting": "Testing…",
   "proxiesTestAll": "Test all",
   "portFallbackNotice": "Port {preferred} was in use, so MyClash uses {actual}.",
-  "portLabel": "Mixed port: {port}",
+  "portLabel": "Mixed port {port}",
   "@portFallbackNotice": {
     "placeholders": {
       "preferred": {
@@ -97,11 +97,11 @@
   "coreReady": "Core running",
   "heroFailed": "Start failed",
   "heroStopped": "Not running",
-  "heroEyebrow": "CURRENT PROFILE",
+  "heroEyebrow": "CURRENT EXIT",
   "heroNoProfile": "No profile yet",
   "heroNodeCount": "{count} nodes",
   "heroDelayUnit": "ms",
-  "trafficTitle": "Live traffic",
+  "trafficTitle": "Live speed",
   "trafficSubtitle": "Last 60 seconds · updates every second",
   "trafficDown": "Download",
   "trafficUp": "Upload",
@@ -320,5 +320,246 @@
         "type": "int"
       }
     }
-  }
+  },
+  "heroLatency": "Latency",
+  "homeImportAction": "Import",
+  "homeSessionDown": "Session download",
+  "homeSessionUp": "Session upload",
+  "trafficChartSummary": "Last 60 seconds of traffic: {down} down, {up} up",
+  "proxiesClearFilter": "Clear filter",
+  "proxiesTestNode": "Test this node",
+  "profilesMore": "More",
+  "actionCancel": "Cancel",
+  "actionConfirm": "Confirm",
+  "sysproxyModeLabel": "Proxy mode",
+  "sysproxyModeSystem": "System proxy",
+  "sysproxyModeTun": "TUN mode",
+  "sysproxyModeTunUnavailable": "TUN mode is not available in this build: the embedded core does not support it.",
+  "proxiesGroupFilter": "Filter this group",
+  "proxiesGroupFilterUnavailable": "Filtering inside a group is not available yet; use the search in the toolbar.",
+  "proxiesShowAll": "Show all {count} nodes",
+  "proxiesCollapse": "Collapse",
+  "@proxiesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilesMoreActions": "More actions",
+  "profilesSelectedMark": "Selected",
+  "profilesSectionTitle": "Subscriptions",
+  "profilesAddRow": "Add a subscription or local file",
+  "homeQuickMode": "Mode",
+  "homeQuickGroup": "Strategy group",
+  "homeQuickNode": "Node",
+  "homeGroupManual": "Manual",
+  "homeGroupAuto": "Auto",
+  "homeGroupFallback": "Fallback",
+  "homeGroupBalance": "Load balance",
+  "homeSubscription": "Subscription {name}",
+  "homeGroupMenuTitle": "Strategy groups",
+  "homeGroupMenuFoot": "Manual groups let you pick a node; auto groups let the core choose by latency.",
+  "homeAutoGroupNote": "The core chooses by latency; you cannot pick a node.",
+  "homeAutoGroupPolicyNote": "The core chooses by policy; you cannot pick a node.",
+  "homeNodeMenuTitle": "Nodes · {name}",
+  "homeDelayMs": "{ms} ms",
+  "homeDelayTimeout": "Timed out",
+  "homeTestGroup": "Test group",
+  "homeGroupSelect": "Choose a strategy group",
+  "homeNodeSelect": "Choose a node",
+  "homePeakDown": "Peak down",
+  "homePeakUp": "Peak up",
+  "homeAvgDown": "Average down",
+  "homeAvgUp": "Average up",
+  "homeVolumeTitle": "Traffic total",
+  "homeVolumeSubtitle": "Last 60 minutes · per-minute totals",
+  "homeVolumeWaiting": "Traffic totals appear once the core is running",
+  "homeVolumePeak": "Peak",
+  "homePerMinute": "/ min",
+  "homeMinutesAgo": "{minutes}m ago",
+  "homeVolumeChartSummary": "Per-minute upload and download over the last 60 minutes",
+  "homeActiveConnectionsSuffix": "active connections",
+  "@homeSubscription": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@homeNodeMenuTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@homeDelayMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "@homeMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeNoNode": "No node selected",
+  "homeRulesLabel": "Rules",
+  "homeRulesCount": "{count} rules",
+  "@homeRulesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "obsRetry": "Retry",
+  "obsEmptyNoProfileTitle": "No active configuration",
+  "obsEmptyNoProfileBody": "Import and activate a configuration first.",
+  "obsEmptyNoProfileAction": "Import configuration",
+  "obsEmptyStartingTitle": "Starting proxy core",
+  "obsEmptyStartingBody": "Runtime data will appear as soon as the core is ready.",
+  "obsEmptyFailedTitle": "Core failed to start",
+  "obsEmptyFailedRestart": "Restart core",
+  "obsEmptyFailedLogs": "View app logs",
+  "obsEmptyStoppedTitle": "Core is stopped",
+  "obsEmptyStoppedBody": "Start or restart the core to inspect live runtime state.",
+  "connsTitle": "Connections",
+  "connsTabActive": "Active ({count})",
+  "connsTabClosed": "Closed ({count})",
+  "@connsTabActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@connsTabClosed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connsSearchPlaceholder": "Search host, process, IP or rule",
+  "connsSortDefault": "Default",
+  "connsSortDlSpeed": "Download rate",
+  "connsSortUlSpeed": "Upload rate",
+  "connsCloseAll": "Close all",
+  "connsClearClosed": "Clear closed",
+  "connsColumns": "Columns",
+  "connsCloseOne": "Close connection",
+  "connsStatActive": "Active",
+  "connsStatDownSpeed": "Download",
+  "connsStatUpSpeed": "Upload",
+  "connsStatMemory": "Memory",
+  "connsEmptyActiveTitle": "No active connections",
+  "connsEmptyActiveBody": "Traffic flowing through the core appears here.",
+  "connsEmptyClosedTitle": "No closed connections yet",
+  "connsEmptyClosedBody": "Recently closed connections are archived here (up to 500).",
+  "connsEmptyMatchTitle": "No matching connections",
+  "connsEmptyMatchBody": "Try another search keyword.",
+  "colHost": "Host",
+  "colType": "Type",
+  "colRule": "Rule",
+  "colChains": "Chains",
+  "colProcess": "Process",
+  "colSrc": "Source",
+  "colDst": "Destination",
+  "colDstPort": "Dst port",
+  "colDlSpeed": "DL rate",
+  "colUlSpeed": "UL rate",
+  "colDlTotal": "DL total",
+  "colUlTotal": "UL total",
+  "colTime": "Duration",
+  "connColsDialogTitle": "Connection columns",
+  "connColsDialogHint": "Choose visible columns and adjust display order (keep at least 1 visible).",
+  "connColsMoveUp": "Up",
+  "connColsMoveDown": "Down",
+  "connColsReset": "Reset defaults",
+  "connColsSave": "Done",
+  "connCtxLocateGroup": "Locate group",
+  "connCtxCopyDomainRule": "Copy DOMAIN rule",
+  "connCtxCopyIPRule": "Copy IP-CIDR rule",
+  "connCtxCopyProcessRule": "Copy PROCESS-NAME rule",
+  "connCtxCopyRuleSnippet": "Copy matched rule",
+  "connCtxCopyHost": "Copy host",
+  "connCtxCopyTarget": "Copy destination",
+  "connCtxClose": "Close connection",
+  "rulesTitle": "Rules",
+  "rulesTotalLabel": "{count} rules",
+  "@rulesTotalLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rulesSearchPlaceholder": "Filter rule type, payload or policy",
+  "rulesUpdateAll": "Update all",
+  "rulesUpdating": "Updating…",
+  "rulesProvidersSection": "Rule providers",
+  "rulesTableSection": "Active rules",
+  "rulesColIndex": "#",
+  "rulesColType": "Type",
+  "rulesColPayload": "Payload",
+  "rulesColPolicy": "Policy",
+  "rulesColSize": "Entries",
+  "rulesProviderUpdate": "Update",
+  "rulesProviderBuiltin": "Built-in",
+  "rulesProviderCount": "{count} entries",
+  "@rulesProviderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rulesProviderUpdatedAt": "Updated {time}",
+  "@rulesProviderUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rulesEmptyMatchTitle": "No matching rules",
+  "rulesEmptyMatchBody": "Try another keyword.",
+  "rulesEmptyTitle": "No routing rules",
+  "rulesEmptyBody": "Active rules will load after the core starts.",
+  "logsTitle": "Logs",
+  "logsSourceKernel": "Core",
+  "logsSourceApp": "Application",
+  "logsLevelAll": "All",
+  "logsLevelDebug": "Debug",
+  "logsLevelInfo": "Info",
+  "logsLevelWarning": "Warning",
+  "logsLevelError": "Error",
+  "logsSearchPlaceholder": "Search log message or time",
+  "logsPause": "Pause",
+  "logsResume": "Resume",
+  "logsClear": "Clear",
+  "logsOrderAsc": "Oldest",
+  "logsOrderDesc": "Newest",
+  "logsSwitchApp": "View app logs",
+  "logsOpenDir": "Open log folder",
+  "logsReconnect": "Reconnect",
+  "logsReconnecting": "Reconnecting to core log stream…",
+  "logsDroppedErrorsWarning": "Buffer full with error storm: {count} oldest error logs dropped.",
+  "@logsDroppedErrorsWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logsEmptyTitle": "No logs yet",
+  "logsEmptyBody": "Captured entries appear here as events occur.",
+  "logsEmptyMatchTitle": "No matching logs",
+  "logsEmptyMatchBody": "Adjust the level threshold or search keyword."
 }

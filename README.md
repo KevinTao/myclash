@@ -47,12 +47,31 @@ git config commit.template .gitmessage
 |---|---|
 | ![代理页](docs/design-preview/proxies.png) | ![代理页深色](docs/design-preview/proxies-dark.png) |
 
+表格组件（连接表与规则表）的走查图：
+
+| 浅色 | 深色 |
+|---|---|
+| ![表格组件](docs/design-preview/tables.png) | ![表格组件深色](docs/design-preview/tables-dark.png) |
+
 重新生成预览图（不需要窗口、不需要内核）：
 
 ```bash
 go run ./tools/preview -out docs/design-preview -page proxies
 go run ./tools/preview -out docs/design-preview -page home -dark
+go run ./tools/preview -out docs/design-preview -page tables
 ```
+
+列表与表格共用一套 Liquid Glass 面板：
+
+- [`internal/ui/widget/list.go`](internal/ui/widget/list.go)：通用列表，
+  配置页与代理页已经迁移过来，保留多选、拖拽排序、右键菜单、分组与测速；
+- [`internal/ui/widget/table.go`](internal/ui/widget/table.go)：表格，
+  固定表头 + 列 + 虚拟化数据行，表体文本、等宽内容与规则类型徽标分别由
+  `TableText` / `TableMono` / `TableBadge` 统一。
+
+两者都按内容取高，超过父容器剩余高度才滚动；系统开启「减少透明度」时
+退回不透明卡片。设计对照与约定见 [`docs/ui/list.md`](docs/ui/list.md)、
+[`docs/ui/table.md`](docs/ui/table.md)。
 
 ## 常用命令
 

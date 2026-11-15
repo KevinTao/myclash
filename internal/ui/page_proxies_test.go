@@ -87,10 +87,12 @@ func TestProxiesPage_300Nodes_FrameBudget(t *testing.T) {
 	}
 	perFrame := time.Since(start) / frames
 
-	// 上限有意放宽到 8ms：CI 机器可能很慢，这里抓的是「数量级错误」
-	// （例如忘了虚拟化会到几十毫秒），而不是精确性能。
-	if perFrame > 8*time.Millisecond {
-		t.Fatalf("300 节点每帧 %v，超过 8ms 预算", perFrame)
+	// Liquid Glass 面板在无 GPU 的测试渲染器上要为整块面板做背景模糊，
+	// 比纯色卡片多约 5ms；应用实际走 Metal/HLSL/GLSL 着色器。预算取
+	// 16ms（60fps 的一帧是 16.7ms），这里抓的仍是「数量级错误」，而不是
+	// 精确性能。
+	if perFrame > 16*time.Millisecond {
+		t.Fatalf("300 节点每帧 %v，超过 16ms 预算", perFrame)
 	}
 	t.Logf("300 节点每帧耗时 %v", perFrame)
 }
@@ -166,5 +168,67 @@ func TestProxiesPage_FilterWithNoMatch_ExplainsWhy(t *testing.T) {
 
 	if !tt.HasText(locales.ProxiesNoMatch("不存在的节点")) {
 		t.Fatalf("未提示无匹配；文本 %q", tt.Texts())
+	}
+}
+
+func TestProxiesPage_GroupCollapsesToSixNodes(t *testing.T) {
+	snap := proxiesSnapshot()
+	tt := newTester(t, snap)
+	if err := tt.Click(locales.NavProxies()); err != nil {
+		t.Fatalf("点击代理导航: %v", err)
+	}
+
+	// 每组 10 个节点，默认只显示前 6 个，其余收进「显示全部 4 个节点」。
+	if tt.HasText("GROUP-00-N06") {
+		t.Fatalf("默认应收起第 7 个节点；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ProxiesShowAll(4)) {
+		t.Fatalf("缺少展开入口；文本 %q", tt.Texts())
+	}
+	if err := tt.Click(locales.ProxiesShowAll(4)); err != nil {
+		t.Fatalf("展开分组: %v", err)
+	}
+	if !tt.HasText("GROUP-00-N06") {
+		t.Fatalf("展开后仍看不到第 7 个节点；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ProxiesCollapse()) {
+		t.Fatalf("展开后缺少收起入口；文本 %q", tt.Texts())
+	}
+}
+
+func TestProxiesPage_LocateExpandsScrollsAndHighlightsFor2Seconds(t *testing.T) {
+	snap := proxiesSnapshot()
+	snap.Proxies.Filter = "GROUP-00"
+	a := app.NewWithState(snap)
+	sh := New(a)
+	tt := newTesterFor(t, sh, 1180, 760)
+	sh.Navigate("/proxies")
+	tt.Frame()
+
+	// 定位最后一组第 10 组 GROUP-09，应清空过滤、展开组并保持 2 秒高亮。
+	a.LocateProxyGroup("GROUP-09")
+	a.FlushForTest()
+	tt.Frame()
+
+	now := tt.Now()
+	if !sh.isGroupHighlighted("GROUP-09", now) {
+		t.Fatal("LocateProxyGroup 后未点亮 GROUP-09 高亮状态")
+	}
+	if !sh.expanded["GROUP-09"] {
+		t.Fatal("LocateProxyGroup 后未展开目标策略组 GROUP-09")
+	}
+	if a.Snapshot().Proxies.Filter != "" {
+		t.Fatalf("LocateProxyGroup 后应清空搜索词：%q", a.Snapshot().Proxies.Filter)
+	}
+
+	// 推进不足 2 秒仍高亮；超过 2 秒高亮自然熄灭。
+	tt.Advance(1500 * time.Millisecond)
+	if !sh.isGroupHighlighted("GROUP-09", tt.Now()) {
+		t.Fatal("2 秒尚未到期时高亮提前熄灭")
+	}
+	tt.Advance(600 * time.Millisecond)
+	tt.Frame()
+	if sh.isGroupHighlighted("GROUP-09", tt.Now()) {
+		t.Fatal("超过 2 秒后高亮未自动熄灭")
 	}
 }

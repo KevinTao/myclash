@@ -4,6 +4,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -22,26 +23,35 @@ type DuplicateActions struct {
 }
 
 // DuplicateDialog 让用户选择更新已有配置或另建一份。
+//
+// 更新是推荐动作，放在最右、用强调色；另建与取消依次靠左，三个按钮等宽，
+// 视线沿着一条基线读完即可决定。
 func DuplicateDialog(c *mygoui.Context, st *Duplicate, act DuplicateActions) {
 	if !st.Open {
 		return
 	}
 	p := theme.PaletteFor(c)
 	mygoui.Modal(c, &st.Open, func() {
-		mygoui.Column(c).Width(420).Padding(4).Gap(12).Children(func() {
-			mygoui.Text(c, locales.DuplicateTitle()).FontSize(16).FontWeight(600).TextColor(p.Text)
-			mygoui.Text(c, locales.DuplicateBody()).FontSize(11.5).TextColor(p.TextMuted).Lines(0, 4)
-			mygoui.Row(c).Gap(8).Justify(mygoui.End).Children(func() {
-				if mygoui.Button(c, locales.ImportCancel()).Clicked() {
+		mygoui.Column(c).Width(420).Gap(theme.SpaceM).Children(func() {
+			mygoui.Text(c, locales.DuplicateTitle()).
+				FontSize(theme.TextTitle).
+				FontWeight(600).
+				TextColor(p.Text)
+			mygoui.Text(c, locales.DuplicateBody()).
+				FontSize(theme.TextBody).
+				TextColor(p.TextMuted).
+				Lines(0, 4)
+			mygoui.Row(c).Gap(theme.SpaceS).Justify(mygoui.End).Children(func() {
+				if widget.SmallButton(c, p, nil, locales.ImportCancel(), false).Clicked() {
 					st.Open = false
 				}
-				if mygoui.Button(c, locales.DuplicateCreate()).Clicked() {
+				if widget.SmallButton(c, p, nil, locales.DuplicateCreate(), false).Clicked() {
 					st.Open = false
 					if act.Create != nil {
 						act.Create()
 					}
 				}
-				if mygoui.Button(c, locales.DuplicateUpdate()).Clicked() {
+				if widget.SmallButton(c, p, nil, locales.DuplicateUpdate(), true).Clicked() {
 					st.Open = false
 					if act.Update != nil {
 						act.Update()

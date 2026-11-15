@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strconv"
+	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 
@@ -12,8 +13,50 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// proxiesPage 按状态给出空态、失败态，或用虚拟化列表渲染策略组与节点。
+// collapsedNodes 是策略组默认显示的行数；超出的节点收进「显示全部」。
+const collapsedNodes = 6
+
+// proxyRowKind 是代理列表一行的种类。
+type proxyRowKind uint8
+
+const (
+	// rowGroup 是策略组头。
+	rowGroup proxyRowKind = iota
+	// rowNode 是一个可选节点。
+	rowNode
+	// rowExpand 是组尾的「显示全部 / 收起」按钮。
+	rowExpand
+)
+
+// proxyRowView 是代理列表的一行：由快照的扁平行派生，带上卡片分组需要的
+// 边界标记。
+type proxyRowView struct {
+	kind  proxyRowKind
+	group string
+	name  string
+	nodes int
+	now   string
+
+	delay     int
+	available bool
+	selected  bool
+	testing   bool
+
+	// hidden 是折叠时未显示的节点数，仅 rowExpand 使用。
+	hidden    int
+	collapsed bool
+}
+
+// proxyLocateState 记录跨页定位到达策略组后的 2 秒高亮状态。
+type proxyLocateState struct {
+	seq   uint64
+	group string
+	until time.Time
+}
+
+// proxiesPage 按状态给出空态、失败态，或用虚拟化列表渲染策略组卡片。
 func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	s.syncLocateState(c, snap)
 	s.pageShell(c, p, locales.NavProxies(), func() {
 		s.proxiesSearch(c)
 	}, func() {
@@ -23,12 +66,54 @@ func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	})
 }
 
+// syncLocateState 监听跨页定位序号变化，自动清过滤、展开组、滚动到位并开启 2 秒高亮。
+func (s *Shell) syncLocateState(c *mygoui.Context, snap app.Snapshot) {
+	now := c.Now()
+	if s.locate.group != "" && now.After(s.locate.until) {
+		s.locate.group = ""
+	}
+	if snap.Proxies.LocateSeq == 0 || snap.Proxies.LocateSeq == s.locate.seq {
+		return
+	}
+	target := snap.Proxies.LocatedGroup
+	s.locate.seq = snap.Proxies.LocateSeq
+	s.locate.group = target
+	s.locate.until = now.Add(2 * time.Second)
+	s.filter = snap.Proxies.Filter
+	if target == "" {
+		return
+	}
+	if s.expanded == nil {
+		s.expanded = map[string]bool{}
+	}
+	s.expanded[target] = true
+	rows := s.proxyRows(snap.Proxies.Rows)
+	for i, r := range rows {
+		if r.kind == rowGroup && r.group == target {
+			s.proxyList.ScrollTo(i, mygoui.Start)
+			break
+		}
+	}
+	c.After(2 * time.Second)
+}
+
+// isGroupHighlighted 报告策略组当前是否仍处于 2 秒跨页定位高亮窗口内。
+func (s *Shell) isGroupHighlighted(group string, now time.Time) bool {
+	return group != "" && s.locate.group == group && !now.After(s.locate.until)
+}
+
+// cancelLocate 在用户主动交互后提前熄灭跨页定位高亮。
+func (s *Shell) cancelLocate() { s.locate.group = "" }
+
 // proxiesSearch 绘制节点搜索框。
 func (s *Shell) proxiesSearch(c *mygoui.Context) {
 	field := mygoui.SearchField(c, &s.filter).
 		Placeholder(locales.ProxiesFilterPlaceholder()).
-		Width(240)
+		Height(theme.ControlHeight).
+		Width(200).
+		Radius(theme.RadiusRow)
 	if field.Changed() {
+		s.cancelLocate()
 		s.app.SetFilter(s.filter)
 	}
 }
@@ -43,18 +128,32 @@ func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 	}
 
 	if snap.Run.Failure != "" && snap.Run.Phase == app.PhaseReady {
-		mygoui.Text(c, locales.ProxiesModeFailed()).FontSize(11.5).TextColor(p.RedText).SingleLine()
+		mygoui.Text(c, locales.ProxiesModeFailed()).
+			FontSize(theme.TextSmall).
+			TextColor(p.RedText).
+			SingleLine()
 	}
 
-	if mygoui.Segmented(c, &s.modeIndex,
-		locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
-	).Changed() {
-		s.pendingMode = modeAt(s.modeIndex)
-		s.app.SetMode(s.pendingMode)
-	}
+	// 模式切换用与设计稿一致的分段控件：外槽浅底内阴影，选中段是白色浮块。
+	track := widget.SegmentTrack(c, p)
+	track.Label(locales.TrayMode())
+	track.Children(func() {
+		for i, label := range []string{
+			locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
+		} {
+			seg := widget.Segment(c, p, label, i == s.modeIndex)
+			if seg.Clicked() && i != s.modeIndex {
+				s.cancelLocate()
+				s.modeIndex = i
+				s.pendingMode = modeAt(i)
+				s.app.SetMode(s.pendingMode)
+			}
+		}
+	})
 
 	if len(snap.Proxies.Rows) > 0 {
 		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestAll(), false).Clicked() {
+			s.cancelLocate()
 			s.app.TestAll()
 		}
 	}
@@ -74,15 +173,15 @@ func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	mygoui.Column(c).Fill().Children(func() {
 		if snap.Run.PortFallback {
 			mygoui.Row(c).
-				Padding(9, 20).
-				Gap(8).
+				Padding(theme.SpaceS, theme.SpaceXL).
+				Gap(theme.SpaceS).
 				AlignItems(mygoui.Center).
 				Background(p.OrangeSoft).
 				Children(func() {
 					mygoui.Icon(c, icons.Warning).FontSize(14).TextColor(p.OrangeText)
 					mygoui.Text(c, locales.PortFallbackNotice(
 						snap.Run.PreferredPort, snap.Run.MixedPort)).
-						FontSize(11.5).
+						FontSize(theme.TextSmall).
 						TextColor(p.OrangeText).
 						Grow(1).
 						Wrap()
@@ -92,293 +191,149 @@ func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	})
 }
 
-// proxiesList 用虚拟化列表绘制组头与节点，组头在滚动时吸附在顶部。
+// proxiesList 用虚拟化列表绘制策略组与组内节点。
+//
+// 整个列表是一块 Liquid Glass 面板，组头是面板内的分区带，组与组之间、
+// 节点与节点之间用细分隔线断开；减少透明度时面板退回不透明卡片。
 func (s *Shell) proxiesList(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	rows := snap.Proxies.Rows
-	s.proxyList.Key = func(i int) any {
-		if i < 0 || i >= len(rows) {
-			return i
-		}
-		r := rows[i]
-		return r.Kind + "|" + r.Group + "|" + r.Name
-	}
-	s.proxyList.Label = func(i int) string {
-		if i < 0 || i >= len(rows) {
-			return ""
-		}
-		return rows[i].Name
-	}
-	s.proxyList.Header = func(i int) bool {
-		return i >= 0 && i < len(rows) && rows[i].Kind == app.RowGroup
-	}
-
-	mygoui.List(c, &s.proxyList, len(rows), func(i int) {
-		row := rows[i]
-		if row.Kind == app.RowGroup {
-			s.groupRow(c, row, p)
-			return
-		}
-		s.nodeRow(c, row, p, isLastInGroup(rows, i))
-	}).Grow(1).Padding(8, 20, 20)
+	rows := s.proxyRows(snap.Proxies.Rows)
+	mygoui.Column(c).
+		Grow(1).
+		Padding(theme.SpaceM, theme.PagePaddingX, theme.PagePaddingBottom).
+		Children(func() {
+			widget.List(c, p, &s.proxyList, widget.ListOptions{
+				Rows:        len(rows),
+				AccessLabel: locales.NavProxies(),
+				Key: func(i int) any {
+					if i < 0 || i >= len(rows) {
+						return i
+					}
+					r := rows[i]
+					return strconv.Itoa(int(r.kind)) + "|" + r.group + "|" + r.name
+				},
+				Label: func(i int) string {
+					if i < 0 || i >= len(rows) {
+						return ""
+					}
+					return rows[i].name
+				},
+				Row: func(i int) {
+					switch rows[i].kind {
+					case rowGroup:
+						s.groupRow(c, rows[i], p, i == 0)
+					case rowExpand:
+						s.expandRow(c, rows[i], p)
+					default:
+						s.nodeRow(c, rows[i], p)
+					}
+				},
+			})
+		})
 }
 
-// groupRow 绘制吸附在列表顶部的策略组头。
-func (s *Shell) groupRow(c *mygoui.Context, row app.ProxyRow, p theme.Palette) {
-	el := mygoui.Row(c).
-		Height(52).
-		Padding(0, 14).
-		Gap(9).
-		AlignItems(mygoui.Center).
-		Radius(13, 13, 0, 0).
-		Background(p.CardSolid).
-		BorderWidth(1, 1, 1, 1).
-		BorderColor(p.CardBorder)
-	el.Children(func() {
-		mygoui.Box(c).Size(4, 18).Radius(2).Background(p.Accent)
-		mygoui.Text(c, row.Name).
-			FontSize(13.5).
+// proxyRows 把快照的扁平行整理成卡片用的行序列：组头、可见节点、折叠按钮。
+//
+// 折叠只影响展示，快照里的行与选择状态不受影响；展开状态按组名记在外壳里。
+func (s *Shell) proxyRows(flat []app.ProxyRow) []proxyRowView {
+	if s.expanded == nil {
+		s.expanded = map[string]bool{}
+	}
+	out := make([]proxyRowView, 0, len(flat))
+	for i := 0; i < len(flat); {
+		if flat[i].Kind != app.RowGroup {
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(flat) && flat[j].Kind == app.RowNode {
+			j++
+		}
+		out = append(out, s.groupRows(flat[i], flat[i+1:j])...)
+		i = j
+	}
+	return out
+}
+
+// groupRows 返回一个策略组占用的行：组头、可见节点，必要时加折叠按钮。
+func (s *Shell) groupRows(head app.ProxyRow, nodes []app.ProxyRow) []proxyRowView {
+	expanded := s.expanded[head.Group]
+	visible := nodes
+	if !expanded && len(nodes) > collapsedNodes {
+		visible = nodes[:collapsedNodes]
+	}
+	rows := make([]proxyRowView, 0, len(visible)+2)
+	rows = append(rows, proxyRowView{
+		kind: rowGroup, group: head.Group, name: head.Name,
+		nodes: len(nodes), now: head.Now,
+	})
+	for _, n := range visible {
+		rows = append(rows, proxyRowView{
+			kind: rowNode, group: n.Group, name: n.Name,
+			delay: n.Delay, available: n.Available, selected: n.Selected,
+			testing: n.Testing,
+		})
+	}
+	if len(nodes) > collapsedNodes {
+		rows = append(rows, proxyRowView{
+			kind: rowExpand, group: head.Group, name: head.Group,
+			hidden: len(nodes) - collapsedNodes, collapsed: !expanded,
+		})
+	}
+	return rows
+}
+
+// groupRow 绘制策略组头：名称、计数、当前项与组测速。
+//
+// 组头是玻璃面板里的分区带：铺一层很浅的填充色，顶部加一条高光；
+// first 为真时贴着面板上沿，不再画分隔线。
+func (s *Shell) groupRow(
+	c *mygoui.Context, row proxyRowView, p theme.Palette, first bool,
+) {
+	head := mygoui.Row(c).
+		Padding(11, theme.SpaceM).
+		Gap(theme.SpaceS).
+		AlignItems(mygoui.Center)
+	highlighted := s.isGroupHighlighted(row.group, c.Now())
+	head.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
+		pt.Fill(r, p.Fill.Alpha(0.55), 0)
+		pt.FillGradient(r, mygoui.LinearGradient{
+			Angle: 180,
+			Stops: []mygoui.GradientStop{
+				{Color: p.GroupHeadFrom, At: 0},
+				{Color: mygoui.Transparent, At: 1},
+			},
+		}, 0)
+		if highlighted {
+			pt.Fill(r, p.Accent.Alpha(0.16), 0)
+		}
+		if !first {
+			pt.Line(r.X+theme.SpaceM, r.Y+0.5, r.X+r.W-theme.SpaceM, r.Y+0.5,
+				1, p.Separator)
+		}
+	})
+	head.Children(func() {
+		mygoui.Text(c, row.name).
+			FontSize(theme.TextRow).
 			FontWeight(600).
 			TextColor(p.Text).
 			SingleLine().
-			Grow(1)
-		widget.Pill(c, p, strconv.Itoa(row.Nodes), p.TextMuted, p.Fill, mygoui.Transparent)
-		if row.Now != "" {
-			mygoui.Text(c, locales.ProxiesGroupNow(row.Now)).
-				FontSize(11).
+			MaxWidth(420)
+		widget.Badge(c, p, strconv.Itoa(row.nodes))
+		mygoui.Spacer(c)
+		if row.now != "" {
+			mygoui.Text(c, locales.ProxiesGroupNow(row.now)).
+				FontSize(theme.TextSmall).
 				TextColor(p.TextMuted).
 				SingleLine().
-				MaxWidth(220)
+				MaxWidth(200)
 		}
+		// 组内筛选在当前版本没有数据支持：保留位置并置灰，避免功能与界面不符。
+		filter := widget.IconButton(c, p, icons.Search, locales.ProxiesGroupFilter(), false)
+		filter.Disabled(true)
+		filter.Tooltip(locales.ProxiesGroupFilterUnavailable())
 		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestGroup(), false).Clicked() {
-			s.app.TestGroup(row.Group)
+			s.cancelLocate()
+			s.app.TestGroup(row.group)
 		}
 	})
-}
-
-// nodeRow 绘制一个可选节点。
-func (s *Shell) nodeRow(c *mygoui.Context, row app.ProxyRow, p theme.Palette, last bool) {
-	radii := [4]float32{0, 0, 0, 0}
-	margin := [4]float32{0, 0, 0, 0}
-	if last {
-		radii = [4]float32{0, 0, 13, 13}
-		margin = [4]float32{0, 0, 12, 0}
-	}
-
-	el := mygoui.Row(c).
-		Height(40).
-		PaddingStart(20).
-		PaddingEnd(14).
-		Gap(10).
-		AlignItems(mygoui.Center).
-		Radius(radii[0], radii[1], radii[2], radii[3]).
-		Margin(margin[0], margin[1], margin[2], margin[3]).
-		Background(p.Card).
-		BorderWidth(0, 1, borderBottom(last), 1).
-		BorderColor(p.CardBorder).
-		OnClick(func() { s.app.SelectProxy(row.Group, row.Name) })
-	el.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		bg := p.Card
-		switch {
-		case row.Selected:
-			bg = p.AccentSoft
-		case el.Hovered():
-			bg = p.Fill
-		}
-		pt.FillRadii(r, radii, bg)
-		if row.Selected {
-			bar := mygoui.Rect{X: r.X, Y: r.Y + (r.H-18)/2, W: 3, H: 18}
-			pt.Fill(bar, p.Accent, 1.5)
-		}
-		if !last {
-			y := r.Y + r.H - 1
-			pt.Line(r.X+20, y, r.X+r.W-14, y, 1, p.Separator)
-		}
-	})
-	el.Children(func() {
-		mygoui.Text(c, row.Name).
-			FontSize(12.5).
-			FontWeight(b2i(row.Selected, 600, 400)).
-			TextColor(p.Text).
-			SingleLine().
-			Grow(1)
-		s.latency(c, row, p)
-		if row.Selected {
-			mygoui.Icon(c, icons.Check).FontSize(14).TextColor(p.Accent)
-		}
-	})
-}
-
-// latency 绘制节点右侧的延迟胶囊。
-func (s *Shell) latency(c *mygoui.Context, row app.ProxyRow, p theme.Palette) {
-	if row.Testing {
-		mygoui.Row(c).Gap(5).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Spinner(c).FontSize(11)
-			mygoui.Text(c, locales.ProxiesTesting()).FontSize(11).TextColor(p.TextMuted)
-		})
-		return
-	}
-	fg, bg := p.TextMuted, p.Fill
-	switch {
-	case !row.Available:
-		fg, bg = p.RedText, p.RedSoft
-	case row.Delay > 0 && row.Delay <= 150:
-		fg, bg = p.GreenText, p.GreenSoft
-	case row.Delay > 0 && row.Delay <= 300:
-		fg, bg = p.OrangeText, p.OrangeSoft
-	case row.Delay > 0:
-		fg, bg = p.RedText, p.RedSoft
-	}
-	// 点延迟胶囊只测这一个节点，不会改变当前选择。
-	mygoui.Row(c).
-		OnClick(func() { s.app.TestNode(row.Group, row.Name) }).
-		Children(func() {
-			widget.Pill(c, p, delayText(row), fg, bg, mygoui.Transparent)
-		})
-}
-
-// proxiesEmpty 在没有可渲染行时区分几种状态：无配置、内核启动中、
-// 内核失败、有配置但内核未运行，以及过滤无结果。
-func (s *Shell) proxiesEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	mygoui.Column(c).
-		Grow(1).
-		Center().
-		Padding(24, 0, 48).
-		Children(func() {
-			switch {
-			case snap.Run.Phase == app.PhaseStarting:
-				s.messageBlock(c, p, icons.Refresh, locales.CoreStarting(), "", false)
-			case snap.Run.Phase == app.PhaseFailed:
-				s.coreFailure(c, snap, p)
-			case snap.Proxies.Filter != "":
-				s.messageBlock(c, p, icons.Search, locales.ProxiesNoMatch(snap.Proxies.Filter), "", false)
-			case !snap.Home.Profile.HasProfile:
-				s.messageBlock(c, p, icons.Proxies, locales.ProxiesEmptyTitle(),
-					locales.ProxiesEmptyBody(), true)
-			default:
-				s.messageBlock(c, p, icons.Refresh, locales.ProxiesPendingTitle(),
-					locales.ProxiesPendingBody(), false)
-			}
-		})
-}
-
-// coreFailure 显示内核失败原因与重试入口。
-func (s *Shell) coreFailure(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	card := widget.Card(c, p).Width(560).Padding(28).Gap(12).AlignItems(mygoui.Center)
-	card.Children(func() {
-		widget.IconTile(c, 52, 15, p.Red, p.Orange, p.AccentText, icons.Warning, 25)
-		mygoui.Text(c, locales.CoreFailedTitle()).FontSize(17).FontWeight(600).TextColor(p.Text)
-		mygoui.Text(c, locales.CoreFailedHint()).
-			FontSize(12).
-			TextColor(p.TextMuted).
-			TextAlign(mygoui.Center).
-			MaxWidth(460).
-			Lines(0, 3)
-		if snap.Run.FailureDetail != "" {
-			mygoui.Text(c, snap.Run.FailureDetail).
-				FontSize(11).
-				TextColor(p.RedText).
-				TextAlign(mygoui.Center).
-				MaxWidth(460).
-				Lines(0, 3)
-		}
-		if widget.SmallButton(c, p, icons.Refresh, locales.CoreRetry(), true).Clicked() {
-			s.app.Restore()
-		}
-	})
-}
-
-// messageBlock 渲染一段居中的空态卡片。
-func (s *Shell) messageBlock(
-	c *mygoui.Context, p theme.Palette, icon *mygoui.SVG,
-	title, body string, importAction bool,
-) {
-	actions := func() {
-		if !importAction {
-			return
-		}
-		if widget.SmallButton(c, p, icons.Link, locales.HomeImportUrl(), true).Clicked() {
-			s.importDlg.Open = true
-		}
-		if widget.SmallButton(c, p, icons.File, locales.HomeImportFile(), false).Clicked() {
-			s.pickAndImport()
-		}
-	}
-	widget.EmptyState(c, p, icon, title, body, 560, actions)
-}
-
-// delayText 把节点的测速状态写成一行文字。
-func delayText(row app.ProxyRow) string {
-	switch {
-	case row.Testing:
-		return locales.ProxiesTesting()
-	case row.Delay > 0:
-		return locales.ProxiesDelay(row.Delay)
-	case row.Available:
-		return locales.ProxiesUntested()
-	default:
-		return locales.ProxiesUnavailable()
-	}
-}
-
-// isLastInGroup 判断节点行是否是所在策略组的最后一行。
-func isLastInGroup(rows []app.ProxyRow, i int) bool {
-	return i == len(rows)-1 || rows[i+1].Kind == app.RowGroup
-}
-
-// b2i 在条件为真时返回 a，否则返回 b。
-func b2i(cond bool, a, b int) int {
-	if cond {
-		return a
-	}
-	return b
-}
-
-// statusText 把导入状态映射为当前语言的提示；无提示时返回空串。
-func statusText(status app.ImportState) string {
-	if status.Busy || status.Done || status.Kind == "" {
-		return ""
-	}
-	switch status.Kind {
-	case "network":
-		return locales.ImportErrorNetwork()
-	case "timeout":
-		return locales.ImportErrorTimeout()
-	case "invalidConfig":
-		return locales.ImportErrorInvalidConfig()
-	default:
-		return locales.ImportErrorUnknown()
-	}
-}
-
-// modeAt 把分段控件的下标映射为模式名。
-func modeAt(index int) string {
-	switch index {
-	case 1:
-		return "global"
-	case 2:
-		return "direct"
-	default:
-		return "rule"
-	}
-}
-
-// modeIndex 把模式名映射为分段控件的下标。
-func modeIndex(mode string) int {
-	switch mode {
-	case "global":
-		return 1
-	case "direct":
-		return 2
-	default:
-		return 0
-	}
-}
-
-// borderBottom 返回节点行底边的宽度：组内最后一行有底边，
-// 其余由分隔线代替。
-func borderBottom(last bool) float32 {
-	if last {
-		return 1
-	}
-	return 0
 }

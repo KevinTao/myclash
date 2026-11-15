@@ -110,13 +110,13 @@ func TestShell_CoreFailed_ShowsReasonAndRetry(t *testing.T) {
 func TestShell_UnimplementedPage_ShowsPlaceholder(t *testing.T) {
 	tt := newTester(t, app.DefaultSnapshot())
 
-	if err := tt.Click(locales.NavConnections()); err != nil {
-		t.Fatalf("点击连接导航: %v", err)
+	if err := tt.Click(locales.NavUnlock()); err != nil {
+		t.Fatalf("点击媒体解锁导航: %v", err)
 	}
 	if !tt.HasText(locales.PlaceholderTitle()) {
 		t.Fatalf("未显示占位标题；当前文本 %q", tt.Texts())
 	}
-	if !tt.HasText("v0.3") {
+	if !tt.HasText("v0.4") {
 		t.Fatalf("占位页未说明预计版本；当前文本 %q", tt.Texts())
 	}
 }
@@ -206,5 +206,88 @@ func TestShell_CustomLogoReplacesBuiltInMark(t *testing.T) {
 	tt := mygoui.NewTester(shell.View, 900, 600)
 	if !tt.HasText("MyClash") {
 		t.Fatalf("设置品牌标志后顶栏缺少应用名")
+	}
+}
+
+func TestShell_ObservabilityRoutes_RenderAndToggleConnectionsPolling(t *testing.T) {
+	for _, path := range []string{"/connections", "/rules", "/logs"} {
+		if r := routeFor(path); r.Planned != "" {
+			t.Fatalf("观测路由 %s 仍被标记为未实现 Planned=%q", path, r.Planned)
+		}
+	}
+
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "TestProfile", Usable: true}
+	snap.Run.Phase = app.PhaseReady
+	a := app.NewWithState(snap)
+	sh := New(a)
+	tt := mygoui.NewTester(sh.View, 1180, 760)
+
+	if err := tt.Click(locales.NavConnections()); err != nil {
+		t.Fatalf("点击连接导航: %v", err)
+	}
+	if tt.HasText(locales.PlaceholderTitle()) || !tt.HasText(locales.ConnsTitle()) {
+		t.Fatalf("连接页未正式渲染；文本 %q", tt.Texts())
+	}
+	if !a.ConnectionsPollingActiveForTest() {
+		t.Fatal("进入 /connections 后应激活连接后台采样")
+	}
+
+	if err := tt.Click(locales.NavRules()); err != nil {
+		t.Fatalf("点击规则导航: %v", err)
+	}
+	if tt.HasText(locales.PlaceholderTitle()) || !tt.HasText(locales.RulesTitle()) {
+		t.Fatalf("规则页未正式渲染；文本 %q", tt.Texts())
+	}
+	if a.ConnectionsPollingActiveForTest() {
+		t.Fatal("离开 /connections 进入 /rules 后应停止连接后台采样")
+	}
+
+	if err := tt.Click(locales.NavLogs()); err != nil {
+		t.Fatalf("点击日志导航: %v", err)
+	}
+	if tt.HasText(locales.PlaceholderTitle()) || !tt.HasText(locales.LogsTitle()) {
+		t.Fatalf("日志页未正式渲染；文本 %q", tt.Texts())
+	}
+}
+
+func TestShell_CrossPageLocateAndManualActionCancelsHighlight(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "TestProfile", Usable: true}
+	snap.Run.Phase = app.PhaseReady
+	snap.Run.Mode = "rule"
+	snap.Proxies.Groups = []app.GroupView{{
+		Name: "PROXY",
+		Now:  "HK 01",
+		Nodes: []app.NodeView{
+			{Name: "HK 01", Delay: 60, Available: true},
+			{Name: "JP 01", Delay: 90, Available: true},
+		},
+	}}
+	snap.Proxies.Rows = []app.ProxyRow{
+		{Kind: app.RowGroup, Group: "PROXY", Name: "PROXY", Now: "HK 01", Nodes: 2},
+		{Kind: app.RowNode, Group: "PROXY", Name: "HK 01", Delay: 60, Available: true, Selected: true},
+		{Kind: app.RowNode, Group: "PROXY", Name: "JP 01", Delay: 90, Available: true},
+	}
+
+	a := app.NewWithState(snap)
+	sh := New(a)
+	tt := mygoui.NewTester(sh.View, 1180, 760)
+
+	a.LocateProxyGroup("PROXY")
+	a.FlushForTest()
+	sh.Navigate("/proxies")
+	tt.Frame()
+
+	if sh.locate.group != "PROXY" {
+		t.Fatalf("跨页定位进入代理页后未激活高亮：got %q, want PROXY", sh.locate.group)
+	}
+
+	// 在代理页主动点击节点，应立即熄灭跨页定位高亮。
+	if err := tt.Click("JP 01"); err != nil {
+		t.Fatalf("点击代理节点 JP 01: %v", err)
+	}
+	if sh.locate.group != "" {
+		t.Fatalf("手动选择节点后应立即取消跨页高亮：got %q", sh.locate.group)
 	}
 }

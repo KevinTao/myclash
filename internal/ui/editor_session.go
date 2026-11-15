@@ -7,40 +7,51 @@ import (
 	"github.com/myclash/myclash/internal/ui/dialog"
 )
 
-// Navigate 切换到 path；离开配置页且编辑器有未保存修改时先询问。
+// Navigate 切换到 path，联动连接页后台轮询开关；离开配置页且编辑器有未保存修改时先询问。
 func (s *Shell) Navigate(path string) {
 	if path == s.router.Path() {
 		return
 	}
+	apply := func() {
+		s.router.Push(path)
+		s.app.SetConnectionsActive(routeFor(path).Path == "/connections")
+	}
 	if path != "/profiles" && s.editor.Open {
-		s.leaveEditor(func() { s.router.Push(path) })
+		s.leaveEditor(apply)
 		return
 	}
-	s.router.Push(path)
+	apply()
 }
 
 // CanCloseWindow 判断能否隐藏到托盘；有未保存修改时先提示并返回 false。
 //
 // after 在用户保存或放弃后执行，通常用于隐藏窗口。
 func (s *Shell) CanCloseWindow(after func()) bool {
-	if s.editor.Open && s.editorDirty() {
+	if s.hasUnsavedWork() {
 		s.pendingAction = after
 		s.unsaved = dialog.Unsaved{Open: true}
 		return false
 	}
 	s.closeEditorNow()
+	s.closeOverridesNow()
 	return true
 }
 
 // CanQuit 判断能否退出应用；有未保存修改时先提示并返回 false。
 func (s *Shell) CanQuit(after func()) bool {
-	if s.editor.Open && s.editorDirty() {
+	if s.hasUnsavedWork() {
 		s.pendingAction = after
 		s.unsaved = dialog.Unsaved{Open: true}
 		return false
 	}
 	s.closeEditorNow()
+	s.closeOverridesNow()
 	return true
+}
+
+// hasUnsavedWork 判断编辑器或覆写对话框是否有未保存修改。
+func (s *Shell) hasUnsavedWork() bool {
+	return s.editorDirty() || s.overridesDirty()
 }
 
 // openProfileEditor 从应用用例读入正文并创建编辑器会话。
@@ -140,11 +151,27 @@ func (s *Shell) saveEditor() error {
 	return nil
 }
 
-// runPendingAction 关闭编辑器并执行等待中的操作（离开页面、隐藏或退出）。
+// saveUnsavedDialogs 保存当前打开且已修改的编辑器与覆写对话框。
+func (s *Shell) saveUnsavedDialogs() error {
+	if s.editorDirty() {
+		if err := s.saveEditor(); err != nil {
+			return err
+		}
+	}
+	if s.overridesDirty() {
+		if err := s.saveOverridesDialog(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runPendingAction 关闭编辑器与覆写框并执行等待中的操作（离开页面、隐藏或退出）。
 func (s *Shell) runPendingAction() {
 	action := s.pendingAction
 	s.pendingAction = nil
 	s.closeEditorNow()
+	s.closeOverridesNow()
 	if action != nil {
 		action()
 	}

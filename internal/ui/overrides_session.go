@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -31,9 +32,39 @@ func (s *Shell) overridesActions() dialog.OverridesActions {
 				UID: v.UID, Global: v.Global, Profile: v.Profile,
 			})
 		},
-		Close: func() { s.overrides.Open = false },
+		Close: s.requestCloseOverrides,
 	}
 }
+
+// requestCloseOverrides 处理覆写关闭按钮：有未保存修改时先提示。
+func (s *Shell) requestCloseOverrides() {
+	if !s.overrides.Open {
+		return
+	}
+	if !s.overridesDirty() {
+		s.closeOverridesNow()
+		return
+	}
+	s.pendingAction = nil
+	s.unsaved = dialog.Unsaved{Open: true}
+}
+
+// saveOverridesDialog 保存覆写并在失败时返回底层错误。
+func (s *Shell) saveOverridesDialog() error {
+	if !s.overrides.Open {
+		return nil
+	}
+	if !s.overrides.Save(s.overridesActions()) {
+		return errors.New(s.overrides.Error)
+	}
+	return nil
+}
+
+// closeOverridesNow 立即关闭并清空覆写对话框状态。
+func (s *Shell) closeOverridesNow() { s.overrides = dialog.Overrides{} }
+
+// overridesDirty 判断覆写对话框是否存在未保存修改。
+func (s *Shell) overridesDirty() bool { return s.overrides.Open && s.overrides.Dirty() }
 
 // openRuntime 打开只读的运行时配置对话框。
 func (s *Shell) openRuntime() { s.runtimeDlg = dialog.RuntimeConfig{Open: true} }

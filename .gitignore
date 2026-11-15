@@ -72,3 +72,5 @@ logs/
 # AI 助手的本地缓存
 .claude/
 .cursor/
+# Impeccable 设计技能下载的引擎缓存（可重建，不入库）
+.impeccable/

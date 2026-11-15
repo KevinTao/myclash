@@ -54,7 +54,8 @@ CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o embedtest .
 - 状态在 Go，视图是 `func (a *App) View(c *ui.Context)`，每帧按状态重建，`Invalidate` 时才重绘；
 - 无 IPC、无 TypeScript、无 Vite/pnpm，构建链只剩 `go build`；
 - MUI 控件已有对应实现（Table/List/Outline/Chart/CodeEditor/DiffViewer/Markdown/Sidebar/Router/Dialog/Toast/Form…），只有「CSS 注入」这类 Web 定制能力被移除；
-- UI 测试用 `ui.NewTester` 在无窗口环境跑（替代 vitest）。
+- UI 测试用 `ui.NewTester` 在无窗口环境跑（替代 vitest）；
+- 表格与列表组件的设计对照、用法与尺寸约定见 [ui/table.md](ui/table.md) 与 [ui/list.md](ui/list.md)。
 
 ## 需要先解决的环境问题
 

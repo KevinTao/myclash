@@ -4,6 +4,8 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
+	"github.com/myclash/myclash/locales"
 )
 
 // Confirm 是通用确认框的界面状态。
@@ -19,26 +21,41 @@ type Confirm struct {
 }
 
 // ConfirmDialog 渲染确认框；确认后调用 onConfirm 并关闭。
+//
+// 危险动作（删除、清空）用危险色按钮，并且与「取消」并排放在右下角：
+// 主按钮的位置固定，用户不必在每次确认时重新找它。
 func ConfirmDialog(c *mygoui.Context, st *Confirm, onConfirm func()) {
 	if !st.Open {
 		return
 	}
 	p := theme.PaletteFor(c)
 	mygoui.Modal(c, &st.Open, func() {
-		mygoui.Column(c).Width(400).Padding(4).Gap(12).Children(func() {
-			mygoui.Text(c, st.Title).FontSize(16).FontWeight(600).TextColor(p.Text)
+		mygoui.Column(c).Width(400).Gap(theme.SpaceM).Children(func() {
+			mygoui.Text(c, st.Title).
+				FontSize(theme.TextTitle).
+				FontWeight(600).
+				TextColor(p.Text)
 			if st.Body != "" {
-				mygoui.Text(c, st.Body).FontSize(11.5).TextColor(p.TextMuted).Lines(0, 4)
+				mygoui.Text(c, st.Body).
+					FontSize(theme.TextBody).
+					TextColor(p.TextMuted).
+					Lines(0, 4)
 			}
-			mygoui.Row(c).Gap(8).Justify(mygoui.End).Children(func() {
-				if mygoui.Button(c, "Cancel").Clicked() {
+			mygoui.Row(c).Gap(theme.SpaceS).Justify(mygoui.End).Children(func() {
+				if widget.SmallButton(c, p, nil, locales.ActionCancel(), false).Clicked() {
 					st.Open = false
 				}
 				label := st.ConfirmLabel
 				if label == "" {
-					label = "Confirm"
+					label = locales.ActionConfirm()
 				}
-				if mygoui.Button(c, label).Clicked() {
+				var confirm mygoui.Element
+				if st.Danger {
+					confirm = widget.DangerButton(c, p, nil, label)
+				} else {
+					confirm = widget.SmallButton(c, p, nil, label, true)
+				}
+				if confirm.Clicked() {
 					st.Open = false
 					if onConfirm != nil {
 						onConfirm()

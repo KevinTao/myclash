@@ -536,11 +536,11 @@ func (msgs Messages) PortFallbackNotice(preferred int, actual int) string {
 	return Catalog.Format(msgs.locale, "portFallbackNotice", map[string]any{"preferred": preferred, "actual": actual})
 }
 
-// PortLabel says "Mixed port: {port}"
+// PortLabel says "Mixed port {port}"
 // in the language the app shows.
 func PortLabel(port int) string { return In(i18n.Locale()).PortLabel(port) }
 
-// PortLabel says "Mixed port: {port}"
+// PortLabel says "Mixed port {port}"
 // in the language of msgs.
 func (msgs Messages) PortLabel(port int) string {
 	return Catalog.Format(msgs.locale, "portLabel", map[string]any{"port": port})
@@ -696,11 +696,11 @@ func (msgs Messages) HeroStopped() string {
 	return Catalog.Format(msgs.locale, "heroStopped", nil)
 }
 
-// HeroEyebrow says "CURRENT PROFILE"
+// HeroEyebrow says "CURRENT EXIT"
 // in the language the app shows.
 func HeroEyebrow() string { return In(i18n.Locale()).HeroEyebrow() }
 
-// HeroEyebrow says "CURRENT PROFILE"
+// HeroEyebrow says "CURRENT EXIT"
 // in the language of msgs.
 func (msgs Messages) HeroEyebrow() string {
 	return Catalog.Format(msgs.locale, "heroEyebrow", nil)
@@ -736,11 +736,11 @@ func (msgs Messages) HeroDelayUnit() string {
 	return Catalog.Format(msgs.locale, "heroDelayUnit", nil)
 }
 
-// TrafficTitle says "Live traffic"
+// TrafficTitle says "Live speed"
 // in the language the app shows.
 func TrafficTitle() string { return In(i18n.Locale()).TrafficTitle() }
 
-// TrafficTitle says "Live traffic"
+// TrafficTitle says "Live speed"
 // in the language of msgs.
 func (msgs Messages) TrafficTitle() string {
 	return Catalog.Format(msgs.locale, "trafficTitle", nil)
@@ -1864,4 +1864,1580 @@ func ProfilesConflictHint(fields string) string {
 // in the language of msgs.
 func (msgs Messages) ProfilesConflictHint(fields string) string {
 	return Catalog.Format(msgs.locale, "profilesConflictHint", map[string]any{"fields": fields})
+}
+
+// HeroLatency says "Latency"
+// in the language the app shows.
+func HeroLatency() string { return In(i18n.Locale()).HeroLatency() }
+
+// HeroLatency says "Latency"
+// in the language of msgs.
+func (msgs Messages) HeroLatency() string {
+	return Catalog.Format(msgs.locale, "heroLatency", nil)
+}
+
+// HomeImportAction says "Import"
+// in the language the app shows.
+func HomeImportAction() string { return In(i18n.Locale()).HomeImportAction() }
+
+// HomeImportAction says "Import"
+// in the language of msgs.
+func (msgs Messages) HomeImportAction() string {
+	return Catalog.Format(msgs.locale, "homeImportAction", nil)
+}
+
+// HomeSessionDown says "Session download"
+// in the language the app shows.
+func HomeSessionDown() string { return In(i18n.Locale()).HomeSessionDown() }
+
+// HomeSessionDown says "Session download"
+// in the language of msgs.
+func (msgs Messages) HomeSessionDown() string {
+	return Catalog.Format(msgs.locale, "homeSessionDown", nil)
+}
+
+// HomeSessionUp says "Session upload"
+// in the language the app shows.
+func HomeSessionUp() string { return In(i18n.Locale()).HomeSessionUp() }
+
+// HomeSessionUp says "Session upload"
+// in the language of msgs.
+func (msgs Messages) HomeSessionUp() string {
+	return Catalog.Format(msgs.locale, "homeSessionUp", nil)
+}
+
+// TrafficChartSummary says "Last 60 seconds of traffic: {down} down, {up} up"
+// in the language the app shows.
+func TrafficChartSummary(down string, up string) string {
+	return In(i18n.Locale()).TrafficChartSummary(down, up)
+}
+
+// TrafficChartSummary says "Last 60 seconds of traffic: {down} down, {up} up"
+// in the language of msgs.
+func (msgs Messages) TrafficChartSummary(down string, up string) string {
+	return Catalog.Format(msgs.locale, "trafficChartSummary", map[string]any{"down": down, "up": up})
+}
+
+// ProxiesClearFilter says "Clear filter"
+// in the language the app shows.
+func ProxiesClearFilter() string { return In(i18n.Locale()).ProxiesClearFilter() }
+
+// ProxiesClearFilter says "Clear filter"
+// in the language of msgs.
+func (msgs Messages) ProxiesClearFilter() string {
+	return Catalog.Format(msgs.locale, "proxiesClearFilter", nil)
+}
+
+// ProxiesTestNode says "Test this node"
+// in the language the app shows.
+func ProxiesTestNode() string { return In(i18n.Locale()).ProxiesTestNode() }
+
+// ProxiesTestNode says "Test this node"
+// in the language of msgs.
+func (msgs Messages) ProxiesTestNode() string {
+	return Catalog.Format(msgs.locale, "proxiesTestNode", nil)
+}
+
+// ProfilesMore says "More"
+// in the language the app shows.
+func ProfilesMore() string { return In(i18n.Locale()).ProfilesMore() }
+
+// ProfilesMore says "More"
+// in the language of msgs.
+func (msgs Messages) ProfilesMore() string {
+	return Catalog.Format(msgs.locale, "profilesMore", nil)
+}
+
+// ActionCancel says "Cancel"
+// in the language the app shows.
+func ActionCancel() string { return In(i18n.Locale()).ActionCancel() }
+
+// ActionCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ActionCancel() string {
+	return Catalog.Format(msgs.locale, "actionCancel", nil)
+}
+
+// ActionConfirm says "Confirm"
+// in the language the app shows.
+func ActionConfirm() string { return In(i18n.Locale()).ActionConfirm() }
+
+// ActionConfirm says "Confirm"
+// in the language of msgs.
+func (msgs Messages) ActionConfirm() string {
+	return Catalog.Format(msgs.locale, "actionConfirm", nil)
+}
+
+// SysproxyModeLabel says "Proxy mode"
+// in the language the app shows.
+func SysproxyModeLabel() string { return In(i18n.Locale()).SysproxyModeLabel() }
+
+// SysproxyModeLabel says "Proxy mode"
+// in the language of msgs.
+func (msgs Messages) SysproxyModeLabel() string {
+	return Catalog.Format(msgs.locale, "sysproxyModeLabel", nil)
+}
+
+// SysproxyModeSystem says "System proxy"
+// in the language the app shows.
+func SysproxyModeSystem() string { return In(i18n.Locale()).SysproxyModeSystem() }
+
+// SysproxyModeSystem says "System proxy"
+// in the language of msgs.
+func (msgs Messages) SysproxyModeSystem() string {
+	return Catalog.Format(msgs.locale, "sysproxyModeSystem", nil)
+}
+
+// SysproxyModeTun says "TUN mode"
+// in the language the app shows.
+func SysproxyModeTun() string { return In(i18n.Locale()).SysproxyModeTun() }
+
+// SysproxyModeTun says "TUN mode"
+// in the language of msgs.
+func (msgs Messages) SysproxyModeTun() string {
+	return Catalog.Format(msgs.locale, "sysproxyModeTun", nil)
+}
+
+// SysproxyModeTunUnavailable says "TUN mode is not available in this build: the embedded core does not support it."
+// in the language the app shows.
+func SysproxyModeTunUnavailable() string { return In(i18n.Locale()).SysproxyModeTunUnavailable() }
+
+// SysproxyModeTunUnavailable says "TUN mode is not available in this build: the embedded core does not support it."
+// in the language of msgs.
+func (msgs Messages) SysproxyModeTunUnavailable() string {
+	return Catalog.Format(msgs.locale, "sysproxyModeTunUnavailable", nil)
+}
+
+// ProxiesGroupFilter says "Filter this group"
+// in the language the app shows.
+func ProxiesGroupFilter() string { return In(i18n.Locale()).ProxiesGroupFilter() }
+
+// ProxiesGroupFilter says "Filter this group"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupFilter() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupFilter", nil)
+}
+
+// ProxiesGroupFilterUnavailable says "Filtering inside a group is not available yet; use the search in the toolbar."
+// in the language the app shows.
+func ProxiesGroupFilterUnavailable() string { return In(i18n.Locale()).ProxiesGroupFilterUnavailable() }
+
+// ProxiesGroupFilterUnavailable says "Filtering inside a group is not available yet; use the search in the toolbar."
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupFilterUnavailable() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupFilterUnavailable", nil)
+}
+
+// ProxiesShowAll says "Show all {count} nodes"
+// in the language the app shows.
+func ProxiesShowAll(count int) string { return In(i18n.Locale()).ProxiesShowAll(count) }
+
+// ProxiesShowAll says "Show all {count} nodes"
+// in the language of msgs.
+func (msgs Messages) ProxiesShowAll(count int) string {
+	return Catalog.Format(msgs.locale, "proxiesShowAll", map[string]any{"count": count})
+}
+
+// ProxiesCollapse says "Collapse"
+// in the language the app shows.
+func ProxiesCollapse() string { return In(i18n.Locale()).ProxiesCollapse() }
+
+// ProxiesCollapse says "Collapse"
+// in the language of msgs.
+func (msgs Messages) ProxiesCollapse() string {
+	return Catalog.Format(msgs.locale, "proxiesCollapse", nil)
+}
+
+// ProfilesMoreActions says "More actions"
+// in the language the app shows.
+func ProfilesMoreActions() string { return In(i18n.Locale()).ProfilesMoreActions() }
+
+// ProfilesMoreActions says "More actions"
+// in the language of msgs.
+func (msgs Messages) ProfilesMoreActions() string {
+	return Catalog.Format(msgs.locale, "profilesMoreActions", nil)
+}
+
+// ProfilesSelectedMark says "Selected"
+// in the language the app shows.
+func ProfilesSelectedMark() string { return In(i18n.Locale()).ProfilesSelectedMark() }
+
+// ProfilesSelectedMark says "Selected"
+// in the language of msgs.
+func (msgs Messages) ProfilesSelectedMark() string {
+	return Catalog.Format(msgs.locale, "profilesSelectedMark", nil)
+}
+
+// ProfilesSectionTitle says "Subscriptions"
+// in the language the app shows.
+func ProfilesSectionTitle() string { return In(i18n.Locale()).ProfilesSectionTitle() }
+
+// ProfilesSectionTitle says "Subscriptions"
+// in the language of msgs.
+func (msgs Messages) ProfilesSectionTitle() string {
+	return Catalog.Format(msgs.locale, "profilesSectionTitle", nil)
+}
+
+// ProfilesAddRow says "Add a subscription or local file"
+// in the language the app shows.
+func ProfilesAddRow() string { return In(i18n.Locale()).ProfilesAddRow() }
+
+// ProfilesAddRow says "Add a subscription or local file"
+// in the language of msgs.
+func (msgs Messages) ProfilesAddRow() string {
+	return Catalog.Format(msgs.locale, "profilesAddRow", nil)
+}
+
+// HomeQuickMode says "Mode"
+// in the language the app shows.
+func HomeQuickMode() string { return In(i18n.Locale()).HomeQuickMode() }
+
+// HomeQuickMode says "Mode"
+// in the language of msgs.
+func (msgs Messages) HomeQuickMode() string {
+	return Catalog.Format(msgs.locale, "homeQuickMode", nil)
+}
+
+// HomeQuickGroup says "Strategy group"
+// in the language the app shows.
+func HomeQuickGroup() string { return In(i18n.Locale()).HomeQuickGroup() }
+
+// HomeQuickGroup says "Strategy group"
+// in the language of msgs.
+func (msgs Messages) HomeQuickGroup() string {
+	return Catalog.Format(msgs.locale, "homeQuickGroup", nil)
+}
+
+// HomeQuickNode says "Node"
+// in the language the app shows.
+func HomeQuickNode() string { return In(i18n.Locale()).HomeQuickNode() }
+
+// HomeQuickNode says "Node"
+// in the language of msgs.
+func (msgs Messages) HomeQuickNode() string {
+	return Catalog.Format(msgs.locale, "homeQuickNode", nil)
+}
+
+// HomeGroupManual says "Manual"
+// in the language the app shows.
+func HomeGroupManual() string { return In(i18n.Locale()).HomeGroupManual() }
+
+// HomeGroupManual says "Manual"
+// in the language of msgs.
+func (msgs Messages) HomeGroupManual() string {
+	return Catalog.Format(msgs.locale, "homeGroupManual", nil)
+}
+
+// HomeGroupAuto says "Auto"
+// in the language the app shows.
+func HomeGroupAuto() string { return In(i18n.Locale()).HomeGroupAuto() }
+
+// HomeGroupAuto says "Auto"
+// in the language of msgs.
+func (msgs Messages) HomeGroupAuto() string {
+	return Catalog.Format(msgs.locale, "homeGroupAuto", nil)
+}
+
+// HomeGroupFallback says "Fallback"
+// in the language the app shows.
+func HomeGroupFallback() string { return In(i18n.Locale()).HomeGroupFallback() }
+
+// HomeGroupFallback says "Fallback"
+// in the language of msgs.
+func (msgs Messages) HomeGroupFallback() string {
+	return Catalog.Format(msgs.locale, "homeGroupFallback", nil)
+}
+
+// HomeGroupBalance says "Load balance"
+// in the language the app shows.
+func HomeGroupBalance() string { return In(i18n.Locale()).HomeGroupBalance() }
+
+// HomeGroupBalance says "Load balance"
+// in the language of msgs.
+func (msgs Messages) HomeGroupBalance() string {
+	return Catalog.Format(msgs.locale, "homeGroupBalance", nil)
+}
+
+// HomeSubscription says "Subscription {name}"
+// in the language the app shows.
+func HomeSubscription(name string) string { return In(i18n.Locale()).HomeSubscription(name) }
+
+// HomeSubscription says "Subscription {name}"
+// in the language of msgs.
+func (msgs Messages) HomeSubscription(name string) string {
+	return Catalog.Format(msgs.locale, "homeSubscription", map[string]any{"name": name})
+}
+
+// HomeGroupMenuTitle says "Strategy groups"
+// in the language the app shows.
+func HomeGroupMenuTitle() string { return In(i18n.Locale()).HomeGroupMenuTitle() }
+
+// HomeGroupMenuTitle says "Strategy groups"
+// in the language of msgs.
+func (msgs Messages) HomeGroupMenuTitle() string {
+	return Catalog.Format(msgs.locale, "homeGroupMenuTitle", nil)
+}
+
+// HomeGroupMenuFoot says "Manual groups let you pick a node; auto groups let the core choose by latency."
+// in the language the app shows.
+func HomeGroupMenuFoot() string { return In(i18n.Locale()).HomeGroupMenuFoot() }
+
+// HomeGroupMenuFoot says "Manual groups let you pick a node; auto groups let the core choose by latency."
+// in the language of msgs.
+func (msgs Messages) HomeGroupMenuFoot() string {
+	return Catalog.Format(msgs.locale, "homeGroupMenuFoot", nil)
+}
+
+// HomeAutoGroupNote says "The core chooses by latency; you cannot pick a node."
+// in the language the app shows.
+func HomeAutoGroupNote() string { return In(i18n.Locale()).HomeAutoGroupNote() }
+
+// HomeAutoGroupNote says "The core chooses by latency; you cannot pick a node."
+// in the language of msgs.
+func (msgs Messages) HomeAutoGroupNote() string {
+	return Catalog.Format(msgs.locale, "homeAutoGroupNote", nil)
+}
+
+// HomeAutoGroupPolicyNote says "The core chooses by policy; you cannot pick a node."
+// in the language the app shows.
+func HomeAutoGroupPolicyNote() string { return In(i18n.Locale()).HomeAutoGroupPolicyNote() }
+
+// HomeAutoGroupPolicyNote says "The core chooses by policy; you cannot pick a node."
+// in the language of msgs.
+func (msgs Messages) HomeAutoGroupPolicyNote() string {
+	return Catalog.Format(msgs.locale, "homeAutoGroupPolicyNote", nil)
+}
+
+// HomeNodeMenuTitle says "Nodes · {name}"
+// in the language the app shows.
+func HomeNodeMenuTitle(name string) string { return In(i18n.Locale()).HomeNodeMenuTitle(name) }
+
+// HomeNodeMenuTitle says "Nodes · {name}"
+// in the language of msgs.
+func (msgs Messages) HomeNodeMenuTitle(name string) string {
+	return Catalog.Format(msgs.locale, "homeNodeMenuTitle", map[string]any{"name": name})
+}
+
+// HomeDelayMs says "{ms} ms"
+// in the language the app shows.
+func HomeDelayMs(ms int) string { return In(i18n.Locale()).HomeDelayMs(ms) }
+
+// HomeDelayMs says "{ms} ms"
+// in the language of msgs.
+func (msgs Messages) HomeDelayMs(ms int) string {
+	return Catalog.Format(msgs.locale, "homeDelayMs", map[string]any{"ms": ms})
+}
+
+// HomeDelayTimeout says "Timed out"
+// in the language the app shows.
+func HomeDelayTimeout() string { return In(i18n.Locale()).HomeDelayTimeout() }
+
+// HomeDelayTimeout says "Timed out"
+// in the language of msgs.
+func (msgs Messages) HomeDelayTimeout() string {
+	return Catalog.Format(msgs.locale, "homeDelayTimeout", nil)
+}
+
+// HomeTestGroup says "Test group"
+// in the language the app shows.
+func HomeTestGroup() string { return In(i18n.Locale()).HomeTestGroup() }
+
+// HomeTestGroup says "Test group"
+// in the language of msgs.
+func (msgs Messages) HomeTestGroup() string {
+	return Catalog.Format(msgs.locale, "homeTestGroup", nil)
+}
+
+// HomeGroupSelect says "Choose a strategy group"
+// in the language the app shows.
+func HomeGroupSelect() string { return In(i18n.Locale()).HomeGroupSelect() }
+
+// HomeGroupSelect says "Choose a strategy group"
+// in the language of msgs.
+func (msgs Messages) HomeGroupSelect() string {
+	return Catalog.Format(msgs.locale, "homeGroupSelect", nil)
+}
+
+// HomeNodeSelect says "Choose a node"
+// in the language the app shows.
+func HomeNodeSelect() string { return In(i18n.Locale()).HomeNodeSelect() }
+
+// HomeNodeSelect says "Choose a node"
+// in the language of msgs.
+func (msgs Messages) HomeNodeSelect() string {
+	return Catalog.Format(msgs.locale, "homeNodeSelect", nil)
+}
+
+// HomePeakDown says "Peak down"
+// in the language the app shows.
+func HomePeakDown() string { return In(i18n.Locale()).HomePeakDown() }
+
+// HomePeakDown says "Peak down"
+// in the language of msgs.
+func (msgs Messages) HomePeakDown() string {
+	return Catalog.Format(msgs.locale, "homePeakDown", nil)
+}
+
+// HomePeakUp says "Peak up"
+// in the language the app shows.
+func HomePeakUp() string { return In(i18n.Locale()).HomePeakUp() }
+
+// HomePeakUp says "Peak up"
+// in the language of msgs.
+func (msgs Messages) HomePeakUp() string {
+	return Catalog.Format(msgs.locale, "homePeakUp", nil)
+}
+
+// HomeAvgDown says "Average down"
+// in the language the app shows.
+func HomeAvgDown() string { return In(i18n.Locale()).HomeAvgDown() }
+
+// HomeAvgDown says "Average down"
+// in the language of msgs.
+func (msgs Messages) HomeAvgDown() string {
+	return Catalog.Format(msgs.locale, "homeAvgDown", nil)
+}
+
+// HomeAvgUp says "Average up"
+// in the language the app shows.
+func HomeAvgUp() string { return In(i18n.Locale()).HomeAvgUp() }
+
+// HomeAvgUp says "Average up"
+// in the language of msgs.
+func (msgs Messages) HomeAvgUp() string {
+	return Catalog.Format(msgs.locale, "homeAvgUp", nil)
+}
+
+// HomeVolumeTitle says "Traffic total"
+// in the language the app shows.
+func HomeVolumeTitle() string { return In(i18n.Locale()).HomeVolumeTitle() }
+
+// HomeVolumeTitle says "Traffic total"
+// in the language of msgs.
+func (msgs Messages) HomeVolumeTitle() string {
+	return Catalog.Format(msgs.locale, "homeVolumeTitle", nil)
+}
+
+// HomeVolumeSubtitle says "Last 60 minutes · per-minute totals"
+// in the language the app shows.
+func HomeVolumeSubtitle() string { return In(i18n.Locale()).HomeVolumeSubtitle() }
+
+// HomeVolumeSubtitle says "Last 60 minutes · per-minute totals"
+// in the language of msgs.
+func (msgs Messages) HomeVolumeSubtitle() string {
+	return Catalog.Format(msgs.locale, "homeVolumeSubtitle", nil)
+}
+
+// HomeVolumeWaiting says "Traffic totals appear once the core is running"
+// in the language the app shows.
+func HomeVolumeWaiting() string { return In(i18n.Locale()).HomeVolumeWaiting() }
+
+// HomeVolumeWaiting says "Traffic totals appear once the core is running"
+// in the language of msgs.
+func (msgs Messages) HomeVolumeWaiting() string {
+	return Catalog.Format(msgs.locale, "homeVolumeWaiting", nil)
+}
+
+// HomeVolumePeak says "Peak"
+// in the language the app shows.
+func HomeVolumePeak() string { return In(i18n.Locale()).HomeVolumePeak() }
+
+// HomeVolumePeak says "Peak"
+// in the language of msgs.
+func (msgs Messages) HomeVolumePeak() string {
+	return Catalog.Format(msgs.locale, "homeVolumePeak", nil)
+}
+
+// HomePerMinute says "/ min"
+// in the language the app shows.
+func HomePerMinute() string { return In(i18n.Locale()).HomePerMinute() }
+
+// HomePerMinute says "/ min"
+// in the language of msgs.
+func (msgs Messages) HomePerMinute() string {
+	return Catalog.Format(msgs.locale, "homePerMinute", nil)
+}
+
+// HomeMinutesAgo says "{minutes}m ago"
+// in the language the app shows.
+func HomeMinutesAgo(minutes int) string { return In(i18n.Locale()).HomeMinutesAgo(minutes) }
+
+// HomeMinutesAgo says "{minutes}m ago"
+// in the language of msgs.
+func (msgs Messages) HomeMinutesAgo(minutes int) string {
+	return Catalog.Format(msgs.locale, "homeMinutesAgo", map[string]any{"minutes": minutes})
+}
+
+// HomeVolumeChartSummary says "Per-minute upload and download over the last 60 minutes"
+// in the language the app shows.
+func HomeVolumeChartSummary() string { return In(i18n.Locale()).HomeVolumeChartSummary() }
+
+// HomeVolumeChartSummary says "Per-minute upload and download over the last 60 minutes"
+// in the language of msgs.
+func (msgs Messages) HomeVolumeChartSummary() string {
+	return Catalog.Format(msgs.locale, "homeVolumeChartSummary", nil)
+}
+
+// HomeActiveConnectionsSuffix says "active connections"
+// in the language the app shows.
+func HomeActiveConnectionsSuffix() string { return In(i18n.Locale()).HomeActiveConnectionsSuffix() }
+
+// HomeActiveConnectionsSuffix says "active connections"
+// in the language of msgs.
+func (msgs Messages) HomeActiveConnectionsSuffix() string {
+	return Catalog.Format(msgs.locale, "homeActiveConnectionsSuffix", nil)
+}
+
+// HomeNoNode says "No node selected"
+// in the language the app shows.
+func HomeNoNode() string { return In(i18n.Locale()).HomeNoNode() }
+
+// HomeNoNode says "No node selected"
+// in the language of msgs.
+func (msgs Messages) HomeNoNode() string {
+	return Catalog.Format(msgs.locale, "homeNoNode", nil)
+}
+
+// HomeRulesLabel says "Rules"
+// in the language the app shows.
+func HomeRulesLabel() string { return In(i18n.Locale()).HomeRulesLabel() }
+
+// HomeRulesLabel says "Rules"
+// in the language of msgs.
+func (msgs Messages) HomeRulesLabel() string {
+	return Catalog.Format(msgs.locale, "homeRulesLabel", nil)
+}
+
+// HomeRulesCount says "{count} rules"
+// in the language the app shows.
+func HomeRulesCount(count int) string { return In(i18n.Locale()).HomeRulesCount(count) }
+
+// HomeRulesCount says "{count} rules"
+// in the language of msgs.
+func (msgs Messages) HomeRulesCount(count int) string {
+	return Catalog.Format(msgs.locale, "homeRulesCount", map[string]any{"count": count})
+}
+
+// ObsRetry says "Retry"
+// in the language the app shows.
+func ObsRetry() string { return In(i18n.Locale()).ObsRetry() }
+
+// ObsRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) ObsRetry() string {
+	return Catalog.Format(msgs.locale, "obsRetry", nil)
+}
+
+// ObsEmptyNoProfileTitle says "No active configuration"
+// in the language the app shows.
+func ObsEmptyNoProfileTitle() string { return In(i18n.Locale()).ObsEmptyNoProfileTitle() }
+
+// ObsEmptyNoProfileTitle says "No active configuration"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyNoProfileTitle() string {
+	return Catalog.Format(msgs.locale, "obsEmptyNoProfileTitle", nil)
+}
+
+// ObsEmptyNoProfileBody says "Import and activate a configuration first."
+// in the language the app shows.
+func ObsEmptyNoProfileBody() string { return In(i18n.Locale()).ObsEmptyNoProfileBody() }
+
+// ObsEmptyNoProfileBody says "Import and activate a configuration first."
+// in the language of msgs.
+func (msgs Messages) ObsEmptyNoProfileBody() string {
+	return Catalog.Format(msgs.locale, "obsEmptyNoProfileBody", nil)
+}
+
+// ObsEmptyNoProfileAction says "Import configuration"
+// in the language the app shows.
+func ObsEmptyNoProfileAction() string { return In(i18n.Locale()).ObsEmptyNoProfileAction() }
+
+// ObsEmptyNoProfileAction says "Import configuration"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyNoProfileAction() string {
+	return Catalog.Format(msgs.locale, "obsEmptyNoProfileAction", nil)
+}
+
+// ObsEmptyStartingTitle says "Starting proxy core"
+// in the language the app shows.
+func ObsEmptyStartingTitle() string { return In(i18n.Locale()).ObsEmptyStartingTitle() }
+
+// ObsEmptyStartingTitle says "Starting proxy core"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyStartingTitle() string {
+	return Catalog.Format(msgs.locale, "obsEmptyStartingTitle", nil)
+}
+
+// ObsEmptyStartingBody says "Runtime data will appear as soon as the core is ready."
+// in the language the app shows.
+func ObsEmptyStartingBody() string { return In(i18n.Locale()).ObsEmptyStartingBody() }
+
+// ObsEmptyStartingBody says "Runtime data will appear as soon as the core is ready."
+// in the language of msgs.
+func (msgs Messages) ObsEmptyStartingBody() string {
+	return Catalog.Format(msgs.locale, "obsEmptyStartingBody", nil)
+}
+
+// ObsEmptyFailedTitle says "Core failed to start"
+// in the language the app shows.
+func ObsEmptyFailedTitle() string { return In(i18n.Locale()).ObsEmptyFailedTitle() }
+
+// ObsEmptyFailedTitle says "Core failed to start"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyFailedTitle() string {
+	return Catalog.Format(msgs.locale, "obsEmptyFailedTitle", nil)
+}
+
+// ObsEmptyFailedRestart says "Restart core"
+// in the language the app shows.
+func ObsEmptyFailedRestart() string { return In(i18n.Locale()).ObsEmptyFailedRestart() }
+
+// ObsEmptyFailedRestart says "Restart core"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyFailedRestart() string {
+	return Catalog.Format(msgs.locale, "obsEmptyFailedRestart", nil)
+}
+
+// ObsEmptyFailedLogs says "View app logs"
+// in the language the app shows.
+func ObsEmptyFailedLogs() string { return In(i18n.Locale()).ObsEmptyFailedLogs() }
+
+// ObsEmptyFailedLogs says "View app logs"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyFailedLogs() string {
+	return Catalog.Format(msgs.locale, "obsEmptyFailedLogs", nil)
+}
+
+// ObsEmptyStoppedTitle says "Core is stopped"
+// in the language the app shows.
+func ObsEmptyStoppedTitle() string { return In(i18n.Locale()).ObsEmptyStoppedTitle() }
+
+// ObsEmptyStoppedTitle says "Core is stopped"
+// in the language of msgs.
+func (msgs Messages) ObsEmptyStoppedTitle() string {
+	return Catalog.Format(msgs.locale, "obsEmptyStoppedTitle", nil)
+}
+
+// ObsEmptyStoppedBody says "Start or restart the core to inspect live runtime state."
+// in the language the app shows.
+func ObsEmptyStoppedBody() string { return In(i18n.Locale()).ObsEmptyStoppedBody() }
+
+// ObsEmptyStoppedBody says "Start or restart the core to inspect live runtime state."
+// in the language of msgs.
+func (msgs Messages) ObsEmptyStoppedBody() string {
+	return Catalog.Format(msgs.locale, "obsEmptyStoppedBody", nil)
+}
+
+// ConnsTitle says "Connections"
+// in the language the app shows.
+func ConnsTitle() string { return In(i18n.Locale()).ConnsTitle() }
+
+// ConnsTitle says "Connections"
+// in the language of msgs.
+func (msgs Messages) ConnsTitle() string {
+	return Catalog.Format(msgs.locale, "connsTitle", nil)
+}
+
+// ConnsTabActive says "Active ({count})"
+// in the language the app shows.
+func ConnsTabActive(count int) string { return In(i18n.Locale()).ConnsTabActive(count) }
+
+// ConnsTabActive says "Active ({count})"
+// in the language of msgs.
+func (msgs Messages) ConnsTabActive(count int) string {
+	return Catalog.Format(msgs.locale, "connsTabActive", map[string]any{"count": count})
+}
+
+// ConnsTabClosed says "Closed ({count})"
+// in the language the app shows.
+func ConnsTabClosed(count int) string { return In(i18n.Locale()).ConnsTabClosed(count) }
+
+// ConnsTabClosed says "Closed ({count})"
+// in the language of msgs.
+func (msgs Messages) ConnsTabClosed(count int) string {
+	return Catalog.Format(msgs.locale, "connsTabClosed", map[string]any{"count": count})
+}
+
+// ConnsSearchPlaceholder says "Search host, process, IP or rule"
+// in the language the app shows.
+func ConnsSearchPlaceholder() string { return In(i18n.Locale()).ConnsSearchPlaceholder() }
+
+// ConnsSearchPlaceholder says "Search host, process, IP or rule"
+// in the language of msgs.
+func (msgs Messages) ConnsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "connsSearchPlaceholder", nil)
+}
+
+// ConnsSortDefault says "Default"
+// in the language the app shows.
+func ConnsSortDefault() string { return In(i18n.Locale()).ConnsSortDefault() }
+
+// ConnsSortDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) ConnsSortDefault() string {
+	return Catalog.Format(msgs.locale, "connsSortDefault", nil)
+}
+
+// ConnsSortDlSpeed says "Download rate"
+// in the language the app shows.
+func ConnsSortDlSpeed() string { return In(i18n.Locale()).ConnsSortDlSpeed() }
+
+// ConnsSortDlSpeed says "Download rate"
+// in the language of msgs.
+func (msgs Messages) ConnsSortDlSpeed() string {
+	return Catalog.Format(msgs.locale, "connsSortDlSpeed", nil)
+}
+
+// ConnsSortUlSpeed says "Upload rate"
+// in the language the app shows.
+func ConnsSortUlSpeed() string { return In(i18n.Locale()).ConnsSortUlSpeed() }
+
+// ConnsSortUlSpeed says "Upload rate"
+// in the language of msgs.
+func (msgs Messages) ConnsSortUlSpeed() string {
+	return Catalog.Format(msgs.locale, "connsSortUlSpeed", nil)
+}
+
+// ConnsCloseAll says "Close all"
+// in the language the app shows.
+func ConnsCloseAll() string { return In(i18n.Locale()).ConnsCloseAll() }
+
+// ConnsCloseAll says "Close all"
+// in the language of msgs.
+func (msgs Messages) ConnsCloseAll() string {
+	return Catalog.Format(msgs.locale, "connsCloseAll", nil)
+}
+
+// ConnsClearClosed says "Clear closed"
+// in the language the app shows.
+func ConnsClearClosed() string { return In(i18n.Locale()).ConnsClearClosed() }
+
+// ConnsClearClosed says "Clear closed"
+// in the language of msgs.
+func (msgs Messages) ConnsClearClosed() string {
+	return Catalog.Format(msgs.locale, "connsClearClosed", nil)
+}
+
+// ConnsColumns says "Columns"
+// in the language the app shows.
+func ConnsColumns() string { return In(i18n.Locale()).ConnsColumns() }
+
+// ConnsColumns says "Columns"
+// in the language of msgs.
+func (msgs Messages) ConnsColumns() string {
+	return Catalog.Format(msgs.locale, "connsColumns", nil)
+}
+
+// ConnsCloseOne says "Close connection"
+// in the language the app shows.
+func ConnsCloseOne() string { return In(i18n.Locale()).ConnsCloseOne() }
+
+// ConnsCloseOne says "Close connection"
+// in the language of msgs.
+func (msgs Messages) ConnsCloseOne() string {
+	return Catalog.Format(msgs.locale, "connsCloseOne", nil)
+}
+
+// ConnsStatActive says "Active"
+// in the language the app shows.
+func ConnsStatActive() string { return In(i18n.Locale()).ConnsStatActive() }
+
+// ConnsStatActive says "Active"
+// in the language of msgs.
+func (msgs Messages) ConnsStatActive() string {
+	return Catalog.Format(msgs.locale, "connsStatActive", nil)
+}
+
+// ConnsStatDownSpeed says "Download"
+// in the language the app shows.
+func ConnsStatDownSpeed() string { return In(i18n.Locale()).ConnsStatDownSpeed() }
+
+// ConnsStatDownSpeed says "Download"
+// in the language of msgs.
+func (msgs Messages) ConnsStatDownSpeed() string {
+	return Catalog.Format(msgs.locale, "connsStatDownSpeed", nil)
+}
+
+// ConnsStatUpSpeed says "Upload"
+// in the language the app shows.
+func ConnsStatUpSpeed() string { return In(i18n.Locale()).ConnsStatUpSpeed() }
+
+// ConnsStatUpSpeed says "Upload"
+// in the language of msgs.
+func (msgs Messages) ConnsStatUpSpeed() string {
+	return Catalog.Format(msgs.locale, "connsStatUpSpeed", nil)
+}
+
+// ConnsStatMemory says "Memory"
+// in the language the app shows.
+func ConnsStatMemory() string { return In(i18n.Locale()).ConnsStatMemory() }
+
+// ConnsStatMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) ConnsStatMemory() string {
+	return Catalog.Format(msgs.locale, "connsStatMemory", nil)
+}
+
+// ConnsEmptyActiveTitle says "No active connections"
+// in the language the app shows.
+func ConnsEmptyActiveTitle() string { return In(i18n.Locale()).ConnsEmptyActiveTitle() }
+
+// ConnsEmptyActiveTitle says "No active connections"
+// in the language of msgs.
+func (msgs Messages) ConnsEmptyActiveTitle() string {
+	return Catalog.Format(msgs.locale, "connsEmptyActiveTitle", nil)
+}
+
+// ConnsEmptyActiveBody says "Traffic flowing through the core appears here."
+// in the language the app shows.
+func ConnsEmptyActiveBody() string { return In(i18n.Locale()).ConnsEmptyActiveBody() }
+
+// ConnsEmptyActiveBody says "Traffic flowing through the core appears here."
+// in the language of msgs.
+func (msgs Messages) ConnsEmptyActiveBody() string {
+	return Catalog.Format(msgs.locale, "connsEmptyActiveBody", nil)
+}
+
+// ConnsEmptyClosedTitle says "No closed connections yet"
+// in the language the app shows.
+func ConnsEmptyClosedTitle() string { return In(i18n.Locale()).ConnsEmptyClosedTitle() }
+
+// ConnsEmptyClosedTitle says "No closed connections yet"
+// in the language of msgs.
+func (msgs Messages) ConnsEmptyClosedTitle() string {
+	return Catalog.Format(msgs.locale, "connsEmptyClosedTitle", nil)
+}
+
+// ConnsEmptyClosedBody says "Recently closed connections are archived here (up to 500)."
+// in the language the app shows.
+func ConnsEmptyClosedBody() string { return In(i18n.Locale()).ConnsEmptyClosedBody() }
+
+// ConnsEmptyClosedBody says "Recently closed connections are archived here (up to 500)."
+// in the language of msgs.
+func (msgs Messages) ConnsEmptyClosedBody() string {
+	return Catalog.Format(msgs.locale, "connsEmptyClosedBody", nil)
+}
+
+// ConnsEmptyMatchTitle says "No matching connections"
+// in the language the app shows.
+func ConnsEmptyMatchTitle() string { return In(i18n.Locale()).ConnsEmptyMatchTitle() }
+
+// ConnsEmptyMatchTitle says "No matching connections"
+// in the language of msgs.
+func (msgs Messages) ConnsEmptyMatchTitle() string {
+	return Catalog.Format(msgs.locale, "connsEmptyMatchTitle", nil)
+}
+
+// ConnsEmptyMatchBody says "Try another search keyword."
+// in the language the app shows.
+func ConnsEmptyMatchBody() string { return In(i18n.Locale()).ConnsEmptyMatchBody() }
+
+// ConnsEmptyMatchBody says "Try another search keyword."
+// in the language of msgs.
+func (msgs Messages) ConnsEmptyMatchBody() string {
+	return Catalog.Format(msgs.locale, "connsEmptyMatchBody", nil)
+}
+
+// ColHost says "Host"
+// in the language the app shows.
+func ColHost() string { return In(i18n.Locale()).ColHost() }
+
+// ColHost says "Host"
+// in the language of msgs.
+func (msgs Messages) ColHost() string {
+	return Catalog.Format(msgs.locale, "colHost", nil)
+}
+
+// ColType says "Type"
+// in the language the app shows.
+func ColType() string { return In(i18n.Locale()).ColType() }
+
+// ColType says "Type"
+// in the language of msgs.
+func (msgs Messages) ColType() string {
+	return Catalog.Format(msgs.locale, "colType", nil)
+}
+
+// ColRule says "Rule"
+// in the language the app shows.
+func ColRule() string { return In(i18n.Locale()).ColRule() }
+
+// ColRule says "Rule"
+// in the language of msgs.
+func (msgs Messages) ColRule() string {
+	return Catalog.Format(msgs.locale, "colRule", nil)
+}
+
+// ColChains says "Chains"
+// in the language the app shows.
+func ColChains() string { return In(i18n.Locale()).ColChains() }
+
+// ColChains says "Chains"
+// in the language of msgs.
+func (msgs Messages) ColChains() string {
+	return Catalog.Format(msgs.locale, "colChains", nil)
+}
+
+// ColProcess says "Process"
+// in the language the app shows.
+func ColProcess() string { return In(i18n.Locale()).ColProcess() }
+
+// ColProcess says "Process"
+// in the language of msgs.
+func (msgs Messages) ColProcess() string {
+	return Catalog.Format(msgs.locale, "colProcess", nil)
+}
+
+// ColSrc says "Source"
+// in the language the app shows.
+func ColSrc() string { return In(i18n.Locale()).ColSrc() }
+
+// ColSrc says "Source"
+// in the language of msgs.
+func (msgs Messages) ColSrc() string {
+	return Catalog.Format(msgs.locale, "colSrc", nil)
+}
+
+// ColDst says "Destination"
+// in the language the app shows.
+func ColDst() string { return In(i18n.Locale()).ColDst() }
+
+// ColDst says "Destination"
+// in the language of msgs.
+func (msgs Messages) ColDst() string {
+	return Catalog.Format(msgs.locale, "colDst", nil)
+}
+
+// ColDstPort says "Dst port"
+// in the language the app shows.
+func ColDstPort() string { return In(i18n.Locale()).ColDstPort() }
+
+// ColDstPort says "Dst port"
+// in the language of msgs.
+func (msgs Messages) ColDstPort() string {
+	return Catalog.Format(msgs.locale, "colDstPort", nil)
+}
+
+// ColDlSpeed says "DL rate"
+// in the language the app shows.
+func ColDlSpeed() string { return In(i18n.Locale()).ColDlSpeed() }
+
+// ColDlSpeed says "DL rate"
+// in the language of msgs.
+func (msgs Messages) ColDlSpeed() string {
+	return Catalog.Format(msgs.locale, "colDlSpeed", nil)
+}
+
+// ColUlSpeed says "UL rate"
+// in the language the app shows.
+func ColUlSpeed() string { return In(i18n.Locale()).ColUlSpeed() }
+
+// ColUlSpeed says "UL rate"
+// in the language of msgs.
+func (msgs Messages) ColUlSpeed() string {
+	return Catalog.Format(msgs.locale, "colUlSpeed", nil)
+}
+
+// ColDlTotal says "DL total"
+// in the language the app shows.
+func ColDlTotal() string { return In(i18n.Locale()).ColDlTotal() }
+
+// ColDlTotal says "DL total"
+// in the language of msgs.
+func (msgs Messages) ColDlTotal() string {
+	return Catalog.Format(msgs.locale, "colDlTotal", nil)
+}
+
+// ColUlTotal says "UL total"
+// in the language the app shows.
+func ColUlTotal() string { return In(i18n.Locale()).ColUlTotal() }
+
+// ColUlTotal says "UL total"
+// in the language of msgs.
+func (msgs Messages) ColUlTotal() string {
+	return Catalog.Format(msgs.locale, "colUlTotal", nil)
+}
+
+// ColTime says "Duration"
+// in the language the app shows.
+func ColTime() string { return In(i18n.Locale()).ColTime() }
+
+// ColTime says "Duration"
+// in the language of msgs.
+func (msgs Messages) ColTime() string {
+	return Catalog.Format(msgs.locale, "colTime", nil)
+}
+
+// ConnColsDialogTitle says "Connection columns"
+// in the language the app shows.
+func ConnColsDialogTitle() string { return In(i18n.Locale()).ConnColsDialogTitle() }
+
+// ConnColsDialogTitle says "Connection columns"
+// in the language of msgs.
+func (msgs Messages) ConnColsDialogTitle() string {
+	return Catalog.Format(msgs.locale, "connColsDialogTitle", nil)
+}
+
+// ConnColsDialogHint says "Choose visible columns and adjust display order (keep at least 1 visible)."
+// in the language the app shows.
+func ConnColsDialogHint() string { return In(i18n.Locale()).ConnColsDialogHint() }
+
+// ConnColsDialogHint says "Choose visible columns and adjust display order (keep at least 1 visible)."
+// in the language of msgs.
+func (msgs Messages) ConnColsDialogHint() string {
+	return Catalog.Format(msgs.locale, "connColsDialogHint", nil)
+}
+
+// ConnColsMoveUp says "Up"
+// in the language the app shows.
+func ConnColsMoveUp() string { return In(i18n.Locale()).ConnColsMoveUp() }
+
+// ConnColsMoveUp says "Up"
+// in the language of msgs.
+func (msgs Messages) ConnColsMoveUp() string {
+	return Catalog.Format(msgs.locale, "connColsMoveUp", nil)
+}
+
+// ConnColsMoveDown says "Down"
+// in the language the app shows.
+func ConnColsMoveDown() string { return In(i18n.Locale()).ConnColsMoveDown() }
+
+// ConnColsMoveDown says "Down"
+// in the language of msgs.
+func (msgs Messages) ConnColsMoveDown() string {
+	return Catalog.Format(msgs.locale, "connColsMoveDown", nil)
+}
+
+// ConnColsReset says "Reset defaults"
+// in the language the app shows.
+func ConnColsReset() string { return In(i18n.Locale()).ConnColsReset() }
+
+// ConnColsReset says "Reset defaults"
+// in the language of msgs.
+func (msgs Messages) ConnColsReset() string {
+	return Catalog.Format(msgs.locale, "connColsReset", nil)
+}
+
+// ConnColsSave says "Done"
+// in the language the app shows.
+func ConnColsSave() string { return In(i18n.Locale()).ConnColsSave() }
+
+// ConnColsSave says "Done"
+// in the language of msgs.
+func (msgs Messages) ConnColsSave() string {
+	return Catalog.Format(msgs.locale, "connColsSave", nil)
+}
+
+// ConnCtxLocateGroup says "Locate group"
+// in the language the app shows.
+func ConnCtxLocateGroup() string { return In(i18n.Locale()).ConnCtxLocateGroup() }
+
+// ConnCtxLocateGroup says "Locate group"
+// in the language of msgs.
+func (msgs Messages) ConnCtxLocateGroup() string {
+	return Catalog.Format(msgs.locale, "connCtxLocateGroup", nil)
+}
+
+// ConnCtxCopyDomainRule says "Copy DOMAIN rule"
+// in the language the app shows.
+func ConnCtxCopyDomainRule() string { return In(i18n.Locale()).ConnCtxCopyDomainRule() }
+
+// ConnCtxCopyDomainRule says "Copy DOMAIN rule"
+// in the language of msgs.
+func (msgs Messages) ConnCtxCopyDomainRule() string {
+	return Catalog.Format(msgs.locale, "connCtxCopyDomainRule", nil)
+}
+
+// ConnCtxCopyIPRule says "Copy IP-CIDR rule"
+// in the language the app shows.
+func ConnCtxCopyIPRule() string { return In(i18n.Locale()).ConnCtxCopyIPRule() }
+
+// ConnCtxCopyIPRule says "Copy IP-CIDR rule"
+// in the language of msgs.
+func (msgs Messages) ConnCtxCopyIPRule() string {
+	return Catalog.Format(msgs.locale, "connCtxCopyIPRule", nil)
+}
+
+// ConnCtxCopyProcessRule says "Copy PROCESS-NAME rule"
+// in the language the app shows.
+func ConnCtxCopyProcessRule() string { return In(i18n.Locale()).ConnCtxCopyProcessRule() }
+
+// ConnCtxCopyProcessRule says "Copy PROCESS-NAME rule"
+// in the language of msgs.
+func (msgs Messages) ConnCtxCopyProcessRule() string {
+	return Catalog.Format(msgs.locale, "connCtxCopyProcessRule", nil)
+}
+
+// ConnCtxCopyRuleSnippet says "Copy matched rule"
+// in the language the app shows.
+func ConnCtxCopyRuleSnippet() string { return In(i18n.Locale()).ConnCtxCopyRuleSnippet() }
+
+// ConnCtxCopyRuleSnippet says "Copy matched rule"
+// in the language of msgs.
+func (msgs Messages) ConnCtxCopyRuleSnippet() string {
+	return Catalog.Format(msgs.locale, "connCtxCopyRuleSnippet", nil)
+}
+
+// ConnCtxCopyHost says "Copy host"
+// in the language the app shows.
+func ConnCtxCopyHost() string { return In(i18n.Locale()).ConnCtxCopyHost() }
+
+// ConnCtxCopyHost says "Copy host"
+// in the language of msgs.
+func (msgs Messages) ConnCtxCopyHost() string {
+	return Catalog.Format(msgs.locale, "connCtxCopyHost", nil)
+}
+
+// ConnCtxCopyTarget says "Copy destination"
+// in the language the app shows.
+func ConnCtxCopyTarget() string { return In(i18n.Locale()).ConnCtxCopyTarget() }
+
+// ConnCtxCopyTarget says "Copy destination"
+// in the language of msgs.
+func (msgs Messages) ConnCtxCopyTarget() string {
+	return Catalog.Format(msgs.locale, "connCtxCopyTarget", nil)
+}
+
+// ConnCtxClose says "Close connection"
+// in the language the app shows.
+func ConnCtxClose() string { return In(i18n.Locale()).ConnCtxClose() }
+
+// ConnCtxClose says "Close connection"
+// in the language of msgs.
+func (msgs Messages) ConnCtxClose() string {
+	return Catalog.Format(msgs.locale, "connCtxClose", nil)
+}
+
+// RulesTitle says "Rules"
+// in the language the app shows.
+func RulesTitle() string { return In(i18n.Locale()).RulesTitle() }
+
+// RulesTitle says "Rules"
+// in the language of msgs.
+func (msgs Messages) RulesTitle() string {
+	return Catalog.Format(msgs.locale, "rulesTitle", nil)
+}
+
+// RulesTotalLabel says "{count} rules"
+// in the language the app shows.
+func RulesTotalLabel(count int) string { return In(i18n.Locale()).RulesTotalLabel(count) }
+
+// RulesTotalLabel says "{count} rules"
+// in the language of msgs.
+func (msgs Messages) RulesTotalLabel(count int) string {
+	return Catalog.Format(msgs.locale, "rulesTotalLabel", map[string]any{"count": count})
+}
+
+// RulesSearchPlaceholder says "Filter rule type, payload or policy"
+// in the language the app shows.
+func RulesSearchPlaceholder() string { return In(i18n.Locale()).RulesSearchPlaceholder() }
+
+// RulesSearchPlaceholder says "Filter rule type, payload or policy"
+// in the language of msgs.
+func (msgs Messages) RulesSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "rulesSearchPlaceholder", nil)
+}
+
+// RulesUpdateAll says "Update all"
+// in the language the app shows.
+func RulesUpdateAll() string { return In(i18n.Locale()).RulesUpdateAll() }
+
+// RulesUpdateAll says "Update all"
+// in the language of msgs.
+func (msgs Messages) RulesUpdateAll() string {
+	return Catalog.Format(msgs.locale, "rulesUpdateAll", nil)
+}
+
+// RulesUpdating says "Updating…"
+// in the language the app shows.
+func RulesUpdating() string { return In(i18n.Locale()).RulesUpdating() }
+
+// RulesUpdating says "Updating…"
+// in the language of msgs.
+func (msgs Messages) RulesUpdating() string {
+	return Catalog.Format(msgs.locale, "rulesUpdating", nil)
+}
+
+// RulesProvidersSection says "Rule providers"
+// in the language the app shows.
+func RulesProvidersSection() string { return In(i18n.Locale()).RulesProvidersSection() }
+
+// RulesProvidersSection says "Rule providers"
+// in the language of msgs.
+func (msgs Messages) RulesProvidersSection() string {
+	return Catalog.Format(msgs.locale, "rulesProvidersSection", nil)
+}
+
+// RulesTableSection says "Active rules"
+// in the language the app shows.
+func RulesTableSection() string { return In(i18n.Locale()).RulesTableSection() }
+
+// RulesTableSection says "Active rules"
+// in the language of msgs.
+func (msgs Messages) RulesTableSection() string {
+	return Catalog.Format(msgs.locale, "rulesTableSection", nil)
+}
+
+// RulesColIndex says "#"
+// in the language the app shows.
+func RulesColIndex() string { return In(i18n.Locale()).RulesColIndex() }
+
+// RulesColIndex says "#"
+// in the language of msgs.
+func (msgs Messages) RulesColIndex() string {
+	return Catalog.Format(msgs.locale, "rulesColIndex", nil)
+}
+
+// RulesColType says "Type"
+// in the language the app shows.
+func RulesColType() string { return In(i18n.Locale()).RulesColType() }
+
+// RulesColType says "Type"
+// in the language of msgs.
+func (msgs Messages) RulesColType() string {
+	return Catalog.Format(msgs.locale, "rulesColType", nil)
+}
+
+// RulesColPayload says "Payload"
+// in the language the app shows.
+func RulesColPayload() string { return In(i18n.Locale()).RulesColPayload() }
+
+// RulesColPayload says "Payload"
+// in the language of msgs.
+func (msgs Messages) RulesColPayload() string {
+	return Catalog.Format(msgs.locale, "rulesColPayload", nil)
+}
+
+// RulesColPolicy says "Policy"
+// in the language the app shows.
+func RulesColPolicy() string { return In(i18n.Locale()).RulesColPolicy() }
+
+// RulesColPolicy says "Policy"
+// in the language of msgs.
+func (msgs Messages) RulesColPolicy() string {
+	return Catalog.Format(msgs.locale, "rulesColPolicy", nil)
+}
+
+// RulesColSize says "Entries"
+// in the language the app shows.
+func RulesColSize() string { return In(i18n.Locale()).RulesColSize() }
+
+// RulesColSize says "Entries"
+// in the language of msgs.
+func (msgs Messages) RulesColSize() string {
+	return Catalog.Format(msgs.locale, "rulesColSize", nil)
+}
+
+// RulesProviderUpdate says "Update"
+// in the language the app shows.
+func RulesProviderUpdate() string { return In(i18n.Locale()).RulesProviderUpdate() }
+
+// RulesProviderUpdate says "Update"
+// in the language of msgs.
+func (msgs Messages) RulesProviderUpdate() string {
+	return Catalog.Format(msgs.locale, "rulesProviderUpdate", nil)
+}
+
+// RulesProviderBuiltin says "Built-in"
+// in the language the app shows.
+func RulesProviderBuiltin() string { return In(i18n.Locale()).RulesProviderBuiltin() }
+
+// RulesProviderBuiltin says "Built-in"
+// in the language of msgs.
+func (msgs Messages) RulesProviderBuiltin() string {
+	return Catalog.Format(msgs.locale, "rulesProviderBuiltin", nil)
+}
+
+// RulesProviderCount says "{count} entries"
+// in the language the app shows.
+func RulesProviderCount(count int) string { return In(i18n.Locale()).RulesProviderCount(count) }
+
+// RulesProviderCount says "{count} entries"
+// in the language of msgs.
+func (msgs Messages) RulesProviderCount(count int) string {
+	return Catalog.Format(msgs.locale, "rulesProviderCount", map[string]any{"count": count})
+}
+
+// RulesProviderUpdatedAt says "Updated {time}"
+// in the language the app shows.
+func RulesProviderUpdatedAt(time_ string) string {
+	return In(i18n.Locale()).RulesProviderUpdatedAt(time_)
+}
+
+// RulesProviderUpdatedAt says "Updated {time}"
+// in the language of msgs.
+func (msgs Messages) RulesProviderUpdatedAt(time_ string) string {
+	return Catalog.Format(msgs.locale, "rulesProviderUpdatedAt", map[string]any{"time": time_})
+}
+
+// RulesEmptyMatchTitle says "No matching rules"
+// in the language the app shows.
+func RulesEmptyMatchTitle() string { return In(i18n.Locale()).RulesEmptyMatchTitle() }
+
+// RulesEmptyMatchTitle says "No matching rules"
+// in the language of msgs.
+func (msgs Messages) RulesEmptyMatchTitle() string {
+	return Catalog.Format(msgs.locale, "rulesEmptyMatchTitle", nil)
+}
+
+// RulesEmptyMatchBody says "Try another keyword."
+// in the language the app shows.
+func RulesEmptyMatchBody() string { return In(i18n.Locale()).RulesEmptyMatchBody() }
+
+// RulesEmptyMatchBody says "Try another keyword."
+// in the language of msgs.
+func (msgs Messages) RulesEmptyMatchBody() string {
+	return Catalog.Format(msgs.locale, "rulesEmptyMatchBody", nil)
+}
+
+// RulesEmptyTitle says "No routing rules"
+// in the language the app shows.
+func RulesEmptyTitle() string { return In(i18n.Locale()).RulesEmptyTitle() }
+
+// RulesEmptyTitle says "No routing rules"
+// in the language of msgs.
+func (msgs Messages) RulesEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "rulesEmptyTitle", nil)
+}
+
+// RulesEmptyBody says "Active rules will load after the core starts."
+// in the language the app shows.
+func RulesEmptyBody() string { return In(i18n.Locale()).RulesEmptyBody() }
+
+// RulesEmptyBody says "Active rules will load after the core starts."
+// in the language of msgs.
+func (msgs Messages) RulesEmptyBody() string {
+	return Catalog.Format(msgs.locale, "rulesEmptyBody", nil)
+}
+
+// LogsTitle says "Logs"
+// in the language the app shows.
+func LogsTitle() string { return In(i18n.Locale()).LogsTitle() }
+
+// LogsTitle says "Logs"
+// in the language of msgs.
+func (msgs Messages) LogsTitle() string {
+	return Catalog.Format(msgs.locale, "logsTitle", nil)
+}
+
+// LogsSourceKernel says "Core"
+// in the language the app shows.
+func LogsSourceKernel() string { return In(i18n.Locale()).LogsSourceKernel() }
+
+// LogsSourceKernel says "Core"
+// in the language of msgs.
+func (msgs Messages) LogsSourceKernel() string {
+	return Catalog.Format(msgs.locale, "logsSourceKernel", nil)
+}
+
+// LogsSourceApp says "Application"
+// in the language the app shows.
+func LogsSourceApp() string { return In(i18n.Locale()).LogsSourceApp() }
+
+// LogsSourceApp says "Application"
+// in the language of msgs.
+func (msgs Messages) LogsSourceApp() string {
+	return Catalog.Format(msgs.locale, "logsSourceApp", nil)
+}
+
+// LogsLevelAll says "All"
+// in the language the app shows.
+func LogsLevelAll() string { return In(i18n.Locale()).LogsLevelAll() }
+
+// LogsLevelAll says "All"
+// in the language of msgs.
+func (msgs Messages) LogsLevelAll() string {
+	return Catalog.Format(msgs.locale, "logsLevelAll", nil)
+}
+
+// LogsLevelDebug says "Debug"
+// in the language the app shows.
+func LogsLevelDebug() string { return In(i18n.Locale()).LogsLevelDebug() }
+
+// LogsLevelDebug says "Debug"
+// in the language of msgs.
+func (msgs Messages) LogsLevelDebug() string {
+	return Catalog.Format(msgs.locale, "logsLevelDebug", nil)
+}
+
+// LogsLevelInfo says "Info"
+// in the language the app shows.
+func LogsLevelInfo() string { return In(i18n.Locale()).LogsLevelInfo() }
+
+// LogsLevelInfo says "Info"
+// in the language of msgs.
+func (msgs Messages) LogsLevelInfo() string {
+	return Catalog.Format(msgs.locale, "logsLevelInfo", nil)
+}
+
+// LogsLevelWarning says "Warning"
+// in the language the app shows.
+func LogsLevelWarning() string { return In(i18n.Locale()).LogsLevelWarning() }
+
+// LogsLevelWarning says "Warning"
+// in the language of msgs.
+func (msgs Messages) LogsLevelWarning() string {
+	return Catalog.Format(msgs.locale, "logsLevelWarning", nil)
+}
+
+// LogsLevelError says "Error"
+// in the language the app shows.
+func LogsLevelError() string { return In(i18n.Locale()).LogsLevelError() }
+
+// LogsLevelError says "Error"
+// in the language of msgs.
+func (msgs Messages) LogsLevelError() string {
+	return Catalog.Format(msgs.locale, "logsLevelError", nil)
+}
+
+// LogsSearchPlaceholder says "Search log message or time"
+// in the language the app shows.
+func LogsSearchPlaceholder() string { return In(i18n.Locale()).LogsSearchPlaceholder() }
+
+// LogsSearchPlaceholder says "Search log message or time"
+// in the language of msgs.
+func (msgs Messages) LogsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "logsSearchPlaceholder", nil)
+}
+
+// LogsPause says "Pause"
+// in the language the app shows.
+func LogsPause() string { return In(i18n.Locale()).LogsPause() }
+
+// LogsPause says "Pause"
+// in the language of msgs.
+func (msgs Messages) LogsPause() string {
+	return Catalog.Format(msgs.locale, "logsPause", nil)
+}
+
+// LogsResume says "Resume"
+// in the language the app shows.
+func LogsResume() string { return In(i18n.Locale()).LogsResume() }
+
+// LogsResume says "Resume"
+// in the language of msgs.
+func (msgs Messages) LogsResume() string {
+	return Catalog.Format(msgs.locale, "logsResume", nil)
+}
+
+// LogsClear says "Clear"
+// in the language the app shows.
+func LogsClear() string { return In(i18n.Locale()).LogsClear() }
+
+// LogsClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) LogsClear() string {
+	return Catalog.Format(msgs.locale, "logsClear", nil)
+}
+
+// LogsOrderAsc says "Oldest"
+// in the language the app shows.
+func LogsOrderAsc() string { return In(i18n.Locale()).LogsOrderAsc() }
+
+// LogsOrderAsc says "Oldest"
+// in the language of msgs.
+func (msgs Messages) LogsOrderAsc() string {
+	return Catalog.Format(msgs.locale, "logsOrderAsc", nil)
+}
+
+// LogsOrderDesc says "Newest"
+// in the language the app shows.
+func LogsOrderDesc() string { return In(i18n.Locale()).LogsOrderDesc() }
+
+// LogsOrderDesc says "Newest"
+// in the language of msgs.
+func (msgs Messages) LogsOrderDesc() string {
+	return Catalog.Format(msgs.locale, "logsOrderDesc", nil)
+}
+
+// LogsSwitchApp says "View app logs"
+// in the language the app shows.
+func LogsSwitchApp() string { return In(i18n.Locale()).LogsSwitchApp() }
+
+// LogsSwitchApp says "View app logs"
+// in the language of msgs.
+func (msgs Messages) LogsSwitchApp() string {
+	return Catalog.Format(msgs.locale, "logsSwitchApp", nil)
+}
+
+// LogsOpenDir says "Open log folder"
+// in the language the app shows.
+func LogsOpenDir() string { return In(i18n.Locale()).LogsOpenDir() }
+
+// LogsOpenDir says "Open log folder"
+// in the language of msgs.
+func (msgs Messages) LogsOpenDir() string {
+	return Catalog.Format(msgs.locale, "logsOpenDir", nil)
+}
+
+// LogsReconnect says "Reconnect"
+// in the language the app shows.
+func LogsReconnect() string { return In(i18n.Locale()).LogsReconnect() }
+
+// LogsReconnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) LogsReconnect() string {
+	return Catalog.Format(msgs.locale, "logsReconnect", nil)
+}
+
+// LogsReconnecting says "Reconnecting to core log stream…"
+// in the language the app shows.
+func LogsReconnecting() string { return In(i18n.Locale()).LogsReconnecting() }
+
+// LogsReconnecting says "Reconnecting to core log stream…"
+// in the language of msgs.
+func (msgs Messages) LogsReconnecting() string {
+	return Catalog.Format(msgs.locale, "logsReconnecting", nil)
+}
+
+// LogsDroppedErrorsWarning says "Buffer full with error storm: {count} oldest error logs dropped."
+// in the language the app shows.
+func LogsDroppedErrorsWarning(count int) string {
+	return In(i18n.Locale()).LogsDroppedErrorsWarning(count)
+}
+
+// LogsDroppedErrorsWarning says "Buffer full with error storm: {count} oldest error logs dropped."
+// in the language of msgs.
+func (msgs Messages) LogsDroppedErrorsWarning(count int) string {
+	return Catalog.Format(msgs.locale, "logsDroppedErrorsWarning", map[string]any{"count": count})
+}
+
+// LogsEmptyTitle says "No logs yet"
+// in the language the app shows.
+func LogsEmptyTitle() string { return In(i18n.Locale()).LogsEmptyTitle() }
+
+// LogsEmptyTitle says "No logs yet"
+// in the language of msgs.
+func (msgs Messages) LogsEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "logsEmptyTitle", nil)
+}
+
+// LogsEmptyBody says "Captured entries appear here as events occur."
+// in the language the app shows.
+func LogsEmptyBody() string { return In(i18n.Locale()).LogsEmptyBody() }
+
+// LogsEmptyBody says "Captured entries appear here as events occur."
+// in the language of msgs.
+func (msgs Messages) LogsEmptyBody() string {
+	return Catalog.Format(msgs.locale, "logsEmptyBody", nil)
+}
+
+// LogsEmptyMatchTitle says "No matching logs"
+// in the language the app shows.
+func LogsEmptyMatchTitle() string { return In(i18n.Locale()).LogsEmptyMatchTitle() }
+
+// LogsEmptyMatchTitle says "No matching logs"
+// in the language of msgs.
+func (msgs Messages) LogsEmptyMatchTitle() string {
+	return Catalog.Format(msgs.locale, "logsEmptyMatchTitle", nil)
+}
+
+// LogsEmptyMatchBody says "Adjust the level threshold or search keyword."
+// in the language the app shows.
+func LogsEmptyMatchBody() string { return In(i18n.Locale()).LogsEmptyMatchBody() }
+
+// LogsEmptyMatchBody says "Adjust the level threshold or search keyword."
+// in the language of msgs.
+func (msgs Messages) LogsEmptyMatchBody() string {
+	return Catalog.Format(msgs.locale, "logsEmptyMatchBody", nil)
 }

@@ -8,16 +8,20 @@ import (
 	"github.com/myclash/myclash/internal/ui/theme"
 )
 
-// Ring 返回一枚环形进度指示，中央显示数值与单位。
+// Ring 返回一枚延迟环：底环、带柔光的进度弧，中央是数值与单位。
+//
+// 环径、线宽与字号取自设计稿；进度弧先描一道更宽的半透明弧作光晕，再描
+// 实线，等同样式表里的 drop-shadow，但只多画一遍路径。
 func Ring(
 	c *mygoui.Context, p theme.Palette, size, fraction float32,
 	value, unit string, color mygoui.Color,
 ) mygoui.Element {
 	fraction = max(0, min(1, fraction))
 	return mygoui.Box(c).Size(size, size).Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		stroke := float32(6)
+		// 设计稿的环画在 100×100 画布上：半径 42、线宽 7，按比例缩放到 size。
+		stroke := max(2, min(r.W, r.H)*0.07)
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		radius := min(r.W, r.H)/2 - stroke/2 - 1
+		radius := min(r.W, r.H) / 2 * 0.84
 
 		track := &mygoui.Path{}
 		track.Circle(cx, cy, radius)
@@ -28,18 +32,23 @@ func Ring(
 		}
 		arc := arcPath(cx, cy, radius, -90, 360*fraction)
 		arc.Cap(mygoui.RoundCap)
+		glow := arcPath(cx, cy, radius, -90, 360*fraction)
+		glow.Cap(mygoui.RoundCap)
+		pt.StrokePath(glow, stroke+4, color.Alpha(0.28))
 		pt.StrokePath(arc, stroke, color)
 	}).Children(func() {
-		mygoui.Column(c).Fill().Center().Gap(1).Children(func() {
+		mygoui.Column(c).Fill().Center().Gap(theme.SpaceHair).Children(func() {
 			mygoui.Text(c, value).
-				FontSize(20).
+				FontSize(theme.TextRing).
 				FontWeight(600).
+				LetterSpacing(-0.4).
 				TextColor(p.Text).
 				TextAlign(mygoui.Center)
 			if unit != "" {
 				mygoui.Text(c, unit).
-					FontSize(10).
+					FontSize(theme.TextEyebrow).
 					FontWeight(500).
+					LetterSpacing(0.2).
 					TextColor(p.TextMuted).
 					TextAlign(mygoui.Center)
 			}

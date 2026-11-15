@@ -84,11 +84,47 @@ var (
 			`<path d="M12.4 10.6l.5 1.7 1.7.5-1.7.5-.5 1.7-.5-1.7-1.7-.5` +
 			`1.7-.5.5-1.7Z"/>`,
 	)
+	Trash = icon(
+		`<path d="M3.4 4.8h9.2M6.3 4.8V3.4h3.4v1.4"/>` +
+			`<path d="M4.9 4.8l.5 8.2h5.2l.5-8.2"/><path d="M6.7 7.2v3.4M9.3 7.2v3.4"/>`,
+	)
+	Clipboard = icon(
+		`<rect x="4" y="3.4" width="8" height="10.2" rx="1.6"/>` +
+			`<path d="M6.4 3.4v-1h3.2v1M6.2 7.4h3.6M6.2 9.8h2.4"/>`,
+	)
+	More = icon(
+		`<circle cx="3.6" cy="8" r="1" fill="currentColor" stroke="none"/>` +
+			`<circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/>` +
+			`<circle cx="12.4" cy="8" r="1" fill="currentColor" stroke="none"/>`,
+	)
 	Info = icon(
 		`<circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v4M8 4.9v.6"/>`,
 	)
 	Warning = icon(
 		`<path d="M8 2.6 14 13H2L8 2.6Z"/><path d="M8 6.3v3.1M8 11.1v.5"/>`,
+	)
+	Pause = icon(
+		`<path d="M5.5 3.6v8.8M10.5 3.6v8.8"/>`,
+	)
+	Play = icon(
+		`<path d="M5 3.4 12.2 8 5 12.6Z"/>`,
+	)
+	Columns = icon(
+		`<rect x="2.6" y="3.2" width="10.8" height="9.6" rx="1.5"/>` +
+			`<path d="M6.2 3.2v9.6M9.8 3.2v9.6"/>`,
+	)
+	Folder = icon(
+		`<path d="M2.6 4.4a1.2 1.2 0 0 1 1.2-1.2h3l1.4 1.4h4` +
+			`a1.2 1.2 0 0 1 1.2 1.2v5.8a1.2 1.2 0 0 1-1.2 1.2H3.8a1.2 1.2 0 0 1-1.2-1.2V4.4Z"/>`,
+	)
+	ArrowUp = icon(
+		`<path d="M8 12.8V3.4M4.4 6.8 8 3.2l3.6 3.6"/>`,
+	)
+	ArrowDown = icon(
+		`<path d="M8 3.2v9.4M4.4 9.2 8 12.8l3.6-3.6"/>`,
+	)
+	Close = icon(
+		`<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>`,
 	)
 )
 

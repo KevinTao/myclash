@@ -45,7 +45,7 @@ func ImportDialog(c *mygoui.Context, st *Import, status app.ImportState, act Imp
 	p := theme.PaletteFor(c)
 
 	mygoui.Modal(c, &st.Open, func() {
-		panel := mygoui.Column(c).Width(440).Padding(4).Gap(14)
+		panel := mygoui.Column(c).Width(440).Gap(theme.SpaceM)
 		panel.Children(func() {
 			importHeader(c, p)
 			importForm(c, st, status, p)
@@ -81,15 +81,15 @@ func importForm(c *mygoui.Context, st *Import, status app.ImportState, p theme.P
 
 	mygoui.Checkbox(c, &st.AddOnly, locales.ImportAddOnly())
 	if st.URLMissing {
-		mygoui.Text(c, locales.ImportUrlRequired()).FontSize(11.5).TextColor(p.RedText)
+		mygoui.Text(c, locales.ImportUrlRequired()).FontSize(theme.TextBody).TextColor(p.RedText)
 	}
 	if msg := statusText(status); msg != "" {
-		mygoui.Text(c, msg).FontSize(11.5).TextColor(p.RedText)
+		mygoui.Text(c, msg).FontSize(theme.TextBody).TextColor(p.RedText)
 	}
 	if status.Busy {
 		mygoui.Row(c).Gap(7).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Spinner(c).FontSize(12)
-			mygoui.Text(c, locales.ImportBusy()).FontSize(12).TextColor(p.TextMuted)
+			mygoui.Spinner(c).FontSize(theme.TextBody)
+			mygoui.Text(c, locales.ImportBusy()).FontSize(theme.TextBody).TextColor(p.TextMuted)
 		})
 	}
 }
@@ -97,7 +97,7 @@ func importForm(c *mygoui.Context, st *Import, status app.ImportState, p theme.P
 // importButtons 绘制文件选择、取消与确认。
 func importButtons(c *mygoui.Context, p theme.Palette, st *Import, act ImportActions) {
 	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
-		if widget.SmallButton(c, p, icons.File, locales.ImportPaste(), false).Clicked() {
+		if widget.SmallButton(c, p, icons.Clipboard, locales.ImportPaste(), false).Clicked() {
 			if act.Paste != nil {
 				act.Paste()
 			}

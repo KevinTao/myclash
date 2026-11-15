@@ -15,120 +15,137 @@ const (
 	ModeDark   = "dark"
 )
 
-// 尺寸令牌，单位 DIP。
+// 尺寸令牌，单位 DIP。数值取自设计稿 docs/desgin/index.html 的样式表；
+// 同名组件在页面与对话框里必须用同一档。
 const (
-	// RadiusCard 是卡片的圆角。
-	RadiusCard float32 = 16
 	// RadiusHero 是首屏卡片的圆角。
 	RadiusHero float32 = 18
-	// RadiusChip 是标签与延迟胶囊的圆角。
-	RadiusChip float32 = 8
+	// RadiusCard 是流量卡与配置卡的圆角。
+	RadiusCard float32 = 16
+	// RadiusBox 是分区容器（订阅列表）的圆角。
+	RadiusBox float32 = 13
+	// RadiusRow 是列表行与胶囊容器的圆角。
+	RadiusRow float32 = 8
+	// RadiusPopover 是下拉菜单浮层的圆角。
+	RadiusPopover float32 = 12
+	// RadiusButton 是按钮的圆角。
+	RadiusButton float32 = 7
+	// RadiusPill 是胶囊标签的圆角。
+	RadiusPill float32 = 11
+	// RadiusBadge 是计数徽标的圆角。
+	RadiusBadge float32 = 6
+	// RadiusTag 是表格里规则类型这类等宽标签的圆角。
+	RadiusTag float32 = 5
+	// RadiusTile 是 34 DIP 图标块的圆角。
+	RadiusTile float32 = 9
+
 	// TopbarHeight 是顶部工具栏高度。
 	TopbarHeight float32 = 54
 	// TabbarHeight 是标签栏高度。
 	TabbarHeight float32 = 46
 	// ToolbarHeight 是页面工具条高度。
 	ToolbarHeight float32 = 48
+	// ControlHeight 是按钮与输入框的高度。
+	ControlHeight float32 = 28
+	// TabHeight 是标签按钮的高度。
+	TabHeight float32 = 30
+	// SegmentHeight 是分段控件里一段的高度。
+	SegmentHeight float32 = 22
+	// SegmentHeightLarge 是首页快捷控制里分段控件一段的高度，比工具条高一档。
+	SegmentHeightLarge float32 = 24
+	// TypeBadgeHeight 是策略组类型徽标的高度。
+	TypeBadgeHeight float32 = 18
+	// ChartHeight 是首页图表卡里图表区的高度。
+	ChartHeight float32 = 132
+	// PillHeight 是胶囊标签的高度。
+	PillHeight float32 = 21
+	// NodeRowHeight 是节点行的高度。
+	NodeRowHeight float32 = 34
+
+	// TableHeaderHeight 是表格表头的高度。
+	TableHeaderHeight float32 = 30
+	// TableRowHeight 是表格数据行的高度。
+	TableRowHeight float32 = 32
+	// TablePaddingX 是表头与数据行的左右内边距。
+	TablePaddingX float32 = 15
+	// TableColumnGap 是表格列与列之间的间距。
+	TableColumnGap float32 = 12
+	// TableHeaderTracking 是表头大写字距，对应设计稿的 0.03em。
+	TableHeaderTracking float32 = 0.35
+	// ListGlassClarity 是列表/表格玻璃面板的澄清度：0 是磨砂材质，
+	// 1 是几乎透明。表格文字密，取中间偏低的一档，让背景透出但保住对比度。
+	ListGlassClarity float32 = 0.30
+
 	// PagePaddingX 与 PagePaddingY 是内容区内边距。
 	PagePaddingX float32 = 22
 	PagePaddingY float32 = 18
+	// PagePaddingBottom 是内容区底部留白，比顶部更松，滚动到底不贴边。
+	PagePaddingBottom float32 = 40
 )
 
-// Palette 是一套浅色或深色的设计令牌。
-type Palette struct {
-	// Dark 表示这是深色方案。
-	Dark bool
+// 间距刻度，单位 DIP。成对出现的内外边距与间隙都取自这里，避免魔法数字。
+const (
+	// SpaceHair 用于标题与紧随其后的副标题之间。
+	SpaceHair float32 = 2
+	// SpaceTiny 用于同一控件内紧邻的两段文字之间。
+	SpaceTiny float32 = 4
+	// SpaceXS 用于同一行内紧邻元素之间。
+	SpaceXS float32 = 6
+	// SpaceS 用于图标与文字、按钮之间。
+	SpaceS float32 = 8
+	// SpaceM 用于卡片内小节之间。
+	SpaceM float32 = 12
+	// SpaceL 用于卡片内边距与卡片之间。
+	SpaceL float32 = 16
+	// SpaceXL 用于内容区左右内边距与页面级分隔。
+	SpaceXL float32 = 22
+	// Space2XL 用于需要比页面留白更松的独立区块。
+	Space2XL float32 = 28
+	// Space3XL 用于区块之间的最大间隔。
+	Space3XL float32 = 36
+)
 
-	// Window 是窗口底色，材质半透明时透出桌面。
-	Window mygoui.Color
-	// Topbar 是顶部工具栏底色。
-	Topbar mygoui.Color
-	// Tabbar 是标签栏底色。
-	Tabbar mygoui.Color
-	// Content 是内容区底色。
-	Content mygoui.Color
+// 字号令牌，单位 DIP。档位与设计稿一致：眉标、元信息、说明、控件、行文、
+// 标题、数值，各有固定用途，页面不再自选字号。
+const (
+	// TextEyebrow 是眉标与图表刻度。
+	TextEyebrow float32 = 10.5
+	// TextMicro 是胶囊、小节说明与辅助信息。
+	TextMicro float32 = 11
+	// TextSmall 是分段控件、说明文字与摘要。
+	TextSmall float32 = 11.5
+	// TextBody 是按钮、搜索框与正文。
+	TextBody float32 = 12.5
+	// TextRow 是列表行、页面标题与卡片标题。
+	TextRow float32 = 13
+	// TextValue 是概览数值。
+	TextValue float32 = 17
+	// TextHero 是页首主标题。
+	TextHero float32 = 19
+	// TextMetric 是流量数值。
+	TextMetric float32 = 20
+	// TextRing 是延迟环中央的数值。
+	TextRing float32 = 21
+	// TextTitle 是对话框标题与空态标题。
+	TextTitle float32 = 17
+)
 
-	// Card 是卡片底色。
-	Card mygoui.Color
-	// CardSolid 是不透明卡片底色，用于需要压住下层内容的吸附组头。
-	CardSolid mygoui.Color
-	// CardHighlight 是卡片顶部的高光。
-	CardHighlight mygoui.Color
-	// CardBorder 是卡片描边。
-	CardBorder mygoui.Color
-	// Separator 是分隔线。
-	Separator mygoui.Color
-	// Fill 是控件底色。
-	Fill mygoui.Color
-	// FillStrong 是控件的按下态底色。
-	FillStrong mygoui.Color
+// FontMono 是等宽字体族。表格里的规则类型与匹配内容用它对齐，
+// 与设计稿的 --mono 一致；按平台顺序回退，缺字体时仍有可读的等宽效果。
+const FontMono = "SF Mono, Menlo, Consolas, monospace"
 
-	// Text 是主文本色。
-	Text mygoui.Color
-	// TextMuted 是次要文本色。
-	TextMuted mygoui.Color
-	// TextFaint 是弱化提示色。
-	TextFaint mygoui.Color
+// Radii 返回四角同值的圆角数组，供 Painter 的 FillRadii 直接使用。
+func Radii(r float32) [4]float32 { return [4]float32{r, r, r, r} }
 
-	// Accent 是主色。
-	Accent mygoui.Color
-	// AccentSoft 是主色的浅底。
-	AccentSoft mygoui.Color
-	// AccentBorder 是主色的描边色。
-	AccentBorder mygoui.Color
-	// AccentPressed 是主色按钮的按下态。
-	AccentPressed mygoui.Color
-	// AccentText 是主色之上的文字色。
-	AccentText mygoui.Color
-
-	// Blue 是辅助蓝，用于中性强调。
-	Blue mygoui.Color
-	// Purple 是辅助紫，用于渐变与上传曲线。
-	Purple mygoui.Color
-
-	// Green 表示正常与在线。
-	Green mygoui.Color
-	// GreenSoft 是 Green 的浅底。
-	GreenSoft mygoui.Color
-	// GreenText 是 Green 浅底上的文字色。
-	GreenText mygoui.Color
-	// Orange 表示需要留意。
-	Orange mygoui.Color
-	// OrangeSoft 是 Orange 的浅底。
-	OrangeSoft mygoui.Color
-	// OrangeText 是 Orange 浅底上的文字色。
-	OrangeText mygoui.Color
-	// Red 表示错误与不可用。
-	Red mygoui.Color
-	// RedSoft 是 Red 的浅底。
-	RedSoft mygoui.Color
-	// RedText 是 Red 浅底上的文字色。
-	RedText mygoui.Color
-
-	// HeroFrom 是首屏卡片渐变的起点色。
-	HeroFrom mygoui.Color
-	// HeroMid 是首屏卡片渐变的中段色。
-	HeroMid mygoui.Color
-	// HeroTo 是首屏卡片渐变的终点色。
-	HeroTo mygoui.Color
-
-	// ChartDown 是下载曲线的线色。
-	ChartDown mygoui.Color
-	// ChartDownTop 是下载曲线的填充顶色。
-	ChartDownTop mygoui.Color
-	// ChartUp 是上传曲线的线色。
-	ChartUp mygoui.Color
-	// ChartUpTop 是上传曲线的填充顶色。
-	ChartUpTop mygoui.Color
-
-	// RingTrack 是环形进度的底环。
-	RingTrack mygoui.Color
-	// Shadow 是卡片阴影色。
-	Shadow mygoui.Color
-	// GlowBlue 是首屏卡片左上角的冷色光晕。
-	GlowBlue mygoui.Color
-	// GlowWarm 是首屏卡片右下角的暖色光晕。
-	GlowWarm mygoui.Color
+// Shade 返回压暗 t 比例的 c，用于填充色之上的悬停、按下与危险底色。
+//
+// 只改变亮度不改变色相：同一枚按钮在三种状态之间换色时不会偏色，白色文字
+// 在其上的对比度也只升不降。
+func Shade(c mygoui.Color, t float32) mygoui.Color {
+	if t <= 0 {
+		return c
+	}
+	return c.Mix(mygoui.RGBA(0, 0, 0, 1), t)
 }
 
 // LightPalette 返回浅色方案的不透明色板。
@@ -140,8 +157,11 @@ func LightPalette() Palette {
 		Topbar:  mygoui.Hex("#ffffff"),
 		Tabbar:  mygoui.Hex("#fbfbfd"),
 		Content: mygoui.Hex("#fafafc"),
+		Toolbar: mygoui.RGBA(255, 255, 255, 0.16),
 
 		Card:          mygoui.Hex("#ffffff"),
+		CardSubtle:    mygoui.RGBA(120, 120, 128, 0.07),
+		CardHover:     mygoui.Hex("#ffffff"),
 		CardSolid:     mygoui.Hex("#ffffff"),
 		CardHighlight: mygoui.RGBA(255, 255, 255, 0.90),
 		CardBorder:    mygoui.RGBA(60, 60, 67, 0.10),
@@ -150,24 +170,29 @@ func LightPalette() Palette {
 		FillStrong:    mygoui.RGBA(120, 120, 128, 0.20),
 
 		Text:      mygoui.Hex("#1d1d1f"),
-		TextMuted: mygoui.RGBA(60, 60, 67, 0.62),
-		TextFaint: mygoui.RGBA(60, 60, 67, 0.34),
+		TextMuted: mygoui.RGBA(60, 60, 67, 0.74),
+		TextFaint: mygoui.RGBA(60, 60, 67, 0.50),
 
 		Accent:        mygoui.Hex("#007aff"),
 		AccentSoft:    mygoui.RGBA(0, 122, 255, 0.12),
 		AccentBorder:  mygoui.RGBA(0, 122, 255, 0.35),
 		AccentPressed: mygoui.Hex("#0062cc"),
+		AccentInk:     mygoui.Hex("#0058c4"),
 		AccentText:    mygoui.Hex("#ffffff"),
+		PrimaryFrom:   mygoui.Hex("#1a8cff"),
+		PrimaryTo:     mygoui.Hex("#0077ed"),
 
-		Blue:   mygoui.Hex("#007aff"),
-		Purple: mygoui.Hex("#af52de"),
+		Blue:       mygoui.Hex("#007aff"),
+		Purple:     mygoui.Hex("#af52de"),
+		PurpleSoft: mygoui.RGBA(175, 82, 222, 0.12),
+		PurpleText: mygoui.Hex("#8e3fc2"),
 
 		Green:      mygoui.Hex("#34c759"),
 		GreenSoft:  mygoui.RGBA(52, 199, 89, 0.14),
-		GreenText:  mygoui.Hex("#1d8a3a"),
+		GreenText:  mygoui.Hex("#167f33"),
 		Orange:     mygoui.Hex("#ff9500"),
 		OrangeSoft: mygoui.RGBA(255, 149, 0, 0.14),
-		OrangeText: mygoui.Hex("#b26a00"),
+		OrangeText: mygoui.Hex("#8f5500"),
 		Red:        mygoui.Hex("#ff3b30"),
 		RedSoft:    mygoui.RGBA(255, 59, 48, 0.14),
 		RedText:    mygoui.Hex("#c0271e"),
@@ -176,15 +201,40 @@ func LightPalette() Palette {
 		HeroMid:  mygoui.RGBA(175, 82, 222, 0.08),
 		HeroTo:   mygoui.RGBA(255, 149, 0, 0.06),
 
-		ChartDown:    mygoui.Hex("#007aff"),
-		ChartDownTop: mygoui.RGBA(0, 122, 255, 0.28),
+		ChartDown:    mygoui.Hex("#0a84ff"),
+		ChartDownTop: mygoui.RGBA(10, 132, 255, 0.28),
 		ChartUp:      mygoui.Hex("#af52de"),
 		ChartUpTop:   mygoui.RGBA(175, 82, 222, 0.26),
 
-		RingTrack: mygoui.RGBA(60, 60, 67, 0.12),
-		Shadow:    mygoui.RGBA(0, 0, 0, 0.10),
-		GlowBlue:  mygoui.RGBA(0, 122, 255, 0.12),
-		GlowWarm:  mygoui.RGBA(255, 149, 0, 0.10),
+		RingTrack:  mygoui.RGBA(120, 120, 128, 0.18),
+		Shadow:     mygoui.RGBA(0, 0, 0, 0.10),
+		ShadowSoft: mygoui.RGBA(0, 0, 0, 0.03),
+		ShadowDeep: mygoui.RGBA(0, 0, 0, 0.05),
+		GlowBlue:   mygoui.RGBA(0, 122, 255, 0.07),
+		GlowPurple: mygoui.RGBA(175, 82, 222, 0.07),
+
+		HeroInsetTop:  mygoui.RGBA(255, 255, 255, 0.65),
+		HeroInsetEdge: mygoui.RGBA(255, 255, 255, 0.20),
+		HeroShadow:    mygoui.RGBA(0, 122, 255, 0.10),
+
+		TabFrom:     mygoui.RGBA(255, 255, 255, 0.95),
+		TabTo:       mygoui.RGBA(255, 255, 255, 0.82),
+		SegmentFrom: mygoui.RGBA(255, 255, 255, 1),
+		SegmentTo:   mygoui.RGBA(255, 255, 255, 0.88),
+
+		GroupHeadFrom: mygoui.RGBA(255, 255, 255, 0.30),
+		RowFrom:       mygoui.RGBA(0, 122, 255, 0.10),
+		RowTo:         mygoui.RGBA(0, 122, 255, 0.04),
+		DotRing:       mygoui.RGBA(0, 122, 255, 0.18),
+
+		DocBlueFrom:   mygoui.Hex("#5e9eff"),
+		DocBlueTo:     mygoui.Hex("#007aff"),
+		DocPurpleFrom: mygoui.Hex("#c77af5"),
+		DocPurpleTo:   mygoui.Hex("#9b4dd6"),
+		DocGrayFrom:   mygoui.Hex("#a3a3ab"),
+		DocGrayTo:     mygoui.Hex("#7a7a82"),
+		DocOrangeFrom: mygoui.Hex("#ffc04d"),
+		DocOrangeTo:   mygoui.Hex("#f28b00"),
 	}
 }
 
@@ -199,8 +249,11 @@ func DarkPalette() Palette {
 		Topbar:  mygoui.Hex("#1f1f22"),
 		Tabbar:  mygoui.Hex("#1b1b1e"),
 		Content: mygoui.Hex("#1a1a1d"),
+		Toolbar: mygoui.RGBA(30, 30, 34, 0.18),
 
 		Card:          mygoui.Hex("#26262a"),
+		CardSubtle:    mygoui.RGBA(255, 255, 255, 0.07),
+		CardHover:     mygoui.RGBA(255, 255, 255, 0.13),
 		CardSolid:     mygoui.Hex("#26262a"),
 		CardHighlight: mygoui.RGBA(255, 255, 255, 0.08),
 		CardBorder:    mygoui.RGBA(255, 255, 255, 0.09),
@@ -210,16 +263,21 @@ func DarkPalette() Palette {
 
 		Text:      mygoui.Hex("#f5f5f7"),
 		TextMuted: mygoui.RGBA(235, 235, 245, 0.62),
-		TextFaint: mygoui.RGBA(235, 235, 245, 0.32),
+		TextFaint: mygoui.RGBA(235, 235, 245, 0.44),
 
 		Accent:        mygoui.Hex("#0a84ff"),
 		AccentSoft:    mygoui.RGBA(10, 132, 255, 0.22),
 		AccentBorder:  mygoui.RGBA(10, 132, 255, 0.45),
 		AccentPressed: mygoui.Hex("#0068d6"),
+		AccentInk:     mygoui.Hex("#62b0ff"),
 		AccentText:    mygoui.Hex("#ffffff"),
+		PrimaryFrom:   mygoui.Hex("#1a8cff"),
+		PrimaryTo:     mygoui.Hex("#0077ed"),
 
-		Blue:   mygoui.Hex("#0a84ff"),
-		Purple: mygoui.Hex("#bf5af2"),
+		Blue:       mygoui.Hex("#0a84ff"),
+		Purple:     mygoui.Hex("#bf5af2"),
+		PurpleSoft: mygoui.RGBA(191, 90, 242, 0.18),
+		PurpleText: mygoui.Hex("#d18cff"),
 
 		Green:      mygoui.Hex("#30d158"),
 		GreenSoft:  mygoui.RGBA(48, 209, 88, 0.20),
@@ -229,7 +287,7 @@ func DarkPalette() Palette {
 		OrangeText: mygoui.Hex("#ffb340"),
 		Red:        mygoui.Hex("#ff453a"),
 		RedSoft:    mygoui.RGBA(255, 69, 58, 0.20),
-		RedText:    mygoui.Hex("#ff6961"),
+		RedText:    mygoui.Hex("#ff7a72"),
 
 		HeroFrom: mygoui.RGBA(10, 132, 255, 0.16),
 		HeroMid:  mygoui.RGBA(191, 90, 242, 0.12),
@@ -240,47 +298,62 @@ func DarkPalette() Palette {
 		ChartUp:      mygoui.Hex("#bf5af2"),
 		ChartUpTop:   mygoui.RGBA(191, 90, 242, 0.28),
 
-		RingTrack: mygoui.RGBA(255, 255, 255, 0.12),
-		Shadow:    mygoui.RGBA(0, 0, 0, 0.55),
-		GlowBlue:  mygoui.RGBA(10, 132, 255, 0.18),
-		GlowWarm:  mygoui.RGBA(255, 159, 10, 0.12),
+		RingTrack:  mygoui.RGBA(255, 255, 255, 0.10),
+		Shadow:     mygoui.RGBA(0, 0, 0, 0.55),
+		ShadowSoft: mygoui.RGBA(0, 0, 0, 0.15),
+		ShadowDeep: mygoui.RGBA(0, 0, 0, 0.30),
+		GlowBlue:   mygoui.RGBA(10, 132, 255, 0.09),
+		GlowPurple: mygoui.RGBA(191, 90, 242, 0.07),
+
+		HeroInsetTop:  mygoui.RGBA(255, 255, 255, 0.10),
+		HeroInsetEdge: mygoui.RGBA(255, 255, 255, 0.04),
+		HeroShadow:    mygoui.RGBA(0, 0, 0, 0.30),
+
+		TabFrom:     mygoui.RGBA(84, 84, 90, 0.95),
+		TabTo:       mygoui.RGBA(70, 70, 76, 0.90),
+		SegmentFrom: mygoui.RGBA(84, 84, 90, 1),
+		SegmentTo:   mygoui.RGBA(72, 72, 78, 0.90),
+
+		GroupHeadFrom: mygoui.RGBA(255, 255, 255, 0.04),
+		RowFrom:       mygoui.RGBA(10, 132, 255, 0.18),
+		RowTo:         mygoui.RGBA(10, 132, 255, 0.06),
+		DotRing:       mygoui.RGBA(10, 132, 255, 0.24),
+
+		DocBlueFrom:   mygoui.Hex("#5e9eff"),
+		DocBlueTo:     mygoui.Hex("#007aff"),
+		DocPurpleFrom: mygoui.Hex("#c77af5"),
+		DocPurpleTo:   mygoui.Hex("#9b4dd6"),
+		DocGrayFrom:   mygoui.Hex("#a3a3ab"),
+		DocGrayTo:     mygoui.Hex("#7a7a82"),
+		DocOrangeFrom: mygoui.Hex("#ffc400"),
+		DocOrangeTo:   mygoui.Hex("#f28b00"),
 	}
 }
 
-// glass 把色板转为半透明版本，供窗口使用系统材质时叠在材质之上。
-func glass(p Palette) Palette {
-	blend := func(c mygoui.Color, alpha float32) mygoui.Color {
-		return mygoui.RGBA(c.R, c.G, c.B, alpha)
-	}
-
-	p.Window = blend(p.Window, 0.55)
-	p.Topbar = blend(p.Topbar, 0.42)
-	p.Tabbar = blend(p.Tabbar, 0.30)
-	p.Content = blend(p.Content, 0.42)
-	p.Card = blend(p.Card, 0.62)
-	p.CardSolid = mygoui.RGBA(p.CardSolid.R, p.CardSolid.G, p.CardSolid.B, 1)
-	return p
-}
-
-// PaletteFor 返回当前上下文应使用的色板。
+// ListTheme 返回列表行使用的框架主题：选中行铺强调色浅底，而不是框架
+// 默认的实心强调色，圆角交给外层玻璃面板裁切，避免行内出现圆角蓝块。
 //
-// 窗口使用系统材质时返回半透明版本，否则保持不透明——后者在 Linux 与
-// Windows 上更可靠，也避免了「透出桌面」导致的文字对比度问题。
-func PaletteFor(c *mygoui.Context) Palette {
-	p := LightPalette()
-	if c.Theme().Dark {
-		p = DarkPalette()
+// 只在列表启用 Selected/Selection 时使用；其余控件仍跟着窗口主题。
+func ListTheme(p Palette) *mygoui.Theme {
+	t := Light()
+	if p.Dark {
+		t = Dark()
 	}
-	if c.Vibrancy() {
-		p = glass(p)
-	}
-	return p
+	t.Background = mygoui.Transparent
+	t.Accent = p.AccentSoft
+	t.InactiveAccent = p.AccentSoft
+	t.AccentText = p.Text
+	t.SurfaceHover = p.Fill
+	t.Radius = 0
+	return t
 }
 
-// Light 返回浅色方案的 UI 主题。
-func Light() *mygoui.Theme {
-	p := LightPalette()
-	t := *mygoui.LightTheme()
+// style 把色板写进框架主题。
+//
+// 三处主题（浅色、深色、跟随系统）都走这一条路径：跟随系统时框架主题由桌面
+// 外观决定，但控件外观必须与其他两种模式完全一致，否则会出现只在某一模式
+// 下才有的描边、圆角或次要文字色。
+func style(t *mygoui.Theme, p Palette) {
 	t.Background = p.Content
 	t.Surface = p.Card
 	t.SurfaceHover = p.Fill
@@ -289,33 +362,30 @@ func Light() *mygoui.Theme {
 	t.Text = p.Text
 	t.TextMuted = p.TextMuted
 	t.Accent = p.Accent
+	t.AccentHover = p.Accent
+	t.AccentPressed = p.AccentPressed
 	t.AccentText = p.AccentText
 	t.Danger = p.Red
 	t.Warning = p.Orange
 	t.Success = p.Green
 	t.Selection = p.AccentSoft
-	t.Radius = RadiusChip
+	t.Focus = p.Accent
+	t.Scrollbar = p.TextFaint
+	t.Radius = RadiusRow
+	t.Spacing = 4
+}
+
+// Light 返回浅色方案的 UI 主题。
+func Light() *mygoui.Theme {
+	t := *mygoui.LightTheme()
+	style(&t, LightPalette())
 	return &t
 }
 
 // Dark 返回深色方案的 UI 主题。
 func Dark() *mygoui.Theme {
-	p := DarkPalette()
 	t := *mygoui.DarkTheme()
-	t.Background = p.Content
-	t.Surface = p.Card
-	t.SurfaceHover = p.Fill
-	t.SurfacePressed = p.FillStrong
-	t.Border = p.CardBorder
-	t.Text = p.Text
-	t.TextMuted = p.TextMuted
-	t.Accent = p.Accent
-	t.AccentText = p.AccentText
-	t.Danger = p.Red
-	t.Warning = p.Orange
-	t.Success = p.Green
-	t.Selection = p.AccentSoft
-	t.Radius = RadiusChip
+	style(&t, DarkPalette())
 	return &t
 }
 
@@ -327,23 +397,13 @@ func Apply(c *mygoui.Context, mode string) {
 	case ModeDark:
 		c.SetTheme(Dark())
 	default:
-		// 跟随系统：使用框架按桌面外观构造的主题，只覆盖设计令牌。
+		// 跟随系统：框架已经按桌面外观构造了主题，只覆盖设计令牌。
 		t := *c.Theme()
 		p := LightPalette()
 		if t.Dark {
 			p = DarkPalette()
 		}
-		t.Background = p.Content
-		t.Surface = p.Card
-		t.Border = p.CardBorder
-		t.Text = p.Text
-		t.TextMuted = p.TextMuted
-		t.Accent = p.Accent
-		t.AccentText = p.AccentText
-		t.Danger = p.Red
-		t.Warning = p.Orange
-		t.Success = p.Green
-		t.Radius = RadiusChip
+		style(&t, p)
 		c.SetTheme(&t)
 	}
 }

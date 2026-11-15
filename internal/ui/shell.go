@@ -6,6 +6,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -31,6 +32,8 @@ type Shell struct {
 	proxyOn bool
 	// proxyList 是代理页列表的滚动与选择状态。
 	proxyList mygoui.ListState
+	// locate 记录跨页定位到指定策略组时的高亮截止时间。
+	locate proxyLocateState
 	// profileList 是配置页列表的滚动与选择状态。
 	profileList mygoui.ListState
 	// profileSel 是配置页多选的稳定键（uid）；批量删除后清空。
@@ -59,6 +62,8 @@ type Shell struct {
 	duplicate dialog.Duplicate
 	// pendingImport 是等待重复确认的导入地址。
 	pendingImport string
+	// connColsDlg 是连接表列显隐与排序管理弹窗状态。
+	connColsDlg dialog.ConnColumns
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
 	// logo 是顶栏显示的品牌标志；未设置时退回内置闪电图标。
@@ -69,6 +74,13 @@ type Shell struct {
 	pendingMode string
 	// filter 是搜索框的编辑值。
 	filter string
+	// homeGroup 是首页快捷控制正在操作的策略组名。
+	homeGroup string
+	// homePendingGroup 与 homePendingNode 是已提交但尚未被快照确认的节点选择。
+	homePendingGroup string
+	homePendingNode  string
+	// expanded 记录代理页里哪些策略组已展开；缺省收起，只显示前几个节点。
+	expanded map[string]bool
 }
 
 // New 创建外壳。
@@ -115,30 +127,34 @@ func (s *Shell) View(c *mygoui.Context) {
 	s.overlay(c, snap)
 }
 
-// topbar 绘制应用标识、系统代理开关与设置入口。
+// topbar 绘制应用标识、代理方式、系统代理开关与设置入口。
+//
+// 版式对齐设计稿：标识与标题在左，代理方式分段控件、开关与齿轮靠右。
+// TUN 模式当前版本不提供（需要 root 与独立内核），保留分段位置并置为
+// 不可选，避免界面与服务能力对不上。
 func (s *Shell) topbar(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	bar := c.TitleBar()
 	mygoui.Row(c).
-		Height(max(54, bar.Height)).
-		Padding(0, 18+bar.Right, 0, 18+bar.Left).
-		Gap(11).
+		Height(max(theme.TopbarHeight, bar.Height)).
+		Padding(0, theme.SpaceL+bar.Right, 0, theme.SpaceL+bar.Left).
+		Gap(theme.SpaceM).
 		AlignItems(mygoui.Center).
 		Background(p.Topbar).
 		DragWindow().
 		Children(func() {
 			if s.logo != nil {
-				mygoui.Image(c, s.logo).Size(30, 30).Label("MyClash")
+				mygoui.Image(c, s.logo).Size(26, 26).Label("MyClash")
 			} else {
-				widget.IconTile(c, 28, 8, p.Accent, p.Purple, p.AccentText, icons.Bolt, 15)
+				widget.IconTile(c, 26, 7, p.Accent, p.Purple, p.AccentText, icons.Bolt, 14)
 			}
-			mygoui.Text(c, "MyClash").FontSize(13.5).FontWeight(600).TextColor(p.Text)
+			mygoui.Text(c, "MyClash").
+				FontSize(theme.TextRow).
+				FontWeight(600).
+				LetterSpacing(-0.13).
+				TextColor(p.Text)
 			statusPill(c, snap, p)
 			mygoui.Spacer(c)
-			mygoui.Text(c, locales.SysproxyLabel()).
-				FontSize(11).
-				FontWeight(500).
-				TextColor(p.TextMuted).
-				SingleLine()
+			s.proxyMode(c, p)
 			s.powerButton(c, snap, p)
 			settings := widget.IconButton(c, p, icons.Settings, locales.NavSettings(),
 				s.router.Path() == "/settings")
@@ -146,6 +162,19 @@ func (s *Shell) topbar(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 				s.router.Push("/settings")
 			}
 		})
+}
+
+// proxyMode 绘制代理方式分段控件。系统代理是唯一可用的方式，TUN 保留位置
+// 并置为禁用；选中态只反映当前事实，不提供切换。
+func (s *Shell) proxyMode(c *mygoui.Context, p theme.Palette) {
+	track := widget.SegmentTrack(c, p)
+	track.Children(func() {
+		widget.Segment(c, p, locales.SysproxyModeSystem(), true)
+		tun := widget.Segment(c, p, locales.SysproxyModeTun(), false)
+		tun.Disabled(true)
+		tun.Tooltip(locales.SysproxyModeTunUnavailable())
+	})
+	track.Label(locales.SysproxyModeLabel())
 }
 
 // statusPill 概括内核当前阶段。
@@ -163,7 +192,7 @@ func (s *Shell) powerButton(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	text, fg, bg, border := powerLook(st, s.proxyOn, p)
 
 	b := mygoui.ButtonBase(c).
-		Height(30).
+		Height(theme.TabHeight).
 		Padding(0, 13, 0, 11).
 		Radius(15).
 		Gap(7).
@@ -171,9 +200,14 @@ func (s *Shell) powerButton(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 		Background(bg).
 		Border(1, border).
 		Tooltip(locales.SysproxyLabel()).
-		Disabled(st.Busy)
+		Disabled(st.Busy).
+		Transition(mygoui.ElementTransition{Duration: 180 * time.Millisecond, Colors: true})
 	if b.Hovered() && !st.Busy {
 		b.Background(p.FillStrong)
+	}
+	if s.proxyOn && !st.Busy && st.Kind == "" {
+		b.Shadow(0, 0, 0, 3, p.Green.Alpha(0.10)).
+			Shadow(0, 2, 10, 0, p.Green.Alpha(0.22))
 	}
 	b.Children(func() {
 		if st.Busy {
@@ -184,8 +218,9 @@ func (s *Shell) powerButton(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 		if s.proxyOn {
 			dot = p.Green
 		}
-		mygoui.Box(c).Size(7, 7).Radius(4).Background(dot)
-		mygoui.Text(c, text).FontSize(12).FontWeight(600).TextColor(fg).SingleLine()
+		mygoui.Box(c).Size(8, 8).Radius(4).Background(dot).
+			Shadow(0, 0, 8, 0, dot.Alpha(0.55))
+		mygoui.Text(c, text).FontSize(theme.TextBody).FontWeight(600).TextColor(fg).SingleLine()
 	})
 	if b.Clicked() && !st.Busy {
 		s.proxyOn = !s.proxyOn
@@ -200,7 +235,7 @@ func powerLook(st app.SysproxyView, on bool, p theme.Palette) (
 	text, fg, bg, border = locales.SysproxyOff(), p.TextMuted, p.Fill, p.CardBorder
 	if on {
 		text, fg, bg, border = locales.SysproxyOn(), p.GreenText,
-			p.GreenSoft, p.Green.Alpha(0.30)
+			p.Green.Alpha(0.12), p.Green.Alpha(0.30)
 	}
 	switch {
 	case st.Busy:
@@ -221,8 +256,8 @@ func powerLook(st app.SysproxyView, on bool, p theme.Palette) (
 func (s *Shell) tabbar(c *mygoui.Context, p theme.Palette) {
 	current := routeFor(s.router.Path()).Path
 	mygoui.Row(c).
-		Height(46).
-		Padding(0, 14).
+		Height(theme.TabbarHeight).
+		Padding(0, theme.SpaceL).
 		Gap(3).
 		AlignItems(mygoui.Center).
 		Background(p.Tabbar).
@@ -246,24 +281,35 @@ func (s *Shell) tabbar(c *mygoui.Context, p theme.Palette) {
 // tab 绘制一个导航标签。
 func (s *Shell) tab(c *mygoui.Context, p theme.Palette, r Route, active bool) {
 	b := mygoui.ButtonBase(c).
-		Height(30).
-		Padding(0, 11).
-		Radius(8).
-		Gap(6).
+		Height(theme.TabHeight).
+		Padding(0, 12).
+		Radius(theme.RadiusRow).
+		Gap(theme.SpaceXS).
 		AlignItems(mygoui.Center).
-		Tooltip(r.Label())
+		Tooltip(r.Label()).
+		Transition(mygoui.ElementTransition{Duration: widget.ColorFade, Colors: true})
 	bg := mygoui.Transparent
 	fg, icon := p.TextMuted, p.TextMuted
 	if active {
-		bg, fg, icon = p.Card, p.Text, p.Accent
-		b.Shadow(0, 1, 3, 0, p.Shadow).Border(1, p.CardBorder)
+		fg, icon = p.Text, p.Accent
+		b.LinearGradient(mygoui.LinearGradient{From: p.TabFrom, To: p.TabTo, Angle: 180}).
+			InsetShadow(0, 1, 0, 0, p.CardHighlight).
+			Shadow(0, 1, 3, 0, p.Shadow).
+			Border(1, p.CardBorder.Alpha(0.5))
 	} else if b.Hovered() {
 		bg, fg = p.Fill, p.Text
 	}
-	b.Background(bg).TextColor(fg)
+	if !active {
+		b.Background(bg)
+	}
+	b.TextColor(fg)
 	b.Children(func() {
-		mygoui.Icon(c, r.Icon).FontSize(14).TextColor(icon)
-		mygoui.Text(c, r.Label()).FontSize(12.5).FontWeight(weight(active)).TextColor(fg).SingleLine()
+		mygoui.Icon(c, r.Icon).FontSize(15).TextColor(icon)
+		mygoui.Text(c, r.Label()).
+			FontSize(theme.TextBody).
+			FontWeight(weight(active)).
+			TextColor(fg).
+			SingleLine()
 	})
 	if b.Clicked() {
 		s.Navigate(r.Path)
@@ -283,7 +329,7 @@ func (s *Shell) content(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 		pt.FillRadialGradient(r, mygoui.RadialGradient{
 			Center: mygoui.Point{X: -0.05, Y: 1.10},
 			Radius: 760,
-			Stops:  []mygoui.GradientStop{{Color: p.GlowWarm, At: 0}, {Color: mygoui.Transparent, At: 1}},
+			Stops:  []mygoui.GradientStop{{Color: p.GlowPurple, At: 0}, {Color: mygoui.Transparent, At: 1}},
 		}, 0)
 	})
 	area.Children(func() {
@@ -294,13 +340,18 @@ func (s *Shell) content(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 // pageToolbar 绘制页面标题栏：标题、左侧动作、弹性空隙、右侧动作。
 func (s *Shell) pageToolbar(c *mygoui.Context, p theme.Palette, title string, left, right func()) {
 	mygoui.Row(c).
-		Height(52).
-		Padding(0, 20).
-		Gap(12).
+		Height(theme.ToolbarHeight).
+		Padding(0, theme.SpaceXL).
+		Gap(theme.SpaceM).
 		AlignItems(mygoui.Center).
-		Background(p.Content).
+		Background(p.Toolbar).
 		Children(func() {
-			mygoui.Text(c, title).FontSize(13).FontWeight(600).TextColor(p.TextMuted).SingleLine()
+			mygoui.Text(c, title).
+				FontSize(theme.TextRow).
+				FontWeight(600).
+				LetterSpacing(-0.065).
+				TextColor(p.TextMuted).
+				SingleLine()
 			if left != nil {
 				left()
 			}
@@ -334,27 +385,18 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	case "/profiles":
 		s.profilesPage(c, snap, p)
 	default:
-		s.placeholderPage(c, p, r)
+		s.obsOrPlaceholderPage(c, p, snap, r)
 	}
 }
 
 // overlay 绘制对话框等覆盖层。
 // 它必须在页面之后绘制，才能盖在内容之上。
 func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
-	dialog.ConfirmDialog(c, &s.confirm, func() {
-		if len(s.pendingDelete) > 0 {
-			uids := s.pendingDelete
-			s.pendingDelete = nil
-			if err := s.app.DeleteProfiles(uids); err == nil {
-				for _, uid := range uids {
-					s.profileSel.Remove(uid)
-				}
-			}
-		}
-	})
+	s.obsOverlay(c)
+	dialog.ConfirmDialog(c, &s.confirm, s.runPendingDelete)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
-		Update: func() { s.app.ImportURL(s.pendingImport) },
-		Create: func() { s.app.ImportURLNew(s.pendingImport) },
+		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },
+		Create: func() { s.app.ImportURLNewWith(s.pendingImport, s.importDlg.AddOnly) },
 	})
 	dialog.ProfileFormDialog(c, &s.profileForm, dialog.ProfileFormActions{
 		Save: s.saveProfileForm,
@@ -363,17 +405,40 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.OverridesDialog(c, &s.overrides, s.overridesActions())
 	dialog.RuntimeConfigDialog(c, &s.runtimeDlg, snap.Runtime, s.runtimeActions())
 	dialog.UnsavedDialog(c, &s.unsaved, dialog.UnsavedActions{
-		Save: func() error {
-			if err := s.saveEditor(); err != nil {
-				return err
-			}
-			s.runPendingAction()
-			return nil
-		},
+		Save:    s.saveAndContinue,
 		Discard: s.runPendingAction,
 		Cancel:  func() { s.pendingAction = nil },
 	})
-	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, dialog.ImportActions{
+	dialog.ImportDialog(c, &s.importDlg, snap.Home.Import, s.importDialogActions())
+	s.noticeToast(c, snap)
+}
+
+// runPendingDelete 在用户确认后执行待删除列表，并清理选择状态。
+func (s *Shell) runPendingDelete() {
+	if len(s.pendingDelete) == 0 {
+		return
+	}
+	uids := s.pendingDelete
+	s.pendingDelete = nil
+	if err := s.app.DeleteProfiles(uids); err == nil {
+		for _, uid := range uids {
+			s.profileSel.Remove(uid)
+		}
+	}
+}
+
+// saveAndContinue 保存当前打开的未保存编辑，并在成功后执行挂起动作。
+func (s *Shell) saveAndContinue() error {
+	if err := s.saveUnsavedDialogs(); err != nil {
+		return err
+	}
+	s.runPendingAction()
+	return nil
+}
+
+// importDialogActions 组装导入对话框的提交、选文件与粘贴回调。
+func (s *Shell) importDialogActions() dialog.ImportActions {
+	return dialog.ImportActions{
 		Submit: func(raw string) {
 			s.importDlg.Open = false
 			if _, ok := s.app.FindProfileByURL(raw); ok {
@@ -390,7 +455,7 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 				s.importDlg.URL = strings.TrimSpace(string(data))
 			}
 		},
-	})
+	}
 }
 
 // pickAndImport 在后台打开系统文件选择器，并把所选文件交给导入用例。

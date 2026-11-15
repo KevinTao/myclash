@@ -14,68 +14,92 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// profilesPage 渲染配置列表、空态与删除确认。
+// profilesPage 渲染订阅列表、空态与删除确认。
+//
+// 版式对齐设计稿：一行分区标题，下面是一张装多行的卡片，最后一行是
+// 「添加订阅或本地文件」。卡片由行自己画边，滚动时首尾仍保持圆角。
 func (s *Shell) profilesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	s.pruneProfileSelection(snap.Profiles.Rows)
 	s.profileIcons.prune(snap.Profiles.Rows)
-	s.pageShell(c, p, locales.NavProfiles(), nil, func() {
+	s.pageShell(c, p, locales.NavProfiles(), func() {
+		s.profileHint(c, p, snap)
+	}, func() {
 		s.profileActions(c, p, snap)
 	}, func() {
 		s.profilesBody(c, snap, p)
 	})
 }
 
-// profileActions 绘制导入、新建、全部更新、刷新与多选动作。
+// profileActions 绘制工具条：有选中项时只显示批量动作，回到列表级动作时
+// 才显示导入、新建等入口，避免选中后七个按钮挤在同一行。
 func (s *Shell) profileActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
-	s.profileTopActions(c, p, snap)
+	if s.profileSel.Len() == 0 {
+		s.profileTopActions(c, p, snap)
+	}
 	s.profileSelectionActions(c, p, snap)
 }
 
+// profileHint 在工具条左侧显示排序提示；有选中项时换成选中计数。
+func (s *Shell) profileHint(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
+	if n := s.profileSel.Len(); n > 0 {
+		mygoui.Text(c, locales.ProfilesSelected(n)).
+			FontSize(theme.TextSmall).TextColor(p.TextMuted).SingleLine()
+		return
+	}
+	if len(snap.Profiles.Rows) > 1 {
+		mygoui.Text(c, locales.ProfilesReorderHint()).
+			FontSize(theme.TextSmall).
+			TextColor(p.TextMuted).
+			SingleLine()
+	}
+}
+
 // profileTopActions 绘制顶部的列表级按钮。
+//
+// 工具条只留三枚常用动作（导入、新建、全部更新），刷新、覆写与运行时配置
+// 收进「更多」：低频动作不占一行，六枚同权重按钮并排时会失去主次。
 func (s *Shell) profileTopActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
-	if widget.SmallButton(c, p, icons.File, locales.HomeImportUrl(), false).Clicked() {
+	if widget.SmallButton(c, p, icons.Link, locales.HomeImportAction(), true).Clicked() {
 		s.importDlg.Open = true
 	}
 	if widget.SmallButton(c, p, icons.Plus, locales.ProfilesNew(), false).Clicked() {
 		s.app.CreateLocalProfile(locales.ProfilesNewName())
 	}
-	if hasRemoteProfile(snap.Profiles.Rows) &&
-		widget.SmallButton(c, p, icons.Refresh, locales.ProfilesUpdateAll(), false).Clicked() {
-		go s.app.UpdateAllProfiles()
+	if hasRemoteProfile(snap.Profiles.Rows) {
+		if widget.SmallButton(c, p, icons.Download, locales.ProfilesUpdateAll(), false).
+			Clicked() {
+			go s.app.UpdateAllProfiles()
+		}
 	}
-	if widget.SmallButton(c, p, icons.Refresh, locales.ProfilesRefresh(), false).Clicked() {
-		s.app.RefreshProfiles()
-	}
-	s.profileOverrideButton(c, p, snap)
-	if widget.SmallButton(c, p, icons.File, locales.ProfilesRuntime(), false).Clicked() {
-		s.openRuntime()
-	}
+	s.profileMoreButton(c, p, snap)
 }
 
-// profileOverrideButton 绘制「覆写」入口；无当前配置时禁用。
-func (s *Shell) profileOverrideButton(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
-	btn := widget.SmallButton(c, p, icons.Sliders, locales.ProfilesOverrides(), false)
-	btn.Disabled(snap.Profiles.Current == "")
-	if btn.Clicked() && snap.Profiles.Current != "" {
-		s.openOverrides(snap.Profiles.Current)
-	}
+// profileMoreButton 绘制低频动作的「更多」菜单入口。
+func (s *Shell) profileMoreButton(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
+	more := widget.SmallButton(c, p, icons.More, locales.ProfilesMore(), false)
+	more.Menu(func(m *mygoui.Menu) {
+		if m.Item(locales.ProfilesRefresh()).Chosen() {
+			s.app.RefreshProfiles()
+		}
+		if m.Item(locales.ProfilesOverrides()).
+			Disabled(snap.Profiles.Current == "").Chosen() {
+			s.openOverrides(snap.Profiles.Current)
+		}
+		if m.Item(locales.ProfilesRuntime()).Chosen() {
+			s.openRuntime()
+		}
+	})
 }
 
 // profileSelectionActions 绘制多选计数、批量删除与取消选择。
 func (s *Shell) profileSelectionActions(c *mygoui.Context, p theme.Palette, snap app.Snapshot) {
 	if n := s.profileSel.Len(); n > 0 {
-		mygoui.Text(c, locales.ProfilesSelected(n)).
-			FontSize(11.5).TextColor(p.TextMuted).SingleLine()
-		if widget.SmallButton(c, p, icons.Check, locales.ProfilesDeleteMany(), false).Clicked() {
+		if widget.DangerButton(c, p, icons.Trash, locales.ProfilesDeleteMany()).Clicked() {
 			s.confirmDeleteSelected(snap.Profiles.Rows)
 		}
 		if widget.SmallButton(c, p, nil, locales.ProfilesClearSelection(), false).Clicked() {
 			s.profileSel.Clear()
 		}
-		return
-	}
-	if len(snap.Profiles.Rows) > 1 {
-		mygoui.Text(c, locales.ProfilesReorderHint()).FontSize(11).TextColor(p.TextFaint).SingleLine()
 	}
 }
 
@@ -116,14 +140,14 @@ func hasRemoteProfile(rows []app.ProfileRow) bool {
 	return false
 }
 
-// profilesBody 绘制空态或配置列表。
+// profilesBody 绘制空态或订阅列表。
 func (s *Shell) profilesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if len(snap.Profiles.Rows) == 0 {
 		mygoui.Column(c).Grow(1).Center().Padding(24, 0, 48).Children(func() {
 			widget.EmptyState(c, p, icons.Profiles,
 				locales.ProfilesEmptyTitle(), locales.ProfilesEmptyBody(), 520,
 				func() {
-					if widget.SmallButton(c, p, icons.File, locales.HomeImportUrl(), true).Clicked() {
+					if widget.SmallButton(c, p, icons.Link, locales.HomeImportAction(), true).Clicked() {
 						s.importDlg.Open = true
 					}
 				})
@@ -132,59 +156,121 @@ func (s *Shell) profilesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 	}
 	rows := snap.Profiles.Rows
 	s.conflictBanner(c, p, snap.Runtime.Discarded)
-	s.profileList.Key = func(i int) any {
-		if i < 0 || i >= len(rows) {
-			return i
-		}
-		return rows[i].UID
-	}
+	s.prepareProfileList(rows)
+	s.profilesList(c, p, rows)
+}
+
+// prepareProfileList 配置列表的多选与拖拽；末尾的「添加」行不参与排序。
+func (s *Shell) prepareProfileList(rows []app.ProfileRow) {
 	s.profileList.Selection = &s.profileSel
 	// 右键菜单只作用于被点的行，不改变多选，避免编辑字段后留下意外选中。
 	s.profileList.MenuKeepsSelection = true
 	s.profileList.Reorder = func(moved []int, to int) {
-		_ = s.app.ReorderProfilesMany(moved, to)
+		keep := make([]int, 0, len(moved))
+		for _, i := range moved {
+			if i >= 0 && i < len(rows) {
+				keep = append(keep, i)
+			}
+		}
+		if len(keep) == 0 {
+			return
+		}
+		_ = s.app.ReorderProfilesMany(keep, min(to, len(rows)))
 	}
-	mygoui.List(c, &s.profileList, len(rows), func(i int) {
-		s.profileRow(c, rows[i], p)
-	}).Grow(1)
 }
 
-// profileRow 绘制一行配置，并提供右键动作。
-func (s *Shell) profileRow(c *mygoui.Context, row app.ProfileRow, p theme.Palette) {
-	meta := row.Type
-	if row.UpdatedAt != "" {
-		meta += " · " + locales.ProfilesUpdatedAt(row.UpdatedAt)
-	}
-	if row.NextUpdate != "" {
-		meta += " · " + row.NextUpdate
-	}
-	usage := ""
-	if row.Type == string(profiles.SourceRemote) &&
-		(row.Usage.Used != "" || row.Usage.Total != "" || row.Usage.Expire != "") {
-		usage = row.Usage.Used + "/" + row.Usage.Total + " · " + row.Usage.Expire
-		if row.Usage.ExpiringSoon {
-			usage += " · " + locales.ProfilesExpireSoon(row.Usage.DaysLeft)
-		}
-	}
-	icon := s.profileIcons.image(row.UID, row.IconHash, row.Icon)
-
-	card := mygoui.Column(c).Children(func() {
-		widget.ProfileCard(c, p, widget.ProfileCardData{
-			Name: row.Name, Meta: meta, Error: row.LastError, Usage: usage,
-			Icon:    icon,
-			Current: row.IsCurrent, Paused: row.AutoUpdatePaused, Updating: row.Updating,
-			Selected: s.profileSel.Has(row.UID),
-		}, widget.ProfileCardActions{
-			Switch: func() { s.activateProfile(row.UID) },
-			Delete: func() { s.confirmDelete(row) },
+// profilesList 绘制分区标题与 Liquid Glass 订阅列表。
+func (s *Shell) profilesList(
+	c *mygoui.Context, p theme.Palette, rows []app.ProfileRow,
+) {
+	mygoui.Column(c).Grow(1).
+		Padding(theme.PagePaddingY, theme.PagePaddingX, theme.PagePaddingBottom).
+		Children(func() {
+			widget.SectionTitle(c, p, locales.ProfilesSectionTitle())
+			widget.List(c, p, &s.profileList, widget.ListOptions{
+				Rows:        len(rows) + 1,
+				AccessLabel: locales.NavProfiles(),
+				Key: func(i int) any {
+					if i < 0 || i >= len(rows) {
+						return "add"
+					}
+					return rows[i].UID
+				},
+				Label: func(i int) string {
+					if i < 0 || i >= len(rows) {
+						return locales.ProfilesAddRow()
+					}
+					return rows[i].Name
+				},
+				Row: func(i int) {
+					if i == len(rows) {
+						s.addProfileRow(c, p)
+						return
+					}
+					s.profileRow(c, rows[i], p, i)
+				},
+			})
 		})
+}
+
+// addProfileRow 绘制订阅卡片末尾的「添加订阅或本地文件」行。
+func (s *Shell) addProfileRow(c *mygoui.Context, p theme.Palette) {
+	row := widget.AddRow(c, p, locales.ProfilesAddRow())
+	row.OnClick(func() { s.importDlg.Open = true })
+}
+
+// profileRow 绘制一行订阅，并提供右键动作。
+func (s *Shell) profileRow(
+	c *mygoui.Context, row app.ProfileRow, p theme.Palette, index int,
+) {
+	icon := s.profileIcons.image(row.UID, row.IconHash, row.Icon)
+	shouldUpdate := row.Type == string(profiles.SourceRemote) &&
+		!row.AutoUpdatePaused && !row.Updating
+
+	doc := widget.DocRow(c, p, widget.DocRowData{
+		Name: row.Name, Desc: profileDesc(row), Error: row.LastError,
+		Icon: icon, Local: row.Type != string(profiles.SourceRemote),
+		Index: index, Current: row.IsCurrent, CanUpdate: shouldUpdate,
+		Paused: row.AutoUpdatePaused, Updating: row.Updating,
+		Selected: s.profileSel.Has(row.UID),
+	}, widget.DocRowActions{
+		Switch: switchAction(row, s.activateProfile),
+		Update: func() { go func() { _ = s.app.UpdateProfile(row.UID) }() },
+		Menu:   func(m *mygoui.Menu) { s.profileRowMenu(m, row) },
 	})
-	card.ContextMenu(func(m *mygoui.Menu) {
+	doc.ContextMenu(func(m *mygoui.Menu) {
 		s.profileRowMenu(m, row)
 	})
 }
 
-// profileRowMenu 绘制配置卡的右键动作；没有主页时不显示打开主页。
+// switchAction 返回「切换」动作；当前项已是生效项，不显示切换按钮。
+func switchAction(row app.ProfileRow, activate func(string)) func() {
+	if row.IsCurrent {
+		return nil
+	}
+	return func() { activate(row.UID) }
+}
+
+// profileDesc 把来源、更新时间、用量与下次更新拼成一行说明。
+func profileDesc(row app.ProfileRow) string {
+	desc := row.Type
+	if row.UpdatedAt != "" {
+		desc = locales.ProfilesUpdatedAt(row.UpdatedAt)
+	}
+	if row.Type == string(profiles.SourceRemote) &&
+		(row.Usage.Used != "" || row.Usage.Total != "" || row.Usage.Expire != "") {
+		desc += " · " + row.Usage.Used + "/" + row.Usage.Total + " · " + row.Usage.Expire
+		if row.Usage.ExpiringSoon {
+			desc += " · " + locales.ProfilesExpireSoon(row.Usage.DaysLeft)
+		}
+	}
+	if row.NextUpdate != "" {
+		desc += " · " + row.NextUpdate
+	}
+	return desc
+}
+
+// profileRowMenu 绘制配置行的右键动作；没有主页时不显示打开主页。
 func (s *Shell) profileRowMenu(m *mygoui.Menu, row app.ProfileRow) {
 	canUpdate := row.Type == string(profiles.SourceRemote) &&
 		!row.AutoUpdatePaused && !row.Updating
@@ -257,7 +343,7 @@ func (s *Shell) editProfile(uid string) {
 	}
 	s.profileFormOption = edit.Option
 	s.profileForm = dialog.ProfileForm{
-		Open: true, UID: uid,
+		Open: true, UID: uid, Local: edit.Local,
 		Name: edit.Name, Desc: edit.Desc, URL: edit.URL,
 		UserAgent: edit.Option.UserAgent, Icon: edit.Icon,
 		Timeout:   strconv.Itoa(edit.Option.Timeout),

@@ -72,9 +72,9 @@ func ProfileEditorDialog(c *mygoui.Context, st *ProfileEditor, act ProfileEditor
 				AutoFocus()
 			profileEditorDiagnostics(c, p, st)
 			if st.Error != "" {
-				mygoui.Text(c, st.Error).FontSize(11.5).TextColor(p.RedText).Lines(0, 3)
+				mygoui.Text(c, st.Error).FontSize(theme.TextBody).TextColor(p.RedText).Lines(0, 3)
 			} else if st.Saved && !st.State.Buffer.Modified() {
-				mygoui.Text(c, locales.ProfileEditorSaved()).FontSize(11.5).TextColor(p.GreenText)
+				mygoui.Text(c, locales.ProfileEditorSaved()).FontSize(theme.TextBody).TextColor(p.GreenText)
 			}
 			mygoui.Box(c).Height(1).Background(p.Separator)
 			profileEditorButtons(c, p, st, act)
@@ -98,10 +98,13 @@ func (st *ProfileEditor) ensureState() {
 // profileEditorHeader 绘制标题、脏标记与只读状态。
 func profileEditorHeader(c *mygoui.Context, p theme.Palette, st *ProfileEditor) {
 	mygoui.Row(c).Gap(12).AlignItems(mygoui.Center).Children(func() {
-		widget.IconTile(c, 36, 10, p.Accent, p.Purple, p.AccentText, icons.File, 18)
-		mygoui.Column(c).Grow(1).Gap(2).Children(func() {
-			mygoui.Text(c, locales.ProfileEditorTitle()).FontSize(16).FontWeight(600).TextColor(p.Text)
-			mygoui.Text(c, st.Title).FontSize(11.5).TextColor(p.TextMuted).SingleLine()
+		widget.IconTile(c, 40, 12, p.Accent, p.Purple, p.AccentText, icons.File, 20)
+		mygoui.Column(c).Grow(1).Gap(theme.SpaceHair).Children(func() {
+			mygoui.Text(c, locales.ProfileEditorTitle()).
+				FontSize(theme.TextTitle).
+				FontWeight(600).
+				TextColor(p.Text)
+			mygoui.Text(c, st.Title).FontSize(theme.TextBody).TextColor(p.TextMuted).SingleLine()
 		})
 		switch {
 		case st.State.Buffer.Modified():
@@ -119,7 +122,7 @@ func profileEditorBanners(
 	if st.ReadOnly {
 		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Padding(8, 10).Radius(8).
 			Background(p.Fill).Children(func() {
-			mygoui.Text(c, locales.ProfileEditorReadOnly()).FontSize(11.5).
+			mygoui.Text(c, locales.ProfileEditorReadOnly()).FontSize(theme.TextBody).
 				TextColor(p.TextMuted).Grow(1).Lines(0, 2)
 			if st.Remote {
 				if widget.SmallButton(c, p, icons.Unlock, locales.ProfileEditorUnlock(), false).Clicked() {
@@ -132,7 +135,7 @@ func profileEditorBanners(
 	if st.Remote {
 		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Padding(8, 10).Radius(8).
 			Background(p.OrangeSoft).Children(func() {
-			mygoui.Text(c, locales.ProfileEditorOverwriteHint()).FontSize(11.5).
+			mygoui.Text(c, locales.ProfileEditorOverwriteHint()).FontSize(theme.TextBody).
 				TextColor(p.OrangeText).Grow(1).Lines(0, 2)
 			if widget.SmallButton(c, p, icons.Check, locales.ProfileEditorLock(), false).Clicked() {
 				lockProfileEditor(st, act)
@@ -140,7 +143,7 @@ func profileEditorBanners(
 		})
 	}
 	if st.Editable {
-		mygoui.Text(c, locales.ProfileEditorUnlocked()).FontSize(11.5).TextColor(p.OrangeText)
+		mygoui.Text(c, locales.ProfileEditorUnlocked()).FontSize(theme.TextBody).TextColor(p.OrangeText)
 	}
 }
 
@@ -149,7 +152,7 @@ func profileEditorDiagnostics(c *mygoui.Context, p theme.Palette, st *ProfileEdi
 	if len(st.Diagnostics) == 0 {
 		return
 	}
-	mygoui.Column(c).Gap(2).Children(func() {
+	mygoui.Column(c).Gap(theme.SpaceHair).Children(func() {
 		mygoui.Text(c, locales.ProfileEditorDiagnostics()).
 			FontSize(11).FontWeight(600).TextColor(p.RedText)
 		for i, d := range st.Diagnostics {
@@ -395,11 +398,14 @@ func UnsavedDialog(c *mygoui.Context, st *Unsaved, act UnsavedActions) {
 	p := theme.PaletteFor(c)
 	open := st.Open
 	mygoui.Modal(c, &open, func() {
-		mygoui.Column(c).Width(440).Padding(4).Gap(12).Children(func() {
-			mygoui.Text(c, locales.UnsavedTitle()).FontSize(16).FontWeight(600).TextColor(p.Text)
-			mygoui.Text(c, locales.UnsavedBody()).FontSize(11.5).TextColor(p.TextMuted).Lines(0, 4)
+		mygoui.Column(c).Width(440).Gap(theme.SpaceM).Children(func() {
+			mygoui.Text(c, locales.UnsavedTitle()).
+				FontSize(theme.TextTitle).
+				FontWeight(600).
+				TextColor(p.Text)
+			mygoui.Text(c, locales.UnsavedBody()).FontSize(theme.TextBody).TextColor(p.TextMuted).Lines(0, 4)
 			if st.Error != "" {
-				mygoui.Text(c, st.Error).FontSize(11.5).TextColor(p.RedText).Lines(0, 3)
+				mygoui.Text(c, st.Error).FontSize(theme.TextBody).TextColor(p.RedText).Lines(0, 3)
 			}
 			unsavedButtons(c, p, st, act)
 		})

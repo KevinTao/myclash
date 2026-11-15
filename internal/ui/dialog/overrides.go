@@ -17,6 +17,10 @@ const (
 	overrideTabProfile
 )
 
+// DefaultScriptPlaceholder 是新建空白脚本覆写时的示例注释模板。
+const DefaultScriptPlaceholder = "// function main(config, profileName) {\n" +
+	"//   return config;\n// }\n"
+
 // OverridesLayer 是一层覆写在对话框里的编辑状态。
 type OverridesLayer struct {
 	// Merge 与 Script 是编辑器缓冲区；打开时由 NewOverrides 创建。
@@ -74,15 +78,26 @@ func newOverridesLayer(v app.OverrideLayer) OverridesLayer {
 	return OverridesLayer{
 		Merge: v.Merge, Script: v.Script,
 		MergeEnabled: v.MergeEnabled, ScriptEnabled: v.ScriptEnabled,
-		MergeState:  newOverrideEditor(v.Merge),
-		ScriptState: newOverrideEditor(v.Script),
+		MergeState:  newMergeEditor(v.Merge),
+		ScriptState: newScriptEditor(v.Script),
 	}
 }
 
-// newOverrideEditor 创建一个带行号与 YAML 高亮的编辑器。
-func newOverrideEditor(text string) *editor.State {
+// newMergeEditor 创建一个带行号与 YAML 高亮的编辑器。
+func newMergeEditor(text string) *editor.State {
 	st := &editor.State{Buffer: editor.NewBuffer(text), LineNumbers: editor.LineNumbersOn}
 	st.Buffer.SetLanguage(editor.LanguageFor("config.yaml"))
+	return st
+}
+
+// newScriptEditor 创建一个带行号与 JS 高亮的脚本编辑器；空白时预填模板。
+func newScriptEditor(text string) *editor.State {
+	initial := text
+	if initial == "" {
+		initial = DefaultScriptPlaceholder
+	}
+	st := &editor.State{Buffer: editor.NewBuffer(initial), LineNumbers: editor.LineNumbersOn}
+	st.Buffer.SetLanguage(editor.LanguageFor("script.js"))
 	return st
 }
 
@@ -106,9 +121,9 @@ func OverridesDialog(c *mygoui.Context, st *Overrides, act OverridesActions) {
 				overridesLayerView(c, p, st.activeLayer())
 			}
 			if st.Error != "" {
-				mygoui.Text(c, st.Error).FontSize(11.5).TextColor(p.RedText).Lines(0, 3)
+				mygoui.Text(c, st.Error).FontSize(theme.TextBody).TextColor(p.RedText).Lines(0, 3)
 			} else if st.Saved && !st.isDirty() {
-				mygoui.Text(c, locales.OverridesSaved()).FontSize(11.5).TextColor(p.GreenText)
+				mygoui.Text(c, locales.OverridesSaved()).FontSize(theme.TextBody).TextColor(p.GreenText)
 			}
 			mygoui.Box(c).Height(1).Background(p.Separator)
 			overridesButtons(c, p, st, act)
@@ -133,30 +148,33 @@ func (st *Overrides) ensureStates() {
 		st.Tab = overrideTabGlobal
 	}
 	if st.Global.MergeState == nil {
-		st.Global.MergeState = newOverrideEditor(st.Global.Merge)
+		st.Global.MergeState = newMergeEditor(st.Global.Merge)
 	}
 	if st.Global.ScriptState == nil {
-		st.Global.ScriptState = newOverrideEditor(st.Global.Script)
+		st.Global.ScriptState = newScriptEditor(st.Global.Script)
 	}
 	if st.Profile.MergeState == nil {
-		st.Profile.MergeState = newOverrideEditor(st.Profile.Merge)
+		st.Profile.MergeState = newMergeEditor(st.Profile.Merge)
 	}
 	if st.Profile.ScriptState == nil {
-		st.Profile.ScriptState = newOverrideEditor(st.Profile.Script)
+		st.Profile.ScriptState = newScriptEditor(st.Profile.Script)
 	}
 }
 
 // overridesHeader 绘制标题、目标配置与层级说明。
 func overridesHeader(c *mygoui.Context, p theme.Palette, st *Overrides) {
 	mygoui.Row(c).Gap(12).AlignItems(mygoui.Center).Children(func() {
-		widget.IconTile(c, 36, 10, p.Accent, p.Purple, p.AccentText, icons.File, 18)
-		mygoui.Column(c).Grow(1).Gap(2).Children(func() {
-			mygoui.Text(c, locales.OverridesTitle()).FontSize(16).FontWeight(600).TextColor(p.Text)
+		widget.IconTile(c, 40, 12, p.Accent, p.Purple, p.AccentText, icons.File, 20)
+		mygoui.Column(c).Grow(1).Gap(theme.SpaceHair).Children(func() {
+			mygoui.Text(c, locales.OverridesTitle()).
+				FontSize(theme.TextTitle).
+				FontWeight(600).
+				TextColor(p.Text)
 			subtitle := locales.OverridesGlobalHint()
 			if st.ProfileName != "" {
 				subtitle = locales.OverridesProfileHint(st.ProfileName)
 			}
-			mygoui.Text(c, subtitle).FontSize(11.5).TextColor(p.TextMuted).SingleLine()
+			mygoui.Text(c, subtitle).FontSize(theme.TextBody).TextColor(p.TextMuted).SingleLine()
 		})
 	})
 }
@@ -179,7 +197,7 @@ func overridesEditorLabel(
 	c *mygoui.Context, p theme.Palette, label, toggle string, on *bool,
 ) {
 	mygoui.Row(c).Gap(10).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Text(c, label).FontSize(12).FontWeight(600).TextColor(p.Text)
+		mygoui.Text(c, label).FontSize(theme.TextBody).FontWeight(600).TextColor(p.Text)
 		mygoui.Spacer(c)
 		mygoui.Checkbox(c, on, toggle)
 	})
@@ -198,12 +216,22 @@ func overridesButtons(c *mygoui.Context, p theme.Palette, st *Overrides, act Ove
 	})
 }
 
+// Save 收集两层内容并尝试保存；保存成功返回 true，失败留在对话框显示错误。
+func (st *Overrides) Save(act OverridesActions) bool {
+	return saveOverrides(st, act)
+}
+
+// Dirty 报告两层覆写编辑器是否存在未保存修改。
+func (st *Overrides) Dirty() bool {
+	return st.isDirty()
+}
+
 // saveOverrides 收集两层内容并调用应用用例；失败保留编辑状态。
-func saveOverrides(st *Overrides, act OverridesActions) {
+func saveOverrides(st *Overrides, act OverridesActions) bool {
 	st.Error = ""
 	st.Saved = false
 	if act.Save == nil {
-		return
+		return true
 	}
 	values := OverridesValues{
 		UID:     st.UID,
@@ -212,27 +240,34 @@ func saveOverrides(st *Overrides, act OverridesActions) {
 	}
 	if err := act.Save(values); err != nil {
 		st.Error = err.Error()
-		return
+		return false
 	}
 	st.Global.markSaved()
 	st.Profile.markSaved()
 	st.Saved = true
+	return true
 }
 
 // values 把编辑状态转成应用层的数据。
 func (l OverridesLayer) values() app.OverrideLayer {
 	return app.OverrideLayer{
-		Merge: l.text(l.Merge, l.MergeState), Script: l.text(l.Script, l.ScriptState),
-		MergeEnabled: l.MergeEnabled, ScriptEnabled: l.ScriptEnabled,
+		Merge:         l.text(l.Merge, l.MergeState, false),
+		Script:        l.text(l.Script, l.ScriptState, true),
+		MergeEnabled:  l.MergeEnabled,
+		ScriptEnabled: l.ScriptEnabled,
 	}
 }
 
-// text 优先取编辑器缓冲，其次用打开时的内容。
-func (l OverridesLayer) text(fallback string, st *editor.State) string {
+// text 优先取编辑器缓冲，其次用打开时的内容；未修改的空白脚本占位符视为空串。
+func (l OverridesLayer) text(fallback string, st *editor.State, isScript bool) string {
 	if st == nil {
 		return fallback
 	}
-	return st.Buffer.String()
+	body := st.Buffer.String()
+	if isScript && !st.Buffer.Modified() && body == DefaultScriptPlaceholder {
+		return fallback
+	}
+	return body
 }
 
 // markSaved 清除两个缓冲的未保存标记。
