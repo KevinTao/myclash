@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="96 80 320 320" fill="none" shape-rendering="geometricPrecision">
+  <!-- Monochrome menu bar mark: the fox outline and its route arrow. -->
+  <path d="M354 174 360 117 304 151c-30-12-66-12-96 0l-56-34 6 57c-26 23-42 56-42 94 0 75 62 134 140 134 49 0 90-24 113-61" stroke="#000" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M251 269h134m-42-42 42 42-42 42" stroke="#000" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

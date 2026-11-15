@@ -2,7 +2,8 @@ package main
 
 import (
 	_ "embed"
-	"log"
+	"log/slog"
+	"runtime"
 
 	"github.com/egoist/mygo"
 
@@ -11,8 +12,11 @@ import (
 	appui "github.com/myclash/myclash/internal/ui"
 )
 
+//go:embed resources/tray-template.png
+var trayTemplate []byte
+
 //go:embed resources/tray.png
-var trayIcon []byte
+var trayColor []byte
 
 // startTray 创建托盘图标，并在快照变化时重建菜单。
 func startTray(a *app.App, shell *appui.Shell) {
@@ -27,15 +31,21 @@ func startTray(a *app.App, shell *appui.Shell) {
 		},
 	}
 
-	icon := trayIcon
+	// macOS / Windows 用黑透明模板，由系统菜单栏着色；Linux 面板不套用
+	// 模板，保留彩色标志以免在深色面板上不可见。
+	icon, template := trayTemplate, true
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		icon, template = trayColor, false
+	}
 	tr, err := mygo.NewTray(mygo.TrayOptions{
-		ID:      "main",
-		Icon:    icon,
-		ToolTip: "MyClash",
-		Menu:    tray.Build(toTrayState(a.Snapshot()), actions),
+		ID:             "main",
+		Icon:           icon,
+		IconIsTemplate: template,
+		ToolTip:        "MyClash",
+		Menu:           tray.Build(toTrayState(a.Snapshot()), actions),
 	})
 	if err != nil {
-		log.Printf("托盘创建失败，应用继续运行：%v", err)
+		slog.Warn("托盘创建失败，应用继续运行", "err", err)
 		return
 	}
 	tr.OnClick(shell.Show)
