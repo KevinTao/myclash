@@ -271,30 +271,38 @@ myclash/
 ├── locales/                     # ARB/ICU 目录（14 语言）+ 生成的 Go 包
 ├── internal/
 │   ├── app/                     # ★ 应用层：状态、用例、发布器
-│   │   ├── app.go               # App 结构体、构造、writeMu 串行写
+│   │   ├── app.go               # App 结构体、构造、writeMu 串行写、外部 Seam 注入
 │   │   ├── snapshot.go          # 视图状态（Snapshot/ViewModel）
 │   │   ├── snapshot_profiles.go # 配置页/编辑器/覆写/运行时/通知视图
+│   │   ├── snapshot_observability.go # 连接/规则/日志观测 ViewModel
 │   │   ├── publish.go           # 合并推送：RunOnMain + Invalidate
+│   │   ├── usecase_runtime.go   # 内核重启 RestartKernel 与就绪联动
+│   │   ├── usecase_connections.go # 500ms 激活单飞采样、归档、列偏好、复制、自动断连
+│   │   ├── usecase_rules.go     # 规则/规则集刷新、跨页定位解析
+│   │   ├── usecase_logs.go      # 内核流重连、双端脱敏、5000 错保缓冲、200ms 批推送
 │   │   ├── usecase_profile*.go  # 配置列表、订阅字段、正文编辑、更新
 │   │   ├── scheduler.go         # 自动更新 ticker、single-flight、启动补更新
 │   │   └── lifecycle.go         # 启动顺序、退出清理、单实例、深链分发
 │   ├── ui/                      # ★ 表现层
 │   │   ├── shell.go             # 窗口骨架：顶栏 + 标签栏 + 内容区 + 覆盖层
+│   │   ├── shell_observability.go # 观测三页路由分发、跨页定位与列弹窗挂载
 │   │   ├── router.go            # 路由表、页面标题、返回栈
 │   │   ├── theme/               # 设计令牌：浅/深色板、玻璃半透明变体、尺寸
-│   │   ├── page_home.go         # 首页（卡片网格）
-│   │   ├── page_proxies.go      # 代理页
+│   │   ├── page_home.go         # 首页（出口概览 + 快捷控制 + 流量双图 + 规则计数胶囊）
+│   │   ├── page_proxies.go      # 代理页（支持跨页定位展开滚动与 2s 高亮）
 │   │   ├── page_profiles.go     # 配置页
-│   │   ├── page_connections.go  # 连接页
-│   │   ├── page_rules.go        # 规则页
-│   │   ├── page_logs.go         # 日志页
+│   │   ├── page_connections.go  # 连接页（虚拟表 + 4 统计卡 + 视图切换 + 清空）
+│   │   ├── page_connections_actions.go # 连接行动作菜单：复制/标准规则片段/定位策略组
+│   │   ├── page_rules.go        # 规则页（万级规则表 + 规则集更新 + 定位）
+│   │   ├── page_logs.go         # 日志页（内核流/应用日志 + 暂停/正倒序/打开目录）
 │   │   ├── page_unlock.go       # 解锁检测页
 │   │   ├── page_settings.go     # 设置页（左树 + 分组表单）
-│   │   ├── widget/              # 复用控件：卡片、胶囊、环形进度、流量图、空态
-│   │   ├── dialog/              # 全部对话框（导入、以及后续的端口/TUN/备份…）
+│   │   ├── widget/              # 复用控件：卡片、胶囊、环形进度、流量图、表格、空态
+│   │   ├── dialog/              # 全部对话框（导入、列管理以及后续设置弹窗）
 │   │   └── icons/               # 线性图标（SVG 路径）
-│   ├── config/                  # verge / profiles / runtime / dns / store(原子写)
-│   │   └── profiles/            # 索引 yaml.Node 补丁、订阅字段、迁移、文件路径
+│   ├── config/                  # verge / profiles / uistate / runtime / dns / store(原子写)
+│   │   ├── profiles/            # 索引 yaml.Node 补丁、订阅字段、迁移、文件路径
+│   │   └── uistate/             # ui_state.json 原子读写、连接 13 列显隐排序偏好（保留未知键）
 │   ├── profile/                 # 订阅获取、元数据、更新、图标缓存
 │   ├── enhance/                 # 配置管道：13 阶段、yaml.Node 保真、脚本子进程沙箱
 │   │   ├── pipeline.go          # 阶段编排与错误定位（阶段 + 行号）
@@ -302,7 +310,8 @@ myclash/
 │   │   ├── script.go            # 父进程：3s 超时、RSS 看门狗、错误分类
 │   │   └── sandbox*.go          # 隐藏子命令、goja、三平台 RSS 读取
 │   ├── core/                    # manager / runstate / timer / tray / hotkey / logger
-│   ├── mihomo/                  # client(REST+WS) / embed / sidecar / Engine 接口
+│   │   └── logger/              # 全链路 4 类隐私脱敏、5MiB 轮转、尾载与 5000 错保 AppRing
+│   ├── mihomo/                  # client(REST+流式日志) / embed / sidecar / Engine 接口
 │   ├── net/                     # sysproxy / pac / ports / guard
 │   ├── privilege/               # proto / client / server / install
 │   ├── singleinstance/          # 唤醒通道（如需自建 PAC 之外的 HTTP）

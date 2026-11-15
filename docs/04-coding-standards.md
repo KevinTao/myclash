@@ -87,18 +87,19 @@ Go 没有「类文件」的概念，但**文件归属必须可预测**。新增�
 
 | 我要新增的东西 | 唯一允许的位置 | 命名 |
 |---|---|---|
-| 某页面的视图函数 | `internal/ui/page_<page>.go` | `func (a *App) view<Page>(c *ui.Context)` |
+| 某页面的视图函数 | `internal/ui/page_<page>.go`（操作过多时拆 `page_<page>_actions.go` 等子文件保持 ≤ 500 行） | `func (s *Shell) <page>Page(...)` |
+| 外壳全局分发子模块 | `internal/ui/shell_<area>.go` | `func (s *Shell) <area>(...)` |
 | 页面共用的业务控件（节点行、组卡片、流量卡） | `internal/ui/widget/<name>.go` | `func <name>(c *ui.Context, vm <VM>)` |
 | 对话框 / 覆盖层 | `internal/ui/dialog/<name>.go` | `func <name>Dialog(c *ui.Context, st *<Name>State)` |
 | 主题、色板、尺寸 | `internal/ui/theme/<name>.go` | 只有这里允许出现 `ui.Hex(...)` |
 | 图标 SVG | `internal/ui/icons/<name>.go` | `var Icon<Name> = ...` |
 | 页面用的视图模型（VM） | `internal/app/snapshot_<area>.go` | `type <Area>VM struct` |
-| 业务用例（切节点、装服务） | `internal/app/usecase_<area>.go` | `func (a *App) <Verb><Noun>(...) error` |
+| 业务用例（切节点、装服务、观测、重启内核） | `internal/app/usecase_<area>.go`（含 `usecase_runtime.go`） | `func (a *App) <Verb><Noun>(...) error` |
 | 状态推送与合并 | `internal/app/publish.go` | `func (a *App) publish<Kind>(...)` |
-| 配置模型 / 默认值 / 迁移 | `internal/config/<area>/{model,defaults,migrate}.go` | `type <Name> struct`、`func Default<Name>()` |
+| 配置与界面状态模型 / 默认值 / 持久化 | `internal/config/<area>/{model,defaults,migrate,store}.go`（如 `verge`、`profiles`、`uistate`） | `type <Name> struct`、`func Default()` |
 | 配置管道的一个阶段 | `internal/enhance/stage_<name>.go` | `func stage<Name>(ctx, *Input) (*yaml.Node, error)` |
-| 内核 REST/WS 的方法封装 | `internal/mihomo/client/<resource>.go` | `func (c *Client) <Verb><Resource>(...)` |
-| 内核生命周期 / 状态机 | `internal/core/manager/*.go`、`internal/core/runstate/*.go` | `func (m *Manager) <Verb>(...)` |
+| 内核 REST/WS/流式的客户端封装 | `internal/mihomo/client/<resource>.go` | `func (c *Client) <Verb><Resource>(...)` |
+| 内核生命周期 / 状态机 / 结构化脱敏日志 | `internal/core/manager/*.go`、`internal/core/runstate/*.go`、`internal/core/logger/*.go` | `func (m *Manager) <Verb>(...)`、`logger.Sanitize` |
 | 系统代理某平台实现 | `internal/net/sysproxy/sysproxy_<goos>.go` | 每个平台一份 + `sysproxy_other.go` |
 | 提权协议一条消息 | `internal/privilege/proto/<op>.go` | `type <Op>Request struct` |
 | 某个外部命令的封装 | 该命令所属领域包内 `<tool>_<goos>.go` | `func run<Tool>(ctx, args...)` |
