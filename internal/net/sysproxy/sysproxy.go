@@ -64,6 +64,18 @@ type Manager interface {
 // Default 返回当前平台的实现。不支持的平台返回不支持错误的实现。
 func Default() Manager { return platformManager(ExecRunner) }
 
+// DefaultBypass 返回系统代理默认绕过列表的副本（本机与常见内网网段）。
+func DefaultBypass() []string {
+	return []string{
+		"localhost", "127.*", "10.*",
+		"172.16.*", "172.17.*", "172.18.*", "172.19.*",
+		"172.20.*", "172.21.*", "172.22.*", "172.23.*",
+		"172.24.*", "172.25.*", "172.26.*", "172.27.*",
+		"172.28.*", "172.29.*", "172.30.*", "172.31.*",
+		"192.168.*", "<local>",
+	}
+}
+
 // portString 把端口转成命令行用的字符串。
 func portString(port int) string { return strconv.Itoa(port) }
 

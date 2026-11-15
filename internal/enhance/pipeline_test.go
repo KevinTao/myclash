@@ -235,3 +235,56 @@ func TestRun_ValidationUsesHomeDir(t *testing.T) {
 		t.Fatalf("校验后内核工作目录 = %q, want %q", got, home)
 	}
 }
+
+func TestRun_NormalizesScalarALPN(t *testing.T) {
+	body := []byte(strings.TrimSpace(`
+proxies:
+  - name: hy2-node
+    type: hysteria2
+    server: 1.2.3.4
+    port: 443
+    password: secret
+    alpn: h3
+proxy-groups:
+  - name: Proxy
+    type: select
+    proxies: [hy2-node]
+`))
+	out := mustRun(t, Input{Body: body, MixedPort: 7897})
+	cfg := decode(t, out.YAML)
+	proxies := cfg["proxies"].([]any)
+	first := proxies[0].(map[string]any)
+	alpn, ok := first["alpn"].([]any)
+	if !ok || len(alpn) != 1 || alpn[0] != "h3" {
+		t.Fatalf("alpn = %#v, want [h3]", first["alpn"])
+	}
+}
+
+func TestRun_CascadeCleansEmptyGroupReferences(t *testing.T) {
+	body := []byte(strings.TrimSpace(`
+proxy-groups:
+  - name: EmptyLeaf
+    type: select
+    proxies: []
+  - name: EmptyMid
+    type: select
+    proxies: [EmptyLeaf]
+  - name: Keep
+    type: select
+    proxies: [EmptyMid, DIRECT]
+`))
+	out := mustRun(t, Input{Body: body, MixedPort: 7897})
+	cfg := decode(t, out.YAML)
+	groups := cfg["proxy-groups"].([]any)
+	if len(groups) != 1 {
+		t.Fatalf("剩余策略组 = %#v, want 仅剩 Keep", groups)
+	}
+	keep := groups[0].(map[string]any)
+	if keep["name"] != "Keep" {
+		t.Fatalf("剩余组 = %#v, want Keep", keep)
+	}
+	refs := keep["proxies"].([]any)
+	if len(refs) != 1 || refs[0] != "DIRECT" {
+		t.Fatalf("Keep.proxies = %#v, want [DIRECT]", refs)
+	}
+}

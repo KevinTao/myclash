@@ -3,7 +3,7 @@ package sysproxy
 import (
 	"bufio"
 	"context"
-	"log"
+	"log/slog"
 	"net"
 	"strconv"
 	"strings"
@@ -32,7 +32,7 @@ func (m *darwinManager) Enable(ctx context.Context, cfg Config) error {
 	// 逐个服务设置；某个服务失败不影响其余服务，全部失败才算失败。
 	for _, svc := range services {
 		if svcErr := m.applyService(ctx, svc, cfg); svcErr != nil {
-			log.Printf("设置 %q 的代理失败：%v", svc, svcErr)
+			slog.Warn("设置系统代理失败", "service", svc, "err", svcErr)
 			if firstErr == nil {
 				firstErr = svcErr
 			}
@@ -41,7 +41,7 @@ func (m *darwinManager) Enable(ctx context.Context, cfg Config) error {
 		ok++
 	}
 
-	log.Printf("系统代理：%d/%d 个网络服务设置成功", ok, len(services))
+	slog.Info("系统代理设置完成", "ok", ok, "total", len(services))
 	if ok == 0 && firstErr != nil {
 		return firstErr
 	}
@@ -81,7 +81,7 @@ func (m *darwinManager) Disable(ctx context.Context) error {
 			{"-setsecurewebproxystate", svc, "off"},
 		} {
 			if _, err := m.run(ctx, "networksetup", cmd...); err != nil {
-				log.Printf("关闭 %q 的代理失败：%v", svc, err)
+				slog.Warn("关闭系统代理失败", "service", svc, "err", err)
 			}
 		}
 	}

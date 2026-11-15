@@ -16,6 +16,13 @@ import (
 // 并发校验不同数据目录的配置会互相覆盖。
 var validateMu sync.Mutex
 
+// WithValidateLock 在 mihomo 全局工作目录与解析器锁保护下执行回调。
+func WithValidateLock(fn func() error) error {
+	validateMu.Lock()
+	defer validateMu.Unlock()
+	return fn()
+}
+
 // stageValidate 用内核解析器做最终校验，确保非法配置不会下发给内核。
 func stageValidate(ctx context.Context, in *Input) error {
 	// GEOIP/GEOSITE 规则在解析期就会加载地理数据；必须先指向应用数据目录，

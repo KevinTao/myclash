@@ -16,6 +16,7 @@ import (
 	"github.com/metacubex/mihomo/hub/route"
 	"github.com/metacubex/mihomo/tunnel"
 
+	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -47,24 +48,28 @@ func (e *Engine) Start(ctx context.Context, cfg []byte) error {
 	if err := ctx.Err(); err != nil {
 		return errs.Wrap(errs.KindTimeout, "启动内核", err)
 	}
-
-	if e.opts.HomeDir != "" {
-		constant.SetHomeDir(e.opts.HomeDir)
-	}
 	if len(e.opts.SocketPath) > maxSocketPathLen {
 		return errs.Wrap(errs.KindUnsupported, "启动内核接口",
 			errPathTooLong(e.opts.SocketPath))
 	}
 
-	parsed, err := executor.ParseWithBytes(cfg)
-	if err != nil {
-		return errs.Wrap(errs.KindInvalidConfig, "解析内核配置", err)
-	}
-
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	executor.ApplyConfig(parsed, true)
+	err := enhance.WithValidateLock(func() error {
+		if e.opts.HomeDir != "" {
+			constant.SetHomeDir(e.opts.HomeDir)
+		}
+		parsed, err := executor.ParseWithBytes(cfg)
+		if err != nil {
+			return errs.Wrap(errs.KindInvalidConfig, "解析内核配置", err)
+		}
+		executor.ApplyConfig(parsed, true)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
 
 	if !e.started {
 		// 上一次运行被强杀时 socket 文件会留下，直接 bind 会失败并导致
@@ -159,7 +164,10 @@ func (e *Engine) Stop(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	executor.Shutdown()
+	_ = enhance.WithValidateLock(func() error {
+		executor.Shutdown()
+		return nil
+	})
 	e.started = false
 	return nil
 }

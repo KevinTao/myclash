@@ -164,30 +164,100 @@ func stageEnforceAuthoritative(_ context.Context, in *Input) error {
 	return nil
 }
 
-// stageNormalize 规范化 bind-address 与空策略组。
+// stageNormalize 规范化 bind-address 与节点兼容字段（如 Hysteria 的标量 alpn）。
 func stageNormalize(_ context.Context, in *Input) error {
 	if allow := mappingValue(in.doc, "allow-lan"); allow != nil && allow.Value == "true" {
 		if mappingIndex(in.doc, "bind-address") < 0 {
 			setValue(in.doc, "bind-address", "*")
 		}
 	}
+	normalizeProxiesCompat(in.doc)
 	return nil
 }
 
-// stageCleanup 移除没有成员的策略组，避免内核拒绝。
+// normalizeProxiesCompat 把部分客户端/旧订阅里写成标量字符串的 alpn 转为单元素序列。
+func normalizeProxiesCompat(doc *yaml.Node) {
+	proxies := mappingValue(doc, "proxies")
+	if proxies == nil || proxies.Kind != yaml.SequenceNode {
+		return
+	}
+	for _, p := range proxies.Content {
+		if p == nil || p.Kind != yaml.MappingNode {
+			continue
+		}
+		alpn := mappingValue(p, "alpn")
+		if alpn == nil || alpn.Kind != yaml.ScalarNode || alpn.Value == "" {
+			continue
+		}
+		setNestedNode(p, "alpn", &yaml.Node{
+			Kind:    yaml.SequenceNode,
+			Content: []*yaml.Node{{Kind: yaml.ScalarNode, Tag: "!!str", Value: alpn.Value}},
+		})
+	}
+}
+
+// stageCleanup 移除没有成员的策略组，并级联清理其它组中指向它们的失效引用。
 func stageCleanup(_ context.Context, in *Input) error {
 	groups := mappingValue(in.doc, "proxy-groups")
 	if groups == nil || groups.Kind != yaml.SequenceNode {
 		return nil
 	}
-	kept := groups.Content[:0]
+	for {
+		removed := collectEmptyGroups(groups)
+		if len(removed) == 0 {
+			return nil
+		}
+		filterGroupsAndRefs(groups, removed)
+	}
+}
+
+// collectEmptyGroups 收集所有既无 proxies 又无 use 的策略组名称。
+func collectEmptyGroups(groups *yaml.Node) map[string]bool {
+	var removed map[string]bool
 	for _, g := range groups.Content {
 		if !emptyGroup(g) {
-			kept = append(kept, g)
+			continue
+		}
+		if removed == nil {
+			removed = map[string]bool{}
+		}
+		if name := mappingValue(g, "name"); name != nil && name.Value != "" {
+			removed[name.Value] = true
+		} else {
+			// 无名空组也标记存在以触发剔除，但不写入空键引用。
+			removed[""] = true
 		}
 	}
+	return removed
+}
+
+// filterGroupsAndRefs 剔除空策略组，并移除剩余组里对已删组名的引用。
+func filterGroupsAndRefs(groups *yaml.Node, removed map[string]bool) {
+	kept := groups.Content[:0]
+	for _, g := range groups.Content {
+		if emptyGroup(g) {
+			continue
+		}
+		pruneGroupRefs(g, removed)
+		kept = append(kept, g)
+	}
 	groups.Content = kept
-	return nil
+}
+
+// pruneGroupRefs 从策略组的 proxies 列表里剔除已删除组的名称。
+func pruneGroupRefs(g *yaml.Node, removed map[string]bool) {
+	proxies := mappingValue(g, "proxies")
+	if proxies == nil || proxies.Kind != yaml.SequenceNode {
+		return
+	}
+	kept := proxies.Content[:0]
+	for _, p := range proxies.Content {
+		if p != nil && p.Kind == yaml.ScalarNode && p.Value != "" && removed[p.Value] {
+			continue
+		}
+		kept = append(kept, p)
+	}
+	proxies.Content = kept
 }
 
 // emptyGroup 判断策略组是否既没有 proxies 也没有 use。

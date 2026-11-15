@@ -172,3 +172,17 @@ func TestDarwinCurrent_NoProxy_ReportsDisabled(t *testing.T) {
 		t.Fatalf("应报告未启用：%+v", st)
 	}
 }
+
+func TestDefaultBypass_ReturnsCopy(t *testing.T) {
+	t.Parallel()
+
+	a := DefaultBypass()
+	if len(a) == 0 {
+		t.Fatal("DefaultBypass 不应为空")
+	}
+	a[0] = "mutated"
+	b := DefaultBypass()
+	if b[0] == "mutated" {
+		t.Fatal("DefaultBypass 应返回独立副本")
+	}
+}

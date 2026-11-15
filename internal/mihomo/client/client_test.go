@@ -3,9 +3,13 @@ package client_test
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
@@ -46,6 +50,9 @@ func TestProxies_ParsesGroupsAndDelays(t *testing.T) {
 	}
 	if d := got["HK 01"].LastDelay(); d != 120 {
 		t.Fatalf("延迟 = %d, want 120", d)
+	}
+	if d := got["JP 01"].LastDelay(); d != 0 {
+		t.Fatalf("无历史记录 LastDelay = %d, want 0", d)
 	}
 }
 
@@ -104,5 +111,52 @@ func TestDo_ServerError_IsCoreNotReady(t *testing.T) {
 
 	if _, err := c.Proxies(context.Background()); err == nil {
 		t.Fatal("应当返回错误")
+	}
+}
+
+func TestNewUnix_ReadsProxiesAndErrorsOnBadStatus(t *testing.T) {
+	t.Parallel()
+
+	dir, err := os.MkdirTemp("", "mcu")
+	if err != nil {
+		t.Fatalf("MkdirTemp: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	sock := filepath.Join(dir, "k.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatalf("Listen unix: %v", err)
+	}
+	srv := &http.Server{
+		ReadHeaderTimeout: time.Second,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/proxies":
+				_, _ = w.Write([]byte(`{"proxies":{"G":{"type":"Selector","now":"N1"}}}`))
+			default:
+				w.WriteHeader(http.StatusBadGateway)
+			}
+		}),
+	}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+
+	uc := client.NewUnix(sock, "sec")
+	got, err := uc.Proxies(context.Background())
+	if err != nil || got["G"].Now != "N1" {
+		t.Fatalf("NewUnix Proxies got=%+v err=%v", got, err)
+	}
+	if _, err := uc.Connections(context.Background()); err == nil {
+		t.Fatal("Connections 非 2xx 应返回错误")
+	}
+	if _, err := uc.ConnectionsDetail(context.Background()); err == nil {
+		t.Fatal("ConnectionsDetail 非 2xx 应返回错误")
+	}
+	if _, err := uc.Rules(context.Background()); err == nil {
+		t.Fatal("Rules 非 2xx 应返回错误")
+	}
+	if _, err := uc.RuleProviders(context.Background()); err == nil {
+		t.Fatal("RuleProviders 非 2xx 应返回错误")
 	}
 }

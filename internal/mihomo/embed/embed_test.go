@@ -3,6 +3,8 @@ package embed_test
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +81,49 @@ func TestEmbed_StartAndReadGroups(t *testing.T) {
 	}
 	if group.Now == "" {
 		t.Fatal("策略组没有当前选择")
+	}
+	if !engine.Started() {
+		t.Fatal("启动后 Started() 应为 true")
+	}
+	if err := engine.SetMode("global"); err != nil {
+		t.Fatalf("SetMode(global): %v", err)
+	}
+	if got := engine.Mode(); got != "global" {
+		t.Fatalf("Mode() = %q, want global", got)
+	}
+	if err := engine.SetMode("bad-mode"); err == nil {
+		t.Fatal("未知模式 SetMode 应报错")
+	}
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := engine.Stop(canceled); err == nil {
+		t.Fatal("已取消 context Stop 应报超时错误")
+	}
+	if err := engine.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	if engine.Started() {
+		t.Fatal("停止后 Started() 应为 false")
+	}
+}
+
+func TestSocketPath_AndOversizePathError(t *testing.T) {
+	t.Parallel()
+
+	if got := embed.SocketPath(""); got != "" {
+		t.Fatalf("空路径 SocketPath = %q, want empty", got)
+	}
+	longDir := strings.Repeat("dir-", 30)
+	shortSock := embed.SocketPath(longDir)
+	if !strings.HasPrefix(shortSock, filepath.Clean(os.TempDir())) ||
+		!strings.HasSuffix(shortSock, ".sock") {
+		t.Fatalf("超长目录未回退临时短路径：%q", shortSock)
+	}
+
+	eng := embed.New(embed.Options{SocketPath: strings.Repeat("/ab", 40)})
+	if err := eng.Start(context.Background(), []byte(testConfig)); err == nil ||
+		!strings.Contains(err.Error(), "unix socket") {
+		t.Fatalf("超长 socket 路径 Start 应报错，got %v", err)
 	}
 }
 
