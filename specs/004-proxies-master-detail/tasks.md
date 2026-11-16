@@ -22,11 +22,11 @@ description: "Task list for 代理页双栏工作台"
 
 **Purpose**: 夹具、尺寸、图标与文案等跨故事共享资源
 
-- [ ] T001 [P] 在 `internal/app/testdata/proxies_large.yaml` 新建脱敏大配置夹具：11 个组、74 个节点、29 个地区、3 种协议、3 层嵌套，禁止包含真实域名与口令
-- [ ] T002 在 `internal/app/proxies_fixture_test.go` 添加夹具加载与形状断言（组数 11、唯一节点 74、地区 29、协议 3、最大深度 3）
-- [ ] T003 [P] 在 `internal/ui/theme/theme.go` 增加尺寸常量：组栏 248、组行 44、工作台头部 64、卡片最小宽 200、卡片间距 10、详细高 60、紧凑高 36
-- [ ] T004 [P] 在 `internal/ui/icons/icons.go` 增加五种组类型图标（手动选择、自动测速、故障转移、负载均衡、链式），沿用 16×16 与 currentColor 约定
-- [ ] T005 [P] 在 `locales/en.json` 与 `locales/zh-Hans.json` 增加文案键（排序四项、密度两项、筛选四项、只读说明、地区未标注、协议占位、组为空、搜索作用域），并运行 `go tool mygo generate` 刷新 `locales/catalog_gen.go`
+- [x] T001 [P] 在 `internal/app/testdata/proxies_large.yaml` 新建脱敏大配置夹具：11 个组、74 个节点、29 个地区、3 种协议、3 层嵌套，禁止包含真实域名与口令
+- [x] T002 在 `internal/app/proxies_fixture_test.go` 添加夹具加载与形状断言（组数 11、唯一节点 74、地区 29、协议 3、最大深度 3）
+- [x] T003 [P] 在 `internal/ui/theme/theme.go` 增加尺寸常量：组栏 248、组行 44、工作台头部 64、卡片最小宽 200、卡片间距 10、详细高 60、紧凑高 36
+- [x] T004 [P] 在 `internal/ui/icons/icons.go` 增加五种组类型图标（手动选择、自动测速、故障转移、负载均衡、链式），沿用 16×16 与 currentColor 约定
+- [x] T005 [P] 在 `locales/en.json` 与 `locales/zh-Hans.json` 增加文案键（排序四项、密度两项、筛选四项、只读说明、地区未标注、协议占位、组为空、搜索作用域），并运行 `go tool mygo generate` 刷新 `locales/catalog_gen.go`
 
 ---
 
@@ -34,17 +34,17 @@ description: "Task list for 代理页双栏工作台"
 
 **Purpose**: 所有用户故事都依赖的视图模型、偏好与命令；未完成前不得开始故事实现
 
-- [ ] T006 在 `internal/app/snapshot.go` 扩展 `NodeView`：新增 `Protocol string`、`Region RegionRef`（`Code/Label/Flag`）；扩展 `GroupView`：新增 `Selectable bool`、`Stats GroupStats`；按 `data-model.md` 写字段注释
-- [ ] T007 在 `internal/app/snapshot_proxies.go` 实现协议短标签映射（Hysteria2→hy2、Trojan→trojan、AnyTLS→anytls、Shadowsocks→ss、Vmess→vmess、Vless→vless、Tuic→tuic，未知保留原文）及表驱动测试 `internal/app/snapshot_proxies_test.go`
-- [ ] T008 在 `internal/app/snapshot_proxies.go` 实现地区解析：开头双 Regional Indicator → ISO/中文名；否则地区关键词表；失败归“未标注”；同时产出 `RegionFacet` 计数；测试覆盖 `🇭🇰 香港 01`、`🇲🇾 马来西亚 01`、无旗帜名与流量类名称
-- [ ] T009 在 `internal/app/snapshot_proxies.go` 实现四种排序（default/delay/name/region）与自然序比较（数字段按数值），保持选择状态不变；测试覆盖 10 与 2 的排序、未测/不可用末尾
-- [ ] T010 在 `internal/app/snapshot_proxies.go` 实现筛选（all/available/untested/attention）与搜索（本组/全部、匹配组名/节点名/协议/地区、每组命中数），保证不删除当前选择所在组；测试覆盖叠加与边界，并断言订阅信息类名称（如“剩余流量：X GB”）不被过滤或降级
-- [ ] T011 在 `internal/app/snapshot_proxies.go` 实现链路解析 `ChainView`：从当前组沿 `Now` 下钻，深度上限 8，循环终止并标记；测试覆盖 3 层嵌套、循环、超深
-- [ ] T012 在 `internal/app/snapshot_groups.go` 实现 `buildProxiesView`：产出已排序/筛选的 `Groups`、`Regions`、`Chain`、`Stats`、`ActiveGroup/ActiveNode`、`Total/Online`；删除 `flattenGroups`/`filterGroups` 的旧语义
-- [ ] T013 在 `internal/config/uistate/model.go` 新增 `ProxiesState`（activeGroup/sort/density/filter/scope）、枚举校验与回退，保留未知字段；在 `internal/config/uistate/uistate_test.go` 覆盖往返、非法值、缺失段
-- [ ] T014 在 `internal/app/usecase_proxies.go` 实现六个偏好命令（Query/Scope/Sort/Density/Filter/ActiveGroup）与持久化，沿用 `saveUIState` 原子写；在 `internal/app/usecase_proxies_test.go` 覆盖写入后重载一致、组不存在回退
-- [ ] T015 在 `internal/app/engine.go` 的 `groupViews` 中填充 `Protocol`、`Selectable`（selector/fallback/load-balance/relay 可选；urltest 不可选）与 `Stats`；更新 `internal/app/engine_test.go`
-- [ ] T016 在 `internal/app/engine.go` 的 `SelectProxy` 增加只读组拦截：不可选择时直接返回并给出原因，不发起内核请求；在 `internal/app/engine_test.go` 用假客户端断言零请求
+- [x] T006 在 `internal/app/snapshot.go` 扩展 `NodeView`：新增 `Protocol string`、`Region RegionRef`（`Code/Label/Flag`）；扩展 `GroupView`：新增 `Selectable bool`、`Stats GroupStats`；按 `data-model.md` 写字段注释
+- [x] T007 在 `internal/app/snapshot_proxies.go` 实现协议短标签映射（Hysteria2→hy2、Trojan→trojan、AnyTLS→anytls、Shadowsocks→ss、Vmess→vmess、Vless→vless、Tuic→tuic，未知保留原文）及表驱动测试 `internal/app/snapshot_proxies_test.go`
+- [x] T008 在 `internal/app/snapshot_proxies.go` 实现地区解析：开头双 Regional Indicator → ISO/中文名；否则地区关键词表；失败归“未标注”；同时产出 `RegionFacet` 计数；测试覆盖 `🇭🇰 香港 01`、`🇲🇾 马来西亚 01`、无旗帜名与流量类名称
+- [x] T009 在 `internal/app/snapshot_proxies.go` 实现四种排序（default/delay/name/region）与自然序比较（数字段按数值），保持选择状态不变；测试覆盖 10 与 2 的排序、未测/不可用末尾
+- [x] T010 在 `internal/app/snapshot_proxies.go` 实现筛选（all/available/untested/attention）与搜索（本组/全部、匹配组名/节点名/协议/地区、每组命中数），保证不删除当前选择所在组；测试覆盖叠加与边界，并断言订阅信息类名称（如“剩余流量：X GB”）不被过滤或降级
+- [x] T011 在 `internal/app/snapshot_proxies.go` 实现链路解析 `ChainView`：从当前组沿 `Now` 下钻，深度上限 8，循环终止并标记；测试覆盖 3 层嵌套、循环、超深
+- [x] T012 在 `internal/app/snapshot_groups.go` 实现 `buildProxiesView`：产出已排序/筛选的 `Groups`、`Regions`、`Chain`、`Stats`、`ActiveGroup/ActiveNode`、`Total/Online`；新路径不再使用 `flattenGroups`/`filterGroups`，旧函数保留到 T051 统一删除
+- [x] T013 在 `internal/config/uistate/model.go` 新增 `ProxiesState`（activeGroup/sort/density/filter/scope）、枚举校验与回退，保留未知字段；在 `internal/config/uistate/uistate_test.go` 覆盖往返、非法值、缺失段
+- [x] T014 在 `internal/app/usecase_proxies.go` 实现六个偏好命令（Query/Scope/Sort/Density/Filter/ActiveGroup）与内存地区筛选 `SetProxyRegion`，持久化沿用 `uistate.Save` 原子写；在 `internal/app/usecase_proxies_test.go` 覆盖写入后重载一致、组不存在回退
+- [x] T015 在 `internal/app/engine.go` 的 `groupViews` 中填充 `Protocol`、`Selectable`（selector/fallback 可选；urltest/load-balance/relay 不可选，与内核 `SelectAble` 及 FR-013 一致）与 `Stats`；更新 `internal/app/engine_test.go`
+- [x] T016 在 `internal/app/engine.go` 的 `SelectProxy` 增加只读组拦截：不可选择时直接返回并给出原因，不发起内核请求；在 `internal/app/engine_test.go` 用假客户端断言零请求
 
 **Checkpoint**: `go test ./internal/app ./internal/config/uistate` 全绿，可开始任一用户故事
 

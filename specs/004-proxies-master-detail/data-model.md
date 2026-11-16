@@ -13,7 +13,7 @@ ProxiesView
 │   ├── Stats GroupStats        —— 派生：可用数、总数、平均延时
 │   └── Selectable bool         —— 派生：Type ∈ {selector, fallback, load-balance, relay}
 ├── Regions []RegionFacet       —— 派生：当前组的地区计数
-├── Prefs ProxiesPrefs          —— 排序、密度、筛选、作用域、搜索词
+├── Prefs ProxiesPrefs          —— 活动组、排序、密度、筛选、作用域、搜索词、地区
 ├── Chain ChainView             —— 派生：当前组解析到具体节点的链路
 ├── Testing TestProgress        —— 派生：全部测速进度
 └── LocatedGroup / LocateSeq    —— 跨页定位请求（既有）
@@ -53,6 +53,7 @@ ProxiesState (ui_state.json)
 | `Nodes` | []NodeView | 成员，按当前排序排列 | 可为空 |
 | `Selectable` | bool | 是否允许手动选择 | 由 `Type` 派生 |
 | `Stats` | GroupStats | 派生统计 | — |
+| `MatchCount` | int | 「全部」搜索作用域下该组命中的成员数 | 无搜索时为 0 |
 
 `GroupStats` 由 `Nodes` 计算：`Total`、`Available`（`Available == true`）、`Untested`（可用但 `Delay == 0`）、`Attention`（不可用或 `Delay > 300`）、`AverageDelay`（仅已测可用节点）。
 
@@ -81,22 +82,27 @@ ProxiesState (ui_state.json)
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `Steps` | []ChainStep | 从当前组到具体节点的路径 |
+| `Steps` | []ChainStep | 从当前组到具体节点的路径（组层 + 末端节点） |
 | `Terminal` | NodeView | 末端节点（可能为空） |
-| `Depth` | int | 路径长度，上限 8 |
+| `Depth` | int | 经过的策略组层数，上限 8 |
 | `Loop` | bool | 是否检测到循环引用 |
+| `Truncated` | bool | 是否因超过 8 层被截断 |
 
-`ChainStep` 包含 `Name`、`Kind`（组/节点）、`Delay`、`Available`。解析规则：从当前组的 `Now` 出发，若成员是组则继续下钻，直到具体节点或达到深度上限；循环时停止并标记 `Loop`。
+`ChainStep` 包含 `Name`、`Kind`（组/节点）、`Delay`、`Available`。解析规则：从当前组的 `Now` 出发，若成员是组则继续下钻，直到具体节点或达到深度上限；循环时停止并标记 `Loop`，超深时停止并标记 `Truncated`。
 
 ## ProxiesPrefs（快照内）
 
-| 字段 | 取值 | 默认 |
-|---|---|---|
-| `Sort` | `default` / `delay` / `name` / `region` | `default` |
-| `Density` | `detailed` / `compact` | `detailed` |
-| `Filter` | `all` / `available` / `untested` / `attention` | `all` |
-| `Scope` | `group` / `all` | `group` |
-| `Query` | string | 空 |
+| 字段 | 取值 | 默认 | 持久化 |
+|---|---|---|---|
+| `ActiveGroup` | 组名 | 空（回退第一个组） | 是 |
+| `Sort` | `default` / `delay` / `name` / `region` | `default` | 是 |
+| `Density` | `detailed` / `compact` | `detailed` | 是 |
+| `Filter` | `all` / `available` / `untested` / `attention` | `all` | 是 |
+| `Scope` | `group` / `all` | `group` | 是 |
+| `Query` | string | 空 | 否 |
+| `Region` | 地区中文名 | 空 | 否 |
+
+`Groups` 的顺序保持内核顺序（组总览不做组间排序）；排序只作用于每个组的成员。组内成员按偏好过滤，但组本身不会被删除：`Groups[].Stats` 始终基于完整成员计算。
 
 排序规则：
 

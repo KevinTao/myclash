@@ -10,10 +10,10 @@ UI 每帧只读取 `Snapshot.Proxies`，不得自行排序、筛选、聚合或�
 
 ```text
 ProxiesView
-  Groups        []GroupView     已按 Prefs.Sort 排序、按 Prefs.Filter 与 Query 过滤
+  Groups        []GroupView     全部组（顺序不变）；成员按 Prefs.Sort 排序、按 Prefs.Filter/Query/Region 过滤
   Regions       []RegionFacet   当前活动组（由 Prefs.ActiveGroup 指定）的地区计数
-  Prefs         ProxiesPrefs    Sort / Density / Filter / Scope / Query
-  Chain         ChainView       当前活动组解析到具体节点的路径
+  Prefs         ProxiesPrefs    ActiveGroup / Sort / Density / Filter / Scope / Query / Region
+  Chain         ChainView       当前活动组解析到具体节点的路径（Loop/Truncated 表示异常）
   Testing       TestProgress    Testing / Done / Total
   ActiveGroup   string          当前活动组名（回退后的值，供 UI 显示）
   ActiveNode    string          活动组的当前成员
@@ -23,7 +23,7 @@ ProxiesView
   Run.Phase / Run.Failure       内核状态（既有）
 ```
 
-`Groups[].Nodes` 只包含当前组通过筛选与搜索的成员；`Groups[].Stats` 始终基于**未过滤**的成员计算（组行概览不能因为搜索而失真）。
+`Groups[].Nodes` 只包含通过筛选与搜索的成员：本组作用域只过滤活动组，全部作用域同时过滤所有组；组本身不会被删除。`Groups[].Stats` 始终基于**未过滤**的成员计算（组行概览不能因为搜索而失真）。`Groups[].MatchCount` 只在「全部」作用域且有搜索词时填充，供组栏标注每组命中数。
 
 ## 2. app 命令契约
 
@@ -34,13 +34,14 @@ ProxiesView
 | `SetProxySort(s)` | `default`/`delay`/`name`/`region` | 重排组内节点 | 非法值回退 `default` |
 | `SetProxyDensity(d)` | `detailed`/`compact` | 仅持久化与广播 | 非法值回退 `detailed` |
 | `SetProxyFilter(f)` | `all`/`available`/`untested`/`attention` | 重新过滤 | 非法值回退 `all` |
+| `SetProxyRegion(r)` | string | 按地区名过滤活动组成员，仅内存 | 空串清除筛选 |
 | `SetProxyActiveGroup(g)` | string | 更新活动组、重算地区与链路、持久化 | 组不存在时回退首个组 |
 | `SelectProxy(group, node)` | string,string | 写回内核并记忆选择 | 组不可手动选择时不发起请求，返回明确原因；内核拒绝时沿用 `errs.Kind` 提示 |
 | `TestGroup(group)` | string | 测该组成员并扇出结果 | 内核不可用时不标记测速，提示原因 |
 | `TestNode(group, node)` | string,string | 只测该节点 | 同上 |
 | `TestAll()` | — | 去重后测全部唯一节点，维护 `TestProgress` | 同上；失败节点单独标记，不中断整体 |
 
-**持久化时机**: 六个 `SetProxy*` 命令成功后立即把 `ProxiesState` 写入 `ui_state.json`；`ActiveGroup` 在切换组时写入。写入失败不阻塞界面，但按既有约定记录日志。
+**持久化时机**: `Sort`/`Density`/`Filter`/`Scope`/`ActiveGroup` 变更成功后立即把 `ProxiesState` 写入 `ui_state.json`；`SetProxyQuery` 与 `SetProxyRegion` 仅更新内存，不落盘。写入失败不阻塞界面，但按既有约定记录日志。
 
 ## 3. 布局契约
 
