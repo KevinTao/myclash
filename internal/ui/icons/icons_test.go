@@ -19,6 +19,7 @@ func TestIcons_AreSixteenDips(t *testing.T) {
 		"Clipboard": Clipboard, "More": More, "Info": Info, "Warning": Warning,
 		"Pause": Pause, "Play": Play, "Columns": Columns, "Folder": Folder,
 		"ArrowUp": ArrowUp, "ArrowDown": ArrowDown, "Close": Close,
+		"ArrowLeft": ArrowLeft, "ArrowRight": ArrowRight,
 	}
 	for name, svg := range all {
 		if svg == nil {

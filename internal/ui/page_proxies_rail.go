@@ -50,6 +50,8 @@ func (s *Shell) proxiesRailRow(
 		AlignItems(mygoui.Center).
 		OnClick(func() {
 			s.cancelLocate()
+			// 从组栏选择即为新的导航入口，清空嵌套组路径。
+			s.proxies.nav = nil
 			s.app.SetProxyActiveGroup(g.Name)
 		})
 	row.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {

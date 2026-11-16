@@ -39,11 +39,19 @@ type proxiesViewState struct {
 	// 下把工作台切到首个命中组（只处理一次，避免每帧重复下发命令）。
 	searchScope string
 	searchQuery string
+	// nav 是嵌套组导航栈：从根到当前组的父组，只存在于会话内，不写偏好。
+	// 空表示当前组是导航起点；返回时逐级弹出，上一组的网格滚动位置由
+	// grids 保留。
+	nav []string
 }
+
+// proxiesBreadcrumbSep 是面包屑分隔符。
+const proxiesBreadcrumbSep = " › "
 
 // proxiesPage 按状态给出空态、失败态，或双栏工作台。
 func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	s.syncLocateState(c, snap)
+	s.syncProxyNav(snap)
 	s.syncAllScopeSearch(snap)
 	s.pageShell(c, p, locales.NavProxies(), func() {
 		s.proxiesSearch(c, snap, p)
@@ -68,6 +76,8 @@ func (s *Shell) syncLocateState(c *mygoui.Context, snap app.Snapshot) {
 	s.locate.seq = snap.Proxies.LocateSeq
 	s.locate.group = target
 	s.locate.until = now.Add(2 * time.Second)
+	// 跨页定位重新确定入口组，之前用于面包屑的会话内导航不再成立。
+	s.proxies.nav = nil
 	s.filter = ""
 	if target == "" {
 		return
@@ -103,10 +113,68 @@ func (s *Shell) syncAllScopeSearch(snap app.Snapshot) {
 	}
 	for _, g := range snap.Proxies.Groups {
 		if g.MatchCount > 0 {
+			s.proxies.nav = nil
 			s.app.SetProxyActiveGroup(g.Name)
 			return
 		}
 	}
+}
+
+// syncProxyNav 丢弃已被配置移除的导航祖先：面包屑只能指向当前仍存在的组。
+// 活动组本身消失时整条导航作废，等用户重新选择入口组。
+func (s *Shell) syncProxyNav(snap app.Snapshot) {
+	if len(s.proxies.nav) == 0 {
+		return
+	}
+	if groupIndex(snap.Proxies.Groups, snap.Proxies.ActiveGroup) < 0 {
+		s.proxies.nav = nil
+		return
+	}
+	kept := s.proxies.nav[:0]
+	for _, name := range s.proxies.nav {
+		if groupIndex(snap.Proxies.Groups, name) >= 0 {
+			kept = append(kept, name)
+		}
+	}
+	s.proxies.nav = kept
+}
+
+// proxyNavHas 报告名称为 name 的组是否已在当前导航路径上。
+func (s *Shell) proxyNavHas(name string) bool {
+	for _, ancestor := range s.proxies.nav {
+		if ancestor == name {
+			return true
+		}
+	}
+	return false
+}
+
+// proxyNavBlocks 报告从组 g 进入 child 是否会形成循环引用：进入自身，
+// 或进入已经在上层路径上的组都不允许。
+func (s *Shell) proxyNavBlocks(g app.GroupView, child string) bool {
+	return child == "" || child == g.Name || s.proxyNavHas(child)
+}
+
+// enterNestedGroup 从父组进入嵌套子组：把父组压入会话内导航栈，再切换
+// 活动组；不写视图偏好。循环引用时不切换并返回 false。
+func (s *Shell) enterNestedGroup(parent, child string) bool {
+	if child == "" || child == parent || s.proxyNavHas(child) {
+		return false
+	}
+	s.proxies.nav = append(s.proxies.nav, parent)
+	s.app.EnterProxyGroup(child)
+	return true
+}
+
+// leaveNestedGroup 返回上一级组；各组网格滚动位置由 grids 逐组保留。
+func (s *Shell) leaveNestedGroup() {
+	if len(s.proxies.nav) == 0 {
+		return
+	}
+	last := len(s.proxies.nav) - 1
+	parent := s.proxies.nav[last]
+	s.proxies.nav = s.proxies.nav[:last]
+	s.app.EnterProxyGroup(parent)
 }
 
 // proxiesSearch 绘制搜索框与作用域 segmented；改动立即写入快照，由 app
@@ -207,6 +275,9 @@ func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 		mygoui.Row(c).
 			Grow(1).
 			MinHeight(0).
+			// 两栏必须铺满剩余高度：默认的居中会让高组网格超出窗口并被
+			// 裁掉头部，网格也无法滚动。
+			AlignItems(mygoui.Stretch).
 			Gap(theme.SpaceL).
 			Padding(0, theme.PagePaddingX, theme.PagePaddingBottom).
 			Children(func() {

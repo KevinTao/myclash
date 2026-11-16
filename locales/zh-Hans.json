@@ -517,6 +517,11 @@
   "proxiesRailMatches": "命中 {count}",
   "proxiesGroupMembersShown": "显示 {shown}/{total} 个成员",
   "proxiesFilterNoMatch": "当前筛选条件下没有匹配的节点。",
+  "proxiesEnterGroup": "进入组",
+  "proxiesEnterLoop": "循环引用，不能进入",
+  "proxiesBack": "返回",
+  "proxiesNestedNow": "→ {name}",
+  "proxiesGroupNode": "组",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {

@@ -597,6 +597,11 @@
   "proxiesRailMatches": "{count} matches",
   "proxiesGroupMembersShown": "Showing {shown} of {total} members",
   "proxiesFilterNoMatch": "No nodes match the current filters.",
+  "proxiesEnterGroup": "Open group",
+  "proxiesEnterLoop": "Loop reference, cannot open",
+  "proxiesBack": "Back",
+  "proxiesNestedNow": "→ {name}",
+  "proxiesGroupNode": "Group",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {

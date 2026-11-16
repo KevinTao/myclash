@@ -12,18 +12,62 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
+// proxiesNestedEnterRight 是嵌套组卡片「进入」按钮距卡片右缘的距离：
+// 让开右侧 10 DIP 内边距与 58 DIP 的延时胶囊。
+const proxiesNestedEnterRight float32 = 74
+
+// proxyCardInput 是一张节点卡片的绘制输入。字段较多，集中成结构避免
+// 逐层传参时错位。
+type proxyCardInput struct {
+	group         app.GroupView
+	node          app.NodeView
+	palette       theme.Palette
+	detailed      bool
+	showFlag      bool
+	childNow      string
+	hasChild      bool
+	nestedBlocked bool
+}
+
 // proxyNodeCard 绘制一个节点卡片：详细密度是两行（名称 + 协议/地区 chips），
-// 紧凑密度只保留名称与延时。两种密度都常驻延时胶囊与选中态。
+// 紧凑密度只保留名称与延时。只读组不呈现可选语义（无勾选、无选中竖条、
+// 悬停不提示、主体点击不发选择）；嵌套组成员额外提供「进入」入口。
 func (s *Shell) proxyNodeCard(
-	c *mygoui.Context, g app.GroupView, n app.NodeView, p theme.Palette,
+	c *mygoui.Context, snap app.Snapshot, g app.GroupView, n app.NodeView, p theme.Palette,
 	height float32, detailed, showFlag bool,
 ) {
-	selected := n.Name == g.Now
+	nested := n.GroupType != ""
+	in := proxyCardInput{
+		group: g, node: n, palette: p,
+		detailed: detailed, showFlag: showFlag,
+	}
+	if nested {
+		in.childNow, in.hasChild = nestedGroupNow(snap, n.Name)
+		in.nestedBlocked = s.proxyNavBlocks(g, n.Name)
+	}
+	// 卡片与「进入」按钮做成兄弟节点：按钮绝对定位浮在卡片右侧。
+	// 若把按钮嵌进卡片里，卡片作为按钮在可达性树中是叶子，读屏器就
+	// 无法单独聚焦「进入」。
+	cell := mygoui.Box(c).Height(height).Grow(1).Basis(0).MinWidth(0)
+	cell.Children(func() {
+		s.proxyCard(c, in)
+		if nested {
+			s.nestedEnterButton(c, in).
+				Absolute().
+				Right(proxiesNestedEnterRight).
+				Top((height - 20) / 2)
+		}
+	})
+}
+
+// proxyCard 绘制卡片本体：选中/只读外观、卡片内容与主体点击语义。
+func (s *Shell) proxyCard(c *mygoui.Context, in proxyCardInput) {
+	n, p := in.node, in.palette
+	selected := n.Name == in.group.Now
+	readonly := !in.group.Selectable
+	nested := n.GroupType != ""
 	card := mygoui.ButtonBase(c).
-		Height(height).
-		Grow(1).
-		Basis(0).
-		MinWidth(0).
+		Fill().
 		Radius(theme.RadiusBox).
 		Padding(0, 10).
 		Gap(theme.SpaceXS).
@@ -31,39 +75,129 @@ func (s *Shell) proxyNodeCard(
 		Background(p.Card).
 		Border(1, p.CardBorder).
 		Tooltip(n.Name).
-		Label(nodeCardLabel(n, selected))
+		Label(nodeCardLabel(n, selected, nested, in.childNow, in.hasChild))
 	switch {
 	case selected:
 		card.Background(p.AccentSoft).Border(1, p.AccentBorder)
-	case card.Hovered():
+	case card.Hovered() && !readonly:
 		card.Background(p.FillStrong)
 	}
-	if selected {
+	if selected && !readonly {
 		card.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
 			bar := mygoui.Rect{X: r.X, Y: r.Y + (r.H-22)/2, W: 3, H: 22}
 			pt.Fill(bar, p.Accent, 1.5)
 		})
 	}
-	card.Children(func() {
-		if selected {
-			mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
-		}
-		if detailed {
-			mygoui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				nodeCardName(c, n, selected, p)
-				nodeChips(c, n, p, showFlag)
-			})
-		} else {
-			nodeCardName(c, n, selected, p)
-		}
-		s.latencyPill(c, g.Name, n, p)
-	})
+	card.Children(func() { s.proxyCardContent(c, in, selected) })
 	if card.Clicked() {
 		s.cancelLocate()
-		if g.Selectable {
-			s.app.SelectProxy(g.Name, n.Name)
+		if !readonly {
+			s.app.SelectProxy(in.group.Name, n.Name)
 		}
 	}
+}
+
+// proxyCardContent 绘制卡片内容行：选中勾、组类型图标、名称列与延时胶囊。
+// 只读组不画选中勾，避免呈现「可手动选择」的暗示。
+func (s *Shell) proxyCardContent(c *mygoui.Context, in proxyCardInput, selected bool) {
+	n, p := in.node, in.palette
+	readonly := !in.group.Selectable
+	nested := n.GroupType != ""
+	if selected && !readonly {
+		mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
+	}
+	if nested {
+		kind, _ := groupKind(n.GroupType)
+		mygoui.Icon(c, groupTypeIcon(kind)).FontSize(14).
+			TextColor(railIconColor(kind, selected, p))
+	}
+	column := mygoui.Column(c).Grow(1).MinWidth(0).Gap(1)
+	if nested {
+		// 给右侧浮层按钮让出位置，长名字不会穿到按钮底下。
+		column.Padding(0, 24, 0, 0)
+	}
+	column.Children(func() {
+		nodeCardName(c, n, selected, p)
+		if !in.detailed {
+			return
+		}
+		if nested {
+			nodeNestedChips(c, n, in.childNow, in.hasChild, in.nestedBlocked, p)
+			return
+		}
+		nodeChips(c, n, p, in.showFlag)
+	})
+	s.latencyPill(c, in.group.Name, n, p)
+}
+
+// nestedGroupNow 返回嵌套组成员指向的子组当前成员；子组不在快照里时报告 false。
+func nestedGroupNow(snap app.Snapshot, name string) (string, bool) {
+	for _, g := range snap.Proxies.Groups {
+		if g.Name == name {
+			return g.Now, true
+		}
+	}
+	return "", false
+}
+
+// nodeNestedChips 绘制嵌套组成员卡片的第二行：组类型 chip 与子组当前成员。
+// 循环引用时改显示原因，避免用户对着不能用的入口猜。
+func nodeNestedChips(
+	c *mygoui.Context, n app.NodeView, childNow string, hasChild, blocked bool, p theme.Palette,
+) {
+	kind, _ := groupKind(n.GroupType)
+	mygoui.Row(c).Gap(theme.SpaceTiny).MinWidth(0).Children(func() {
+		nodeChip(c, p, groupKindText(kind), 0)
+		switch {
+		case blocked:
+			mygoui.Text(c, locales.ProxiesEnterLoop()).
+				FontSize(theme.TextEyebrow).
+				TextColor(p.RedText).
+				SingleLine()
+		case !hasChild || childNow == "":
+			mygoui.Text(c, locales.ProxiesNestedNow(locales.ProxiesGroupNone())).
+				FontSize(theme.TextEyebrow).
+				TextColor(p.TextMuted).
+				SingleLine()
+		default:
+			mygoui.Text(c, locales.ProxiesNestedNow(childNow)).
+				FontSize(theme.TextEyebrow).
+				TextColor(p.TextMuted).
+				SingleLine()
+		}
+	})
+}
+
+// nestedEnterButton 绘制嵌套组卡片上的「进入」按钮：切换工作台到子组，
+// 不改变父组的当前成员。循环引用时禁用并用提示说明原因。
+func (s *Shell) nestedEnterButton(c *mygoui.Context, in proxyCardInput) mygoui.Element {
+	p := in.palette
+	blocked := in.nestedBlocked
+	btn := mygoui.ButtonBase(c).
+		Width(20).
+		Height(20).
+		Radius(5).
+		Center().
+		Label(locales.ProxiesEnterGroup()).
+		Tooltip(locales.ProxiesEnterGroup()).
+		Disabled(blocked)
+	fg, bg := p.TextMuted, p.Fill
+	switch {
+	case blocked:
+		fg, bg = p.TextFaint, mygoui.Transparent
+		btn.Tooltip(locales.ProxiesEnterLoop())
+	case btn.Hovered():
+		fg, bg = p.Text, p.FillStrong
+	}
+	btn.Background(bg)
+	btn.Children(func() {
+		mygoui.Icon(c, icons.ArrowRight).FontSize(11).TextColor(fg)
+	})
+	if btn.Clicked() && !blocked {
+		s.cancelLocate()
+		s.enterNestedGroup(in.group.Name, in.node.Name)
+	}
+	return btn
 }
 
 // nodeCardName 绘制节点名；不可用时一并弱化颜色。
@@ -122,7 +256,7 @@ func nodeProtocolText(n app.NodeView) string {
 }
 
 // nodeRegionText 返回卡片上的地区文案：旗帜 + 中文名；未识别时用占位文案。
-// 嵌套组成员没有地区时返回空串，由嵌套组卡片（US4）接管。
+// 嵌套组成员没有地区，第二行由 nodeNestedChips 显示子组当前成员。
 func nodeRegionText(n app.NodeView, showFlag bool) string {
 	if n.Region.Code == "" && n.Region.Label == "" {
 		if n.GroupType != "" {
@@ -143,8 +277,18 @@ func nodeRegionText(n app.NodeView, showFlag bool) string {
 	return label
 }
 
-// nodeCardLabel 拼出卡片的读屏名：名称、协议、地区、延时与状态。
-func nodeCardLabel(n app.NodeView, selected bool) string {
+// nodeCardLabel 拼出卡片的读屏名：具体节点是名称、协议、地区、延时与状态；
+// 嵌套组成员则是子组名、组与子组当前成员，与交互契约一致。
+func nodeCardLabel(
+	n app.NodeView, selected, nested bool, childNow string, hasChild bool,
+) string {
+	if nested {
+		now := childNow
+		if !hasChild || now == "" {
+			now = locales.ProxiesGroupNone()
+		}
+		return strings.Join([]string{n.Name, locales.ProxiesGroupNode(), now}, "，")
+	}
 	parts := []string{
 		n.Name,
 		nodeProtocolText(n),

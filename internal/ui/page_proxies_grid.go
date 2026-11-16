@@ -51,8 +51,11 @@ func (s *Shell) proxiesWorkbenchHead(
 		pt.Line(r.X, r.Y+r.H-0.5, r.X+r.W, r.Y+r.H-0.5, 1, p.Separator)
 	})
 	head.Children(func() {
+		if len(s.proxies.nav) > 0 {
+			s.proxiesBackButton(c, p)
+		}
 		mygoui.Column(c).Grow(1).Gap(3).Children(func() {
-			headTitle(c, g, p)
+			headTitle(c, g, s.proxies.nav, p)
 			headMeta(c, g, p)
 		})
 		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestGroup(), false).
@@ -63,10 +66,23 @@ func (s *Shell) proxiesWorkbenchHead(
 	})
 }
 
-// headTitle 绘制组名、类型徽标与只读标识。
-func headTitle(c *mygoui.Context, g app.GroupView, p theme.Palette) {
+// proxiesBackButton 绘制嵌套组导航的返回按钮：逐级退回上一层组。
+func (s *Shell) proxiesBackButton(c *mygoui.Context, p theme.Palette) {
+	if widget.SmallButton(c, p, icons.ArrowLeft, locales.ProxiesBack(), false).Clicked() {
+		s.cancelLocate()
+		s.leaveNestedGroup()
+	}
+}
+
+// headTitle 绘制标题、类型徽标与只读说明。进入嵌套子组后标题改为
+// 「父组 › 子组」的面包屑路径。
+func headTitle(c *mygoui.Context, g app.GroupView, nav []string, p theme.Palette) {
+	title := g.Name
+	if len(nav) > 0 {
+		title = strings.Join(append(append([]string(nil), nav...), g.Name), proxiesBreadcrumbSep)
+	}
 	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Text(c, g.Name).
+		mygoui.Text(c, title).
 			FontSize(theme.TextValue).
 			FontWeight(600).
 			TextColor(p.Text).
@@ -77,7 +93,7 @@ func headTitle(c *mygoui.Context, g app.GroupView, p theme.Palette) {
 		widget.TypeBadge(c, p, text, fg, bg)
 		if !g.Selectable {
 			mygoui.Icon(c, icons.Lock).FontSize(11).TextColor(p.TextFaint)
-			mygoui.Text(c, locales.ProxiesReadonly()).
+			mygoui.Text(c, locales.ProxiesReadonlyNote()).
 				FontSize(theme.TextMicro).
 				TextColor(p.TextFaint).
 				SingleLine()
@@ -223,7 +239,7 @@ func (s *Shell) proxiesGridRow(
 					mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Height(height)
 					continue
 				}
-				s.proxyNodeCard(c, g, g.Nodes[i], p, height, detailed, showFlag)
+				s.proxyNodeCard(c, snap, g, g.Nodes[i], p, height, detailed, showFlag)
 			}
 		})
 }

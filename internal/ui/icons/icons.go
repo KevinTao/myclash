@@ -123,6 +123,12 @@ var (
 	ArrowDown = icon(
 		`<path d="M8 3.2v9.4M4.4 9.2 8 12.8l3.6-3.6"/>`,
 	)
+	ArrowLeft = icon(
+		`<path d="M12.8 8H3.4M6.8 4.4 3.2 8l3.6 3.6"/>`,
+	)
+	ArrowRight = icon(
+		`<path d="M3.2 8h9.4M9.2 4.4 12.8 8l-3.6 3.6"/>`,
+	)
 	Close = icon(
 		`<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>`,
 	)

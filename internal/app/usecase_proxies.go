@@ -162,6 +162,18 @@ func (a *App) SetProxyActiveGroup(name string) {
 	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.ActiveGroup = target })
 }
 
+// EnterProxyGroup 切换活动组但不写偏好：进入嵌套子组只是当前会话内的
+// 导航，重启后仍回到持久化的活动组。组不存在时忽略，保持当前组不变。
+func (a *App) EnterProxyGroup(name string) {
+	if !groupNamed(a.Snapshot().Proxies.Groups, name) {
+		return
+	}
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.ActiveGroup = name
+		a.rebuildProxies(s)
+	})
+}
+
 // SetFilter 是旧代理页搜索入口的兼容壳，等价于 SetProxyQuery。
 //
 // 双栏工作台接管搜索后删除（任务 T051）。

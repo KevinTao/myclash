@@ -3795,3 +3795,53 @@ func ProxiesFilterNoMatch() string { return In(i18n.Locale()).ProxiesFilterNoMat
 func (msgs Messages) ProxiesFilterNoMatch() string {
 	return Catalog.Format(msgs.locale, "proxiesFilterNoMatch", nil)
 }
+
+// ProxiesEnterGroup says "Open group"
+// in the language the app shows.
+func ProxiesEnterGroup() string { return In(i18n.Locale()).ProxiesEnterGroup() }
+
+// ProxiesEnterGroup says "Open group"
+// in the language of msgs.
+func (msgs Messages) ProxiesEnterGroup() string {
+	return Catalog.Format(msgs.locale, "proxiesEnterGroup", nil)
+}
+
+// ProxiesEnterLoop says "Loop reference, cannot open"
+// in the language the app shows.
+func ProxiesEnterLoop() string { return In(i18n.Locale()).ProxiesEnterLoop() }
+
+// ProxiesEnterLoop says "Loop reference, cannot open"
+// in the language of msgs.
+func (msgs Messages) ProxiesEnterLoop() string {
+	return Catalog.Format(msgs.locale, "proxiesEnterLoop", nil)
+}
+
+// ProxiesBack says "Back"
+// in the language the app shows.
+func ProxiesBack() string { return In(i18n.Locale()).ProxiesBack() }
+
+// ProxiesBack says "Back"
+// in the language of msgs.
+func (msgs Messages) ProxiesBack() string {
+	return Catalog.Format(msgs.locale, "proxiesBack", nil)
+}
+
+// ProxiesNestedNow says "→ {name}"
+// in the language the app shows.
+func ProxiesNestedNow(name string) string { return In(i18n.Locale()).ProxiesNestedNow(name) }
+
+// ProxiesNestedNow says "→ {name}"
+// in the language of msgs.
+func (msgs Messages) ProxiesNestedNow(name string) string {
+	return Catalog.Format(msgs.locale, "proxiesNestedNow", map[string]any{"name": name})
+}
+
+// ProxiesGroupNode says "Group"
+// in the language the app shows.
+func ProxiesGroupNode() string { return In(i18n.Locale()).ProxiesGroupNode() }
+
+// ProxiesGroupNode says "Group"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupNode() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupNode", nil)
+}

@@ -154,6 +154,38 @@ func TestSetProxyActiveGroup_MissingFallsBackToFirst(t *testing.T) {
 	}
 }
 
+func TestEnterProxyGroup_ChangesWithoutPersisting(t *testing.T) {
+	t.Parallel()
+
+	initial := `{"proxies": {"activeGroup": "🔰 节点选择"}}`
+	a, dir := newProxyPrefsApp(t, initial)
+	a.flush()
+	if got := a.Snapshot().Proxies.ActiveGroup; got != "🔰 节点选择" {
+		t.Fatalf("初始活动组 = %q", got)
+	}
+
+	// 进入嵌套子组只影响会话内的活动组，不写偏好，重启后仍回到父组。
+	a.EnterProxyGroup("♻️ 自动选择")
+	a.flush()
+	if got := a.Snapshot().Proxies.ActiveGroup; got != "♻️ 自动选择" {
+		t.Fatalf("进入子组后活动组 = %q", got)
+	}
+	st, err := uistate.Load(uistate.Path(dir))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if st.Proxies.ActiveGroup != "🔰 节点选择" {
+		t.Fatalf("进入子组写入了持久化偏好：%q", st.Proxies.ActiveGroup)
+	}
+
+	// 组不存在时保持当前组，既不切换也不写偏好。
+	a.EnterProxyGroup("不存在的组")
+	a.flush()
+	if got := a.Snapshot().Proxies.ActiveGroup; got != "♻️ 自动选择" {
+		t.Fatalf("缺失组改变了活动组：%q", got)
+	}
+}
+
 func TestSetProxyQuery_ScopeFiltersOnlyActiveGroupAndKeepsSelection(t *testing.T) {
 	t.Parallel()
 
