@@ -155,7 +155,7 @@ Snapshot.Proxies
 `/tmp/myclash-go-cache`（默认缓存目录在沙箱内不可写）。
 
 ```bash
-GOCACHE=/tmp/myclash-go-cache go test ./... -count=1          # 功能包 PASS；UI 帧预算见下
+GOCACHE=/tmp/myclash-go-cache go test ./... -count=1          # PASS（19:53 全量复跑）
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app ./internal/config/uistate  # PASS
 GOCACHE=/tmp/myclash-go-cache go vet ./...                    # PASS
 GOCACHE=/tmp/myclash-go-cache go vet -tags mygo_noinspector ./...  # PASS
@@ -167,11 +167,11 @@ GOCACHE=/tmp/myclash-go-cache go test -cover ./internal/app ./internal/config/ui
 # app 84.9%，uistate 87.9%
 ```
 
-**完整套件说明**：19:47 基线 `go test ./...` 全部通过；19:52 在系统
-load≈6（同期运行 Trae、Antigravity、浏览器等后台进程）复跑时，仅
-`TestProxiesPage_300Nodes_FrameBudget` 报 17.6ms（阈值 16ms），其余全部通过。
-该用例直接消费旧 `Proxies.Rows`，不经过本切片新数据层；单独复跑 3 次有 2 次
-通过。判断为环境抖动而非本切片回归。T054 需在安静环境复测，并按 T024 为
+**完整套件说明**：19:53（load≈3.2）`go test ./...` 全部通过。期间 load≈6
+（同期运行 Trae、Antigravity、浏览器等后台进程）时，
+`TestProxiesPage_300Nodes_FrameBudget` 曾报 17.6ms（阈值 16ms），其余用例
+仍通过；该用例直接消费旧 `Proxies.Rows`，不经过本切片新数据层，单独复跑
+3 次有 2 次通过，判断为环境抖动。T054 仍需在安静环境复测，并按 T024 为
 新双栏网格建立正式基准；不要为了过门禁放宽 16ms 阈值。
 
 **其他**：`waitPhase` 测试助手改为 `waitReadyPhase`（只等 `PhaseReady`），
@@ -261,4 +261,4 @@ load≈6（同期运行 Trae、Antigravity、浏览器等后台进程）复跑�
 | 提交 | 范围 |
 |---|---|
 | `0120f47 feat(ui/proxies)` | Setup/Foundational 数据层、夹具、偏好、图标/尺寸/文案 |
-| `待提交 docs(specs)` | tasks/data-model/contracts 同步与本进度文档 |
+| `63bbc24 docs(specs)` | tasks/data-model/contracts 同步与本进度文档 |
