@@ -3651,3 +3651,135 @@ func ProxiesGroupRelay() string { return In(i18n.Locale()).ProxiesGroupRelay() }
 func (msgs Messages) ProxiesGroupRelay() string {
 	return Catalog.Format(msgs.locale, "proxiesGroupRelay", nil)
 }
+
+// ProxiesSortLabel says "Sort"
+// in the language the app shows.
+func ProxiesSortLabel() string { return In(i18n.Locale()).ProxiesSortLabel() }
+
+// ProxiesSortLabel says "Sort"
+// in the language of msgs.
+func (msgs Messages) ProxiesSortLabel() string {
+	return Catalog.Format(msgs.locale, "proxiesSortLabel", nil)
+}
+
+// ProxiesDensityLabel says "Density"
+// in the language the app shows.
+func ProxiesDensityLabel() string { return In(i18n.Locale()).ProxiesDensityLabel() }
+
+// ProxiesDensityLabel says "Density"
+// in the language of msgs.
+func (msgs Messages) ProxiesDensityLabel() string {
+	return Catalog.Format(msgs.locale, "proxiesDensityLabel", nil)
+}
+
+// ProxiesFilterLabel says "Filter"
+// in the language the app shows.
+func ProxiesFilterLabel() string { return In(i18n.Locale()).ProxiesFilterLabel() }
+
+// ProxiesFilterLabel says "Filter"
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterLabel() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterLabel", nil)
+}
+
+// ProxiesRegionLabel says "Region"
+// in the language the app shows.
+func ProxiesRegionLabel() string { return In(i18n.Locale()).ProxiesRegionLabel() }
+
+// ProxiesRegionLabel says "Region"
+// in the language of msgs.
+func (msgs Messages) ProxiesRegionLabel() string {
+	return Catalog.Format(msgs.locale, "proxiesRegionLabel", nil)
+}
+
+// ProxiesRegionAll says "All regions"
+// in the language the app shows.
+func ProxiesRegionAll() string { return In(i18n.Locale()).ProxiesRegionAll() }
+
+// ProxiesRegionAll says "All regions"
+// in the language of msgs.
+func (msgs Messages) ProxiesRegionAll() string {
+	return Catalog.Format(msgs.locale, "proxiesRegionAll", nil)
+}
+
+// ProxiesRegionMore says "{count} more"
+// in the language the app shows.
+func ProxiesRegionMore(count int) string { return In(i18n.Locale()).ProxiesRegionMore(count) }
+
+// ProxiesRegionMore says "{count} more"
+// in the language of msgs.
+func (msgs Messages) ProxiesRegionMore(count int) string {
+	return Catalog.Format(msgs.locale, "proxiesRegionMore", map[string]any{"count": count})
+}
+
+// ProxiesRegionMenuTitle says "Filter by region"
+// in the language the app shows.
+func ProxiesRegionMenuTitle() string { return In(i18n.Locale()).ProxiesRegionMenuTitle() }
+
+// ProxiesRegionMenuTitle says "Filter by region"
+// in the language of msgs.
+func (msgs Messages) ProxiesRegionMenuTitle() string {
+	return Catalog.Format(msgs.locale, "proxiesRegionMenuTitle", nil)
+}
+
+// ProxiesScopeLabel says "Search scope"
+// in the language the app shows.
+func ProxiesScopeLabel() string { return In(i18n.Locale()).ProxiesScopeLabel() }
+
+// ProxiesScopeLabel says "Search scope"
+// in the language of msgs.
+func (msgs Messages) ProxiesScopeLabel() string {
+	return Catalog.Format(msgs.locale, "proxiesScopeLabel", nil)
+}
+
+// ProxiesSelected says "Selected"
+// in the language the app shows.
+func ProxiesSelected() string { return In(i18n.Locale()).ProxiesSelected() }
+
+// ProxiesSelected says "Selected"
+// in the language of msgs.
+func (msgs Messages) ProxiesSelected() string {
+	return Catalog.Format(msgs.locale, "proxiesSelected", nil)
+}
+
+// ProxiesAvailable says "Available"
+// in the language the app shows.
+func ProxiesAvailable() string { return In(i18n.Locale()).ProxiesAvailable() }
+
+// ProxiesAvailable says "Available"
+// in the language of msgs.
+func (msgs Messages) ProxiesAvailable() string {
+	return Catalog.Format(msgs.locale, "proxiesAvailable", nil)
+}
+
+// ProxiesRailMatches says "{count} matches"
+// in the language the app shows.
+func ProxiesRailMatches(count int) string { return In(i18n.Locale()).ProxiesRailMatches(count) }
+
+// ProxiesRailMatches says "{count} matches"
+// in the language of msgs.
+func (msgs Messages) ProxiesRailMatches(count int) string {
+	return Catalog.Format(msgs.locale, "proxiesRailMatches", map[string]any{"count": count})
+}
+
+// ProxiesGroupMembersShown says "Showing {shown} of {total} members"
+// in the language the app shows.
+func ProxiesGroupMembersShown(shown int, total int) string {
+	return In(i18n.Locale()).ProxiesGroupMembersShown(shown, total)
+}
+
+// ProxiesGroupMembersShown says "Showing {shown} of {total} members"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupMembersShown(shown int, total int) string {
+	return Catalog.Format(msgs.locale, "proxiesGroupMembersShown", map[string]any{"shown": shown, "total": total})
+}
+
+// ProxiesFilterNoMatch says "No nodes match the current filters."
+// in the language the app shows.
+func ProxiesFilterNoMatch() string { return In(i18n.Locale()).ProxiesFilterNoMatch() }
+
+// ProxiesFilterNoMatch says "No nodes match the current filters."
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterNoMatch() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterNoMatch", nil)
+}

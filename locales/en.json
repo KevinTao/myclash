@@ -583,9 +583,46 @@
   "proxiesGroupMembers": "{count} members",
   "proxiesReadonly": "Read-only",
   "proxiesGroupRelay": "Relay",
+  "proxiesSortLabel": "Sort",
+  "proxiesDensityLabel": "Density",
+  "proxiesFilterLabel": "Filter",
+  "proxiesRegionLabel": "Region",
+  "proxiesRegionAll": "All regions",
+  "proxiesRegionMore": "{count} more",
+  "proxiesRegionMenuTitle": "Filter by region",
+  "proxiesScopeLabel": "Search scope",
+  "proxiesSelected": "Selected",
+  "proxiesAvailable": "Available",
+  "proxiesRailMatches": "{count} matches",
+  "proxiesGroupMembersShown": "Showing {shown} of {total} members",
+  "proxiesFilterNoMatch": "No nodes match the current filters.",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesRegionMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesRailMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesGroupMembersShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
         "type": "int"
       }
     }

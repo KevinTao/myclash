@@ -7,6 +7,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -30,7 +31,7 @@ func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 				if i < 0 || i >= len(groups) {
 					return ""
 				}
-				return railLabel(groups[i])
+				return railLabel(groups[i], snap.Proxies.Prefs)
 			},
 			Row: func(i int) { s.proxiesRailRow(c, snap, groups[i], p) },
 		})
@@ -59,19 +60,27 @@ func (s *Shell) proxiesRailRow(
 		kind, _ := groupKind(g.Type)
 		mygoui.Icon(c, groupTypeIcon(kind)).FontSize(15).
 			TextColor(railIconColor(kind, active, p))
-		railNames(c, g, active, p)
-		s.railMeta(c, g, p)
+		railNames(c, g, snap.Proxies.Prefs, active, p)
+		s.railMeta(c, g, snap.Proxies.Prefs, p)
 	})
 }
 
-// railNames 绘制组名与当前成员两行。
-func railNames(c *mygoui.Context, g app.GroupView, active bool, p theme.Palette) {
+// railNames 绘制组名与当前成员两行；全部作用域搜索时在组名后标出命中数。
+func railNames(
+	c *mygoui.Context, g app.GroupView, prefs app.ProxiesPrefs, active bool, p theme.Palette,
+) {
 	mygoui.Column(c).Grow(1).Gap(1).Children(func() {
-		mygoui.Text(c, g.Name).
-			FontSize(theme.TextBody).
-			FontWeight(b2i(active, 600, 500)).
-			TextColor(p.Text).
-			SingleLine()
+		mygoui.Row(c).Gap(theme.SpaceTiny).AlignItems(mygoui.Center).Children(func() {
+			mygoui.Text(c, g.Name).
+				FontSize(theme.TextBody).
+				FontWeight(b2i(active, 600, 500)).
+				TextColor(p.Text).
+				SingleLine().
+				Grow(1)
+			if hit, ok := railHitCount(g, prefs); ok {
+				railHitBadge(c, p, hit)
+			}
+		})
 		mygoui.Text(c, railNow(g)).
 			FontSize(theme.TextMicro).
 			TextColor(p.TextMuted).
@@ -79,8 +88,49 @@ func railNames(c *mygoui.Context, g app.GroupView, active bool, p theme.Palette)
 	})
 }
 
+// railHitCount 返回「全部」作用域搜索下该组的命中成员数；其他模式不显示。
+func railHitCount(g app.GroupView, prefs app.ProxiesPrefs) (int, bool) {
+	if prefs.Scope != uistate.ProxyScopeAll || strings.TrimSpace(prefs.Query) == "" {
+		return 0, false
+	}
+	return g.MatchCount, true
+}
+
+// railHitBadge 在组名后绘制命中数徽标：有命中用强调浅底，零命中保持弱化，
+// 让「组里没有命中」与「还没搜索」在视觉上可区分。
+func railHitBadge(c *mygoui.Context, p theme.Palette, hits int) {
+	fg, bg := p.TextFaint, p.Fill
+	if hits > 0 {
+		fg, bg = p.AccentInk, p.AccentSoft
+	}
+	mygoui.Row(c).
+		Height(17).
+		Padding(0, 5).
+		Radius(4).
+		Center().
+		Background(bg).
+		Children(func() {
+			mygoui.Text(c, locales.ProxiesRailMatches(hits)).
+				FontSize(theme.TextEyebrow).
+				FontWeight(600).
+				TextColor(fg).
+				SingleLine()
+		})
+}
+
+// railCountText 返回组行右侧的计数：筛选生效时显示「可见/总数」，
+// 避免把过滤后的数量误读成组的全部成员数。
+func railCountText(g app.GroupView, prefs app.ProxiesPrefs) string {
+	if hasActiveProxyFilters(prefs) && len(g.Nodes) != g.Stats.Total {
+		return strconv.Itoa(len(g.Nodes)) + "/" + strconv.Itoa(g.Stats.Total)
+	}
+	return strconv.Itoa(g.Stats.Total)
+}
+
 // railMeta 绘制右侧的成员数、只读标识与健康条。
-func (s *Shell) railMeta(c *mygoui.Context, g app.GroupView, p theme.Palette) {
+func (s *Shell) railMeta(
+	c *mygoui.Context, g app.GroupView, prefs app.ProxiesPrefs, p theme.Palette,
+) {
 	mygoui.Column(c).Width(54).Gap(3).AlignItems(mygoui.End).Children(func() {
 		mygoui.Row(c).Gap(4).AlignItems(mygoui.Center).Children(func() {
 			if !g.Selectable {
@@ -89,7 +139,7 @@ func (s *Shell) railMeta(c *mygoui.Context, g app.GroupView, p theme.Palette) {
 					Label(locales.ProxiesReadonly()).
 					Tooltip(locales.ProxiesReadonlyNote())
 			}
-			widget.Badge(c, p, strconv.Itoa(g.Stats.Total))
+			widget.Badge(c, p, railCountText(g, prefs))
 		})
 		healthBar(c, g.Stats, p)
 	})
@@ -180,8 +230,9 @@ func railNow(g app.GroupView) string {
 	return g.Now
 }
 
-// railLabel 拼出组行的读屏名：组名、类型、当前成员、可用数/总数、成员数。
-func railLabel(g app.GroupView) string {
+// railLabel 拼出组行的读屏名：组名、类型、当前成员、可用数/总数、成员数；
+// 全部作用域搜索追加命中数，筛选生效时追加可见/总数，只读组追加只读。
+func railLabel(g app.GroupView, prefs app.ProxiesPrefs) string {
 	kind, _ := groupKind(g.Type)
 	parts := []string{
 		g.Name,
@@ -189,6 +240,12 @@ func railLabel(g app.GroupView) string {
 		railNow(g),
 		strconv.Itoa(g.Stats.Available) + "/" + strconv.Itoa(g.Stats.Total),
 		locales.ProxiesGroupMembers(g.Stats.Total),
+	}
+	if hit, ok := railHitCount(g, prefs); ok {
+		parts = append(parts, locales.ProxiesRailMatches(hit))
+	}
+	if hasActiveProxyFilters(prefs) && len(g.Nodes) != g.Stats.Total {
+		parts = append(parts, locales.ProxiesGroupMembersShown(len(g.Nodes), g.Stats.Total))
 	}
 	if !g.Selectable {
 		parts = append(parts, locales.ProxiesReadonly())

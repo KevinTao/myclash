@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"strings"
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -26,13 +28,25 @@ type proxiesViewState struct {
 	grids     map[string]*mygoui.ListState
 	gridWidth float32
 	cols      int
+	// showFlag 记录当前卡片宽度是否还放得下地区旗帜；宽度跨过阈值时
+	// 请求重绘，避免首帧估计宽度留下的旧排布。
+	showFlag bool
+	// lastQuery 与 lastRegion 记录上一帧的搜索词与地区筛选，变化时把活动
+	// 网格的滚动位置复位，避免旧位置落到新结果集之外。
+	lastQuery  string
+	lastRegion string
+	// searchScope 记录上一次已经处理过的搜索作用域与搜索词，用于全部作用域
+	// 下把工作台切到首个命中组（只处理一次，避免每帧重复下发命令）。
+	searchScope string
+	searchQuery string
 }
 
 // proxiesPage 按状态给出空态、失败态，或双栏工作台。
 func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	s.syncLocateState(c, snap)
+	s.syncAllScopeSearch(snap)
 	s.pageShell(c, p, locales.NavProxies(), func() {
-		s.proxiesSearch(c)
+		s.proxiesSearch(c, snap, p)
 	}, func() {
 		s.proxiesActions(c, snap, p)
 	}, func() {
@@ -72,17 +86,57 @@ func (s *Shell) isGroupHighlighted(group string, now time.Time) bool {
 // cancelLocate 在用户主动交互后提前熄灭跨页定位高亮。
 func (s *Shell) cancelLocate() { s.locate.group = "" }
 
-// proxiesSearch 绘制搜索框；改动立即写入快照，由 app 层重算命中。
-func (s *Shell) proxiesSearch(c *mygoui.Context) {
+// syncAllScopeSearch 在「全部」作用域搜索且当前组没有命中时，把工作台切到
+// 首个有命中的组。只在搜索词或作用域变化后的第一帧触发一次，避免每帧重复
+// 下发命令（与定位一致：命令由事件驱动，绘制本身不改变 app 状态）。
+func (s *Shell) syncAllScopeSearch(snap app.Snapshot) {
+	prefs := snap.Proxies.Prefs
+	changed := s.proxies.searchScope != prefs.Scope ||
+		s.proxies.searchQuery != prefs.Query
+	s.proxies.searchScope, s.proxies.searchQuery = prefs.Scope, prefs.Query
+	if !changed || prefs.Scope != uistate.ProxyScopeAll ||
+		strings.TrimSpace(prefs.Query) == "" {
+		return
+	}
+	if group, ok := activeGroup(snap.Proxies); ok && len(group.Nodes) > 0 {
+		return
+	}
+	for _, g := range snap.Proxies.Groups {
+		if g.MatchCount > 0 {
+			s.app.SetProxyActiveGroup(g.Name)
+			return
+		}
+	}
+}
+
+// proxiesSearch 绘制搜索框与作用域 segmented；改动立即写入快照，由 app
+// 层重算命中。清空由搜索框自带的清除按钮、空态入口与工具条的清除筛选承担。
+func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	field := mygoui.SearchField(c, &s.filter).
 		Placeholder(locales.ProxiesFilterPlaceholder()).
 		Height(theme.ControlHeight).
-		Width(220).
+		Width(200).
 		Radius(theme.RadiusRow)
 	if field.Changed() {
 		s.cancelLocate()
 		s.app.SetProxyQuery(s.filter)
 	}
+	prefs := snap.Proxies.Prefs
+	track := widget.SegmentTrack(c, p)
+	track.Label(locales.ProxiesScopeLabel())
+	track.Children(func() {
+		for _, opt := range []string{uistate.ProxyScopeGroup, uistate.ProxyScopeAll} {
+			label := locales.ProxiesScopeGroup()
+			if opt == uistate.ProxyScopeAll {
+				label = locales.ProxiesScopeAll()
+			}
+			seg := widget.Segment(c, p, label, prefs.Scope == opt)
+			if seg.Clicked() && prefs.Scope != opt {
+				s.cancelLocate()
+				s.app.SetProxyScope(opt)
+			}
+		}
+	})
 }
 
 // proxiesActions 绘制模式切换、错误提示与全部测速。

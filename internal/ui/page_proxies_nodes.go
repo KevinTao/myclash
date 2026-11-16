@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
@@ -10,9 +12,11 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// proxyNodeCard 绘制一个节点卡片：名称、延时胶囊、选中竖条与勾。
+// proxyNodeCard 绘制一个节点卡片：详细密度是两行（名称 + 协议/地区 chips），
+// 紧凑密度只保留名称与延时。两种密度都常驻延时胶囊与选中态。
 func (s *Shell) proxyNodeCard(
-	c *mygoui.Context, g app.GroupView, n app.NodeView, p theme.Palette, height float32,
+	c *mygoui.Context, g app.GroupView, n app.NodeView, p theme.Palette,
+	height float32, detailed, showFlag bool,
 ) {
 	selected := n.Name == g.Now
 	card := mygoui.ButtonBase(c).
@@ -21,12 +25,13 @@ func (s *Shell) proxyNodeCard(
 		Basis(0).
 		MinWidth(0).
 		Radius(theme.RadiusBox).
-		Padding(0, 12).
-		Gap(theme.SpaceS).
+		Padding(0, 10).
+		Gap(theme.SpaceXS).
 		AlignItems(mygoui.Center).
 		Background(p.Card).
 		Border(1, p.CardBorder).
-		Tooltip(n.Name)
+		Tooltip(n.Name).
+		Label(nodeCardLabel(n, selected))
 	switch {
 	case selected:
 		card.Background(p.AccentSoft).Border(1, p.AccentBorder)
@@ -43,12 +48,14 @@ func (s *Shell) proxyNodeCard(
 		if selected {
 			mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
 		}
-		mygoui.Text(c, n.Name).
-			FontSize(theme.TextBody).
-			FontWeight(b2i(selected, 500, 400)).
-			TextColor(nodeNameColor(n, p)).
-			SingleLine().
-			Grow(1)
+		if detailed {
+			mygoui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+				nodeCardName(c, n, selected, p)
+				nodeChips(c, n, p, showFlag)
+			})
+		} else {
+			nodeCardName(c, n, selected, p)
+		}
 		s.latencyPill(c, g.Name, n, p)
 	})
 	if card.Clicked() {
@@ -56,6 +63,108 @@ func (s *Shell) proxyNodeCard(
 		if g.Selectable {
 			s.app.SelectProxy(g.Name, n.Name)
 		}
+	}
+}
+
+// nodeCardName 绘制节点名；不可用时一并弱化颜色。
+func nodeCardName(c *mygoui.Context, n app.NodeView, selected bool, p theme.Palette) {
+	mygoui.Text(c, n.Name).
+		FontSize(theme.TextRow).
+		FontWeight(b2i(selected, 500, 400)).
+		TextColor(nodeNameColor(n, p)).
+		SingleLine().
+		Grow(1)
+}
+
+// nodeChips 绘制详细密度卡片第二行：协议 chip 与地区 chip。卡片较窄时
+// 省略旗帜 emoji，优先保证协议与地区名完整可读。
+func nodeChips(c *mygoui.Context, n app.NodeView, p theme.Palette, showFlag bool) {
+	mygoui.Row(c).Gap(theme.SpaceTiny).MinWidth(0).Children(func() {
+		nodeChip(c, p, nodeProtocolText(n), 0)
+		if region := nodeRegionText(n, showFlag); region != "" {
+			nodeChip(c, p, region, 120)
+		}
+	})
+}
+
+// nodeChip 绘制一枚 16 DIP 高的浅底小标签；maxWidth 为 0 时按内容取宽，
+// 否则允许收缩并在内部截断。
+func nodeChip(c *mygoui.Context, p theme.Palette, text string, maxWidth float32) {
+	chip := mygoui.Row(c).
+		Height(16).
+		Padding(0, 5).
+		Radius(4).
+		Background(p.Fill).
+		AlignItems(mygoui.Center).
+		MinWidth(0)
+	if maxWidth > 0 {
+		chip.MaxWidth(maxWidth).Shrink(1)
+	}
+	chip.Children(func() {
+		mygoui.Text(c, text).
+			FontSize(theme.TextEyebrow).
+			TextColor(p.TextMuted).
+			SingleLine()
+	})
+}
+
+// nodeProtocolText 返回卡片上的协议短标签；具体节点缺协议时用占位文案，
+// 成员是嵌套组时显示组类型，避免把组误标成未知协议。
+func nodeProtocolText(n app.NodeView) string {
+	if n.GroupType != "" {
+		kind, _ := groupKind(n.GroupType)
+		return groupKindText(kind)
+	}
+	if n.Protocol == "" {
+		return locales.ProxiesProtocolUnknown()
+	}
+	return n.Protocol
+}
+
+// nodeRegionText 返回卡片上的地区文案：旗帜 + 中文名；未识别时用占位文案。
+// 嵌套组成员没有地区时返回空串，由嵌套组卡片（US4）接管。
+func nodeRegionText(n app.NodeView, showFlag bool) string {
+	if n.Region.Code == "" && n.Region.Label == "" {
+		if n.GroupType != "" {
+			return ""
+		}
+		return locales.ProxiesRegionUnknown()
+	}
+	label := n.Region.Label
+	if label == "" {
+		label = n.Region.Code
+	}
+	if n.Region.Code == "" {
+		return locales.ProxiesRegionUnknown()
+	}
+	if showFlag && n.Region.Flag != "" {
+		return n.Region.Flag + " " + label
+	}
+	return label
+}
+
+// nodeCardLabel 拼出卡片的读屏名：名称、协议、地区、延时与状态。
+func nodeCardLabel(n app.NodeView, selected bool) string {
+	parts := []string{
+		n.Name,
+		nodeProtocolText(n),
+		nodeRegionText(n, true),
+		proxyDelayText(n),
+		nodeStatusText(n, selected),
+	}
+	return strings.Join(parts, "，")
+}
+
+// nodeStatusText 返回卡片状态：已选择、可用或不可用。颜色之外必须同时
+// 有文字，颜色不是唯一信息载体。
+func nodeStatusText(n app.NodeView, selected bool) string {
+	switch {
+	case selected:
+		return locales.ProxiesSelected()
+	case !n.Available:
+		return locales.ProxiesUnavailable()
+	default:
+		return locales.ProxiesAvailable()
 	}
 }
 

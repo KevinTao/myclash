@@ -2,10 +2,12 @@ package ui
 
 import (
 	"math"
+	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -19,7 +21,7 @@ const proxiesGridInset float32 = 10
 // 取 1180 窗口对应的双栏数值；下一帧会按真实宽度重算并请求重绘。
 const proxiesGridFallbackWidth float32 = 852
 
-// proxiesWorkbench 绘制右栏：工作台头部 + 单组节点网格。
+// proxiesWorkbench 绘制右栏：工作台头部、偏好控件与单组节点网格。
 func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	group, ok := activeGroup(snap.Proxies)
 	mygoui.Column(c).Grow(1).MinHeight(0).Children(func() {
@@ -27,6 +29,7 @@ func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.P
 			return
 		}
 		s.proxiesWorkbenchHead(c, group, p)
+		s.proxiesControls(c, snap, p)
 		if len(group.Nodes) == 0 {
 			s.proxiesGridEmpty(c, snap, p)
 			return
@@ -82,10 +85,15 @@ func headTitle(c *mygoui.Context, g app.GroupView, p theme.Palette) {
 	})
 }
 
-// headMeta 绘制成员数、可用数与当前成员。
+// headMeta 绘制成员数、可用数与当前成员。过滤生效时同时给出显示数，
+// 避免把「当前筛选后的可见数量」误读成组的总成员数。
 func headMeta(c *mygoui.Context, g app.GroupView, p theme.Palette) {
 	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Text(c, locales.ProxiesGroupMembers(g.Stats.Total)).
+		members := locales.ProxiesGroupMembers(g.Stats.Total)
+		if len(g.Nodes) != g.Stats.Total {
+			members = locales.ProxiesGroupMembersShown(len(g.Nodes), g.Stats.Total)
+		}
+		mygoui.Text(c, members).
 			FontSize(theme.TextSmall).
 			TextColor(p.TextMuted).
 			SingleLine()
@@ -116,9 +124,16 @@ func (s *Shell) proxiesGrid(
 		c.Invalidate()
 	}
 	s.proxies.gridWidth = width
+	showFlag := s.proxiesCardWidth(cols) >= theme.ProxiesCardMinWidth
+	if showFlag != s.proxies.showFlag {
+		s.proxies.showFlag = showFlag
+		c.Invalidate()
+	}
 	rows := (len(g.Nodes) + cols - 1) / cols
 	state := s.gridState(g.Name)
 	state.Key = func(i int) any { return gridRowKey(g.Nodes, i, cols, rows) }
+	state.Label = func(i int) string { return gridRowLabel(g.Nodes, i, cols) }
+	s.resetGridScrollOnFilter(snap.Proxies.Prefs, state)
 
 	host.Children(func() {
 		mygoui.List(c, state, rows, func(i int) {
@@ -138,6 +153,31 @@ func gridRowKey(nodes []app.NodeView, row, cols, rows int) any {
 		return row
 	}
 	return nodes[at].Name
+}
+
+// gridRowLabel 返回一行的读屏名：该行卡片的名称列表，供屏幕阅读器朗读。
+func gridRowLabel(nodes []app.NodeView, row, cols int) string {
+	start := row * cols
+	if start < 0 || start >= len(nodes) {
+		return ""
+	}
+	end := min(start+cols, len(nodes))
+	names := make([]string, 0, end-start)
+	for _, n := range nodes[start:end] {
+		names = append(names, n.Name)
+	}
+	return strings.Join(names, "，")
+}
+
+// resetGridScrollOnFilter 在搜索词或地区筛选变化后把网格回到首行，
+// 避免旧滚动位置落到新的结果集之外。
+func (s *Shell) resetGridScrollOnFilter(prefs app.ProxiesPrefs, state *mygoui.ListState) {
+	if s.proxies.lastQuery == prefs.Query && s.proxies.lastRegion == prefs.Region {
+		return
+	}
+	s.proxies.lastQuery = prefs.Query
+	s.proxies.lastRegion = prefs.Region
+	state.ScrollTo(0, mygoui.Start)
 }
 
 // gridWidth 返回工作台的可用宽度：优先用上一帧实测值，首帧用估计值。
@@ -169,7 +209,10 @@ func (s *Shell) proxiesGridRow(
 	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
 	row, cols int,
 ) {
-	height := proxiesCardHeight(snap.Proxies.Prefs)
+	prefs := snap.Proxies.Prefs
+	height := proxiesCardHeight(prefs)
+	detailed := prefs.Density != uistate.ProxyDensityCompact
+	showFlag := s.proxies.showFlag
 	mygoui.Row(c).
 		Gap(theme.ProxiesCardGap).
 		Padding(0, 0, theme.ProxiesCardGap, 0).
@@ -180,9 +223,19 @@ func (s *Shell) proxiesGridRow(
 					mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Height(height)
 					continue
 				}
-				s.proxyNodeCard(c, g, g.Nodes[i], p, height)
+				s.proxyNodeCard(c, g, g.Nodes[i], p, height, detailed, showFlag)
 			}
 		})
+}
+
+// proxiesCardWidth 按列数与实测宽度换算单张卡片的宽度；宽度未知时按
+// 首帧估计值计算，用于判断是否还放得下地区旗帜。
+func (s *Shell) proxiesCardWidth(cols int) float32 {
+	if s.proxies.gridWidth <= 0 || cols <= 0 {
+		return 0
+	}
+	gaps := float32(cols-1) * theme.ProxiesCardGap
+	return (s.proxies.gridWidth - 2*proxiesGridInset - gaps) / float32(cols)
 }
 
 // proxiesColumns 按布局契约把可用宽度换算成列数：1–4 列、卡片至少
@@ -195,12 +248,9 @@ func proxiesColumns(hostWidth float32) int {
 	return max(1, min(cols, 4))
 }
 
-// proxiesDensityCompact 是紧凑密度的偏好值，与 ui_state.json 中的取值一致。
-const proxiesDensityCompact = "compact"
-
 // proxiesCardHeight 按密度偏好返回卡片高度。
 func proxiesCardHeight(prefs app.ProxiesPrefs) float32 {
-	if prefs.Density == proxiesDensityCompact {
+	if prefs.Density == uistate.ProxyDensityCompact {
 		return theme.ProxiesCardCompactHeight
 	}
 	return theme.ProxiesCardDetailedHeight
@@ -208,20 +258,24 @@ func proxiesCardHeight(prefs app.ProxiesPrefs) float32 {
 
 // proxiesGridEmpty 在活动组没有可显示成员时说明原因。
 func (s *Shell) proxiesGridEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	query := snap.Proxies.Prefs.Query
+	prefs := snap.Proxies.Prefs
 	mygoui.Column(c).Grow(1).Center().Children(func() {
-		if query == "" {
+		clear := func() {
+			if widget.SmallButton(c, p, nil, locales.ProxiesClearFilter(), false).
+				Clicked() {
+				s.clearProxyFilters()
+			}
+		}
+		switch {
+		case prefs.Query != "":
+			s.messageBlock(c, p, icons.Search,
+				locales.ProxiesNoMatch(prefs.Query), "", clear)
+		case prefs.Region != "" || prefs.Filter != uistate.ProxyFilterAll:
+			s.messageBlock(c, p, icons.Search,
+				locales.ProxiesFilterNoMatch(), "", clear)
+		default:
 			s.messageBlock(c, p, icons.Proxies,
 				locales.ProxiesGroupEmpty(), "", nil)
-			return
 		}
-		s.messageBlock(c, p, icons.Search,
-			locales.ProxiesNoMatch(query), "", func() {
-				if widget.SmallButton(c, p, nil, locales.ProxiesClearFilter(), false).
-					Clicked() {
-					s.filter = ""
-					s.app.SetProxyQuery("")
-				}
-			})
 	})
 }

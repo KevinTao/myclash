@@ -2,6 +2,8 @@ package ui
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -379,4 +381,328 @@ func TestProxiesPage_TwoColumnGeometry(t *testing.T) {
 			t.Fatalf("%d 宽：卡片越出右边缘 %+v", tc.width, second)
 		}
 	}
+}
+
+// proxiesRichSnapshot 是 US2 的检索夹具：首组 10 个成员覆盖 3 种协议、
+// 8 个地区（含「未标注」）、未测、不可用与订阅信息类节点。
+func proxiesRichSnapshot() app.Snapshot {
+	snap := proxiesSnapshot()
+	hk := func(code, label, flag string) app.RegionRef {
+		return app.RegionRef{Code: code, Label: label, Flag: flag}
+	}
+	nodes := []app.NodeView{
+		{Name: "🇭🇰 香港 01", Protocol: "hy2", Delay: 42, Available: true,
+			Region: hk("HK", "香港", "🇭🇰")},
+		{Name: "🇭🇰 香港 02", Protocol: "hy2", Delay: 88, Available: true,
+			Region: hk("HK", "香港", "🇭🇰")},
+		{Name: "🇭🇰 香港 03", Protocol: "hy2", Available: true,
+			Region: hk("HK", "香港", "🇭🇰")},
+		{Name: "🇯🇵 日本 01", Protocol: "trojan", Delay: 120, Available: true,
+			Region: hk("JP", "日本", "🇯🇵")},
+		{Name: "🇸🇬 新加坡 01", Protocol: "anytls", Delay: 160, Available: true,
+			Region: hk("SG", "新加坡", "🇸🇬")},
+		{Name: "🇺🇸 美国 01", Protocol: "trojan", Delay: 320, Available: true,
+			Region: hk("US", "美国", "🇺🇸")},
+		{Name: "🇩🇪 德国 01", Protocol: "trojan", Available: false,
+			Region: hk("DE", "德国", "🇩🇪")},
+		{Name: "🇬🇧 英国 01", Delay: 55, Available: true,
+			Region: hk("GB", "英国", "🇬🇧")},
+		{Name: "🇫🇷 法国 01", Protocol: "trojan", Delay: 75, Available: true,
+			Region: hk("FR", "法国", "🇫🇷")},
+		{Name: "剩余流量：100 GB", Available: true},
+	}
+	first := &snap.Proxies.Groups[0]
+	first.Nodes = nodes
+	first.Now = nodes[0].Name
+	first.Stats = app.GroupStats{Total: 10, Available: 9, Untested: 2, Attention: 2}
+	snap.Proxies.ActiveNode = nodes[0].Name
+	snap.Proxies.ActiveGroup = first.Name
+	snap.Proxies.Prefs.ActiveGroup = first.Name
+	snap.Proxies.Regions = []app.RegionFacet{
+		{Code: "HK", Label: "香港", Flag: "🇭🇰", Count: 3},
+		{Code: "DE", Label: "德国", Flag: "🇩🇪", Count: 1},
+		{Code: "FR", Label: "法国", Flag: "🇫🇷", Count: 1},
+		{Code: "GB", Label: "英国", Flag: "🇬🇧", Count: 1},
+		{Code: "JP", Label: "日本", Flag: "🇯🇵", Count: 1},
+		{Code: "SG", Label: "新加坡", Flag: "🇸🇬", Count: 1},
+		{Code: "US", Label: "美国", Flag: "🇺🇸", Count: 1},
+		{Label: "未标注", Count: 1},
+	}
+	return snap
+}
+
+// findInGrid 报告网格区域里是否有这段文本，排除组栏里的同名文本。
+func findInGrid(t *testing.T, tt *mygoui.Tester, text string) bool {
+	t.Helper()
+	r, ok := tt.Find(text)
+	return ok && r.X > proxiesGridLeft
+}
+
+// TestProxiesPage_DetailedCardsShowProtocolAndRegion 断言详细密度卡片常驻
+// 显示协议与地区，未识别时显示明确占位（FR-004）。
+func TestProxiesPage_DetailedCardsShowProtocolAndRegion(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	for _, want := range []string{
+		"hy2", "trojan", "anytls",
+		"🇭🇰 香港", "🇯🇵 日本",
+		locales.ProxiesProtocolUnknown(), locales.ProxiesRegionUnknown(),
+	} {
+		if !findInGrid(t, tt, want) {
+			t.Fatalf("卡片缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+	if !tt.HasText("剩余流量：100 GB") {
+		t.Fatalf("订阅信息类节点被隐藏；文本 %q", tt.Texts())
+	}
+}
+
+// TestProxiesPage_CompactDensityHidesChips 断言紧凑密度只保留名称与延时，
+// 切回详细后协议与地区重新出现。
+func TestProxiesPage_CompactDensityHidesChips(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	snap.Proxies.Prefs.Density = "compact"
+
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+	if findInGrid(t, tt, "hy2") {
+		t.Fatalf("紧凑密度不应显示协议 chip；文本 %q", tt.Texts())
+	}
+	if !tt.HasText("🇭🇰 香港 01") {
+		t.Fatalf("紧凑密度缺少节点名；文本 %q", tt.Texts())
+	}
+
+	if err := tt.Click(locales.ProxiesDensityDetailed()); err != nil {
+		t.Fatalf("切换详细密度: %v", err)
+	}
+	settleProxies(shell, tt)
+	if got := shell.app.Snapshot().Proxies.Prefs.Density; got != "detailed" {
+		t.Fatalf("密度偏好 = %q，want detailed", got)
+	}
+	if !tt.HasText("hy2") {
+		t.Fatalf("切回详细后未显示协议；文本 %q", tt.Texts())
+	}
+}
+
+// TestProxiesPage_SortControlReordersCards 通过排序控件的可读标签驱动四种
+// 排序，断言偏好写回与「按延时」的实际顺序。
+func TestProxiesPage_SortControlReordersCards(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	if err := tt.Click(locales.ProxiesSortLabel()); err != nil {
+		t.Fatalf("展开排序下拉: %v", err)
+	}
+	if err := tt.Click(locales.ProxiesSortDelay()); err != nil {
+		t.Fatalf("选择按延时: %v", err)
+	}
+	settleProxies(shell, tt)
+
+	view := shell.app.Snapshot().Proxies
+	if view.Prefs.Sort != "delay" {
+		t.Fatalf("排序偏好 = %q，want delay", view.Prefs.Sort)
+	}
+	got := gridNodeNames(view.Groups[0])
+	want := []string{
+		"🇭🇰 香港 01", "🇬🇧 英国 01", "🇫🇷 法国 01", "🇭🇰 香港 02",
+		"🇯🇵 日本 01", "🇸🇬 新加坡 01", "🇺🇸 美国 01",
+	}
+	if !slices.Equal(got[:len(want)], want) || got[len(got)-1] != "🇩🇪 德国 01" {
+		t.Fatalf("按延时顺序 = %v", got)
+	}
+
+	// 名称排序：旗帜代码决定先后，订阅信息类排最后。
+	if err := tt.Click(locales.ProxiesSortLabel()); err != nil {
+		t.Fatalf("再次展开排序下拉: %v", err)
+	}
+	if err := tt.Click(locales.ProxiesSortName()); err != nil {
+		t.Fatalf("选择按名称: %v", err)
+	}
+	settleProxies(shell, tt)
+	got = gridNodeNames(shell.app.Snapshot().Proxies.Groups[0])
+	if got[0] != "剩余流量：100 GB" || got[len(got)-1] != "🇺🇸 美国 01" {
+		t.Fatalf("按名称顺序 = %v", got)
+	}
+
+	// 地区排序：成员最多的香港排在最前。
+	if err := tt.Click(locales.ProxiesSortLabel()); err != nil {
+		t.Fatalf("第三次展开排序下拉: %v", err)
+	}
+	if err := tt.Click(locales.ProxiesSortRegion()); err != nil {
+		t.Fatalf("选择按地区: %v", err)
+	}
+	settleProxies(shell, tt)
+	got = gridNodeNames(shell.app.Snapshot().Proxies.Groups[0])
+	for _, name := range got[:3] {
+		if !strings.Contains(name, "香港") {
+			t.Fatalf("按地区排序前三个应都是香港节点：%v", got)
+		}
+	}
+}
+
+// TestProxiesPage_FilterControlNarrowsMembers 驱动四种状态筛选并断言成员数。
+func TestProxiesPage_FilterControlNarrowsMembers(t *testing.T) {
+	cases := []struct {
+		label string
+		want  int
+	}{
+		{locales.ProxiesFilterAvailable(), 7},
+		{locales.ProxiesFilterUntested(), 2},
+		{locales.ProxiesFilterAttention(), 2},
+	}
+	for _, tc := range cases {
+		snap := proxiesRichSnapshot()
+		shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		if err := tt.Click(locales.ProxiesFilterLabel()); err != nil {
+			t.Fatalf("展开筛选下拉: %v", err)
+		}
+		if err := tt.Click(tc.label); err != nil {
+			t.Fatalf("选择 %q: %v", tc.label, err)
+		}
+		settleProxies(shell, tt)
+		view := shell.app.Snapshot().Proxies
+		if got := len(view.Groups[0].Nodes); got != tc.want {
+			t.Fatalf("%q 后成员 = %d，want %d", tc.label, got, tc.want)
+		}
+		if view.Groups[0].Stats.Total != 10 {
+			t.Fatalf("%q 影响了组统计：%+v", tc.label, view.Groups[0].Stats)
+		}
+	}
+}
+
+// TestProxiesPage_RegionBarFiltersAndTogglesOff 断言地区 chip 单选、再次点击
+// 取消，并且筛选不影响组统计与地区计数。
+func TestProxiesPage_RegionBarFiltersAndTogglesOff(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	chip := "🇭🇰 香港"
+	if err := tt.Click(chip); err != nil {
+		t.Fatalf("点击地区 chip: %v", err)
+	}
+	settleProxies(shell, tt)
+	view := shell.app.Snapshot().Proxies
+	if view.Prefs.Region != "香港" {
+		t.Fatalf("地区偏好 = %q，want 香港", view.Prefs.Region)
+	}
+	if got := len(view.Groups[0].Nodes); got != 3 {
+		t.Fatalf("香港节点 = %d，want 3", got)
+	}
+	if findInGrid(t, tt, "🇯🇵 日本 01") {
+		t.Fatalf("地区筛选后仍显示日本节点；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ProxiesClearFilter()) {
+		t.Fatalf("缺少清除筛选入口；文本 %q", tt.Texts())
+	}
+
+	if err := tt.Click(chip); err != nil {
+		t.Fatalf("再次点击地区 chip: %v", err)
+	}
+	settleProxies(shell, tt)
+	if got := shell.app.Snapshot().Proxies.Prefs.Region; got != "" {
+		t.Fatalf("再次点击后地区偏好 = %q，want 空", got)
+	}
+	if got := len(shell.app.Snapshot().Proxies.Groups[0].Nodes); got != 10 {
+		t.Fatalf("取消地区筛选后成员 = %d，want 10", got)
+	}
+}
+
+// TestProxiesPage_RegionBarOtherMenuListsRest 断言前 6 个之外的地区进入
+// 「其他 N」下拉，并可直接选中。
+func TestProxiesPage_RegionBarOtherMenuListsRest(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	more := locales.ProxiesRegionMore(2)
+	if !tt.HasText(more) {
+		t.Fatalf("缺少「%s」入口；文本 %q", more, tt.Texts())
+	}
+	if err := tt.Click(more); err != nil {
+		t.Fatalf("展开其他地区: %v", err)
+	}
+	if !tt.HasText(locales.ProxiesRegionMenuTitle()) {
+		t.Fatalf("其他地区下拉未展开；文本 %q", tt.Texts())
+	}
+	if err := tt.Click("🇺🇸 美国，1"); err != nil {
+		t.Fatalf("选择美国: %v", err)
+	}
+	settleProxies(shell, tt)
+	view := shell.app.Snapshot().Proxies
+	if view.Prefs.Region != "美国" {
+		t.Fatalf("地区偏好 = %q，want 美国", view.Prefs.Region)
+	}
+	if got := len(view.Groups[0].Nodes); got != 1 {
+		t.Fatalf("美国节点 = %d，want 1", got)
+	}
+}
+
+// TestProxiesPage_ScopeSegmentAndAllScopeSearch 断言作用域 segmented 能写回
+// 偏好；「全部」作用域搜索时组栏标出命中数，并切到首个命中组。
+func TestProxiesPage_ScopeSegmentAndAllScopeSearch(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	if err := tt.Click(locales.ProxiesScopeAll()); err != nil {
+		t.Fatalf("切换全部作用域: %v", err)
+	}
+	settleProxies(shell, tt)
+	if got := shell.app.Snapshot().Proxies.Prefs.Scope; got != "all" {
+		t.Fatalf("作用域 = %q，want all", got)
+	}
+
+	// 切到没有 hy2 节点的组，再搜索 hy2：应自动落回首个命中组。
+	if err := tt.Click(proxyGroupName(1)); err != nil {
+		t.Fatalf("切换到第二个组: %v", err)
+	}
+	settleProxies(shell, tt)
+	shell.app.SetProxyQuery("hy2")
+	settleProxies(shell, tt)
+	settleProxies(shell, tt)
+
+	view := shell.app.Snapshot().Proxies
+	if view.ActiveGroup != proxyGroupName(0) {
+		t.Fatalf("全部作用域搜索后活动组 = %q，want %q", view.ActiveGroup, proxyGroupName(0))
+	}
+	if got := view.Groups[0].MatchCount; got != 3 {
+		t.Fatalf("首个组命中数 = %d，want 3", got)
+	}
+	if !tt.HasText(locales.ProxiesRailMatches(3)) {
+		t.Fatalf("组栏缺少命中数标注；文本 %q", tt.Texts())
+	}
+	if !tt.HasText("🇭🇰 香港 01") {
+		t.Fatalf("命中组未显示成员；文本 %q", tt.Texts())
+	}
+}
+
+// TestProxiesPage_ClearFiltersRestoresAllMembers 断言工具条清空入口同时清掉
+// 搜索词、地区与状态筛选。
+func TestProxiesPage_ClearFiltersRestoresAllMembers(t *testing.T) {
+	snap := proxiesRichSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+	shell.app.SetProxyQuery("hy2")
+	settleProxies(shell, tt)
+	if got := len(shell.app.Snapshot().Proxies.Groups[0].Nodes); got != 3 {
+		t.Fatalf("搜索后成员 = %d，want 3", got)
+	}
+
+	if err := tt.Click(locales.ProxiesClearFilter()); err != nil {
+		t.Fatalf("点击清除筛选: %v", err)
+	}
+	settleProxies(shell, tt)
+	view := shell.app.Snapshot().Proxies
+	if view.Prefs.Query != "" || view.Prefs.Region != "" || view.Prefs.Filter != "all" {
+		t.Fatalf("筛选未清空：%+v", view.Prefs)
+	}
+	if got := len(view.Groups[0].Nodes); got != 10 {
+		t.Fatalf("清空后成员 = %d，want 10", got)
+	}
+}
+
+// gridNodeNames 返回快照里某个组的成员名，便于断言排序结果。
+func gridNodeNames(g app.GroupView) []string {
+	out := make([]string, 0, len(g.Nodes))
+	for _, n := range g.Nodes {
+		out = append(out, n.Name)
+	}
+	return out
 }

@@ -503,9 +503,46 @@
   "proxiesGroupMembers": "{count} 个成员",
   "proxiesReadonly": "只读",
   "proxiesGroupRelay": "链式",
+  "proxiesSortLabel": "排序",
+  "proxiesDensityLabel": "密度",
+  "proxiesFilterLabel": "筛选",
+  "proxiesRegionLabel": "地区",
+  "proxiesRegionAll": "全部地区",
+  "proxiesRegionMore": "其他 {count} 个",
+  "proxiesRegionMenuTitle": "按地区筛选",
+  "proxiesScopeLabel": "搜索范围",
+  "proxiesSelected": "已选择",
+  "proxiesAvailable": "可用",
+  "proxiesRailMatches": "命中 {count}",
+  "proxiesGroupMembersShown": "显示 {shown}/{total} 个成员",
+  "proxiesFilterNoMatch": "当前筛选条件下没有匹配的节点。",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesRegionMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesRailMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesGroupMembersShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
         "type": "int"
       }
     }

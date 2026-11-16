@@ -325,3 +325,105 @@ func groupByName(groups []GroupView, name string) *GroupView {
 	}
 	return nil
 }
+
+// TestBuildProxiesView_RegionSortOrdersByCountThenName 断言「按地区」排序先按
+// 地区节点数降序，再按名称自然序，且不改变当前选择。
+func TestBuildProxiesView_RegionSortOrdersByCountThenName(t *testing.T) {
+	t.Parallel()
+
+	nodes := []NodeView{
+		{Name: "🇯🇵 日本 01", Region: parseRegion("🇯🇵 日本 01")},
+		{Name: "🇭🇰 香港 02", Available: true, Delay: 30, Region: parseRegion("🇭🇰 香港 02")},
+		{Name: "🇺🇸 美国 01", Available: true, Delay: 90, Region: parseRegion("🇺🇸 美国 01")},
+		{Name: "🇭🇰 香港 10", Available: true, Delay: 60, Region: parseRegion("🇭🇰 香港 10")},
+		{Name: "🇭🇰 香港 01", Available: true, Delay: 50, Region: parseRegion("🇭🇰 香港 01")},
+	}
+	groups := []GroupView{{
+		Name: "A", Type: "Selector", Selectable: true, Now: "🇭🇰 香港 02", Nodes: nodes,
+	}}
+	view := buildProxiesView(groups, ProxiesPrefs{Sort: uistate.ProxySortRegion})
+
+	got := names(view.Groups[0].Nodes)
+	want := []string{
+		"🇭🇰 香港 01", "🇭🇰 香港 02", "🇭🇰 香港 10",
+		"🇯🇵 日本 01", "🇺🇸 美国 01",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("按地区排序 = %v，want %v", got, want)
+	}
+	if view.Groups[0].Now != "🇭🇰 香港 02" {
+		t.Fatalf("排序改变了当前选择：%q", view.Groups[0].Now)
+	}
+	if view.ActiveNode != "🇭🇰 香港 02" {
+		t.Fatalf("活动节点 = %q", view.ActiveNode)
+	}
+}
+
+// TestBuildProxiesView_RegionFilterKeepsStatsAndRegionCounts 断言地区筛选只影响
+// 展示：组统计、地区计数与活动选择都保持未过滤口径。
+func TestBuildProxiesView_RegionFilterKeepsStatsAndRegionCounts(t *testing.T) {
+	t.Parallel()
+
+	nodes := []NodeView{
+		{Name: "🇭🇰 香港 01", Protocol: "hy2", Delay: 50, Available: true,
+			Region: parseRegion("🇭🇰 香港 01")},
+		{Name: "🇭🇰 香港 02", Protocol: "hy2", Delay: 30, Available: true,
+			Region: parseRegion("🇭🇰 香港 02")},
+		{Name: "🇭🇰 香港 03", Protocol: "hy2", Available: true,
+			Region: parseRegion("🇭🇰 香港 03")},
+		{Name: "🇯🇵 日本 01", Protocol: "trojan", Delay: 20, Available: true,
+			Region: parseRegion("🇯🇵 日本 01")},
+		{Name: "🇺🇸 美国 01", Protocol: "trojan", Available: false,
+			Region: parseRegion("🇺🇸 美国 01")},
+	}
+	groups := []GroupView{
+		{Name: "A", Type: "Selector", Selectable: true, Now: "🇭🇰 香港 02", Nodes: nodes},
+		{Name: "B", Type: "Selector", Selectable: true, Now: "🇯🇵 日本 01",
+			Nodes: append([]NodeView(nil), nodes...)},
+	}
+	prefs := ProxiesPrefs{
+		Sort:   uistate.ProxySortDelay,
+		Filter: uistate.ProxyFilterAvailable,
+		Scope:  uistate.ProxyScopeGroup,
+		Region: "香港",
+	}
+	view := buildProxiesView(groups, prefs)
+
+	a := groupByName(view.Groups, "A")
+	if a == nil {
+		t.Fatal("活动组被删除")
+	}
+	if got := names(a.Nodes); !reflect.DeepEqual(got, []string{"🇭🇰 香港 02", "🇭🇰 香港 01"}) {
+		t.Fatalf("地区+可用筛选结果 = %v", got)
+	}
+	want := GroupStats{
+		Total: 5, Available: 4, Untested: 1, Attention: 1, AverageDelay: (50 + 30 + 20) / 3,
+	}
+	if a.Stats != want {
+		t.Fatalf("组统计被过滤影响：%+v，want %+v", a.Stats, want)
+	}
+	if got := len(view.Regions); got != 3 {
+		t.Fatalf("地区数 = %d，want 3：%+v", got, view.Regions)
+	}
+	if view.Regions[0].Label != "香港" || view.Regions[0].Count != 3 {
+		t.Fatalf("地区计数被过滤影响：%+v", view.Regions[0])
+	}
+	if a.Now != "🇭🇰 香港 02" || view.ActiveNode != "🇭🇰 香港 02" {
+		t.Fatalf("筛选改变了当前选择：组 %q，活动 %q", a.Now, view.ActiveNode)
+	}
+	if view.Total != 5 || view.Online != 4 {
+		t.Fatalf("全局统计 = %d/%d，want 5/4", view.Total, view.Online)
+	}
+
+	// 全部作用域下地区筛选只作用于活动组，非活动组只按状态筛选。
+	all := prefs
+	all.Scope = uistate.ProxyScopeAll
+	multi := buildProxiesView(groups, all)
+	b := groupByName(multi.Groups, "B")
+	if b == nil {
+		t.Fatal("非活动组被删除")
+	}
+	if got := names(b.Nodes); !reflect.DeepEqual(got, []string{"🇯🇵 日本 01", "🇭🇰 香港 02", "🇭🇰 香港 01"}) {
+		t.Fatalf("全部作用域下非活动组成员 = %v", got)
+	}
+}
