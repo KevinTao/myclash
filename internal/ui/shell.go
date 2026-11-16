@@ -30,10 +30,10 @@ type Shell struct {
 	importDlg dialog.Import
 	// proxyOn 是系统代理开关的编辑值，非应用期间由快照同步。
 	proxyOn bool
-	// proxyList 是代理页列表的滚动与选择状态。
-	proxyList mygoui.ListState
 	// locate 记录跨页定位到指定策略组时的高亮截止时间。
 	locate proxyLocateState
+	// proxies 是代理页组栏与各组网格的纯视图状态。
+	proxies proxiesViewState
 	// profileList 是配置页列表的滚动与选择状态。
 	profileList mygoui.ListState
 	// profileSel 是配置页多选的稳定键（uid）；批量删除后清空。
@@ -79,8 +79,6 @@ type Shell struct {
 	// homePendingGroup 与 homePendingNode 是已提交但尚未被快照确认的节点选择。
 	homePendingGroup string
 	homePendingNode  string
-	// expanded 记录代理页里哪些策略组已展开；缺省收起，只显示前几个节点。
-	expanded map[string]bool
 }
 
 // New 创建外壳。

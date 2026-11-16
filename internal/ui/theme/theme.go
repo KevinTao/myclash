@@ -68,14 +68,20 @@ const (
 	ProxiesGroupRowHeight float32 = 44
 	// ProxiesHeaderHeight 是右侧工作台头部高度。
 	ProxiesHeaderHeight float32 = 64
-	// ProxiesCardMinWidth 是节点卡片的最小宽度。
+	// ProxiesCardMinWidth 是节点卡片在常规窗口下的最小宽度。
 	ProxiesCardMinWidth float32 = 200
+	// ProxiesCardNarrowMinWidth 是窄窗下卡片实际可收缩到的下限。
+	// 900 宽窗口减去页面内边距、组栏与两栏间距只剩 592，按 200 排不下
+	// 三列；184 是保持三列且不横向溢出的下限（572 = 3×184 + 2×10）。
+	ProxiesCardNarrowMinWidth float32 = 184
 	// ProxiesCardGap 是节点卡片之间的间距。
 	ProxiesCardGap float32 = 10
 	// ProxiesCardDetailedHeight 是详细密度卡片的高度。
 	ProxiesCardDetailedHeight float32 = 60
 	// ProxiesCardCompactHeight 是紧凑密度卡片的高度。
 	ProxiesCardCompactHeight float32 = 36
+	// PathbarHeight 是代理页当前链路条的高度。
+	PathbarHeight float32 = 40
 
 	// TableHeaderHeight 是表格表头的高度。
 	TableHeaderHeight float32 = 30

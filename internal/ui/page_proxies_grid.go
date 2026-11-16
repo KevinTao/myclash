@@ -1,0 +1,227 @@
+package ui
+
+import (
+	"math"
+
+	mygoui "github.com/egoist/mygo/ui"
+
+	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/ui/icons"
+	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
+	"github.com/myclash/myclash/locales"
+)
+
+// proxiesGridInset 是网格四周为卡片预留的内边距。
+const proxiesGridInset float32 = 10
+
+// proxiesGridFallbackWidth 是首帧尚未测到宽度时使用的网格可用宽度，
+// 取 1180 窗口对应的双栏数值；下一帧会按真实宽度重算并请求重绘。
+const proxiesGridFallbackWidth float32 = 852
+
+// proxiesWorkbench 绘制右栏：工作台头部 + 单组节点网格。
+func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	group, ok := activeGroup(snap.Proxies)
+	mygoui.Column(c).Grow(1).MinHeight(0).Children(func() {
+		if !ok {
+			return
+		}
+		s.proxiesWorkbenchHead(c, group, p)
+		if len(group.Nodes) == 0 {
+			s.proxiesGridEmpty(c, snap, p)
+			return
+		}
+		s.proxiesGrid(c, snap, group, p)
+	})
+}
+
+// proxiesWorkbenchHead 绘制 64 DIP 的工作台头部：组名、类型、成员数与当前成员。
+func (s *Shell) proxiesWorkbenchHead(
+	c *mygoui.Context, g app.GroupView, p theme.Palette,
+) {
+	head := mygoui.Row(c).
+		Height(theme.ProxiesHeaderHeight).
+		Padding(0, proxiesGridInset).
+		Gap(theme.SpaceS).
+		AlignItems(mygoui.Center)
+	head.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
+		pt.Line(r.X, r.Y+r.H-0.5, r.X+r.W, r.Y+r.H-0.5, 1, p.Separator)
+	})
+	head.Children(func() {
+		mygoui.Column(c).Grow(1).Gap(3).Children(func() {
+			headTitle(c, g, p)
+			headMeta(c, g, p)
+		})
+		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestGroup(), false).
+			Clicked() {
+			s.cancelLocate()
+			s.app.TestGroup(g.Name)
+		}
+	})
+}
+
+// headTitle 绘制组名、类型徽标与只读标识。
+func headTitle(c *mygoui.Context, g app.GroupView, p theme.Palette) {
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Text(c, g.Name).
+			FontSize(theme.TextValue).
+			FontWeight(600).
+			TextColor(p.Text).
+			SingleLine().
+			MaxWidth(420)
+		kind, _ := groupKind(g.Type)
+		text, fg, bg := groupBadge(kind, p)
+		widget.TypeBadge(c, p, text, fg, bg)
+		if !g.Selectable {
+			mygoui.Icon(c, icons.Lock).FontSize(11).TextColor(p.TextFaint)
+			mygoui.Text(c, locales.ProxiesReadonly()).
+				FontSize(theme.TextMicro).
+				TextColor(p.TextFaint).
+				SingleLine()
+		}
+	})
+}
+
+// headMeta 绘制成员数、可用数与当前成员。
+func headMeta(c *mygoui.Context, g app.GroupView, p theme.Palette) {
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Text(c, locales.ProxiesGroupMembers(g.Stats.Total)).
+			FontSize(theme.TextSmall).
+			TextColor(p.TextMuted).
+			SingleLine()
+		if g.Now == "" {
+			mygoui.Text(c, locales.ProxiesGroupNone()).
+				FontSize(theme.TextSmall).
+				TextColor(p.TextFaint).
+				SingleLine()
+			return
+		}
+		mygoui.Text(c, locales.ProxiesGroupNow(g.Now)).
+			FontSize(theme.TextSmall).
+			TextColor(p.TextMuted).
+			SingleLine().
+			MaxWidth(320)
+	})
+}
+
+// proxiesGrid 绘制单组节点网格：按可用宽度自适应列数，只构建可视行。
+func (s *Shell) proxiesGrid(
+	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
+) {
+	host := mygoui.Column(c).Grow(1).MinHeight(0).Padding(proxiesGridInset, proxiesGridInset)
+	width := s.gridWidth(host)
+	cols := proxiesColumns(width)
+	if cols != s.proxies.cols {
+		s.proxies.cols = cols
+		c.Invalidate()
+	}
+	s.proxies.gridWidth = width
+	rows := (len(g.Nodes) + cols - 1) / cols
+	state := s.gridState(g.Name)
+	state.Key = func(i int) any { return gridRowKey(g.Nodes, i, cols, rows) }
+
+	host.Children(func() {
+		mygoui.List(c, state, rows, func(i int) {
+			s.proxiesGridRow(c, snap, g, p, i, cols)
+		}).MaxHeightPercent(100).Grow(1)
+	})
+}
+
+// gridRowKey 返回一行的稳定标识：该行首个成员的名称。列数变化时，
+// 滚动位置与行状态仍然跟着同一批成员走。
+func gridRowKey(nodes []app.NodeView, row, cols, rows int) any {
+	if row < 0 || row >= rows {
+		return row
+	}
+	at := row * cols
+	if at >= len(nodes) {
+		return row
+	}
+	return nodes[at].Name
+}
+
+// gridWidth 返回工作台的可用宽度：优先用上一帧实测值，首帧用估计值。
+func (s *Shell) gridWidth(host mygoui.Element) float32 {
+	if w := host.Bounds().W; w > 0 {
+		return w
+	}
+	if s.proxies.gridWidth > 0 {
+		return s.proxies.gridWidth
+	}
+	return proxiesGridFallbackWidth
+}
+
+// gridState 返回某个组专属的滚动状态，切组时保留各网格的位置。
+func (s *Shell) gridState(group string) *mygoui.ListState {
+	if s.proxies.grids == nil {
+		s.proxies.grids = map[string]*mygoui.ListState{}
+	}
+	st, ok := s.proxies.grids[group]
+	if !ok {
+		st = &mygoui.ListState{}
+		s.proxies.grids[group] = st
+	}
+	return st
+}
+
+// proxiesGridRow 绘制网格的一行卡片；末行用等宽空位补齐。
+func (s *Shell) proxiesGridRow(
+	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
+	row, cols int,
+) {
+	height := proxiesCardHeight(snap.Proxies.Prefs)
+	mygoui.Row(c).
+		Gap(theme.ProxiesCardGap).
+		Padding(0, 0, theme.ProxiesCardGap, 0).
+		Children(func() {
+			start := row * cols
+			for i := start; i < start+cols; i++ {
+				if i >= len(g.Nodes) {
+					mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Height(height)
+					continue
+				}
+				s.proxyNodeCard(c, g, g.Nodes[i], p, height)
+			}
+		})
+}
+
+// proxiesColumns 按布局契约把可用宽度换算成列数：1–4 列、卡片至少
+// ProxiesCardNarrowMinWidth 宽、间距 ProxiesCardGap。
+func proxiesColumns(hostWidth float32) int {
+	inset := 2 * proxiesGridInset
+	gap := theme.ProxiesCardGap
+	cols := int(math.Floor(float64((hostWidth - inset + gap) /
+		(theme.ProxiesCardNarrowMinWidth + gap))))
+	return max(1, min(cols, 4))
+}
+
+// proxiesDensityCompact 是紧凑密度的偏好值，与 ui_state.json 中的取值一致。
+const proxiesDensityCompact = "compact"
+
+// proxiesCardHeight 按密度偏好返回卡片高度。
+func proxiesCardHeight(prefs app.ProxiesPrefs) float32 {
+	if prefs.Density == proxiesDensityCompact {
+		return theme.ProxiesCardCompactHeight
+	}
+	return theme.ProxiesCardDetailedHeight
+}
+
+// proxiesGridEmpty 在活动组没有可显示成员时说明原因。
+func (s *Shell) proxiesGridEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	query := snap.Proxies.Prefs.Query
+	mygoui.Column(c).Grow(1).Center().Children(func() {
+		if query == "" {
+			s.messageBlock(c, p, icons.Proxies,
+				locales.ProxiesGroupEmpty(), "", nil)
+			return
+		}
+		s.messageBlock(c, p, icons.Search,
+			locales.ProxiesNoMatch(query), "", func() {
+				if widget.SmallButton(c, p, nil, locales.ProxiesClearFilter(), false).
+					Clicked() {
+					s.filter = ""
+					s.app.SetProxyQuery("")
+				}
+			})
+	})
+}

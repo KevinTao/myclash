@@ -10,79 +10,64 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// nodeRow 绘制一个可选节点。
-func (s *Shell) nodeRow(c *mygoui.Context, row proxyRowView, p theme.Palette) {
-	el := mygoui.ButtonBase(c).
-		Height(theme.NodeRowHeight).
-		Padding(0, 10, 0, theme.SpaceM).
-		Gap(9).
+// proxyNodeCard 绘制一个节点卡片：名称、延时胶囊、选中竖条与勾。
+func (s *Shell) proxyNodeCard(
+	c *mygoui.Context, g app.GroupView, n app.NodeView, p theme.Palette, height float32,
+) {
+	selected := n.Name == g.Now
+	card := mygoui.ButtonBase(c).
+		Height(height).
+		Grow(1).
+		Basis(0).
+		MinWidth(0).
+		Radius(theme.RadiusBox).
+		Padding(0, 12).
+		Gap(theme.SpaceS).
 		AlignItems(mygoui.Center).
-		OnClick(func() {
-			s.cancelLocate()
-			s.app.SelectProxy(row.group, row.name)
-		})
-	el.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		// 节点行内缩 5 DIP，悬停与选中都画在这块内衬上。
-		inner := mygoui.Rect{X: r.X + 5, Y: r.Y, W: r.W - 10, H: r.H}
-		switch {
-		case row.selected:
-			pt.FillGradient(inner, mygoui.LinearGradient{
-				Angle: 90,
-				Stops: []mygoui.GradientStop{
-					{Color: p.RowFrom, At: 0},
-					{Color: p.RowTo, At: 0.6},
-					{Color: mygoui.Transparent, At: 1},
-				},
-			}, theme.RadiusRow)
-			bar := mygoui.Rect{X: r.X, Y: r.Y + (r.H-18)/2, W: 3, H: 18}
+		Background(p.Card).
+		Border(1, p.CardBorder).
+		Tooltip(n.Name)
+	switch {
+	case selected:
+		card.Background(p.AccentSoft).Border(1, p.AccentBorder)
+	case card.Hovered():
+		card.Background(p.FillStrong)
+	}
+	if selected {
+		card.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
+			bar := mygoui.Rect{X: r.X, Y: r.Y + (r.H-22)/2, W: 3, H: 22}
 			pt.Fill(bar, p.Accent, 1.5)
-		case el.Hovered():
-			pt.FillRadii(inner, theme.Radii(theme.RadiusRow), p.Fill)
+		})
+	}
+	card.Children(func() {
+		if selected {
+			mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
 		}
-		pt.Line(r.X+theme.SpaceM, r.Y+0.5, r.X+r.W-theme.SpaceM, r.Y+0.5, 1, p.Separator)
-	})
-	el.Children(func() {
-		mygoui.Text(c, row.name).
-			FontSize(theme.TextRow).
-			FontWeight(b2i(row.selected, 500, 400)).
-			TextColor(p.Text).
+		mygoui.Text(c, n.Name).
+			FontSize(theme.TextBody).
+			FontWeight(b2i(selected, 500, 400)).
+			TextColor(nodeNameColor(n, p)).
 			SingleLine().
 			Grow(1)
-		s.latency(c, row, p)
-		if row.selected {
-			mygoui.Icon(c, icons.Check).FontSize(15).TextColor(p.Accent)
-		} else {
-			mygoui.Box(c).Size(15, 15)
-		}
+		s.latencyPill(c, g.Name, n, p)
 	})
+	if card.Clicked() {
+		s.cancelLocate()
+		if g.Selectable {
+			s.app.SelectProxy(g.Name, n.Name)
+		}
+	}
 }
 
-// latency 绘制节点右侧的延迟；点它只测这一个节点，不改当前选择。
-func (s *Shell) latency(c *mygoui.Context, row proxyRowView, p theme.Palette) {
-	if row.testing {
-		mygoui.Row(c).Gap(5).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Spinner(c).FontSize(11)
-			mygoui.Text(c, locales.ProxiesTesting()).
-				FontSize(theme.TextSmall).
-				TextColor(p.TextMuted)
-		})
-		return
-	}
-	fg, bg := p.TextMuted, mygoui.Transparent
-	switch {
-	case !row.available:
-		fg, bg = p.RedText, p.Red.Alpha(0.10)
-	case row.delay > 0 && row.delay <= 150:
-		fg, bg = p.TextMuted, mygoui.Transparent
-	case row.delay > 0 && row.delay <= 300:
-		fg, bg = p.OrangeText, p.Orange.Alpha(0.10)
-	case row.delay > 0:
-		fg, bg = p.RedText, p.Red.Alpha(0.10)
-	}
+// latencyPill 绘制延时胶囊；点它只测这一个节点，不改当前选择。
+func (s *Shell) latencyPill(
+	c *mygoui.Context, group string, n app.NodeView, p theme.Palette,
+) {
+	fg, bg := latencyLook(n, p)
 	wrap := mygoui.Row(c).
 		OnClick(func() {
 			s.cancelLocate()
-			s.app.TestNode(row.group, row.name)
+			s.app.TestNode(group, n.Name)
 		}).
 		Tooltip(locales.ProxiesTestNode())
 	if wrap.Hovered() && bg == mygoui.Transparent {
@@ -98,7 +83,7 @@ func (s *Shell) latency(c *mygoui.Context, row proxyRowView, p theme.Palette) {
 			AlignItems(mygoui.Center).
 			Background(bg).
 			Children(func() {
-				mygoui.Text(c, delayText(row)).
+				mygoui.Text(c, proxyDelayText(n)).
 					FontSize(theme.TextBody).
 					TextColor(fg).
 					SingleLine()
@@ -106,44 +91,42 @@ func (s *Shell) latency(c *mygoui.Context, row proxyRowView, p theme.Palette) {
 	})
 }
 
-// expandRow 绘制组尾的「显示全部 N 个节点 / 收起」按钮。
-func (s *Shell) expandRow(c *mygoui.Context, row proxyRowView, p theme.Palette) {
-	label := locales.ProxiesShowAll(row.hidden)
-	if !row.collapsed {
-		label = locales.ProxiesCollapse()
+// latencyLook 按可用性与延时档位返回胶囊前景与底色。
+func latencyLook(n app.NodeView, p theme.Palette) (fg, bg mygoui.Color) {
+	switch {
+	case !n.Available:
+		return p.RedText, p.Red.Alpha(0.10)
+	case n.Delay > 0 && n.Delay <= 150:
+		return p.TextMuted, mygoui.Transparent
+	case n.Delay > 0 && n.Delay <= 300:
+		return p.OrangeText, p.Orange.Alpha(0.10)
+	case n.Delay > 0:
+		return p.RedText, p.Red.Alpha(0.10)
 	}
-	b := mygoui.ButtonBase(c).
-		Height(36).
-		Radius(theme.RadiusButton).
-		Center().
-		Gap(5).
-		Padding(0, 8, 8, 8)
-	b.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		btn := mygoui.Rect{X: r.X + 8, Y: r.Y + 1, W: r.W - 16, H: r.H - 9}
-		bg := p.Fill
-		if b.Hovered() {
-			bg = p.FillStrong
-		}
-		pt.FillRadii(btn, theme.Radii(theme.RadiusButton), bg)
-		pt.Line(r.X+theme.SpaceM, r.Y+0.5, r.X+r.W-theme.SpaceM, r.Y+0.5, 1, p.Separator)
-	})
-	b.Children(func() {
-		mygoui.Text(c, label).
-			FontSize(theme.TextBody).
-			FontWeight(500).
-			TextColor(p.TextMuted).
-			SingleLine()
-		mygoui.Icon(c, icons.Chevron).
-			FontSize(12).
-			TextColor(p.TextMuted)
-	})
-	if b.Clicked() {
-		s.cancelLocate()
-		s.expanded[row.group] = row.collapsed
+	return p.TextMuted, mygoui.Transparent
+}
+
+// nodeNameColor 在节点不可用时把名称一并弱化，颜色不是唯一信息载体。
+func nodeNameColor(n app.NodeView, p theme.Palette) mygoui.Color {
+	if !n.Available {
+		return p.TextMuted
+	}
+	return p.Text
+}
+
+// proxyDelayText 把节点的测速状态写成一行文字。
+func proxyDelayText(n app.NodeView) string {
+	switch {
+	case n.Delay > 0:
+		return locales.ProxiesDelay(n.Delay)
+	case n.Available:
+		return locales.ProxiesUntested()
+	default:
+		return locales.ProxiesUnavailable()
 	}
 }
 
-// proxiesEmpty 在没有可渲染行时区分几种状态：无配置、内核启动中、
+// proxiesEmpty 在没有可渲染组时区分几种状态：无配置、内核启动中、
 // 内核失败、有配置但内核未运行，以及过滤无结果。
 func (s *Shell) proxiesEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	mygoui.Column(c).
@@ -156,13 +139,13 @@ func (s *Shell) proxiesEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 				s.messageBlock(c, p, icons.Refresh, locales.CoreStarting(), "", nil)
 			case snap.Run.Phase == app.PhaseFailed:
 				s.coreFailure(c, snap, p)
-			case snap.Proxies.Filter != "":
+			case snap.Proxies.Prefs.Query != "":
 				s.messageBlock(c, p, icons.Search,
-					locales.ProxiesNoMatch(snap.Proxies.Filter), "", func() {
+					locales.ProxiesNoMatch(snap.Proxies.Prefs.Query), "", func() {
 						if widget.SmallButton(c, p, nil, locales.ProxiesClearFilter(), false).
 							Clicked() {
 							s.filter = ""
-							s.app.SetFilter("")
+							s.app.SetProxyQuery("")
 						}
 					})
 			case !snap.Home.Profile.HasProfile:
@@ -225,20 +208,6 @@ func (s *Shell) importActions(c *mygoui.Context, p theme.Palette) func() {
 		if widget.SmallButton(c, p, icons.File, locales.HomeImportFile(), false).Clicked() {
 			s.pickAndImport()
 		}
-	}
-}
-
-// delayText 把节点的测速状态写成一行文字。
-func delayText(row proxyRowView) string {
-	switch {
-	case row.testing:
-		return locales.ProxiesTesting()
-	case row.delay > 0:
-		return locales.ProxiesDelay(row.delay)
-	case row.available:
-		return locales.ProxiesUntested()
-	default:
-		return locales.ProxiesUnavailable()
 	}
 }
 

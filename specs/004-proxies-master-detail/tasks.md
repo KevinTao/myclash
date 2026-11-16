@@ -56,14 +56,14 @@ description: "Task list for 代理页双栏工作台"
 
 **Independent Test**: 11 组/74 节点夹具下，组栏 11 行全部可见；切组后右侧只显示该组；点击节点后组行与链路条同步；1180/900 两档列数正确。
 
-- [ ] T017 [US1] 在 `internal/ui/page_proxies.go` 实现页面骨架：工具条、链路条占位、左右两栏；保留模式切换与全部测速入口，删除旧单列表调用
-- [ ] T018 [US1] 在 `internal/ui/page_proxies_rail.go` 实现组总览：行高 44、类型图标、组名、当前成员、健康条、成员数、只读标识；点击切换活动组
-- [ ] T019 [US1] 在 `internal/ui/page_proxies_grid.go` 实现工作台头部（组名、类型、成员数、当前成员）与虚拟化网格容器：按 `cols = clamp(floor((W-20+10)/(200+10)),1,4)` 计算列数，行 = 一行卡片，稳定 Key
-- [ ] T020 [US1] 在 `internal/ui/page_proxies_nodes.go` 实现基础卡片：名称单行截断、延时胶囊、选中竖条/勾、hover、失败态；卡片主体点击触发 `SelectProxy`
-- [ ] T021 [US1] 在 `internal/ui/page_proxies_path.go` 实现当前链路条：模式 + 组/节点 chips + 末端延时；解析异常时显示“链路异常”
-- [ ] T022 [US1] 在 `internal/ui/page_proxies.go` 与 `internal/ui/shell.go` 接入活动组状态：默认取偏好或首个组，切组时保留各网格滚动位置
-- [ ] T023 [US1] 在 `internal/ui/page_proxies_test.go` 增加视图测试：1180 下 4 列、900 下 3 列、组栏 11 行进入文本树、切组、点击选择、链路条更新
-- [ ] T024 [US1] 在 `internal/ui/page_proxies_perf_test.go` 增加帧预算：74/11 与 500/50 两种夹具切组与滚动 ≤ 16ms
+- [x] T017 [US1] 在 `internal/ui/page_proxies.go` 实现页面骨架：工具条、链路条占位、左右两栏；保留模式切换与全部测速入口，删除旧单列表调用
+- [x] T018 [US1] 在 `internal/ui/page_proxies_rail.go` 实现组总览：行高 44、类型图标、组名、当前成员、健康条、成员数、只读标识；点击切换活动组
+- [x] T019 [US1] 在 `internal/ui/page_proxies_grid.go` 实现工作台头部（组名、类型、成员数、当前成员）与虚拟化网格容器：按 `cols = clamp(floor((W-20+10)/(200+10)),1,4)` 计算列数，行 = 一行卡片，稳定 Key
+- [x] T020 [US1] 在 `internal/ui/page_proxies_nodes.go` 实现基础卡片：名称单行截断、延时胶囊、选中竖条/勾、hover、失败态；卡片主体点击触发 `SelectProxy`
+- [x] T021 [US1] 在 `internal/ui/page_proxies_path.go` 实现当前链路条：模式 + 组/节点 chips + 末端延时；解析异常时显示“链路异常”
+- [x] T022 [US1] 在 `internal/ui/page_proxies.go` 与 `internal/ui/shell.go` 接入活动组状态：默认取偏好或首个组，切组时保留各网格滚动位置
+- [x] T023 [US1] 在 `internal/ui/page_proxies_test.go` 增加视图测试：1180 下 4 列、900 下 3 列、组栏 11 行进入文本树、切组、点击选择、链路条更新
+- [x] T024 [US1] 在 `internal/ui/page_proxies_perf_test.go` 增加帧预算：74/11 与 500/50 两种夹具切组与滚动 ≤ 16ms
 
 **Checkpoint**: 双栏可用，US1 独立验收通过（MVP）
 

@@ -577,5 +577,17 @@
   "proxiesProtocolUnknown": "Unknown protocol",
   "proxiesGroupEmpty": "This group has no members",
   "proxiesScopeGroup": "This group",
-  "proxiesScopeAll": "All groups"
+  "proxiesScopeAll": "All groups",
+  "proxiesChainError": "Chain error",
+  "proxiesGroupNone": "Not selected",
+  "proxiesGroupMembers": "{count} members",
+  "proxiesReadonly": "Read-only",
+  "proxiesGroupRelay": "Relay",
+  "@proxiesGroupMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

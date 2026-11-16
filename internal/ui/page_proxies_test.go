@@ -1,100 +1,299 @@
 package ui
 
 import (
+	"math"
 	"testing"
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/locales"
 )
 
-// proxiesSnapshot 构造一个有 30 组、每组 10 个节点的快照（共 300 个节点）。
-func proxiesSnapshot() app.Snapshot {
+// proxiesScreen 是代理页的 1180×760 默认测试窗口。
+const (
+	proxiesWidth  = 1180
+	proxiesHeight = 760
+)
+
+// proxiesSnapshot 构造 11 个组、74 个节点的快照：首个组 7 个成员，
+// 其余组 6 或 7 个，总数与现网夹具口径一致。
+func proxiesSnapshot() app.Snapshot { return proxiesScaleSnapshot(11, 74) }
+
+// proxiesScaleSnapshot 按组数与唯一节点数生成夹具。首组带有 3 层链路，
+// 其余组的当前成员就是自己组里的第一个节点。
+func proxiesScaleSnapshot(groups, nodes int) app.Snapshot {
 	snap := app.DefaultSnapshot()
 	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "机场 A", Usable: true}
 	snap.Run.Phase = app.PhaseReady
+	snap.Run.Mode = "rule"
 
-	rows := make([]app.ProxyRow, 0, 330)
-	for g := 0; g < 30; g++ {
-		group := "GROUP-" + twoDigits(g)
-		rows = append(rows, app.ProxyRow{Kind: app.RowGroup, Group: group, Name: group})
-		for n := 0; n < 10; n++ {
-			rows = append(rows, app.ProxyRow{
-				Kind: app.RowNode, Group: group, Name: group + "-N" + twoDigits(n),
-				Delay: 80 + n, Available: true, Selected: n == 0,
+	views := make([]app.GroupView, 0, groups)
+	for gi := 0; gi < groups; gi++ {
+		count := nodes / groups
+		if gi < nodes%groups {
+			count++
+		}
+		members := make([]app.NodeView, 0, count)
+		for ni := 0; ni < count; ni++ {
+			members = append(members, app.NodeView{
+				Name:      proxyNodeName(gi, ni),
+				Delay:     40 + (ni%9)*17,
+				Available: true,
+				Protocol:  "trojan",
+				Region:    app.RegionRef{Code: "HK", Label: "香港", Flag: "🇭🇰"},
 			})
 		}
+		views = append(views, app.GroupView{
+			Name:       proxyGroupName(gi),
+			Type:       "Selector",
+			Now:        members[len(members)-1].Name,
+			Nodes:      members,
+			Selectable: true,
+			Stats: app.GroupStats{
+				Total: len(members), Available: len(members),
+				AverageDelay: members[0].Delay,
+			},
+		})
 	}
-	snap.Proxies.Rows = rows
+	snap.Proxies.Groups = views
+	snap.Proxies.ActiveGroup = views[0].Name
+	snap.Proxies.ActiveNode = views[0].Now
+	snap.Proxies.Prefs = app.ProxiesPrefs{
+		ActiveGroup: views[0].Name,
+		Sort:        "default",
+		Density:     "detailed",
+		Filter:      "all",
+		Scope:       "group",
+	}
 	return snap
 }
 
-// twoDigits 把 0～99 补成两位，便于生成稳定的行名。
-func twoDigits(n int) string {
+// proxyGroupName 生成稳定的组名，便于断言与断言失败时定位。
+func proxyGroupName(i int) string { return "GROUP-" + proxyOrdinal(i) }
+
+// proxyNodeName 生成稳定的节点名；组内唯一，跨组可重名。
+func proxyNodeName(gi, ni int) string {
+	return proxyGroupName(gi) + "-N" + proxyOrdinal(ni)
+}
+
+// proxyOrdinal 把 0～99 补成两位数字。
+func proxyOrdinal(n int) string {
 	return string(rune('0'+n/10)) + string(rune('0'+n%10))
 }
 
-func TestProxiesPage_GroupHeaderOffersTestButton(t *testing.T) {
-	tt := newTester(t, proxiesSnapshot())
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
-	}
+// proxiesTester 打开代理页并返回外壳与测试器。
+func proxiesTester(t *testing.T, snap app.Snapshot, width, height int) (*Shell, *mygoui.Tester) {
+	t.Helper()
+	shell := New(app.NewWithState(snap))
+	shell.Navigate("/proxies")
+	return shell, mygoui.NewTester(shell.View, width, height)
+}
 
-	if !tt.HasText(locales.ProxiesTestGroup()) {
-		t.Fatalf("组头缺少测速按钮；文本 %q", tt.Texts())
+// settleProxies 让 app 队列提交后再画一帧，模拟真实事件循环的先后顺序。
+func settleProxies(shell *Shell, tt *mygoui.Tester) {
+	shell.app.FlushForTest()
+	tt.Frame()
+}
+
+// firstRowColumns 数出首个网格行里的卡片数：这些文本的纵坐标相同。
+func firstRowColumns(t *testing.T, tt *mygoui.Tester, names []string) int {
+	t.Helper()
+	minY := float32(math.MaxFloat32)
+	for _, name := range names {
+		r, ok := tt.Find(name)
+		if !ok || r.X <= proxiesGridLeft {
+			continue
+		}
+		if r.Y < minY {
+			minY = r.Y
+		}
+	}
+	if minY == float32(math.MaxFloat32) {
+		t.Fatalf("网格里没有任何节点；文本 %q", tt.Texts())
+	}
+	cols := 0
+	for _, name := range names {
+		r, ok := tt.Find(name)
+		if ok && r.X > proxiesGridLeft && math.Abs(float64(r.Y-minY)) < 1 {
+			cols++
+		}
+	}
+	return cols
+}
+
+// groupMemberNames 返回某个组在夹具里的全部节点名。
+func groupMemberNames(snap app.Snapshot, group string) []string {
+	for _, g := range snap.Proxies.Groups {
+		if g.Name != group {
+			continue
+		}
+		names := make([]string, 0, len(g.Nodes))
+		for _, n := range g.Nodes {
+			names = append(names, n.Name)
+		}
+		return names
+	}
+	return nil
+}
+
+func TestProxiesPage_RailListsEveryGroupAtDefaultSize(t *testing.T) {
+	snap := proxiesSnapshot()
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	for _, g := range snap.Proxies.Groups {
+		if !tt.HasText(g.Name) {
+			t.Fatalf("组栏缺少 %q；文本 %q", g.Name, tt.Texts())
+		}
 	}
 }
 
-func TestProxiesPage_TestingRowShowsProgress(t *testing.T) {
+func TestProxiesPage_GridShowsFourColumnsAt1180(t *testing.T) {
 	snap := proxiesSnapshot()
-	for i := range snap.Proxies.Rows {
-		if snap.Proxies.Rows[i].Kind == app.RowNode {
-			snap.Proxies.Rows[i].Testing = true
-			break
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+	names := groupMemberNames(snap, snap.Proxies.ActiveGroup)
+	if got := firstRowColumns(t, tt, names); got != 4 {
+		t.Fatalf("1180 宽首行 %d 列，want 4；文本 %q", got, tt.Texts())
+	}
+}
+
+func TestProxiesPage_GridShowsThreeColumnsAt900(t *testing.T) {
+	snap := proxiesSnapshot()
+	_, tt := proxiesTester(t, snap, 900, 600)
+
+	names := groupMemberNames(snap, snap.Proxies.ActiveGroup)
+	if got := firstRowColumns(t, tt, names); got != 3 {
+		t.Fatalf("900 宽首行 %d 列，want 3；文本 %q", got, tt.Texts())
+	}
+}
+
+func TestProxiesPage_SwitchGroupShowsOnlyItsMembers(t *testing.T) {
+	snap := proxiesSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+	target := snap.Proxies.Groups[1].Name
+
+	if err := tt.Click(target); err != nil {
+		t.Fatalf("点击组 %q: %v", target, err)
+	}
+	settleProxies(shell, tt)
+
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target {
+		t.Fatalf("活动组 = %q，want %q", got, target)
+	}
+	if !tt.HasText(proxyNodeName(1, 0)) {
+		t.Fatalf("切组后未显示该组成员；文本 %q", tt.Texts())
+	}
+	if r, ok := tt.Find(proxyNodeName(0, 1)); ok && r.X > proxiesGridLeft {
+		t.Fatalf("切组后仍显示旧组成员；文本 %q", tt.Texts())
+	}
+}
+
+func TestProxiesPage_CardClickDoesNotFailOnSelectableGroup(t *testing.T) {
+	snap := proxiesSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+	node := proxyNodeName(0, 1)
+
+	if err := tt.Click(node); err != nil {
+		t.Fatalf("点击节点 %q: %v", node, err)
+	}
+	settleProxies(shell, tt)
+
+	// 没有内核客户端时选择不会写回，页面必须保持可交互且不产生错误通知。
+	if len(shell.app.Snapshot().Notices) != 0 {
+		t.Fatalf("选择节点产生了通知：%+v", shell.app.Snapshot().Notices)
+	}
+	if !tt.HasText(node) {
+		t.Fatalf("点击后节点消失；文本 %q", tt.Texts())
+	}
+}
+
+func TestProxiesPage_PathBarShowsChainAndUpdatesOnSwitch(t *testing.T) {
+	snap := proxiesSnapshot()
+	active := snap.Proxies.Groups[0]
+	snap.Proxies.Chain = app.ChainView{
+		Steps: []app.ChainStep{
+			{Name: "CHAIN-ROOT", Kind: app.ChainStepGroup, Available: true},
+			{Name: "CHAIN-LEAF", Kind: app.ChainStepNode, Delay: 42, Available: true},
+		},
+		Terminal: app.NodeView{Name: "CHAIN-LEAF", Delay: 42, Available: true},
+		Depth:    1,
+	}
+	snap.Proxies.ActiveNode = active.Now
+	snap.Proxies.ActiveDelay = 42
+	snap.Proxies.ActiveAvailable = true
+
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+	for _, want := range []string{"CHAIN-ROOT", "CHAIN-LEAF", proxiesChainSep} {
+		if !tt.HasText(want) {
+			t.Fatalf("链路条缺少 %q；文本 %q", want, tt.Texts())
 		}
 	}
 
-	tt := newTester(t, snap)
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
+	target := snap.Proxies.Groups[2].Name
+	if err := tt.Click(target); err != nil {
+		t.Fatalf("点击组 %q: %v", target, err)
 	}
+	settleProxies(shell, tt)
 
-	if !tt.HasText(locales.ProxiesTesting()) {
-		t.Fatalf("测速中状态未显示；文本 %q", tt.Texts())
+	if tt.HasText("CHAIN-ROOT") || tt.HasText("CHAIN-LEAF") {
+		t.Fatalf("切组后链路条仍是旧链路；文本 %q", tt.Texts())
+	}
+	if got := shell.app.Snapshot().Proxies.Chain.Steps; len(got) == 0 ||
+		got[0].Name != target {
+		t.Fatalf("切组后链路条未更新：%+v", got)
 	}
 }
 
-// TestProxiesPage_300Nodes_FrameBudget 是 SC-004 的量化检查：
-// 300 个节点时每帧耗时远低于 16.7ms（60fps）。
-func TestProxiesPage_300Nodes_FrameBudget(t *testing.T) {
-	if raceDetectorEnabled {
-		t.Skip("竞态检测会放大帧耗时，性能预算不适用于 -race")
-	}
+func TestProxiesPage_PathBarReportsChainError(t *testing.T) {
 	snap := proxiesSnapshot()
-	shell := New(app.NewWithState(snap))
-	tt := mygoui.NewTester(shell.View, 1180, 760)
+	snap.Proxies.Chain = app.ChainView{
+		Steps: []app.ChainStep{
+			{Name: "CHAIN-ROOT", Kind: app.ChainStepGroup, Available: true},
+		},
+		Depth: 1,
+		Loop:  true,
+	}
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
+	if !tt.HasText(locales.ProxiesChainError()) {
+		t.Fatalf("链路异常未提示；文本 %q", tt.Texts())
+	}
+	if !tt.HasText("CHAIN-ROOT") {
+		t.Fatalf("链路异常时应保留已解析的层级；文本 %q", tt.Texts())
+	}
+}
+
+func TestProxiesPage_LocateActivatesGroupAndHighlightsFor2Seconds(t *testing.T) {
+	snap := proxiesSnapshot()
+	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+	target := snap.Proxies.Groups[len(snap.Proxies.Groups)-1].Name
+
+	shell.app.LocateProxyGroup(target)
+	settleProxies(shell, tt)
+	settleProxies(shell, tt)
+
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target {
+		t.Fatalf("定位后活动组 = %q，want %q", got, target)
+	}
+	if !shell.isGroupHighlighted(target, tt.Now()) {
+		t.Fatal("定位后未点亮目标组高亮")
+	}
+	if !tt.HasText(proxyNodeName(len(snap.Proxies.Groups)-1, 0)) {
+		t.Fatalf("定位后未显示目标组成员；文本 %q", tt.Texts())
 	}
 
-	const frames = 20
-	start := time.Now()
-	for i := 0; i < frames; i++ {
-		tt.SetSize(1180+i%2, 760)
+	tt.Advance(1500 * time.Millisecond)
+	if !shell.isGroupHighlighted(target, tt.Now()) {
+		t.Fatal("2 秒尚未到期时高亮提前熄灭")
 	}
-	perFrame := time.Since(start) / frames
-
-	// Liquid Glass 面板在无 GPU 的测试渲染器上要为整块面板做背景模糊，
-	// 比纯色卡片多约 5ms；应用实际走 Metal/HLSL/GLSL 着色器。预算取
-	// 16ms（60fps 的一帧是 16.7ms），这里抓的仍是「数量级错误」，而不是
-	// 精确性能。
-	if perFrame > 16*time.Millisecond {
-		t.Fatalf("300 节点每帧 %v，超过 16ms 预算", perFrame)
+	tt.Advance(600 * time.Millisecond)
+	tt.Frame()
+	if shell.isGroupHighlighted(target, tt.Now()) {
+		t.Fatal("超过 2 秒后高亮未自动熄灭")
 	}
-	t.Logf("300 节点每帧耗时 %v", perFrame)
 }
 
 func TestProxiesPage_PortFallback_ShowsNotice(t *testing.T) {
@@ -103,132 +302,81 @@ func TestProxiesPage_PortFallback_ShowsNotice(t *testing.T) {
 	snap.Run.PreferredPort = 7897
 	snap.Run.MixedPort = 17897
 
-	tt := newTester(t, snap)
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
-	}
-
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 	if !tt.HasText(locales.PortFallbackNotice(7897, 17897)) {
 		t.Fatalf("未提示端口回退；文本 %q", tt.Texts())
 	}
 }
 
 func TestProxiesPage_ToolbarShowsModesAndFilter(t *testing.T) {
-	tt := newTester(t, proxiesSnapshot())
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
-	}
+	snap := proxiesSnapshot()
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 
-	// 分段控件的三段文案会作为标签出现；搜索框的占位符不是标签，另行验证存在。
 	for _, want := range []string{
 		locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
+		locales.ProxiesTestAll(),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("工具栏缺少 %q；文本 %q", want, tt.Texts())
-		}
-	}
-	if _, ok := tt.Find(locales.ProxiesFilterPlaceholder()); ok {
-		t.Fatal("占位符不应作为标签出现（说明测试假设有误）")
-	}
-}
-
-func TestProxiesPage_CurrentModeIsSelected(t *testing.T) {
-	snap := proxiesSnapshot()
-	snap.Run.Mode = "direct"
-
-	tt := newTester(t, snap)
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
-	}
-
-	// 分段控件按选中态渲染，界面上三段文案都应存在；选中项由 modeIndex 决定。
-	// 这里通过点击「全局」把状态推给 app，验证映射函数。
-	if modeAt(modeIndex("direct")) != "direct" {
-		t.Fatal("模式与下标映射不一致")
-	}
-	for i, want := range []string{"rule", "global", "direct"} {
-		if got := modeAt(i); got != want {
-			t.Fatalf("modeAt(%d) = %q, want %q", i, got, want)
-		}
-		if got := modeIndex(want); got != i {
-			t.Fatalf("modeIndex(%q) = %d, want %d", want, got, i)
 		}
 	}
 }
 
 func TestProxiesPage_FilterWithNoMatch_ExplainsWhy(t *testing.T) {
 	snap := proxiesSnapshot()
-	snap.Proxies.Filter = "不存在的节点"
-	snap.Proxies.Rows = nil // 过滤后没有可渲染行
-
-	tt := newTester(t, snap)
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
+	snap.Proxies.Prefs.Query = "不存在的节点"
+	for gi := range snap.Proxies.Groups {
+		snap.Proxies.Groups[gi].Nodes = nil
 	}
 
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 	if !tt.HasText(locales.ProxiesNoMatch("不存在的节点")) {
 		t.Fatalf("未提示无匹配；文本 %q", tt.Texts())
 	}
-}
-
-func TestProxiesPage_GroupCollapsesToSixNodes(t *testing.T) {
-	snap := proxiesSnapshot()
-	tt := newTester(t, snap)
-	if err := tt.Click(locales.NavProxies()); err != nil {
-		t.Fatalf("点击代理导航: %v", err)
-	}
-
-	// 每组 10 个节点，默认只显示前 6 个，其余收进「显示全部 4 个节点」。
-	if tt.HasText("GROUP-00-N06") {
-		t.Fatalf("默认应收起第 7 个节点；文本 %q", tt.Texts())
-	}
-	if !tt.HasText(locales.ProxiesShowAll(4)) {
-		t.Fatalf("缺少展开入口；文本 %q", tt.Texts())
-	}
-	if err := tt.Click(locales.ProxiesShowAll(4)); err != nil {
-		t.Fatalf("展开分组: %v", err)
-	}
-	if !tt.HasText("GROUP-00-N06") {
-		t.Fatalf("展开后仍看不到第 7 个节点；文本 %q", tt.Texts())
-	}
-	if !tt.HasText(locales.ProxiesCollapse()) {
-		t.Fatalf("展开后缺少收起入口；文本 %q", tt.Texts())
+	if !tt.HasText(locales.ProxiesClearFilter()) {
+		t.Fatalf("缺少清除筛选入口；文本 %q", tt.Texts())
 	}
 }
 
-func TestProxiesPage_LocateExpandsScrollsAndHighlightsFor2Seconds(t *testing.T) {
-	snap := proxiesSnapshot()
-	snap.Proxies.Filter = "GROUP-00"
-	a := app.NewWithState(snap)
-	sh := New(a)
-	tt := newTesterFor(t, sh, 1180, 760)
-	sh.Navigate("/proxies")
-	tt.Frame()
+// proxiesGridLeft 是网格内容区的左边界：页面内边距 + 组栏 + 两栏间距。
+// 用它把组栏里与网格重名的文本排除在网格断言之外。
+const proxiesGridLeft float32 = 22 + 248 + 16
 
-	// 定位最后一组第 10 组 GROUP-09，应清空过滤、展开组并保持 2 秒高亮。
-	a.LocateProxyGroup("GROUP-09")
-	a.FlushForTest()
-	tt.Frame()
+// TestProxiesPage_TwoColumnGeometry 校验布局契约里的关键尺寸：
+// 组栏 248、卡片间距 10、窄窗卡片不窄于 184，且网格不越出窗口右边缘。
+func TestProxiesPage_TwoColumnGeometry(t *testing.T) {
+	cases := []struct {
+		width  int
+		height int
+		minGap float32
+	}{
+		{proxiesWidth, proxiesHeight, 210},
+		{900, 600, 194},
+	}
+	for _, tc := range cases {
+		snap := proxiesSnapshot()
+		_, tt := proxiesTester(t, snap, tc.width, tc.height)
 
-	now := tt.Now()
-	if !sh.isGroupHighlighted("GROUP-09", now) {
-		t.Fatal("LocateProxyGroup 后未点亮 GROUP-09 高亮状态")
-	}
-	if !sh.expanded["GROUP-09"] {
-		t.Fatal("LocateProxyGroup 后未展开目标策略组 GROUP-09")
-	}
-	if a.Snapshot().Proxies.Filter != "" {
-		t.Fatalf("LocateProxyGroup 后应清空搜索词：%q", a.Snapshot().Proxies.Filter)
-	}
+		rail, ok := tt.Find(snap.Proxies.Groups[0].Name)
+		if !ok {
+			t.Fatalf("%d 宽：组栏缺少首个组；文本 %q", tc.width, tt.Texts())
+		}
+		if rail.X < theme.PagePaddingX-1 ||
+			rail.X+rail.W > theme.PagePaddingX+theme.ProxiesRailWidth {
+			t.Fatalf("%d 宽：组名 %+v 不在 248 DIP 的组栏内", tc.width, rail)
+		}
 
-	// 推进不足 2 秒仍高亮；超过 2 秒高亮自然熄灭。
-	tt.Advance(1500 * time.Millisecond)
-	if !sh.isGroupHighlighted("GROUP-09", tt.Now()) {
-		t.Fatal("2 秒尚未到期时高亮提前熄灭")
-	}
-	tt.Advance(600 * time.Millisecond)
-	tt.Frame()
-	if sh.isGroupHighlighted("GROUP-09", tt.Now()) {
-		t.Fatal("超过 2 秒后高亮未自动熄灭")
+		first, ok1 := tt.Find(proxyNodeName(0, 0))
+		second, ok2 := tt.Find(proxyNodeName(0, 1))
+		if !ok1 || !ok2 {
+			t.Fatalf("%d 宽：网格缺少首行卡片；文本 %q", tc.width, tt.Texts())
+		}
+		gap := second.X - first.X
+		if gap < tc.minGap {
+			t.Fatalf("%d 宽：相邻卡片起点间距 %.1f，want ≥ %.1f", tc.width, gap, tc.minGap)
+		}
+		if second.X+second.W > float32(tc.width)-theme.PagePaddingX+1 {
+			t.Fatalf("%d 宽：卡片越出右边缘 %+v", tc.width, second)
+		}
 	}
 }

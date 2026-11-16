@@ -271,22 +271,43 @@ func groupKind(kernelType string) (kind string, readonly bool) {
 		return "fallback", true
 	case "loadbalance":
 		return "balance", true
+	case "relay":
+		return "relay", true
 	default:
 		return "manual", false
 	}
 }
 
-// groupBadge 返回分类徽标的文字与配色。
-func groupBadge(kind string, p theme.Palette) (text string, fg, bg mygoui.Color) {
+// groupKindText 返回组类型分类的展示名。
+func groupKindText(kind string) string {
 	switch kind {
 	case "auto":
-		return locales.HomeGroupAuto(), p.AccentInk, p.AccentSoft
+		return locales.HomeGroupAuto()
 	case "fallback":
-		return locales.HomeGroupFallback(), p.OrangeText, p.OrangeSoft
+		return locales.HomeGroupFallback()
 	case "balance":
-		return locales.HomeGroupBalance(), p.PurpleText, p.PurpleSoft
+		return locales.HomeGroupBalance()
+	case "relay":
+		return locales.ProxiesGroupRelay()
 	default:
-		return locales.HomeGroupManual(), p.AccentInk, p.AccentSoft
+		return locales.HomeGroupManual()
+	}
+}
+
+// groupBadge 返回分类徽标的文字与配色。
+func groupBadge(kind string, p theme.Palette) (text string, fg, bg mygoui.Color) {
+	text = groupKindText(kind)
+	switch kind {
+	case "auto":
+		return text, p.AccentInk, p.AccentSoft
+	case "fallback":
+		return text, p.OrangeText, p.OrangeSoft
+	case "balance":
+		return text, p.PurpleText, p.PurpleSoft
+	case "relay":
+		return text, p.Blue, p.Fill
+	default:
+		return text, p.AccentInk, p.AccentSoft
 	}
 }
 

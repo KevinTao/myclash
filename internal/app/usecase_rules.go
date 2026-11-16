@@ -198,6 +198,9 @@ func (a *App) LocateProxyGroup(group string) {
 			return
 		}
 		s.Proxies.Prefs.Query = ""
+		// 定位即激活目标组：双栏工作台的右栏必须切到目标组才看得到高亮，
+		// 放在这里改快照，视图层就只负责滚动与高亮，不在绘制期间写状态。
+		s.Proxies.Prefs.ActiveGroup = target
 		if len(a.allGroups) > 0 {
 			a.rebuildProxies(s)
 		} else {

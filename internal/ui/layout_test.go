@@ -77,6 +77,18 @@ func TestShell_LayoutFitsWindow(t *testing.T) {
 			locales.CoreFailedTitle(), locales.CoreFailedHint(), locales.CoreRetry(), snap.Run.FailureDetail,
 		})
 	})
+
+	// 900×600 是窗口允许的最小尺寸，双栏仍不得出现横向溢出。
+	t.Run("proxies-900x600", func(t *testing.T) {
+		snap := layoutSnapshot()
+		shell := New(app.NewWithState(snap))
+		shell.router.Push("/proxies")
+		tt := mygoui.NewTester(shell.View, 900, 600)
+		checkLayout(t, tt, 900, 600, []string{
+			locales.NavProxies(), "🚀 节点选择", "🇭🇰 香港 01 · IPLC",
+			locales.ProxiesTestAll(), locales.ProxiesTestGroup(),
+		})
+	})
 }
 
 // layoutSnapshot 构造一个有配置、有策略组与流量历史的展示快照。

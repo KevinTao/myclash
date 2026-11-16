@@ -497,5 +497,17 @@
   "proxiesProtocolUnknown": "未知协议",
   "proxiesGroupEmpty": "该组暂无成员",
   "proxiesScopeGroup": "本组",
-  "proxiesScopeAll": "全部"
+  "proxiesScopeAll": "全部",
+  "proxiesChainError": "链路异常",
+  "proxiesGroupNone": "未选择",
+  "proxiesGroupMembers": "{count} 个成员",
+  "proxiesReadonly": "只读",
+  "proxiesGroupRelay": "链式",
+  "@proxiesGroupMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -3601,3 +3601,53 @@ func ProxiesScopeAll() string { return In(i18n.Locale()).ProxiesScopeAll() }
 func (msgs Messages) ProxiesScopeAll() string {
 	return Catalog.Format(msgs.locale, "proxiesScopeAll", nil)
 }
+
+// ProxiesChainError says "Chain error"
+// in the language the app shows.
+func ProxiesChainError() string { return In(i18n.Locale()).ProxiesChainError() }
+
+// ProxiesChainError says "Chain error"
+// in the language of msgs.
+func (msgs Messages) ProxiesChainError() string {
+	return Catalog.Format(msgs.locale, "proxiesChainError", nil)
+}
+
+// ProxiesGroupNone says "Not selected"
+// in the language the app shows.
+func ProxiesGroupNone() string { return In(i18n.Locale()).ProxiesGroupNone() }
+
+// ProxiesGroupNone says "Not selected"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupNone() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupNone", nil)
+}
+
+// ProxiesGroupMembers says "{count} members"
+// in the language the app shows.
+func ProxiesGroupMembers(count int) string { return In(i18n.Locale()).ProxiesGroupMembers(count) }
+
+// ProxiesGroupMembers says "{count} members"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupMembers(count int) string {
+	return Catalog.Format(msgs.locale, "proxiesGroupMembers", map[string]any{"count": count})
+}
+
+// ProxiesReadonly says "Read-only"
+// in the language the app shows.
+func ProxiesReadonly() string { return In(i18n.Locale()).ProxiesReadonly() }
+
+// ProxiesReadonly says "Read-only"
+// in the language of msgs.
+func (msgs Messages) ProxiesReadonly() string {
+	return Catalog.Format(msgs.locale, "proxiesReadonly", nil)
+}
+
+// ProxiesGroupRelay says "Relay"
+// in the language the app shows.
+func ProxiesGroupRelay() string { return In(i18n.Locale()).ProxiesGroupRelay() }
+
+// ProxiesGroupRelay says "Relay"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupRelay() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupRelay", nil)
+}

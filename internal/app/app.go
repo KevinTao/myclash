@@ -144,9 +144,15 @@ func New() *App {
 }
 
 // NewWithState 用给定状态创建应用，供测试与预览使用。
+//
+// 快照里已有的策略组同时作为「未过滤组」的来源，这样测试与预览触发的
+// 视图命令（切组、过滤、测速）能像真实内核回填后一样重建代理页。
 func NewWithState(snap Snapshot) *App {
 	a := New()
 	a.snap = snap
+	if len(snap.Proxies.Groups) > 0 {
+		a.allGroups = append([]GroupView(nil), snap.Proxies.Groups...)
+	}
 	return a
 }
 
