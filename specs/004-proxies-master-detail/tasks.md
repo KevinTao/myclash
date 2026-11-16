@@ -126,10 +126,10 @@ description: "Task list for 代理页双栏工作台"
 
 **Independent Test**: 从规则页定位后目标组激活并高亮约 2 秒；重启恢复组/排序/密度/筛选/作用域；偏好损坏或无对应组时回退默认。
 
-- [ ] T043 [US5] 在 `internal/ui/page_proxies.go` 改造定位：消费 `LocateSeq`、激活目标组、滚动组栏、清除冲突的搜索/筛选、组行与标题高亮 2 秒
-- [ ] T044 [US5] 在 `internal/app/usecase_proxies.go` 与 `internal/config/uistate/model.go` 完成偏好加载/保存闭环（活动组、排序、密度、筛选、作用域），组不存在时回退首个组
-- [ ] T045 [US5] 在 `internal/ui/page_proxies_test.go` 与 `internal/config/uistate/uistate_test.go` 增加定位、重启恢复、损坏回退、组消失回退测试
-- [ ] T046 [US5] 在 `internal/app/usecase_rules.go` 与 `internal/app/usecase_connections_view.go` 复核定位写入未被新语义破坏，更新相关测试
+- [x] T043 [US5] 在 `internal/ui/page_proxies.go` 改造定位：消费 `LocateSeq`、激活目标组、滚动组栏、清除冲突的搜索/筛选、组行与标题高亮 2 秒
+- [x] T044 [US5] 在 `internal/app/usecase_proxies.go` 与 `internal/config/uistate/model.go` 完成偏好加载/保存闭环（活动组、排序、密度、筛选、作用域），组不存在时回退首个组
+- [x] T045 [US5] 在 `internal/ui/page_proxies_test.go` 与 `internal/config/uistate/uistate_test.go` 增加定位、重启恢复、损坏回退、组消失回退测试
+- [x] T046 [US5] 在 `internal/app/usecase_rules.go` 与 `internal/app/usecase_connections_view.go` 复核定位写入未被新语义破坏，更新相关测试
 
 **Checkpoint**: 定位与视图记忆达到 SC-006/SC-007
 

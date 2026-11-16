@@ -2,131 +2,157 @@
 
 **更新**：2026-11-16
 **分支**：`main`
-**最近代码提交**：`0ff3107 feat(ui/proxies): 自动组只读与嵌套组进入导航`
-**任务状态**：`tasks.md` 42/55 已勾选（Phase 1–2 完成；**US1、US2、US3、US4 完成**；
-US5–US6 与 Polish 未开始）
+**最近代码提交**：`a6ae7ca feat(ui/proxies): 定位放宽筛选与双处高亮、活动组回退`
+**任务状态**：`tasks.md` 46/55 已勾选（Phase 1–2 与 US1–US5 完成；
+US6 与 Polish 未开始）
 
-## 本切片范围（US4，T039–T042）
+## 本切片范围（US5，T043–T046）
 
-- 只读组（`!GroupView.Selectable`）不再呈现可选语义：不画选中勾与选中竖条、
-  悬停不变色、卡片主体点击不调用 `SelectProxy`；工作台头部用
-  `locales.ProxiesReadonlyNote()`（「由内核自动选择」）替代原来的「只读」。
-  延时胶囊仍然可点，单节点与整组测速入口不变。
-- 嵌套组成员（`NodeView.GroupType != ""`）的卡片：组类型图标、组类型 chip、
-  `→ 当前成员` 次行、「进入」按钮。主体点击仍是「把子组设为父组当前成员」，
-  进入按钮切换工作台到子组且不改任何选择。
-- 进入子组后工作台头部显示 `父组 › 子组` 面包屑与「返回」按钮；导航栈只存在
-  会话内（`proxiesViewState.nav`），不写偏好；返回时逐级退回，各组网格滚动
-  位置由既有的 `grids map[string]*ListState` 保留。
-- 循环引用（进入自身，或进入已在导航路径上的组）禁用进入按钮，嵌套卡片次行
-  改显示「循环引用，不能进入」；送经 `App.EnterProxyGroup` 的切换不写偏好。
-- 顺带修正双栏 Row 的交叉轴对齐（见「关键决策 3」）：这是验证 T041 滚动保留
-  时发现的既有布局缺陷，成员多的组会把网格撑出窗口。
-- 对应计划中的 **Checkpoint**：自动组与嵌套组行为符合 FR-013/FR-014。
-- 下一章从 **Phase 7 / US5（T043–T046）** 开始；`page_proxies.go` 的定位链路、
-  `usecase_proxies.go` 的偏好闭环与 `uistate` 回退是本切片的主要改动面。
+- 跨页定位（规则页 / 连接页）现在会**自动放宽**目标组上冲突的搜索、地区与
+  状态筛选：`LocateProxyGroup` 在 app 层清掉 `Query`/`Region`/`Filter`，UI 同步
+  清空搜索框与嵌套组导航，并滚动组栏到目标行。
+- 定位高亮在**组栏与工作台标题同时可见**：定位会同时把目标组设为活动组，
+  旧的 `drawRailRow` 选中分支会吞掉高亮，因此改为在选中态之上叠加一圈强调
+  描边；标题改用强调色并追加「已定位」徽标（颜色不是唯一线索，读屏器可读，
+  也可被测试断言）。两者仍在 2 秒后随 `locate` 窗口一起熄灭。
+- 活动组偏好补齐回退：`uistate.ResolveActiveGroup` + `rebuildProxies` 在组列表
+  已知时把 `Prefs.ActiveGroup` 解析为实际生效组，组不存在则回退首个组；回退
+  **只在内存里**发生，不覆盖 `ui_state.json`。
+- 测试：定位（含被筛选隐藏的目标组、组栏滚动、标题徽标、2 秒熄灭）、重启
+  恢复五项偏好、活动组消失回退、损坏 `proxies` 段回退、规则页与连接页定位
+  放宽筛选。
+- 对应计划中的 **Checkpoint**：定位与视图记忆达到 SC-006/SC-007。
+- 下一章从 **Phase 8 / US6（T047–T049）** 开始；随后是 Polish
+  （T050–T055）。
 
 ## 已完成
 
-### T039 只读组（`internal/ui/page_proxies_nodes.go`）
+### T043 定位放宽筛选与双处高亮
 
-- `proxyCardContent` 只在 `selected && !readonly` 时画勾选；`proxyCard` 的选中
-  竖条同样受 `readonly` 保护。只读组保留 `AccentSoft` 底色，当前成员仍可辨认，
-  但不再出现「可手动选择」的勾。
-- 悬停态：`case card.Hovered() && !readonly`，只读组不换成 `FillStrong`。
-- 主体点击：`card.Clicked()` 后仅在可选手动组调用 `SelectProxy`。app 层 T016
-  的拦截仍在，UI 也不再呈现可选语义，两层都不发请求。
-- 头部说明：`headTitle` 在 `!g.Selectable` 时显示 `ProxiesReadonlyNote()`；
-  组栏仍用 `ProxiesReadonly()`（只读徽标 + Tooltip 说明）。
-- 延时胶囊（`latencyPill`）与整组测速按钮完全不受只读影响。
+`internal/app/usecase_rules.go`
 
-### T040 嵌套组卡片（`internal/ui/page_proxies_nodes.go`）
+- `LocateProxyGroup` 在 `publish` 闭包里把 `Prefs.Query`、`Prefs.Region` 清空，
+  `Prefs.Filter` 回退 `all`，再设 `ActiveGroup = target`、`LocatedGroup` 并推进
+  `LocateSeq`。目标组仍按 `a.allGroups` 校验；内置策略与不存在的组保持原先的
+  「只提示、不推进序号」行为。
+- 放宽**不写回** `ui_state.json`：定位不是一次筛选偏好变更，用户自己的筛选
+  选择在下次启动时仍恢复。这一点与 `SetProxyFilter` 的持久化语义刻意不同。
+- `a.allGroups` 为空但快照里已有组时，仍沿用原有的兼容分支（只写
+  `Proxies.Filter` 镜像），本切片在该分支同样清了 Query/Region/Filter。
 
-- `proxyCardInput` 汇总卡片绘制输入（组、节点、调色板、密度、地区旗帜、
-  子组当前成员、循环状态），避免 12 个参数逐个传递；`proxyNodeCard` 只负责
-  取子组状态与放置「进入」浮层。
-- 嵌套卡片内容：`groupTypeIcon(kind)` 类型图标（颜色走 `railIconColor`）、
-  名称、`nodeNestedChips` 第二行（组类型 chip + `→ 当前成员`）、延时胶囊。
-  子组不在快照里或 `Now` 为空时显示「未选择」。
-- 「进入」按钮：20×20、`icons.ArrowRight`、读屏名「进入组」、Tooltip 同名；
-  hover 加深底色，循环引用时 `Disabled(true)` + Tooltip「循环引用，不能进入」。
-- **按钮与卡片是兄弟节点**：卡片是 `ButtonBase` 且带 Label，在可达性树里是
-  叶子（`leafRole`），嵌在里面的按钮读屏器根本看不到。因此用外层
-  `mygoui.Box` 包住卡片，按钮 `Absolute().Right(74).Top((height-20)/2)` 浮在
-  卡片右侧；`proxiesNestedEnterRight = 74` 让开 10 DIP 内边距与 58 DIP 胶囊，
-  名称列加 `Padding(0, 24, 0, 0)` 避免长名字穿到按钮底下。
-- 两种点击语义之外：进入按钮的点击不会冒泡到卡片（命中链最内层可交互元素
-  是按钮），卡片主体点击也不会触发进入。
+`internal/ui/page_proxies.go` / `page_proxies_rail.go` / `page_proxies_grid.go`
 
-### T041 面包屑与返回（`internal/ui/page_proxies.go`、`page_proxies_grid.go`）
+- `syncLocateState` 原骨架保持不变（消费 `LocateSeq`、清 `nav` 与搜索框文本、
+  `rail.ScrollTo(idx, Center)`、`c.After(2*time.Second)`）；筛选放宽上移到 app
+  层，视图不在绘制期间改业务偏好。
+- `drawRailRow`：高亮改为在所有底色分支之后单独
+  `pt.Stroke(inner, p.AccentBorder, theme.RadiusRow, 1.5)`。原因是定位目标同时
+  是活动组，`active` 分支先命中，原来的 `highlighted` 底色永远看不到。
+- `headTitle` 新增 `highlighted` 入参：标题用 `p.AccentInk`，并在名称后追加
+  `widget.TypeBadge` + `locales.ProxiesLocated()`（强调浅底）。窗口 2 秒由
+  `isGroupHighlighted` 控制，与组栏一致。
+- 新增文案 `proxiesLocated`（en/zh 各一条，已生成 `locales/catalog_gen.go`）；
+  本切片没有新增图标。
 
-- `proxiesViewState.nav []string` 是从根到当前组父组的导航栈，纯会话状态。
-- `enterNestedGroup`：把父组压栈 → `App.EnterProxyGroup(child)`，循环引用
-  （`proxyNavBlocks`）时不压栈也不切换。
-- `leaveNestedGroup`：弹出栈顶 → `App.EnterProxyGroup(parent)`；父组网格状态
-  仍在 `s.proxies.grids` 里，滚动位置天然保留（测试断言 `ListState.Visible()`）。
-- 头部：`len(nav) > 0` 时在标题列左侧插「返回」`SmallButton`
-  （`icons.ArrowLeft`），标题改为 `strings.Join(nav + 当前组, " › ")`；
-  `proxiesBreadcrumbSep = " › "`。
-- 导航复位点：组栏点击（新的入口组）、跨页定位（`syncLocateState`）、全部
-  作用域搜索自动切组（`syncAllScopeSearch`）都会清空 `nav`；`syncProxyNav`
-  在配置变化后剔除已不存在的祖先，活动组本身消失时整条作废。
-- `App.EnterProxyGroup`（`internal/app/usecase_proxies.go`）只改快照里的
-  `Prefs.ActiveGroup` 并重建，**不写 `ui_state.json`**；`SetProxyActiveGroup`
-  仍然是「组栏选择 + 持久化」的入口。两者语义不同，不要合并。
+### T044 偏好加载/保存闭环与活动组回退
 
-### T042 视图测试（`internal/ui/page_proxies_nested_test.go`，新增）
+`internal/config/uistate/model.go`
 
-- `uiSelectClient`：记录 `Select(group, node)`，`Proxies` 返回错误让选择后的
-  回写提前结束，用例只观察「是否发起了选择」；`waitSelectCalls` 轮询等待。
-- `proxiesReadonlySnapshot` / `proxiesNestedSnapshot` / `proxiesCycleSnapshot`
-  三个夹具：只读自动组；80 个成员（嵌套组在第 61 位，即第 15 行，用于滚动
-  保留）；A → B → A 循环。`showNestedCard` 用 `ListState.ScrollTo(10, Start)`
-  滚到嵌套卡片所在位置。
-- 四个用例：
-  - `TestProxiesPage_ReadonlyGroupExplainsAndIgnoresClicks`：头部有
-    「由内核自动选择」；点未选中成员后当前成员不变、选择请求 0 次、无提示。
-  - `TestProxiesPage_NestedCardBodySelectsChildGroup`：卡片显示 `→ 当前成员`
-    与可聚焦的「进入组」；按钮落在卡片范围内；点卡片主体发出
-    `Select(父组, 子组)` 且不切组。
-  - `TestProxiesPage_EnterNestedGroupShowsBreadcrumbAndReturns`：进入后切到
-    子组、出现 `父组 › 子组`；返回后回到父组、导航栈清空、`Visible()` 仍是
-    进入前的行；再次进入后点组栏父组，面包屑与导航栈一起复位。
-  - `TestProxiesPage_EnterNestedGroupBlocksCycle`：A→B 后，B 里的 A 卡片显示
-    「循环引用，不能进入」、进入按钮 `Disabled`，点击不改变活动组且栈长度
-    不变；返回仍可用。
-- app 层新增 `TestEnterProxyGroup_ChangesWithoutPersisting`：切换成功、持久化
-  仍是父组、缺失组被忽略。
+- 新增纯函数 `ResolveActiveGroup(active string, groups []string) string`：
+  名称仍在清单中时原样返回，否则回退首个组；清单为空返回空串（保留「尚未
+  加载配置」的形态）。回退不写回文件，用户原始选择保留到组重新出现。
 
-## 视图状态与不变量（US5+ 直接使用）
+`internal/app/usecase_proxies.go`
+
+- `rebuildProxies` 在 `len(a.allGroups) > 0` 时用 `ResolveActiveGroup` 解析
+  `Prefs.ActiveGroup`，再交给 `buildProxiesViewWith`；新增 `groupNames` 辅助。
+  这样快照里的偏好与实际生效组一致，`ProxiesView.ActiveGroup` 与
+  `Prefs.ActiveGroup` 不再一真一假。
+- 不在 `SetDataDir` 里解析：加载时组列表还不知道。等 `applyGroups` → 
+  `rebuildProxies` 时再解析，覆盖「首次启动」与「会话中途换配置」两条路径。
+- 排序/密度/筛选/作用域的加载与保存沿用既有闭环：`SetDataDir` 读
+  `ui_state.json` → `proxiesPrefsFromState`（枚举非法回退）→ 各 setter 用
+  `saveProxiesUIState` 读改写只更新自己的字段，保留连接偏好与未知键。
+- `EnterProxyGroup`（US4，会话内导航、不持久化）与 `SetProxyActiveGroup`
+  （组栏选择、持久化）分工未变；重启恢复走持久化入口组，不会回到子组。
+
+### T045 测试
+
+`internal/ui/page_proxies_test.go`
+
+- 扩展 `TestProxiesPage_LocateActivatesGroupAndHighlightsFor2Seconds`：定位后
+  标题出现「已定位」徽标，1.5 秒仍在，2.1 秒后高亮与徽标一起消失。
+- 新增 `TestProxiesPage_LocateClearsConflictingFiltersAndScrollsRail`：30 个组
+  让组栏可滚动；目标任务组全部成员不可用，并通过 app 的
+  `SetProxyQuery`/`SetProxyRegion`/`SetProxyFilter` 制造三重冲突（直接改快照
+  不够——`NewWithState` 会把当时的成员深拷贝进 `allGroups`）。定位后断言
+  三项筛选全部放宽、搜索框文本清空、活动组为目标组、组栏 `Visible()` 覆盖
+  目标行、目标组成员重新出现、标题显示定位徽标。
+
+`internal/app/usecase_proxies_test.go`
+
+- 把启动助手拆成 `newProxyPrefsApp`（新临时目录）与 `newProxyPrefsAppAt`
+  （指定目录，用于模拟重启）。
+- 新增 `TestProxiesPrefs_RestartRestoresViewPreferences`：持久化五项偏好 →
+  同一目录重新建 App → 快照偏好逐字段相等，活动组恢复为持久化组。
+- 新增 `TestProxiesPrefs_MissingActiveGroupFallsBackToFirstGroup`：持久化一个
+  已不存在的组 → 快照 `ActiveGroup` 与 `Prefs.ActiveGroup` 都回退首组，其余
+  偏好不变；磁盘上的原值仍保留（回退不写回）。
+
+`internal/config/uistate/uistate_test.go`
+
+- 新增 `TestResolveActiveGroup_FallsBackToFirstKnownGroup`：存在 / 缺失 / 空
+  偏好 / 空组清单四组表驱动用例。
+- 新增 `TestLoad_CorruptProxiesSegment_FallsBackToDefaultsAndLeavesFileUntouched`：
+  `{"proxies":{"sort":123}}` 时整体回退默认并保留原文件，不崩溃。
+- **两个损坏文件用例改为串行（去掉 `t.Parallel`）**：它们替换进程级
+  `slog` 默认处理器，与其他会写日志的并行用例共存时会被 `-race` 判为竞争。
+  这是本切片跑 `go test -race ./internal/...` 时发现的，见「验证结果」。
+
+### T046 规则页 / 连接页定位复核
+
+- `usecase_connections_view.go` 的 `pickLocateGroup`/`ConnectionItem.LocateGroup`
+  未改：定位目标仍从最外层链路取首个非内置组。
+- `usecase_rules_test.go` 的定位用例现在先制造
+  `Query`/`Region`/`Filter` 三重冲突，再定位并断言三者被放宽、
+  `Prefs.ActiveGroup == "PROXY"`、`LocatedGroup` 与 `LocateSeq` 正常推进。
+- `page_connections_actions_test.go` 的连接页右键定位用例同样先写入冲突偏好，
+  断言 `LocatedGroup`、`LocateSeq`、三项筛选与 `ActiveGroup`，再检查路由切到
+  `/proxies`。
+
+## 视图状态与不变量（US6 直接使用）
 
 ```text
-App（主线程 / publish 闭包）
-  testProgress   TestProgress         Testing/Done/Total（US3）
-  testAllActive  bool                 同一帧重复触发保护（US3）
-  testingOrder   map[string][]string  测速期间冻结的各组显示顺序（US3）
-  testingRows    map[string]bool      旧 Rows 的逐组测速标记（T051 删除）
+Shell.locate
+  seq   uint64      已消费的定位序号
+  group string      当前高亮的组
+  until time.Time   高亮截止（2 秒窗口，c.After 驱动重绘）
 
 Shell.proxies (proxiesViewState)
-  rail        ListState   组栏滚动
+  rail        ListState   组栏滚动（定位时 ScrollTo(Center)）
   grids       map[string]*ListState  每个组一份网格滚动（面包屑返回依赖它）
   gridWidth   float32 / cols int / showFlag bool  上一帧布局
   lastQuery/lastRegion    变化时把活动网格滚回首行
   searchScope/searchQuery 全部作用域切组的去重标记
   nav         []string    嵌套组导航栈（根→父），只存在于会话内
+  filter      string      搜索框文本（Shell 字段，与 app 的 Prefs.Query 同步）
+
+App
+  allGroups   []GroupView  未过滤的唯一数据源；活动组回退按它解析
+  uistatePath string       空表示测试/预览不写偏好
 ```
 
 - 新 UI 只读 `Groups/Regions/Chain/Prefs/Testing`，**不读 `Rows`/`Filter`**。
-- `nav` 不进快照、不持久化；`App.EnterProxyGroup` 也不写偏好，因此重启后
-  回到 `ui_state.json` 里持久化的入口组。
-- 视图不排序、不聚合、不解析名称；子组当前成员来自 `Groups` 的 `Now`
-  （`nestedGroupNow` 只做按名字查找，不派生新数据）。
+- `nav` 不进快照、不持久化；定位会清空 `nav`（重新确定入口组）。
+- 定位放宽筛选只改内存；`SetProxyFilter` 等 setter 才会写 `ui_state.json`。
+- 快照偏好中的 `ActiveGroup` 在组列表非空时**总是实际生效组**，不再保留
+  不存在的名字；原始持久化值仍在文件里。
 
-## 当前快照契约（US5 直接使用）
+## 当前快照契约（US6 直接使用）
 
 ```text
 Snapshot.Proxies
-  Groups        []GroupView   全部组；成员已排序/冻结、已过滤（US4 未改字段）
+  Groups        []GroupView   全部组；成员已排序/冻结、已过滤
     NodeView{Name,Delay,Available,GroupType,Protocol,Region,Testing}
   Regions       []RegionFacet 活动组地区计数（未过滤成员）
   Prefs         ProxiesPrefs  ActiveGroup/Sort/Density/Filter/Scope/Query/Region
@@ -135,66 +161,49 @@ Snapshot.Proxies
   ActiveGroup   实际生效组（偏好缺失回退首组）
   ActiveNode    活动组 Now；ActiveDelay/ActiveAvailable 取链路末端
   Total/Online  全局唯一节点去重后的总数/可用数
+  LocatedGroup  跨页定位目标（既有）
+  LocateSeq     定位序号（既有）
   Rows/Filter   旧页面兼容镜像（UI 已不再读取）
 ```
 
-- **本切片没有新增快照字段**；只读、嵌套与导航全部由既有 `Selectable`/
-  `GroupType`/`Now` 派生。
+- **本切片没有新增快照字段**；定位与视图记忆全部复用既有字段。
+- `Prefs.ActiveGroup` 的语义比之前更紧：组列表非空时它一定存在于 `Groups`。
+  若后续需要「记住子组」或「组暂缺时不回退」，要重新设计而不是改回退点。
 - `EnterProxyGroup` 与 `SetProxyActiveGroup` 都改 `Prefs.ActiveGroup`，差别只在
-  是否调用 `saveProxiesUIState`。
-- `NodeView.GroupType` 非空即视为嵌套组成员；`Protocol`/`Region` 为空是正常
-  形态，不要把它们补成「未知协议」。
+  是否调用 `saveProxiesUIState`；`LocateProxyGroup` 也不持久化。
 
 ## 关键决策 / 与原文的偏差
 
-1. **导航状态放 view state，切换命令不持久化**（进度文档上一章的建议 A）：
-   `nav` 在 `proxiesViewState`，`App.EnterProxyGroup` 只改内存快照。这样重启
-   回到持久化入口组，也避免子组被写进 `activeGroup` 后无面包屑可退。代价：
-   US5 若要让「重启恢复到上次所在组（含子组）」需要另设计，不能直接复用
-   `EnterProxyGroup`。
-2. **「进入」按钮与卡片做成兄弟节点 + 绝对定位**：本框架里带 Label 的
-   `ButtonBase` 在可达性树中是叶子，子按钮不会出现（`leafRole`），把按钮
-   嵌进卡片会让「进入组」对读屏器不可见、也不可单独聚焦（交互契约 §6 要求
-   单独可聚焦）。兄弟节点保住两个独立的按钮角色；卡片内容用右侧 Padding
-   避开浮层。**重写卡片时不要退回嵌套按钮。**
-3. **修正双栏 Row 的对齐（超出 US4 字面范围）**：`mygoui.Row` 交叉轴默认居中，
-   而 Rail/Workbench 的高度此前都是内容高。成员多的组（现网每组 ~74 个成员）
-   会把网格撑到上千 DIP，内容被垂直居中后头部与网格顶部被裁掉、网格也无法
-   滚动。给 `proxiesBody` 的两栏 Row 加 `AlignItems(mygoui.Stretch)` 后，
-   Workbench 拿到确定高度，网格恢复裁剪与滚动，帧预算也略有下降。T041 的
-   「返回后保留滚动位置」此前根本无法成立。
-4. **只读头部文案改为说明句**：`headTitle` 用 `ProxiesReadonlyNote()` 取代
-   「只读」；组栏徽标仍是「只读」。两处都保留 Lock 图标，颜色不是唯一信息。
-5. **循环判定只看导航路径 + 自身**：`proxyNavBlocks` 检查 `child == 父组` 或
-   `child ∈ nav`。更深的环（子组内部再绕回祖先）会在真正走到那一步时被拦截；
-   不在视图层遍历整个包含关系图，避免 UI 做派生。
-6. **嵌套卡片读屏名按契约**：`子组名，组，当前成员`（「组」用新增
-   `proxiesGroupNode`）；具体节点仍是 `名称，协议，地区，延时，状态`。
-   实测延时胶囊不在可达性树里（`Row + OnClick` 没有角色），保持现状。
-7. **T025 的组类型兜底保留**：`nodeProtocolText` 仍含 `GroupType` 分支，虽然
-   嵌套卡片改走 `nodeNestedChips`，但该函数是兜底与测试口径的一部分，别当
-   死代码删掉。
-8. **新增资源**：文案 `proxiesEnterGroup`、`proxiesEnterLoop`、`proxiesBack`、
-   `proxiesNestedNow`、`proxiesGroupNode`（en/zh 各一条，已生成
-   `locales/catalog_gen.go`）；图标 `icons.ArrowLeft`、`icons.ArrowRight`
-   （16×16、currentColor，已加入 `icons_test.go` 的尺寸表）。
-9. **`enterNestedGroup` 保留 bool 返回值**：循环/空子组时返回 false，便于后续
-   在调用处加提示；当前 UI 用 `proxyNavBlocks` 预先禁用按钮。
+1. **筛选放宽放在 app 层，且不持久化**：视图层已有 `syncLocateState` 骨架，
+   但筛选属于业务偏好，在绘制期间改它会让「谁写状态」更模糊。`LocateProxyGroup`
+   一次清三项，UI 只清搜索框文本与导航栈。不写回文件是为了不替用户丢弃
+   筛选选择（FR-017 要求恢复上次筛选）。
+2. **组栏高亮必须叠加在选中态之上**：定位必然把目标组设为活动组，而
+   `drawRailRow` 的 `switch` 中 `active` 先于 `highlighted`。只保留原分支的话
+   组栏高亮永远不可见；现在统一在底色之后补一圈 `AccentBorder` 描边。
+3. **标题定位用「强调色 + 已定位徽标」**：测试渲染器没有取色 API，纯颜色变化
+   无法断言；徽标同时满足契约 §6「颜色不是唯一信息载体」，读屏器也能读到
+   「已定位」。徽标与高亮共用同一个 2 秒窗口，不额外引入计时器。
+4. **活动组回退放在 `rebuildProxies`，不在加载时**：`SetDataDir` 时还没有组
+   列表，无法判断存在性。回退只改内存 `Prefs`，不写回文件，因此持久化的
+   原始选择一直保留；配置切回含该组的订阅时仍能恢复。
+5. **不新增快照字段**：`LocatedGroup`/`LocateSeq`/`Prefs` 已足够；标题高亮
+   完全由 `Shell.locate` + 现有 `LocateSeq` 派生。
+6. **损坏偏好用例串行**：`slog.SetDefault` 是进程级状态，并行用例会竞争。
+   修法是最小化的（仅这两个用例去掉 `t.Parallel`），没有给生产代码加锁。
+7. **US4 导航分工保持**：重启仍回到持久化入口组，不会恢复子组；如果将来要
+   「重启恢复到上次所在组（含子组）」，需要把 `nav` 纳入持久化并单独设计，
+   不能直接把 `EnterProxyGroup` 改成写偏好。
 
 ## 验证结果
 
 环境：macOS arm64；Go 1.27.4；`GOCACHE=/tmp/myclash-go-cache`（默认缓存在沙箱内
-不可写）。提交时 `core.hooksPath=.githooks`，pre-commit 会跑 gofmt/build/vet/
-checkdoc；若 hook 里看不到 `GOCACHE`，先在同一个 shell `export` 再 `git commit`：
-
-```bash
-export GOCACHE=/tmp/myclash-go-cache
-```
+不可写）。pre-commit 会跑 gofmt/build/vet/checkdoc，提交前在同一 shell
+`export GOCACHE=/tmp/myclash-go-cache`。
 
 ```bash
 GOCACHE=/tmp/myclash-go-cache go test ./... -count=1                       # PASS
-GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app \
-  ./internal/config/uistate ./internal/ui                                  # PASS（复跑）
+GOCACHE=/tmp/myclash-go-cache go test -race ./internal/... -count=1        # PASS
 GOCACHE=/tmp/myclash-go-cache go vet ./...                                 # PASS
 GOCACHE=/tmp/myclash-go-cache go vet -tags mygo_noinspector ./...           # PASS
 GOCACHE=/tmp/myclash-go-cache GOLANGCI_LINT_CACHE=/tmp/golangci-cache \
@@ -204,68 +213,70 @@ gofmt -l .                                                                 # 无
 GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂等
 ```
 
-- 无窗口环境下 `go test -race ./internal/app` 出现过一次
-  `TestTestNode_UpdatesOnlyThatRow` 5s 超时（`delayKernelClient` 轮询），单独
-  运行与整套复跑均通过；该用例与本切片改动无关，遇到时先单跑确认是否为
-  并行负载导致的偶发超时。
-- 帧预算（测试渲染器，非 race；切组/滚动各 10 帧）：
+- 第一次 `go test -race ./internal/...` 在 `internal/config/uistate` 报数据竞争：
+  `TestLoad_CorruptJSON_...` 替换全局 `slog` 处理器，而新增的损坏 proxies 用例
+  同时写日志。将两个损坏用例改为串行后复跑通过；生产代码未改。
+- 本切片没有重测帧预算：改动集中在定位一次性动作与组栏/标题绘制，未触及
+  网格虚拟化。T054/T055 仍需按 quickstart 记录 74/11 与 500/50 帧数据，并
+  建议补「11 组 × 74 成员」的现网形状。
+- `go build` 仍会在 stderr 打一条 `writing stat cache` 警告，退出码为 0。
 
-  | 夹具 | 切组 | 滚动 |
-  |---|---|---|
-  | 74 节点 / 11 组 | 4.86ms/帧 | 3.75ms/帧 |
-  | 500 节点 / 50 组 | 4.61ms/帧 | 4.04ms/帧 |
+## 未完成 / 下一章（Phase 8 US6，T047–T049 + Phase 9）
 
-  注意这两个夹具是「节点按组均分」（每组 7/10 个成员）。现网 `proxies_large.yaml`
-  是 11 组、每组 ~74 个成员（同一节点池复制进多个组），网格行数远多于夹具；
-  布局修复后行为正确，但 T054/T055 若要按现网口径记录帧数据，建议再加一个
-  「11 组 × 74 成员」的形状。
-
-## 未完成 / 下一章（Phase 7 US5，T043–T046）
-
-目标：从规则/连接定位到组并高亮；重启恢复视图偏好，非法值回退。
+目标：900×600 与内容宽 < 760 时可用；五类空态/错误态各有说明与动作。
 
 建议顺序：
 
-1. **T043** `internal/ui/page_proxies.go` 的 `syncLocateState` 已有「消费
-   `LocateSeq`、滚组栏到可见、2 秒高亮组行」的骨架；本切片已补「定位清空
-   `nav`」。还差：清掉冲突的 `Filter`/`Region`（`LocateProxyGroup` 只清了
-   `Query`）、组栏与工作台**标题**同时高亮、以及定位到当前被筛选隐藏的组时
-   放宽条件。高亮计时用 `c.After(2*time.Second)`，不要改成轮询。
-2. **T044** `internal/app/usecase_proxies.go` + `internal/config/uistate/model.go`
-   的加载/保存闭环。注意本切片新增了 `EnterProxyGroup`（不持久化）：重启
-   恢复走 `SetProxyActiveGroup` 之外的加载路径，组不存在时回退首组；测试要
-   断言「进入子组 → 重启（重新 `SetDataDir`/加载）→ 仍在父组」。
-3. **T045** 视图与 uistate 测试：定位（含被筛选隐藏的目标组）、重启恢复、
-   损坏回退、组消失回退。定位会用 `LocateProxyGroup`（app 层）驱动，UI 只
-   断言 `locate.group` 与滚动/高亮。
-4. **T046** 复核 `usecase_rules.go` / `usecase_connections_view.go` 的定位写入
-   未被新语义破坏；`LocateProxyGroup` 会改 `Prefs.ActiveGroup`（不持久化），
-   与本切片的导航清空配合，测试里同时断言 `LocateSeq` 推进与 `nav` 清空。
+1. **T047** `internal/ui/page_proxies_rail.go` 与 `page_proxies_grid.go`：
+   内容宽 < 760 隐藏组栏，工作台头部改为组选择下拉。注意头部现在比 US4 多了
+   「返回 + 面包屑 + 已定位徽标 + 类型徽标 + 只读说明 + 测速按钮」，窄窗下要
+   重新排布，别让标题列被压到 0；`proxiesColumns`/`proxiesCardWidth` 的
+   下限 184 与 2 列规则也要覆盖。可用 `proxiesGridWidth` 或父容器实测宽度
+   判断 `< 760`。
+2. **T048** `page_proxies_nodes.go`：`proxiesEmpty` 已有启动中 / 失败 /
+   搜索无结果 / 无订阅 / 已导入未运行五个分支，`proxiesGridEmpty` 已有
+   搜索、地区/状态筛选、组为空三类；本任务重点是按新双栏布局复核文案与
+   可执行入口（无订阅 → 导入、失败 → 重启内核/查看日志、筛选无结果 →
+   清除筛选），并确认「组为空」与服务信息类节点不混淆。
+3. **T049** `page_proxies_test.go`：900×600 全流程、窄窗折叠、五类空态与
+   组为空的视图测试。现有 `proxiesTester` 支持任意宽高；窄窗断言用
+   `tt.Find`/`Texts` 而不是取色。
+4. **Phase 9**：T050 键盘、T051 删除旧 `ProxyRow/Rows`/`flattenGroups`/
+   `filterGroups`/`collapsedNodes`/`expanded`、T052 预览、T053 文档、T054/T055
+   完整门禁与 quickstart。注意：
+   - T051 删除 `Rows`/`Filter` 后，`LocateProxyGroup` 里 `len(a.allGroups)==0`
+     的兼容分支（写 `s.Proxies.Filter`）也要一起清理；
+   - T051 删除 `filterGroups` 前确认 `snapshot_groups.go` 的新过滤路径不依赖它；
+   - 键盘任务要把「组栏上下键」与已有的 `ListState` 键盘行为对齐，避免双份
+     处理。
 
 注意事项：
 
-- US5 会动 `page_proxies.go` 与 `usecase_proxies.go`；保留
-  `EnterProxyGroup`（会话内）与 `SetProxyActiveGroup`（持久化）的分工，
-  别把定位改成持久化。
-- 面包屑与返回按钮在头部占宽；US6（T047）窄窗（<760）隐藏组栏时要把
-  「返回 + 面包屑 + 类型徽标 + 测速」重新排布，别让标题列被压到 0。
-- `proxiesRichSnapshot` 的 Stats 是手工值；若 US5 在 app 层重算并回填，记得
-  同步夹具。US5 不需要新增快照字段（定位字段已存在）。
-- 空态文案（US6/T048）目前集中在 `proxiesEmpty`/`proxiesGridEmpty`；本切片
-  没动它们。
+- US6 会继续改 `page_proxies*.go`；保留 `EnterProxyGroup`（会话内）与
+  `SetProxyActiveGroup`（持久化）的分工，别把定位或进入子组改成持久化。
+- 标题在窄窗下多了徽标，`headTitle` 的 `MaxWidth(420)` 与徽标数量要一起
+  重新算；`proxiesBreadcrumbSep` 仍是 `" › "`。
+- 定位高亮的 2 秒计时用 `c.After(2*time.Second)`，不要改成轮询；测试推进
+  用 `tt.Advance`。
+- 夹具仍是手工构造、不经过 app 过滤：UI 测试要制造筛选时用 app setter
+  （`SetProxyQuery`/`SetProxyRegion`/`SetProxyFilter`），否则
+  `NewWithState` 的 `allGroups` 会与快照一起被改掉。
+- `ui_state.json` 不在仓库内；`NewWithState` 不会写偏好（`uistatePath` 为空）。
+- `locales/catalog_gen.go` 是生成物，不要手改；新增文案后跑
+  `go tool mygo generate`。
 
 ## 恢复方式
 
-1. 读 `specs/004-proxies-master-detail/tasks.md` Phase 7、`plan.md` 的 Source Code
-   布局、`contracts/proxies-ui.md` 的定位/持久化两节与 `data-model.md` 的
-   `ProxiesState`。
+1. 读 `specs/004-proxies-master-detail/tasks.md` Phase 8–9、`plan.md` 的
+   Source Code 布局、`contracts/proxies-ui.md` 的布局/可达性两节与
+   `quickstart.md`。
 2. 先跑基线：
    ```bash
    GOCACHE=/tmp/myclash-go-cache go test ./internal/app \
      ./internal/config/uistate ./internal/ui
    ```
-3. 从 T043 开始；每完成一个任务跑 `go test ./internal/ui -run Proxies`，故事
-   结束再跑 `go test ./...`、`go test -race ./internal/...` 与
+3. 从 T047 开始；每完成一个任务跑 `go test ./internal/ui -run Proxies`，
+   故事结束再跑 `go test ./...`、`go test -race ./internal/...` 与
    `golangci-lint run ./...`。
 4. 提交前 `export GOCACHE=/tmp/myclash-go-cache`（pre-commit 会跑 `go build`）。
 
@@ -273,13 +284,14 @@ GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂
 
 - 夹具仍只有 `internal/app/testdata/proxies_large.yaml`（11 组/74 节点，脱敏）。
   UI 测试用 `proxiesScaleSnapshot`（US1）、`proxiesRichSnapshot`（US2）、
-  `proxiesDelaySnapshot`（US3）与新增的只读/嵌套/循环三个夹具（US4）；口径要对齐。
+  `proxiesDelaySnapshot`（US3）、只读/嵌套/循环三个夹具（US4），本切片新增的
+  定位用例直接用 `proxiesScaleSnapshot(30, 210)`。
 - **可达性**：`tt.Access(name)` 按可访问名精确匹配；带 Label 的按钮是叶子，
-  其子元素不会出现在可达性树里（本切片把「进入」做成兄弟节点的原因）。
-  `tt.Find` 能拿到按钮/卡片的矩形，卡片主体点击可用 `ClickAt` 落在左侧区域。
+  其子元素不会出现在可达性树里。`tt.Find` 能拿到按钮/卡片的矩形。
 - **滚动测试**：`shell.proxies.grids[组名].ScrollTo(row, mygoui.Start)` 后
-  再 `tt.Frame()`，用 `Visible()` 断言首行；滚轮 `tt.Scroll` 也生效，但行高与
-  窗口高度相关，断言行号更稳。
+  再 `tt.Frame()`，用 `Visible()` 断言首行；组栏用
+  `shell.proxies.rail.ScrollTo(idx, Center)` + `Visible()`。定位用例里断言
+  组栏 `Visible()` 覆盖目标下标即可，不要假设具体的首行号。
 - `tt.Find` 只返回第一个匹配，`tt.Texts()`/`HasText` 会包含读屏名：组栏会显示
   组的当前成员与全部组名，嵌套组卡片的名字必然与组栏重名，所以卡片定位用
   读屏名（`nestedCardA11y`）而不是裸名字。
@@ -288,16 +300,13 @@ GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂
 - UI 测试若启动真实测速（会从后台 goroutine publish），app 的 16ms 定时器可能
   与 `tt.Frame()` 并发提交；`NewWithState` 深拷贝成员切片，快照只读安全，
   但断言前仍要 `FlushForTest()` + 轮询。
-- `ui_state.json` 不在仓库内；`NewWithState` 不会写偏好（`uistatePath` 为空）。
 - 沙箱内默认 `GOCACHE`/`GOMODCACHE` 不可写；`golangci-lint` 还需
-  `GOLANGCI_LINT_CACHE=/tmp/golangci-cache`。`go build` 会在 stderr 打一条
-  `writing stat cache` 警告，退出码仍为 0。
-- `locales/catalog_gen.go` 是生成物，不要手改。
+  `GOLANGCI_LINT_CACHE=/tmp/golangci-cache`。
 - `.agents/worktrees/exp-tray-popover` 是另一份实验工作树，不要在其中改动。
 
 ## 提交清单（本切片）
 
 | 提交 | 范围 |
 |---|---|
-| `0ff3107 feat(ui/proxies)` | 只读组、嵌套卡片与进入按钮、面包屑/返回、会话内导航、`App.EnterProxyGroup`、双栏 Stretch 修正、图标/文案/生成物、app 与 UI 测试 |
-| `docs(specs)` | tasks 勾选 T039–T042 与本进度文档 |
+| `a6ae7ca feat(ui/proxies)` | 定位放宽筛选与不持久化、组栏描边高亮、标题强调色 + 已定位徽标、`uistate.ResolveActiveGroup` 与 `rebuildProxies` 活动组回退、五项偏好重启恢复/组消失/损坏回退/规则与连接定位测试、`proxiesLocated` 文案与生成物、uistate 损坏用例串行化 |
+| `docs(specs)` | tasks 勾选 T043–T046 与本进度文档 |
