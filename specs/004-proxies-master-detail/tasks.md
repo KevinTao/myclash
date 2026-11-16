@@ -94,12 +94,12 @@ description: "Task list for 代理页双栏工作台"
 
 **Independent Test**: 11 组/74 节点下触发全部测速，假客户端记录 74 次延时请求；同一节点在两组延时一致；排序为延时时卡片顺序在测速期间不变。
 
-- [ ] T033 [US3] 在 `internal/app/usecase_delay.go` 实现全部测速去重（组名与内置出口排除）、全局并发 8、`TestProgress{Testing,Done,Total}` 与逐节点结果回写
-- [ ] T034 [US3] 在 `internal/app/usecase_delay.go` 修改 `recordDelay`，结果扇出到所有包含该名字的组，保证同名节点一致
-- [ ] T035 [US3] 在 `internal/app/usecase_delay_test.go` 增加假客户端计数断言（74 次）、进度推进、跨组一致性、失败节点不中断整体，并断言订阅信息类节点也计入唯一节点总数
-- [ ] T036 [US3] 在 `internal/ui/page_proxies.go` 实现测速进度显示与按钮禁用，保留单节点/整组测速入口
-- [ ] T037 [US3] 在 `internal/ui/page_proxies_grid.go` 实现测速期间顺序冻结：排序为延时时沿用测速开始前的顺序，结束后重排一次
-- [ ] T038 [US3] 在 `internal/ui/page_proxies_test.go` 增加测速进度与防跳动视图测试
+- [x] T033 [US3] 在 `internal/app/usecase_delay.go` 实现全部测速去重（组名与内置出口排除）、全局并发 8、`TestProgress{Testing,Done,Total}` 与逐节点结果回写
+- [x] T034 [US3] 在 `internal/app/usecase_delay.go` 修改 `recordDelay`，结果扇出到所有包含该名字的组，保证同名节点一致
+- [x] T035 [US3] 在 `internal/app/usecase_delay_test.go` 增加假客户端计数断言（74 次）、进度推进、跨组一致性、失败节点不中断整体，并断言订阅信息类节点也计入唯一节点总数
+- [x] T036 [US3] 在 `internal/ui/page_proxies.go` 实现测速进度显示与按钮禁用，保留单节点/整组测速入口
+- [x] T037 [US3] 在 `internal/ui/page_proxies_grid.go` 实现测速期间顺序冻结：排序为延时时沿用测速开始前的顺序，结束后重排一次
+- [x] T038 [US3] 在 `internal/ui/page_proxies_test.go` 增加测速进度与防跳动视图测试
 
 **Checkpoint**: 测速请求数、进度与一致性达到 SC-003/SC-004
 
