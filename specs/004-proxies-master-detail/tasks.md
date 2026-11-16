@@ -75,14 +75,14 @@ description: "Task list for 代理页双栏工作台"
 
 **Independent Test**: 74 节点组内，卡片同时显示协议与地区；延时排序正确；地区“香港”只剩 9 个；搜索“hy2”只剩 9 个；清空后恢复全部。
 
-- [ ] T025 [US2] 在 `internal/ui/page_proxies_nodes.go` 实现详细密度两行卡片：协议 chip、地区 chip（国旗+中文名）、延时胶囊；未识别时显示占位；紧凑密度只保留名称与延时；订阅信息类名称不做特殊样式
-- [ ] T026 [US2] 在 `internal/ui/page_proxies_grid.go` 实现工作台工具条：排序（默认/延时/名称/地区）、密度（详细/紧凑）、筛选（全部/可用/未测/需关注）三个控件
-- [ ] T027 [US2] 在 `internal/ui/page_proxies_grid.go` 实现地区筛选条：全部 + 前 6 个地区（按 Count 降序）+ “其他 N”下拉，单选与取消
-- [ ] T028 [US2] 在 `internal/ui/page_proxies.go` 实现搜索作用域 segmented（本组/全部）、清空入口，以及全部模式下组栏命中数标注与首个命中组切换
-- [ ] T029 [US2] 在 `internal/ui/page_proxies_rail.go` 增加搜索命中计数与当前筛选摘要，避免组行信息因过滤而失真
-- [ ] T030 [US2] 在 `internal/ui/page_proxies_nodes.go` 与 `page_proxies_rail.go` 补齐可达性标签：卡片含名称/协议/地区/延时/状态；组行含类型/当前成员/可用数/总数/只读
-- [ ] T031 [US2] 在 `internal/ui/page_proxies_test.go` 增加视图测试：协议与地区渲染、两档密度、四种排序、四种筛选、地区 chips、搜索作用域与命中数
-- [ ] T032 [US2] 在 `internal/app/snapshot_proxies_test.go` 增加“按地区排序”与“筛选后组统计不变”的断言
+- [x] T025 [US2] 在 `internal/ui/page_proxies_nodes.go` 实现详细密度两行卡片：协议 chip、地区 chip（国旗+中文名）、延时胶囊；未识别时显示占位；紧凑密度只保留名称与延时；订阅信息类名称不做特殊样式
+- [x] T026 [US2] 在 `internal/ui/page_proxies_grid.go` 实现工作台工具条：排序（默认/延时/名称/地区）、密度（详细/紧凑）、筛选（全部/可用/未测/需关注）三个控件
+- [x] T027 [US2] 在 `internal/ui/page_proxies_grid.go` 实现地区筛选条：全部 + 前 6 个地区（按 Count 降序）+ “其他 N”下拉，单选与取消
+- [x] T028 [US2] 在 `internal/ui/page_proxies.go` 实现搜索作用域 segmented（本组/全部）、清空入口，以及全部模式下组栏命中数标注与首个命中组切换
+- [x] T029 [US2] 在 `internal/ui/page_proxies_rail.go` 增加搜索命中计数与当前筛选摘要，避免组行信息因过滤而失真
+- [x] T030 [US2] 在 `internal/ui/page_proxies_nodes.go` 与 `page_proxies_rail.go` 补齐可达性标签：卡片含名称/协议/地区/延时/状态；组行含类型/当前成员/可用数/总数/只读
+- [x] T031 [US2] 在 `internal/ui/page_proxies_test.go` 增加视图测试：协议与地区渲染、两档密度、四种排序、四种筛选、地区 chips、搜索作用域与命中数
+- [x] T032 [US2] 在 `internal/app/snapshot_proxies_test.go` 增加“按地区排序”与“筛选后组统计不变”的断言
 
 **Checkpoint**: 卡片信息与检索能力完整，US1+US2 可交付
 
