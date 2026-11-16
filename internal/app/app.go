@@ -92,6 +92,12 @@ type App struct {
 	allGroups []GroupView
 	// testProgress 是「全部测速」的进度（只在主线程读写）。
 	testProgress TestProgress
+	// testAllActive 表示「全部测速」已启动但尚未收尾；它比 testProgress.Testing
+	// 早一帧生效，用来挡住同一帧里的重复触发。
+	testAllActive bool
+	// testingOrder 是测速开始前各组的显示顺序；排序为延时时用它冻结顺序，
+	// 避免结果陆续返回导致卡片跳动。只在主线程读写。
+	testingOrder map[string][]string
 	// testingRows 记录旧扁平列表里哪些节点正在测速（只在主线程读写）。
 	testingRows map[string]bool
 
@@ -151,8 +157,16 @@ func NewWithState(snap Snapshot) *App {
 	a := New()
 	a.snap = snap
 	if len(snap.Proxies.Groups) > 0 {
-		a.allGroups = append([]GroupView(nil), snap.Proxies.Groups...)
+		// 深拷贝成员切片：allGroups 会被测速结果与偏好命令持续改写，
+		// 不能与快照（以及预览传入的数据）共享底层数组。
+		a.allGroups = make([]GroupView, len(snap.Proxies.Groups))
+		for i, g := range snap.Proxies.Groups {
+			g.Nodes = append([]NodeView(nil), g.Nodes...)
+			a.allGroups[i] = g
+		}
 	}
+	// 预览与无窗口测试可能带着进行中的测速进度进来，保持一致。
+	a.testProgress = snap.Proxies.Testing
 	return a
 }
 

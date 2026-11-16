@@ -63,6 +63,7 @@
   "proxiesTestGroup": "Test",
   "proxiesTesting": "Testing…",
   "proxiesTestAll": "Test all",
+  "proxiesTestAllProgress": "Testing {done}/{total}",
   "portFallbackNotice": "Port {preferred} was in use, so MyClash uses {actual}.",
   "portLabel": "Mixed port {port}",
   "@portFallbackNotice": {
@@ -620,6 +621,16 @@
   "@proxiesGroupMembersShown": {
     "placeholders": {
       "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesTestAllProgress": {
+    "placeholders": {
+      "done": {
         "type": "int"
       },
       "total": {

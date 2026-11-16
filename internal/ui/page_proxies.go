@@ -173,10 +173,25 @@ func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 	})
 
 	if len(snap.Proxies.Groups) > 0 {
-		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestAll(), false).Clicked() {
-			s.cancelLocate()
-			s.app.TestAll()
-		}
+		s.proxiesTestAllButton(c, snap, p)
+	}
+}
+
+// proxiesTestAllButton 绘制「全部测速」：进行中显示 完成/总数 并禁用，
+// 避免重复触发去重测速。
+func (s *Shell) proxiesTestAllButton(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette,
+) {
+	progress := snap.Proxies.Testing
+	label := locales.ProxiesTestAll()
+	if progress.Testing {
+		label = locales.ProxiesTestAllProgress(progress.Done, progress.Total)
+	}
+	btn := widget.SmallButton(c, p, icons.Refresh, label, false)
+	btn.Disabled(progress.Testing)
+	if btn.Clicked() && !progress.Testing {
+		s.cancelLocate()
+		s.app.TestAll()
 	}
 }
 

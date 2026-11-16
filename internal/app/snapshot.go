@@ -84,6 +84,8 @@ type NodeView struct {
 	Protocol string
 	// Region 是从节点名解析出的地区；解析失败时 Label 为「未标注」。
 	Region RegionRef
+	// Testing 表示该节点正在测速；全部测速时同一节点在所有组里都为 true。
+	Testing bool
 }
 
 // GroupStats 是由同一个组的完整成员列表派生的统计值；它不受搜索、

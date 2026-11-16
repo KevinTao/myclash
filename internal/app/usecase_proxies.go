@@ -48,12 +48,30 @@ func proxiesPrefsFromState(st uistate.ProxiesState) ProxiesPrefs {
 
 // reloadProxies 按当前偏好重建代理页快照。只在 publish 闭包里调用。
 func (a *App) rebuildProxies(s *Snapshot) {
-	view := buildProxiesView(a.allGroups, s.Proxies.Prefs)
+	frozen := a.freezeDelayOrder(s.Proxies.Prefs)
+	view := buildProxiesViewWith(a.allGroups, s.Proxies.Prefs, frozen)
 	view.Testing = a.testProgress
 	view.LocatedGroup = s.Proxies.LocatedGroup
 	view.LocateSeq = s.Proxies.LocateSeq
 	view.Rows = compatRows(view, a.rowTesting)
 	s.Proxies = view
+}
+
+// freezeDelayOrder 在「全部测速」期间返回各组的显示顺序快照，让按延时排序
+// 的卡片不随结果陆续返回而跳动；测速结束后清空冻结，重建时按新结果重排
+// 一次。排序不是延时时不需要冻结。
+func (a *App) freezeDelayOrder(prefs ProxiesPrefs) map[string][]string {
+	if !a.testProgress.Testing {
+		a.testingOrder = nil
+		return nil
+	}
+	if prefs.Sort != uistate.ProxySortDelay {
+		return nil
+	}
+	if a.testingOrder == nil {
+		a.testingOrder = captureNodeOrder(a.allGroups, prefs.Sort)
+	}
+	return a.testingOrder
 }
 
 // rowTesting 报告旧扁平列表里某个节点是否在测速中。

@@ -200,9 +200,11 @@ func (s *Shell) latencyPill(
 	})
 }
 
-// latencyLook 按可用性与延时档位返回胶囊前景与底色。
+// latencyLook 按可用性与延时档位返回胶囊前景与底色；测速中使用中性色。
 func latencyLook(n app.NodeView, p theme.Palette) (fg, bg mygoui.Color) {
 	switch {
+	case n.Testing:
+		return p.TextMuted, mygoui.Transparent
 	case !n.Available:
 		return p.RedText, p.Red.Alpha(0.10)
 	case n.Delay > 0 && n.Delay <= 150:
@@ -223,9 +225,11 @@ func nodeNameColor(n app.NodeView, p theme.Palette) mygoui.Color {
 	return p.Text
 }
 
-// proxyDelayText 把节点的测速状态写成一行文字。
+// proxyDelayText 把节点的测速状态写成一行文字；测速中优先显示进度提示。
 func proxyDelayText(n app.NodeView) string {
 	switch {
+	case n.Testing:
+		return locales.ProxiesTesting()
 	case n.Delay > 0:
 		return locales.ProxiesDelay(n.Delay)
 	case n.Available:

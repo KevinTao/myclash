@@ -1,6 +1,7 @@
 package app
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -117,6 +118,14 @@ func activeGroupName(groups []GroupView, want string) string {
 // 未过滤成员，因此组行概览不会因为搜索而失真。当前选择所在的组永远不会
 // 被删除。
 func buildProxiesView(groups []GroupView, prefs ProxiesPrefs) ProxiesView {
+	return buildProxiesViewWith(groups, prefs, nil)
+}
+
+// buildProxiesViewWith 与 buildProxiesView 相同，但允许传入冻结顺序：
+// 排序为延时时，测速进行中各组成员沿用测速开始前的顺序，避免卡片跳动。
+func buildProxiesViewWith(
+	groups []GroupView, prefs ProxiesPrefs, frozen map[string][]string,
+) ProxiesView {
 	prefs = normalizeProxiesPrefs(prefs)
 	active := activeGroupName(groups, prefs.ActiveGroup)
 	view := ProxiesView{
@@ -133,7 +142,7 @@ func buildProxiesView(groups []GroupView, prefs ProxiesPrefs) ProxiesView {
 			view.ActiveAvailable = view.Chain.Terminal.Available
 		}
 	}
-	view.Groups = filterGroupViews(groups, active, prefs)
+	view.Groups = filterGroupViews(groups, active, prefs, frozen)
 	view.Total, view.Online, view.AverageDelay = summarizeUniqueNodes(groups)
 	return view
 }
@@ -162,7 +171,10 @@ func activeViewDetails(groups []GroupView, active string) (
 }
 
 // filterGroupViews 深拷贝组与成员，重算统计，并按作用域过滤排序成员。
-func filterGroupViews(groups []GroupView, active string, prefs ProxiesPrefs) []GroupView {
+// frozen 非空时，出现在冻结表里的组按冻结顺序排列。
+func filterGroupViews(
+	groups []GroupView, active string, prefs ProxiesPrefs, frozen map[string][]string,
+) []GroupView {
 	out := make([]GroupView, len(groups))
 	for i, g := range groups {
 		g.Nodes = append([]NodeView(nil), g.Nodes...)
@@ -175,11 +187,56 @@ func filterGroupViews(groups []GroupView, active string, prefs ProxiesPrefs) []G
 	for i := range out {
 		g := &out[i]
 		nodes := filterGroupNodes(g.Nodes, g.Name == active, allScope, prefs, g.Name)
-		g.Nodes = sortNodes(nodes, prefs.Sort)
+		if order, ok := frozen[g.Name]; ok {
+			g.Nodes = freezeNodeOrder(nodes, order)
+		} else {
+			g.Nodes = sortNodes(nodes, prefs.Sort)
+		}
 		if allScope && hasQuery {
 			g.MatchCount = len(g.Nodes)
 		}
 	}
+	return out
+}
+
+// captureNodeOrder 记录各组成员在当前排序下的顺序，供测速期间冻结显示。
+func captureNodeOrder(groups []GroupView, mode string) map[string][]string {
+	out := make(map[string][]string, len(groups))
+	for _, g := range groups {
+		ordered := sortNodes(g.Nodes, mode)
+		names := make([]string, 0, len(ordered))
+		for _, n := range ordered {
+			names = append(names, n.Name)
+		}
+		out[g.Name] = names
+	}
+	return out
+}
+
+// freezeNodeOrder 按冻结顺序重排成员；冻结表里没有的成员（测速期间新增）
+// 排在末尾，并保持过滤后的原有相对顺序。
+func freezeNodeOrder(nodes []NodeView, order []string) []NodeView {
+	if len(nodes) < 2 {
+		return nodes
+	}
+	rank := make(map[string]int, len(order))
+	for i, name := range order {
+		rank[name] = i
+	}
+	out := append([]NodeView(nil), nodes...)
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, iok := rank[out[i].Name]
+		rj, jok := rank[out[j].Name]
+		switch {
+		case iok && jok:
+			return ri < rj
+		case iok:
+			return true
+		case jok:
+			return false
+		}
+		return false
+	})
 	return out
 }
 

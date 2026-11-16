@@ -524,6 +524,18 @@ func (msgs Messages) ProxiesTestAll() string {
 	return Catalog.Format(msgs.locale, "proxiesTestAll", nil)
 }
 
+// ProxiesTestAllProgress says "Testing {done}/{total}"
+// in the language the app shows.
+func ProxiesTestAllProgress(done int, total int) string {
+	return In(i18n.Locale()).ProxiesTestAllProgress(done, total)
+}
+
+// ProxiesTestAllProgress says "Testing {done}/{total}"
+// in the language of msgs.
+func (msgs Messages) ProxiesTestAllProgress(done int, total int) string {
+	return Catalog.Format(msgs.locale, "proxiesTestAllProgress", map[string]any{"done": done, "total": total})
+}
+
 // PortFallbackNotice says "Port {preferred} was in use, so MyClash uses {actual}."
 // in the language the app shows.
 func PortFallbackNotice(preferred int, actual int) string {
