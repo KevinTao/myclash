@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -93,7 +94,7 @@ func TestTestGroup_MarksTestingThenRecordsDelays(t *testing.T) {
 	a.onPublish = func() { published <- struct{}{} }
 
 	a.StartKernel([]byte("proxies: []\n"))
-	waitPhase(t, a, PhaseReady, 10*time.Second)
+	waitReadyPhase(t, a, 10*time.Second)
 
 	a.TestGroup("GLOBAL")
 
@@ -286,7 +287,7 @@ func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
 	a.SetKernel(&fakeEngine{}, &fakeKernelClient{proxies: sampleProxies()}, 7897)
 
 	a.StartKernel([]byte("proxies: []\n"))
-	waitPhase(t, a, PhaseReady, 10*time.Second)
+	waitReadyPhase(t, a, 10*time.Second)
 
 	before := len(a.Snapshot().Proxies.Rows)
 	if before == 0 {
@@ -351,4 +352,118 @@ func TestGroupViews_MarksNestedGroupMembers(t *testing.T) {
 	if outer.Nodes[1].Name != "HK" || outer.Nodes[1].GroupType != "" {
 		t.Fatalf("普通节点标记 = %+v", outer.Nodes[1])
 	}
+}
+
+func TestGroupViews_FillsProtocolRegionStatsAndSelectable(t *testing.T) {
+	t.Parallel()
+
+	proxies := map[string]client.Proxy{
+		"SEL":      {Type: "Selector", Now: "🇭🇰 香港 01", All: []string{"🇭🇰 香港 01", "🇯🇵 日本 01", "♻️ 自动选择"}},
+		"FB":       {Type: "Fallback", Now: "🇭🇰 香港 01", All: []string{"🇭🇰 香港 01"}},
+		"LB":       {Type: "LoadBalance", Now: "🇭🇰 香港 01", All: []string{"🇭🇰 香港 01"}},
+		"RL":       {Type: "Relay", Now: "🇭🇰 香港 01", All: []string{"🇭🇰 香港 01"}},
+		"♻️ 自动选择":  {Type: "URLTest", Now: "🇭🇰 香港 01", All: []string{"🇭🇰 香港 01"}, Alive: true},
+		"🇭🇰 香港 01": {Type: "Hysteria2", Alive: true, History: []client.DelayHistory{{Delay: 42}}},
+		"🇯🇵 日本 01": {Type: "Trojan", Alive: true},
+	}
+	groups, _ := groupViews(proxies)
+	if len(groups) != 5 {
+		t.Fatalf("组数 = %d, want 5", len(groups))
+	}
+
+	wantSelectable := map[string]bool{
+		"SEL": true, "FB": true, "LB": false, "RL": false, "♻️ 自动选择": false,
+	}
+	for _, g := range groups {
+		if g.Selectable != wantSelectable[g.Name] {
+			t.Errorf("组 %q Selectable = %v, want %v", g.Name, g.Selectable, wantSelectable[g.Name])
+		}
+	}
+
+	sel := groupByName(groups, "SEL")
+	if sel == nil {
+		t.Fatal("缺少 SEL 组")
+	}
+	if sel.Stats.Total != 3 || sel.Stats.Available != 3 ||
+		sel.Stats.Untested != 2 || sel.Stats.Attention != 0 ||
+		sel.Stats.AverageDelay != 42 {
+		t.Fatalf("SEL 统计 = %+v", sel.Stats)
+	}
+
+	hk := nodeByName(sel.Nodes, "🇭🇰 香港 01")
+	if hk == nil || hk.Protocol != "hy2" || hk.Region.Code != "HK" || hk.Region.Label != "香港" {
+		t.Fatalf("HK 节点元数据 = %+v", hk)
+	}
+	jp := nodeByName(sel.Nodes, "🇯🇵 日本 01")
+	if jp == nil || jp.Protocol != "trojan" || jp.Region.Code != "JP" {
+		t.Fatalf("JP 节点元数据 = %+v", jp)
+	}
+	auto := nodeByName(sel.Nodes, "♻️ 自动选择")
+	if auto == nil || auto.GroupType != "URLTest" || auto.Protocol != "" {
+		t.Fatalf("嵌套组成员元数据 = %+v", auto)
+	}
+}
+
+func TestSelectProxy_ReadonlyGroupSkipsKernelRequest(t *testing.T) {
+	t.Parallel()
+
+	cli := &countingKernelClient{fakeKernelClient: fakeKernelClient{proxies: prefsFixtureProxies()}}
+	a := New()
+	a.schedule = func(*App) {}
+	a.pickPort = func(int) (int, error) { return 17898, nil }
+	a.SetKernel(&fakeEngine{}, cli, 7897)
+	a.StartKernel([]byte("proxies: []\n"))
+	waitReadyPhase(t, a, 10*time.Second)
+
+	a.SelectProxy("♻️ 自动选择", "🇭🇰 香港 01")
+	a.flush()
+
+	if got := cli.calls(); got != 0 {
+		t.Fatalf("只读组发起了 %d 次内核选择请求，want 0", got)
+	}
+	notices := a.Snapshot().Notices
+	if len(notices) == 0 || notices[len(notices)-1].Kind != "info" {
+		t.Fatalf("只读组未给出说明：%+v", notices)
+	}
+
+	a.SelectProxy("🔰 节点选择", "🇯🇵 日本 01")
+	deadline := time.Now().Add(2 * time.Second)
+	for cli.calls() == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := cli.calls(); got != 1 {
+		t.Fatalf("可选组选择请求数 = %d, want 1", got)
+	}
+}
+
+// countingKernelClient 记录选择调用，供只读组用例并发读取。
+type countingKernelClient struct {
+	fakeKernelClient
+	mu      sync.Mutex
+	selects int
+}
+
+// Select 记录选择次数；不修改状态。
+func (c *countingKernelClient) Select(context.Context, string, string) error {
+	c.mu.Lock()
+	c.selects++
+	c.mu.Unlock()
+	return nil
+}
+
+// calls 返回已记录的选择次数。
+func (c *countingKernelClient) calls() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.selects
+}
+
+// nodeByName 按名称查找组成员。
+func nodeByName(nodes []NodeView, name string) *NodeView {
+	for i := range nodes {
+		if nodes[i].Name == name {
+			return &nodes[i]
+		}
+	}
+	return nil
 }

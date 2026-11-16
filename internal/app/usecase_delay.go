@@ -38,12 +38,15 @@ func (a *App) kernelClientOrNil() kernelClient {
 // markGroupTesting 把整组标记为测速中。
 func (a *App) markGroupTesting(group string) {
 	a.publish(func(s *Snapshot) {
-		for i := range s.Proxies.Rows {
-			row := &s.Proxies.Rows[i]
-			if row.Kind == RowNode && row.Group == group {
-				row.Testing = true
+		for _, g := range a.allGroups {
+			if g.Name != group {
+				continue
+			}
+			for _, n := range g.Nodes {
+				a.testingRows[testingKey(group, n.Name)] = true
 			}
 		}
+		a.rebuildProxies(s)
 	})
 }
 
@@ -67,9 +70,12 @@ func (a *App) runDelays(cli kernelClient, group string, nodes []string) {
 	wg.Wait()
 }
 
-// recordDelay 把一次测速结果写回策略组，并重算列表行。
+// recordDelay 把一次测速结果写回策略组并重建快照。
+//
+// 任务 T034 会把结果扇出到所有包含该名字的组；当前保持按组写回。
 func (a *App) recordDelay(group, node string, delay int, ok bool) {
 	a.publish(func(s *Snapshot) {
+		delete(a.testingRows, testingKey(group, node))
 		for gi := range a.allGroups {
 			if a.allGroups[gi].Name != group {
 				continue
@@ -81,7 +87,7 @@ func (a *App) recordDelay(group, node string, delay int, ok bool) {
 				}
 				n.Delay = delay
 				n.Available = ok
-				a.applyGroups(s, a.allGroups)
+				a.rebuildProxies(s)
 				return
 			}
 		}
@@ -90,25 +96,23 @@ func (a *App) recordDelay(group, node string, delay int, ok bool) {
 
 // TestNode 对单个节点测速。
 func (a *App) TestNode(group, node string) {
-	a.mu.RLock()
-	cli := a.kernelClient
-	a.mu.RUnlock()
-
+	cli := a.kernelClientOrNil()
 	if cli == nil {
 		return
 	}
 
-	a.markTesting(group, node, true)
+	a.markTesting(group, node)
 	go func() {
 		delay, err := cli.Delay(context.Background(), node, defaultTestURL, delayTimeoutMS)
 		a.recordDelay(group, node, delay, err == nil && delay > 0)
 	}()
 }
 
-// groupNodes 返回策略组的成员名。
+// groupNodes 返回策略组的全部成员名（不受当前搜索/筛选影响）。
 func (a *App) groupNodes(group string) []string {
-	snap := a.Snapshot()
-	for _, g := range snap.Proxies.Groups {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	for _, g := range a.allGroups {
 		if g.Name != group {
 			continue
 		}
@@ -121,16 +125,11 @@ func (a *App) groupNodes(group string) []string {
 	return nil
 }
 
-// markTesting 更新单行的测速标记。
-func (a *App) markTesting(group, node string, testing bool) {
+// markTesting 更新单个节点的测速标记。
+func (a *App) markTesting(group, node string) {
 	a.publish(func(s *Snapshot) {
-		for i := range s.Proxies.Rows {
-			row := &s.Proxies.Rows[i]
-			if row.Kind == RowNode && row.Group == group && row.Name == node {
-				row.Testing = testing
-				return
-			}
-		}
+		a.testingRows[testingKey(group, node)] = true
+		a.rebuildProxies(s)
 	})
 }
 
@@ -139,8 +138,13 @@ var _ = errs.KindUnknown
 
 // TestAll 对当前全部策略组测速。
 func (a *App) TestAll() {
-	snap := a.Snapshot()
-	for _, g := range snap.Proxies.Groups {
-		a.TestGroup(g.Name)
+	a.mu.RLock()
+	names := make([]string, 0, len(a.allGroups))
+	for _, g := range a.allGroups {
+		names = append(names, g.Name)
+	}
+	a.mu.RUnlock()
+	for _, name := range names {
+		a.TestGroup(name)
 	}
 }

@@ -128,6 +128,31 @@ var (
 	)
 )
 
+// 代理页的组类型图标：手动选择、自动测速、故障转移、负载均衡与链式。
+var (
+	GroupSelect = icon(
+		`<path d="M3 4.5h10M3 8h10M3 11.5h6.4"/>` +
+			`<path d="m10.6 11.2 1.7 1.7 2.2-2.6"/>`,
+	)
+	GroupAuto = icon(
+		`<path d="M2.8 12.2a5.2 5.2 0 1 1 10.4 0"/>` +
+			`<path d="M8 9.2 10.6 6"/>` +
+			`<circle cx="8" cy="9.8" r="0.9" fill="currentColor" stroke="none"/>`,
+	)
+	GroupFallback = icon(
+		`<path d="M8 2.4 13 4v3.7c0 3-2.1 5.3-5 6.1-2.9-.8-5-3.1-5-6.1V4l5-1.6Z"/>` +
+			`<path d="m5.9 8.1 1.6 1.5 2.8-3"/>`,
+	)
+	GroupBalance = icon(
+		`<path d="M8 2.8v10.4M4.4 5.6h7.2M6.2 13.2h3.6"/>` +
+			`<path d="m4.4 5.6-2 4.2h4l-2-4.2ZM11.6 5.6l-2 4.2h4l-2-4.2Z"/>`,
+	)
+	GroupRelay = icon(
+		`<circle cx="4.6" cy="8" r="2.3"/><circle cx="11.4" cy="8" r="2.3"/>` +
+			`<path d="M6.9 8h2.2"/>`,
+	)
+)
+
 // icon 把 SVG 正文包成 16×16、使用 currentColor 的描边图标。
 func icon(body string) *mygoui.SVG {
 	const head = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"` +

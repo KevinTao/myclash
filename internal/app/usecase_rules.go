@@ -197,11 +197,11 @@ func (a *App) LocateProxyGroup(group string) {
 			a.notify("info", "策略组不在当前列表", target+" 未在策略组中配置", "")
 			return
 		}
-		a.filter = ""
-		s.Proxies.Filter = ""
+		s.Proxies.Prefs.Query = ""
 		if len(a.allGroups) > 0 {
-			s.Proxies.Rows = flattenGroups(a.allGroups)
-			summarizeGroups(&s.Proxies)
+			a.rebuildProxies(s)
+		} else {
+			s.Proxies.Filter = ""
 		}
 		s.Proxies.LocatedGroup = target
 		s.Proxies.LocateSeq++

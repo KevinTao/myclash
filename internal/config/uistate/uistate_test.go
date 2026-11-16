@@ -164,3 +164,122 @@ func TestSave_ThenLoad_PreservesUnknownAndWritesAtomic0600WithBackup(t *testing.
 		t.Fatalf("重载列顺序未保存：%v", reloaded.Connections.Columns[:3])
 	}
 }
+
+func TestProxiesState_DefaultsAndNormalize(t *testing.T) {
+	t.Parallel()
+
+	def := uistate.DefaultProxies()
+	if def.Sort != uistate.ProxySortDefault ||
+		def.Density != uistate.ProxyDensityDetailed ||
+		def.Filter != uistate.ProxyFilterAll ||
+		def.Scope != uistate.ProxyScopeGroup {
+		t.Fatalf("代理页默认偏好 = %+v", def)
+	}
+
+	bad := uistate.ProxiesState{
+		ActiveGroup: "G",
+		Sort:        "bogus",
+		Density:     "bogus",
+		Filter:      "bogus",
+		Scope:       "bogus",
+	}
+	got := bad.Normalize()
+	if got.ActiveGroup != "G" {
+		t.Fatalf("活动组被错误清空：%q", got.ActiveGroup)
+	}
+	if got.Sort != uistate.ProxySortDefault ||
+		got.Density != uistate.ProxyDensityDetailed ||
+		got.Filter != uistate.ProxyFilterAll ||
+		got.Scope != uistate.ProxyScopeGroup {
+		t.Fatalf("非法枚举未回退：%+v", got)
+	}
+}
+
+func TestSave_ThenLoad_ProxiesRoundTripAndPreservesSegmentUnknown(t *testing.T) {
+	t.Parallel()
+
+	path := uistate.Path(t.TempDir())
+	initial := []byte(`{
+		"sidebar_width": 240,
+		"connections": {"sort": "ulSpeed", "columns": [{"id": "process", "visible": true}]},
+		"proxies": {
+			"activeGroup": "🔰 节点选择",
+			"sort": "delay",
+			"density": "compact",
+			"filter": "untested",
+			"scope": "all",
+			"futureFlag": true
+		}
+	}`)
+	if err := os.WriteFile(path, initial, 0o600); err != nil {
+		t.Fatalf("写入初始文件: %v", err)
+	}
+
+	st, err := uistate.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	want := uistate.ProxiesState{
+		ActiveGroup: "🔰 节点选择",
+		Sort:        uistate.ProxySortDelay,
+		Density:     uistate.ProxyDensityCompact,
+		Filter:      uistate.ProxyFilterUntested,
+		Scope:       uistate.ProxyScopeAll,
+	}
+	if st.Proxies.ActiveGroup != want.ActiveGroup ||
+		st.Proxies.Sort != want.Sort ||
+		st.Proxies.Density != want.Density ||
+		st.Proxies.Filter != want.Filter ||
+		st.Proxies.Scope != want.Scope {
+		t.Fatalf("代理偏好 = %+v, want %+v", st.Proxies, want)
+	}
+	if string(st.Proxies.Unknown["futureFlag"]) != "true" {
+		t.Fatalf("proxies 段未知字段未保留：%v", st.Proxies.Unknown)
+	}
+
+	st.Proxies.Sort = uistate.ProxySortRegion
+	if err := uistate.Save(path, st); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	reloaded, err := uistate.Load(path)
+	if err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if reloaded.Proxies.Sort != uistate.ProxySortRegion {
+		t.Fatalf("重载 sort = %q, want region", reloaded.Proxies.Sort)
+	}
+	if string(reloaded.Proxies.Unknown["futureFlag"]) != "true" {
+		t.Fatalf("保存后 proxies 段未知字段丢失：%v", reloaded.Proxies.Unknown)
+	}
+	if reloaded.Connections.Sort != uistate.SortUlSpeed {
+		t.Fatalf("连接偏好被覆盖：%q", reloaded.Connections.Sort)
+	}
+	if string(reloaded.Unknown["sidebar_width"]) != "240" {
+		t.Fatalf("顶层未知字段丢失：%v", reloaded.Unknown)
+	}
+}
+
+func TestLoad_MissingProxiesSegment_UsesDefaultsAndKeepsConnections(t *testing.T) {
+	t.Parallel()
+
+	path := uistate.Path(t.TempDir())
+	initial := []byte(`{"connections":{"sort":"dlSpeed","columns":[{"id":"host","visible":true}]}}`)
+	if err := os.WriteFile(path, initial, 0o600); err != nil {
+		t.Fatalf("写入初始文件: %v", err)
+	}
+
+	st, err := uistate.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if st.Proxies.Sort != uistate.ProxySortDefault ||
+		st.Proxies.Density != uistate.ProxyDensityDetailed ||
+		st.Proxies.Filter != uistate.ProxyFilterAll ||
+		st.Proxies.Scope != uistate.ProxyScopeGroup {
+		t.Fatalf("缺失 proxies 段未回退默认：%+v", st.Proxies)
+	}
+	if st.Connections.Sort != uistate.SortDlSpeed {
+		t.Fatalf("连接偏好 = %q, want dlSpeed", st.Connections.Sort)
+	}
+}

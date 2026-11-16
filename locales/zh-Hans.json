@@ -481,5 +481,21 @@
   "logsEmptyTitle": "暂无日志",
   "logsEmptyBody": "运行与内核事件触发后会显示在这里。",
   "logsEmptyMatchTitle": "没有匹配的日志",
-  "logsEmptyMatchBody": "调低日志级别门槛或更换关键词试试。"
+  "logsEmptyMatchBody": "调低日志级别门槛或更换关键词试试。",
+  "proxiesSortDefault": "默认顺序",
+  "proxiesSortDelay": "按延时",
+  "proxiesSortName": "按名称",
+  "proxiesSortRegion": "按地区",
+  "proxiesDensityDetailed": "详细",
+  "proxiesDensityCompact": "紧凑",
+  "proxiesFilterAll": "全部",
+  "proxiesFilterAvailable": "仅可用",
+  "proxiesFilterUntested": "仅未测",
+  "proxiesFilterAttention": "需关注",
+  "proxiesReadonlyNote": "由内核自动选择",
+  "proxiesRegionUnknown": "地区未标注",
+  "proxiesProtocolUnknown": "未知协议",
+  "proxiesGroupEmpty": "该组暂无成员",
+  "proxiesScopeGroup": "本组",
+  "proxiesScopeAll": "全部"
 }

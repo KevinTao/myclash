@@ -561,5 +561,21 @@
   "logsEmptyTitle": "No logs yet",
   "logsEmptyBody": "Captured entries appear here as events occur.",
   "logsEmptyMatchTitle": "No matching logs",
-  "logsEmptyMatchBody": "Adjust the level threshold or search keyword."
+  "logsEmptyMatchBody": "Adjust the level threshold or search keyword.",
+  "proxiesSortDefault": "Default order",
+  "proxiesSortDelay": "By delay",
+  "proxiesSortName": "By name",
+  "proxiesSortRegion": "By region",
+  "proxiesDensityDetailed": "Detailed",
+  "proxiesDensityCompact": "Compact",
+  "proxiesFilterAll": "All",
+  "proxiesFilterAvailable": "Available",
+  "proxiesFilterUntested": "Untested",
+  "proxiesFilterAttention": "Needs attention",
+  "proxiesReadonlyNote": "Selected automatically by the core",
+  "proxiesRegionUnknown": "Unknown region",
+  "proxiesProtocolUnknown": "Unknown protocol",
+  "proxiesGroupEmpty": "This group has no members",
+  "proxiesScopeGroup": "This group",
+  "proxiesScopeAll": "All groups"
 }

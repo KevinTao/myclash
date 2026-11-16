@@ -1,0 +1,181 @@
+package app
+
+import (
+	"log/slog"
+
+	"github.com/myclash/myclash/internal/config/uistate"
+)
+
+// defaultProxiesPrefs 返回代理页默认视图偏好：详细密度、默认排序、
+// 全部成员、本组搜索作用域。
+func defaultProxiesPrefs() ProxiesPrefs {
+	def := uistate.DefaultProxies()
+	return ProxiesPrefs{
+		Sort:    def.Sort,
+		Density: def.Density,
+		Filter:  def.Filter,
+		Scope:   def.Scope,
+	}
+}
+
+// normalizeProxiesPrefs 校验枚举值，非法值回退默认；搜索词与地区保持原样。
+func normalizeProxiesPrefs(p ProxiesPrefs) ProxiesPrefs {
+	if !uistate.ValidProxySort(p.Sort) {
+		p.Sort = uistate.ProxySortDefault
+	}
+	if !uistate.ValidProxyDensity(p.Density) {
+		p.Density = uistate.ProxyDensityDetailed
+	}
+	if !uistate.ValidProxyFilter(p.Filter) {
+		p.Filter = uistate.ProxyFilterAll
+	}
+	if !uistate.ValidProxyScope(p.Scope) {
+		p.Scope = uistate.ProxyScopeGroup
+	}
+	return p
+}
+
+// proxiesPrefsFromState 把持久化偏好转换成快照内的视图偏好。
+func proxiesPrefsFromState(st uistate.ProxiesState) ProxiesPrefs {
+	return normalizeProxiesPrefs(ProxiesPrefs{
+		ActiveGroup: st.ActiveGroup,
+		Sort:        st.Sort,
+		Density:     st.Density,
+		Filter:      st.Filter,
+		Scope:       st.Scope,
+	})
+}
+
+// reloadProxies 按当前偏好重建代理页快照。只在 publish 闭包里调用。
+func (a *App) rebuildProxies(s *Snapshot) {
+	view := buildProxiesView(a.allGroups, s.Proxies.Prefs)
+	view.Testing = a.testProgress
+	view.LocatedGroup = s.Proxies.LocatedGroup
+	view.LocateSeq = s.Proxies.LocateSeq
+	view.Rows = compatRows(view, a.rowTesting)
+	s.Proxies = view
+}
+
+// rowTesting 报告旧扁平列表里某个节点是否在测速中。
+func (a *App) rowTesting(group, node string) bool {
+	return a.testingRows[testingKey(group, node)]
+}
+
+// testingKey 是旧扁平列表的测速标记键：同名节点跨组独立标记。
+func testingKey(group, node string) string {
+	return group + "\x00" + node
+}
+
+// SetProxyQuery 更新搜索词并重建代理页快照。搜索词不持久化。
+func (a *App) SetProxyQuery(query string) {
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.Query = query
+		a.rebuildProxies(s)
+	})
+}
+
+// SetProxyRegion 更新地区筛选并重建快照。地区筛选不持久化。
+func (a *App) SetProxyRegion(region string) {
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.Region = region
+		a.rebuildProxies(s)
+	})
+}
+
+// SetProxyScope 切换搜索作用域并持久化；非法值回退 group。
+func (a *App) SetProxyScope(scope string) {
+	if !uistate.ValidProxyScope(scope) {
+		scope = uistate.ProxyScopeGroup
+	}
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.Scope = scope
+		a.rebuildProxies(s)
+	})
+	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.Scope = scope })
+}
+
+// SetProxySort 切换节点排序并持久化；非法值回退 default。
+func (a *App) SetProxySort(sort string) {
+	if !uistate.ValidProxySort(sort) {
+		sort = uistate.ProxySortDefault
+	}
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.Sort = sort
+		a.rebuildProxies(s)
+	})
+	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.Sort = sort })
+}
+
+// SetProxyDensity 切换卡片密度并持久化；非法值回退 detailed。
+func (a *App) SetProxyDensity(density string) {
+	if !uistate.ValidProxyDensity(density) {
+		density = uistate.ProxyDensityDetailed
+	}
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.Density = density
+		a.rebuildProxies(s)
+	})
+	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.Density = density })
+}
+
+// SetProxyFilter 切换成员筛选条件并持久化；非法值回退 all。
+func (a *App) SetProxyFilter(filter string) {
+	if !uistate.ValidProxyFilter(filter) {
+		filter = uistate.ProxyFilterAll
+	}
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.Filter = filter
+		a.rebuildProxies(s)
+	})
+	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.Filter = filter })
+}
+
+// SetProxyActiveGroup 切换活动组并持久化。组不存在时回退第一个组，
+// 因此持久化的值为空串，下次启动仍会按回退规则选择。
+func (a *App) SetProxyActiveGroup(name string) {
+	target := ""
+	if groupNamed(a.Snapshot().Proxies.Groups, name) {
+		target = name
+	}
+	a.publish(func(s *Snapshot) {
+		s.Proxies.Prefs.ActiveGroup = target
+		a.rebuildProxies(s)
+	})
+	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.ActiveGroup = target })
+}
+
+// SetFilter 是旧代理页搜索入口的兼容壳，等价于 SetProxyQuery。
+//
+// 双栏工作台接管搜索后删除（任务 T051）。
+func (a *App) SetFilter(text string) {
+	a.SetProxyQuery(text)
+}
+
+// groupNamed 报告组列表里是否存在指定名称。
+func groupNamed(groups []GroupView, name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, g := range groups {
+		if g.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// saveProxiesUIState 读取现有界面偏好，修改 proxies 段后原子写回；
+// 保留连接页偏好、未知顶层与段内字段。写入失败只告警，不阻塞界面。
+func (a *App) saveProxiesUIState(mutate func(*uistate.ProxiesState)) {
+	a.mu.RLock()
+	path := a.uistatePath
+	a.mu.RUnlock()
+	if path == "" {
+		return
+	}
+	st, _ := uistate.Load(path)
+	mutate(&st.Proxies)
+	if err := uistate.Save(path, st); err != nil {
+		slog.Warn("保存代理页偏好失败", "path", path, "err", err)
+	}
+}

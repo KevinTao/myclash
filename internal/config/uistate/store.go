@@ -53,15 +53,24 @@ func decodeState(path string, data []byte) (State, error) {
 		}
 	}
 
+	var proxies ProxiesState
+	if proxiesRaw, ok := raw["proxies"]; ok {
+		if err := json.Unmarshal(proxiesRaw, &proxies); err != nil {
+			slog.Warn("解析代理页偏好失败，回退默认配置", "path", path, "err", err)
+			return Default(), fmt.Errorf("解析 %s proxies: %w", filepath.Base(path), err)
+		}
+	}
+
 	unknown := make(map[string]json.RawMessage, len(raw))
 	for k, v := range raw {
-		if k != "connections" {
+		if k != "connections" && k != "proxies" {
 			unknown[k] = append([]byte(nil), v...)
 		}
 	}
 
 	st := State{
 		Connections: conn,
+		Proxies:     proxies,
 		Unknown:     unknown,
 	}
 	return st.Normalize(), nil
@@ -70,7 +79,7 @@ func decodeState(path string, data []byte) (State, error) {
 // Save 归一化并原子写入 ui_state.json（0600 权限 + .bak 备份），保留所有未知键。
 func Save(path string, s State) error {
 	norm := s.Normalize()
-	out := make(map[string]json.RawMessage, len(norm.Unknown)+1)
+	out := make(map[string]json.RawMessage, len(norm.Unknown)+2)
 	for k, v := range norm.Unknown {
 		out[k] = append([]byte(nil), v...)
 	}
@@ -80,6 +89,12 @@ func Save(path string, s State) error {
 		return fmt.Errorf("编码 %s connections: %w", filepath.Base(path), err)
 	}
 	out["connections"] = connBytes
+
+	proxyBytes, err := json.Marshal(norm.Proxies)
+	if err != nil {
+		return fmt.Errorf("编码 %s proxies: %w", filepath.Base(path), err)
+	}
+	out["proxies"] = proxyBytes
 
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

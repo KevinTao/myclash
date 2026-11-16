@@ -62,6 +62,21 @@ const (
 	// NodeRowHeight 是节点行的高度。
 	NodeRowHeight float32 = 34
 
+	// ProxiesRailWidth 是代理页左侧组总览的宽度。
+	ProxiesRailWidth float32 = 248
+	// ProxiesGroupRowHeight 是组总览单行高度。
+	ProxiesGroupRowHeight float32 = 44
+	// ProxiesHeaderHeight 是右侧工作台头部高度。
+	ProxiesHeaderHeight float32 = 64
+	// ProxiesCardMinWidth 是节点卡片的最小宽度。
+	ProxiesCardMinWidth float32 = 200
+	// ProxiesCardGap 是节点卡片之间的间距。
+	ProxiesCardGap float32 = 10
+	// ProxiesCardDetailedHeight 是详细密度卡片的高度。
+	ProxiesCardDetailedHeight float32 = 60
+	// ProxiesCardCompactHeight 是紧凑密度卡片的高度。
+	ProxiesCardCompactHeight float32 = 36
+
 	// TableHeaderHeight 是表格表头的高度。
 	TableHeaderHeight float32 = 30
 	// TableRowHeight 是表格数据行的高度。

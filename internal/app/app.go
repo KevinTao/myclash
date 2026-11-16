@@ -90,8 +90,10 @@ type App struct {
 
 	// allGroups 是未过滤的策略组，作为行投影的唯一来源（只在主线程读写）。
 	allGroups []GroupView
-	// filter 是当前的过滤词（只在主线程读写）。
-	filter string
+	// testProgress 是「全部测速」的进度（只在主线程读写）。
+	testProgress TestProgress
+	// testingRows 记录旧扁平列表里哪些节点正在测速（只在主线程读写）。
+	testingRows map[string]bool
 
 	// onSnapshot 在每次提交后调用，用于同步托盘。
 	onSnapshot func(Snapshot)
@@ -116,12 +118,13 @@ type App struct {
 // New 创建应用，状态为默认值。窗口由 Attach 注入。
 func New() *App {
 	a := &App{
-		snap:      DefaultSnapshot(),
-		proxyHost: DefaultProxyHost,
-		proxyPort: DefaultProxyPort,
-		now:       time.Now,
-		busy:      map[string]string{},
-		updating:  map[string]*updateCall{},
+		snap:        DefaultSnapshot(),
+		proxyHost:   DefaultProxyHost,
+		proxyPort:   DefaultProxyPort,
+		now:         time.Now,
+		busy:        map[string]string{},
+		updating:    map[string]*updateCall{},
+		testingRows: map[string]bool{},
 		openExternal: func(raw string) error {
 			return mygo.Shell.OpenExternal(raw)
 		},
@@ -197,6 +200,7 @@ func (a *App) SetDataDir(dir string) {
 	}
 	a.snap.Conns.Columns = cols
 	a.snap.Conns.Sort = uiSt.Connections.Sort
+	a.snap.Proxies.Prefs = proxiesPrefsFromState(uiSt.Proxies)
 	a.snap.Verge.AutoCloseConnection = vCfg.ShouldAutoCloseConnection()
 	a.mu.Unlock()
 }

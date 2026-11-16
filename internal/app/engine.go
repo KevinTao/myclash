@@ -162,27 +162,13 @@ func (a *App) publishReady(proxies map[string]client.Proxy) {
 	})
 }
 
-// applyGroups 更新策略组并按当前过滤词重算列表行。
+// applyGroups 更新策略组，并按当前视图偏好重建代理页快照。
 //
 // 只在 publish 的闭包里调用（主线程），因此不需要额外加锁。
 func (a *App) applyGroups(s *Snapshot, groups []GroupView) {
 	a.allGroups = groups
-	s.Proxies.Groups = groups
-	s.Proxies.Rows = flattenGroups(filterGroups(groups, a.filter))
-	summarizeGroups(&s.Proxies)
+	a.rebuildProxies(s)
 }
-
-// SetFilter 按名称过滤策略组与节点，空串恢复全部。
-func (a *App) SetFilter(text string) {
-	a.publish(func(s *Snapshot) {
-		a.filter = text
-		s.Proxies.Filter = text
-		s.Proxies.Rows = flattenGroups(filterGroups(a.allGroups, text))
-	})
-}
-
-// filterGroups 返回过滤后的策略组。
-//
 
 // failRun 记录一次启动失败。
 func (a *App) failRun(kind errs.Kind, detail string) {
@@ -195,7 +181,15 @@ func (a *App) failRun(kind errs.Kind, detail string) {
 }
 
 // SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。
+//
+// 自动测速、负载均衡、链式等组不允许手动选择：直接返回并给出原因，
+// 不向内核发起请求，避免把内核拒绝冒泡成失败提示。
 func (a *App) SelectProxy(group, node string) {
+	if g, ok := findGroup(a.Snapshot().Proxies.Groups, group); ok && !g.Selectable {
+		a.notify("info", "该策略组由内核自动选择", group+" 不支持手动选择节点。", "")
+		return
+	}
+
 	a.mu.RLock()
 	cli := a.kernelClient
 	a.mu.RUnlock()
@@ -401,18 +395,25 @@ func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
 			delay := 0
 			available := true
 			groupType := ""
+			protocol := ""
 			if mp, ok := proxies[member]; ok {
 				delay = mp.LastDelay()
 				available = mp.Alive || delay > 0
 				if groupTypes[toLower(mp.Type)] {
 					groupType = mp.Type
+				} else {
+					protocol = protocolShort(mp.Type)
 				}
 			}
 			members = append(members, NodeView{
 				Name: member, Delay: delay, Available: available, GroupType: groupType,
+				Protocol: protocol, Region: parseRegion(member),
 			})
 		}
-		groups = append(groups, GroupView{Name: name, Type: p.Type, Now: p.Now, Nodes: members})
+		groups = append(groups, GroupView{
+			Name: name, Type: p.Type, Now: p.Now, Nodes: members,
+			Selectable: selectableGroupType(p.Type), Stats: summarizeGroup(members),
+		})
 		nodes += len(members)
 	}
 	return groups, nodes
@@ -445,4 +446,26 @@ func builtinOutbound(name string) bool {
 		return true
 	}
 	return false
+}
+
+// selectableGroupType 报告该类型的策略组是否允许手动选择成员。
+//
+// 内核只有 Selector、Fallback、URLTest 实现 SelectAble；URLTest 属于自动
+// 测速组，按规格 FR-013 必须只读，因此最终只有 Selector 与 Fallback 可选。
+func selectableGroupType(typ string) bool {
+	switch toLower(typ) {
+	case "selector", "fallback":
+		return true
+	}
+	return false
+}
+
+// findGroup 按名称查找策略组。
+func findGroup(groups []GroupView, name string) (GroupView, bool) {
+	for _, g := range groups {
+		if g.Name == name {
+			return g, true
+		}
+	}
+	return GroupView{}, false
 }

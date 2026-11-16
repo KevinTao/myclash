@@ -35,7 +35,7 @@ func TestSetMode_RealKernel_SwitchesAndReadsBack(t *testing.T) {
 	a.SetKernel(engine, cli, 0)
 
 	a.StartKernel([]byte(testKernelConfig))
-	waitPhase(t, a, PhaseReady, 60*time.Second)
+	waitReadyPhase(t, a, 60*time.Second)
 
 	// 直接从内核读回初始模式，确认基线。
 	before := engine.Mode()
@@ -63,17 +63,17 @@ func TestSetMode_RealKernel_SwitchesAndReadsBack(t *testing.T) {
 	_ = a.Shutdown()
 }
 
-// waitPhase 驱动 flush 直到到达目标阶段或超时。
-func waitPhase(t *testing.T, a *App, want Phase, timeout time.Duration) {
+// waitReadyPhase 驱动 flush 直到内核就绪或超时。
+func waitReadyPhase(t *testing.T, a *App, timeout time.Duration) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for {
 		a.flush()
-		if a.Snapshot().Run.Phase == want {
+		if a.Snapshot().Run.Phase == PhaseReady {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("未在 %v 内到达 %s：%+v", timeout, want, a.Snapshot().Run)
+			t.Fatalf("未在 %v 内到达 %s：%+v", timeout, PhaseReady, a.Snapshot().Run)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

@@ -59,6 +59,17 @@ type ProfileView struct {
 	Reason string
 }
 
+// RegionRef 是从节点名派生出的地区引用。解析失败时 Label 为「未标注」，
+// Code 与 Flag 为空；地区只做离线派生，不发起任何网络查询。
+type RegionRef struct {
+	// Code 是 ISO 3166-1 alpha-2 代码；未识别时为空。
+	Code string
+	// Label 是中文地区名，如「香港」；未识别时为「未标注」。
+	Label string
+	// Flag 是地区旗帜 emoji；未识别时为空。
+	Flag string
+}
+
 // NodeView 是一个可选出口的展示信息。
 type NodeView struct {
 	// Name 是节点名，同时用作列表的稳定 Key。
@@ -69,6 +80,25 @@ type NodeView struct {
 	Available bool
 	// GroupType 是成员本身为策略组时的内核类型；空表示具体节点。
 	GroupType string
+	// Protocol 是具体节点的协议短标签，如 hy2、trojan；成员是组时为空。
+	Protocol string
+	// Region 是从节点名解析出的地区；解析失败时 Label 为「未标注」。
+	Region RegionRef
+}
+
+// GroupStats 是由同一个组的完整成员列表派生的统计值；它不受搜索、
+// 筛选与地区筛选影响，保证组行概览不会因为过滤而失真。
+type GroupStats struct {
+	// Total 是成员总数（含嵌套组）。
+	Total int
+	// Available 是最近一次检查可用的成员数。
+	Available int
+	// Untested 是可用但尚未测出延时的成员数。
+	Untested int
+	// Attention 是不可用或延时超过 300ms 的成员数。
+	Attention int
+	// AverageDelay 是已测且可用成员的平均延时（毫秒）；0 表示没有数据。
+	AverageDelay int
 }
 
 // GroupView 是一个策略组。
@@ -81,6 +111,88 @@ type GroupView struct {
 	Now string
 	// Nodes 是组内成员。
 	Nodes []NodeView
+	// Selectable 表示用户能否手动改变该组的当前成员。自动测速、负载均衡、
+	// 链式组以及内核不支持写入的组都为 false。
+	Selectable bool
+	// Stats 是基于完整成员列表派生的概览统计。
+	Stats GroupStats
+	// MatchCount 是「全部」搜索作用域下该组命中的成员数；仅搜索时有意义。
+	MatchCount int
+}
+
+// RegionFacet 是当前活动组内某个地区的节点计数。
+type RegionFacet struct {
+	// Code 是 ISO 3166-1 alpha-2 代码；未识别时为空。
+	Code string
+	// Label 是中文地区名或「未标注」。
+	Label string
+	// Flag 是地区旗帜 emoji；未标注时为空。
+	Flag string
+	// Count 是当前组内该地区的节点数。
+	Count int
+}
+
+// ChainStep 的取值。
+const (
+	// ChainStepGroup 表示这一层是策略组。
+	ChainStepGroup = "group"
+	// ChainStepNode 表示这一层是具体节点。
+	ChainStepNode = "node"
+)
+
+// ChainStep 是链路中的一层：策略组或最终节点。
+type ChainStep struct {
+	// Name 是组名或节点名。
+	Name string
+	// Kind 取 ChainStepGroup 或 ChainStepNode。
+	Kind string
+	// Delay 是该层节点的延时（毫秒）；组层通常为 0。
+	Delay int
+	// Available 是该层最近一次检查是否可用。
+	Available bool
+}
+
+// ChainView 是从当前组沿 Now 下钻到具体节点得到的解析结果。
+type ChainView struct {
+	// Steps 是从活动组到末端节点的完整路径，最多 9 层（8 个组 + 节点）。
+	Steps []ChainStep
+	// Terminal 是末端节点；无法解析到具体节点时为零值。
+	Terminal NodeView
+	// Depth 是经过的策略组层数，上限 8。
+	Depth int
+	// Loop 表示解析时检测到循环引用。
+	Loop bool
+	// Truncated 表示链路超过深度上限被截断。
+	Truncated bool
+}
+
+// ProxiesPrefs 是代理页的视图偏好。ActiveGroup、Sort、Density、Filter、Scope
+// 的取值与 ui_state.json 中 proxies 段一致；Query 与 Region 只存在于内存中。
+type ProxiesPrefs struct {
+	// ActiveGroup 是当前活动组名；空或不存在时回退第一个组。
+	ActiveGroup string
+	// Sort 取 default、delay、name 或 region。
+	Sort string
+	// Density 取 detailed 或 compact。
+	Density string
+	// Filter 取 all、available、untested 或 attention。
+	Filter string
+	// Scope 取 group 或 all。
+	Scope string
+	// Query 是当前搜索词；不持久化，避免重启后出现空页面。
+	Query string
+	// Region 是当前地区筛选的中文名；空表示不筛选，不持久化。
+	Region string
+}
+
+// TestProgress 是一次「全部测速」的进度。
+type TestProgress struct {
+	// Testing 表示是否有全部测速在进行。
+	Testing bool
+	// Done 是已完成唯一节点数。
+	Done int
+	// Total 是唯一节点总数。
+	Total int
 }
 
 // ProxyRow 是代理页列表中的一行：组头或某个节点。
@@ -113,26 +225,36 @@ const (
 
 // ProxiesView 是代理页的展示数据。
 type ProxiesView struct {
-	// Groups 是已排序的策略组。
+	// Groups 是全部策略组；组顺序保持不变，成员已按偏好排序与筛选。
+	// 过滤只会清空组的成员，不会删除组本身，保证当前选择所在组始终存在。
 	Groups []GroupView
-	// Rows 是扁平化后的列表行，供虚拟化列表直接绘制。
+	// Regions 是活动组的地区计数，供地区筛选条使用。
+	Regions []RegionFacet
+	// Prefs 是当前视图偏好。
+	Prefs ProxiesPrefs
+	// Chain 是活动组解析到具体节点的链路。
+	Chain ChainView
+	// Testing 是「全部测速」的进度。
+	Testing TestProgress
+	// Rows 是扁平化后的列表行，供尚未迁移的旧列表直接绘制；
+	// 双栏工作台完成后删除（任务 T051）。
 	Rows []ProxyRow
-	// Filter 是当前的过滤词。
+	// Filter 是当前搜索词的兼容镜像，等于 Prefs.Query；旧页面迁移后删除。
 	Filter string
 
-	// ActiveGroup 是第一个有当前选择的策略组名。
+	// ActiveGroup 是当前活动组名（偏好非法时回退到第一个组）。
 	ActiveGroup string
-	// ActiveNode 是该组当前选择；为空表示尚未选择。
+	// ActiveNode 是活动组的当前成员；为空表示尚未选择。
 	ActiveNode string
-	// ActiveDelay 是该选择的延迟（毫秒）；0 表示未知。
+	// ActiveDelay 是链路末端节点的延迟（毫秒）；0 表示未知。
 	ActiveDelay int
-	// ActiveAvailable 表示该选择最近一次检查是否可用。
+	// ActiveAvailable 表示链路末端节点最近一次检查是否可用。
 	ActiveAvailable bool
-	// AverageDelay 是所有已知延迟的平均值（毫秒）；0 表示没有数据。
+	// AverageDelay 是全部唯一节点中已知延迟的平均值（毫秒）；0 表示没有数据。
 	AverageDelay int
-	// Online 是最近一次检查可用的节点数。
+	// Online 是全局唯一节点中可用的数量。
 	Online int
-	// Total 是节点总数。
+	// Total 是全局唯一节点总数。
 	Total int
 	// LocatedGroup 是规则页或连接页请求跨页定位高亮的目标策略组名。
 	LocatedGroup string
@@ -275,9 +397,10 @@ type Snapshot struct {
 // DefaultSnapshot 返回首次启动时的状态：无配置、未启动、跟随系统主题。
 func DefaultSnapshot() Snapshot {
 	return Snapshot{
-		Run:   RunState{Phase: PhaseNotRunning, Mode: "rule"},
-		Verge: Settings{ThemeMode: "system", StartPage: "/", AutoCloseConnection: true},
-		Conns: defaultConnectionsVM(),
-		Logs:  defaultLogsVM(),
+		Run:     RunState{Phase: PhaseNotRunning, Mode: "rule"},
+		Verge:   Settings{ThemeMode: "system", StartPage: "/", AutoCloseConnection: true},
+		Proxies: ProxiesView{Prefs: defaultProxiesPrefs()},
+		Conns:   defaultConnectionsVM(),
+		Logs:    defaultLogsVM(),
 	}
 }

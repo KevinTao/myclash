@@ -3441,3 +3441,163 @@ func LogsEmptyMatchBody() string { return In(i18n.Locale()).LogsEmptyMatchBody()
 func (msgs Messages) LogsEmptyMatchBody() string {
 	return Catalog.Format(msgs.locale, "logsEmptyMatchBody", nil)
 }
+
+// ProxiesSortDefault says "Default order"
+// in the language the app shows.
+func ProxiesSortDefault() string { return In(i18n.Locale()).ProxiesSortDefault() }
+
+// ProxiesSortDefault says "Default order"
+// in the language of msgs.
+func (msgs Messages) ProxiesSortDefault() string {
+	return Catalog.Format(msgs.locale, "proxiesSortDefault", nil)
+}
+
+// ProxiesSortDelay says "By delay"
+// in the language the app shows.
+func ProxiesSortDelay() string { return In(i18n.Locale()).ProxiesSortDelay() }
+
+// ProxiesSortDelay says "By delay"
+// in the language of msgs.
+func (msgs Messages) ProxiesSortDelay() string {
+	return Catalog.Format(msgs.locale, "proxiesSortDelay", nil)
+}
+
+// ProxiesSortName says "By name"
+// in the language the app shows.
+func ProxiesSortName() string { return In(i18n.Locale()).ProxiesSortName() }
+
+// ProxiesSortName says "By name"
+// in the language of msgs.
+func (msgs Messages) ProxiesSortName() string {
+	return Catalog.Format(msgs.locale, "proxiesSortName", nil)
+}
+
+// ProxiesSortRegion says "By region"
+// in the language the app shows.
+func ProxiesSortRegion() string { return In(i18n.Locale()).ProxiesSortRegion() }
+
+// ProxiesSortRegion says "By region"
+// in the language of msgs.
+func (msgs Messages) ProxiesSortRegion() string {
+	return Catalog.Format(msgs.locale, "proxiesSortRegion", nil)
+}
+
+// ProxiesDensityDetailed says "Detailed"
+// in the language the app shows.
+func ProxiesDensityDetailed() string { return In(i18n.Locale()).ProxiesDensityDetailed() }
+
+// ProxiesDensityDetailed says "Detailed"
+// in the language of msgs.
+func (msgs Messages) ProxiesDensityDetailed() string {
+	return Catalog.Format(msgs.locale, "proxiesDensityDetailed", nil)
+}
+
+// ProxiesDensityCompact says "Compact"
+// in the language the app shows.
+func ProxiesDensityCompact() string { return In(i18n.Locale()).ProxiesDensityCompact() }
+
+// ProxiesDensityCompact says "Compact"
+// in the language of msgs.
+func (msgs Messages) ProxiesDensityCompact() string {
+	return Catalog.Format(msgs.locale, "proxiesDensityCompact", nil)
+}
+
+// ProxiesFilterAll says "All"
+// in the language the app shows.
+func ProxiesFilterAll() string { return In(i18n.Locale()).ProxiesFilterAll() }
+
+// ProxiesFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterAll() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterAll", nil)
+}
+
+// ProxiesFilterAvailable says "Available"
+// in the language the app shows.
+func ProxiesFilterAvailable() string { return In(i18n.Locale()).ProxiesFilterAvailable() }
+
+// ProxiesFilterAvailable says "Available"
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterAvailable() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterAvailable", nil)
+}
+
+// ProxiesFilterUntested says "Untested"
+// in the language the app shows.
+func ProxiesFilterUntested() string { return In(i18n.Locale()).ProxiesFilterUntested() }
+
+// ProxiesFilterUntested says "Untested"
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterUntested() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterUntested", nil)
+}
+
+// ProxiesFilterAttention says "Needs attention"
+// in the language the app shows.
+func ProxiesFilterAttention() string { return In(i18n.Locale()).ProxiesFilterAttention() }
+
+// ProxiesFilterAttention says "Needs attention"
+// in the language of msgs.
+func (msgs Messages) ProxiesFilterAttention() string {
+	return Catalog.Format(msgs.locale, "proxiesFilterAttention", nil)
+}
+
+// ProxiesReadonlyNote says "Selected automatically by the core"
+// in the language the app shows.
+func ProxiesReadonlyNote() string { return In(i18n.Locale()).ProxiesReadonlyNote() }
+
+// ProxiesReadonlyNote says "Selected automatically by the core"
+// in the language of msgs.
+func (msgs Messages) ProxiesReadonlyNote() string {
+	return Catalog.Format(msgs.locale, "proxiesReadonlyNote", nil)
+}
+
+// ProxiesRegionUnknown says "Unknown region"
+// in the language the app shows.
+func ProxiesRegionUnknown() string { return In(i18n.Locale()).ProxiesRegionUnknown() }
+
+// ProxiesRegionUnknown says "Unknown region"
+// in the language of msgs.
+func (msgs Messages) ProxiesRegionUnknown() string {
+	return Catalog.Format(msgs.locale, "proxiesRegionUnknown", nil)
+}
+
+// ProxiesProtocolUnknown says "Unknown protocol"
+// in the language the app shows.
+func ProxiesProtocolUnknown() string { return In(i18n.Locale()).ProxiesProtocolUnknown() }
+
+// ProxiesProtocolUnknown says "Unknown protocol"
+// in the language of msgs.
+func (msgs Messages) ProxiesProtocolUnknown() string {
+	return Catalog.Format(msgs.locale, "proxiesProtocolUnknown", nil)
+}
+
+// ProxiesGroupEmpty says "This group has no members"
+// in the language the app shows.
+func ProxiesGroupEmpty() string { return In(i18n.Locale()).ProxiesGroupEmpty() }
+
+// ProxiesGroupEmpty says "This group has no members"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupEmpty() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupEmpty", nil)
+}
+
+// ProxiesScopeGroup says "This group"
+// in the language the app shows.
+func ProxiesScopeGroup() string { return In(i18n.Locale()).ProxiesScopeGroup() }
+
+// ProxiesScopeGroup says "This group"
+// in the language of msgs.
+func (msgs Messages) ProxiesScopeGroup() string {
+	return Catalog.Format(msgs.locale, "proxiesScopeGroup", nil)
+}
+
+// ProxiesScopeAll says "All groups"
+// in the language the app shows.
+func ProxiesScopeAll() string { return In(i18n.Locale()).ProxiesScopeAll() }
+
+// ProxiesScopeAll says "All groups"
+// in the language of msgs.
+func (msgs Messages) ProxiesScopeAll() string {
+	return Catalog.Format(msgs.locale, "proxiesScopeAll", nil)
+}

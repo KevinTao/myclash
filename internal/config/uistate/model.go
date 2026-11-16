@@ -43,10 +43,190 @@ type ConnectionsState struct {
 	Sort string `json:"sort"`
 }
 
+// 代理页视图偏好的合法取值。与 Snapshot.Proxies.Prefs 保持一致。
+const (
+	ProxySortDefault = "default"
+	ProxySortDelay   = "delay"
+	ProxySortName    = "name"
+	ProxySortRegion  = "region"
+
+	ProxyDensityDetailed = "detailed"
+	ProxyDensityCompact  = "compact"
+
+	ProxyFilterAll       = "all"
+	ProxyFilterAvailable = "available"
+	ProxyFilterUntested  = "untested"
+	ProxyFilterAttention = "attention"
+
+	ProxyScopeGroup = "group"
+	ProxyScopeAll   = "all"
+)
+
+// ProxiesState 保存代理页的活动组、排序、密度、筛选与搜索作用域。
+//
+// 搜索词与地区筛选不持久化：重启后回到完整列表，避免出现「空页面」。
+// 未识别的段内字段原样保留，跨版本不丢数据。
+type ProxiesState struct {
+	// ActiveGroup 是上次浏览的策略组名；空表示回退第一个组。
+	ActiveGroup string `json:"activeGroup"`
+	// Sort 取 default、delay、name 或 region。
+	Sort string `json:"sort"`
+	// Density 取 detailed 或 compact。
+	Density string `json:"density"`
+	// Filter 取 all、available、untested 或 attention。
+	Filter string `json:"filter"`
+	// Scope 取 group 或 all。
+	Scope string `json:"scope"`
+	// Unknown 保存来自未来版本或外部修改的 proxies 段内字段。
+	Unknown map[string]json.RawMessage `json:"-"`
+}
+
+// UnmarshalJSON 解析已知偏好，并把 proxies 段内的未知字段收进 Unknown。
+func (p *ProxiesState) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if raw == nil {
+		return nil
+	}
+	for key, dst := range map[string]*string{
+		"activeGroup": &p.ActiveGroup,
+		"sort":        &p.Sort,
+		"density":     &p.Density,
+		"filter":      &p.Filter,
+		"scope":       &p.Scope,
+	} {
+		value, ok := raw[key]
+		if !ok {
+			continue
+		}
+		if err := json.Unmarshal(value, dst); err != nil {
+			return err
+		}
+		delete(raw, key)
+	}
+	if len(raw) > 0 {
+		p.Unknown = make(map[string]json.RawMessage, len(raw))
+		for key, value := range raw {
+			p.Unknown[key] = append([]byte(nil), value...)
+		}
+	}
+	return nil
+}
+
+// MarshalJSON 写回已知偏好，并附加保留下来的段内未知字段。
+func (p ProxiesState) MarshalJSON() ([]byte, error) {
+	out := make(map[string]json.RawMessage, len(p.Unknown)+5)
+	for key, value := range p.Unknown {
+		out[key] = value
+	}
+	for key, value := range map[string]string{
+		"activeGroup": p.ActiveGroup,
+		"sort":        p.Sort,
+		"density":     p.Density,
+		"filter":      p.Filter,
+		"scope":       p.Scope,
+	} {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		out[key] = encoded
+	}
+	return json.Marshal(out)
+}
+
+// DefaultProxies 返回代理页的默认视图偏好：详细密度、默认排序、全部成员、
+// 本组搜索作用域、活动组留空。
+func DefaultProxies() ProxiesState {
+	return ProxiesState{
+		Sort:    ProxySortDefault,
+		Density: ProxyDensityDetailed,
+		Filter:  ProxyFilterAll,
+		Scope:   ProxyScopeGroup,
+	}
+}
+
+// Normalize 校验枚举值，非法值回退默认；未知段内字段深拷贝保留。
+func (p ProxiesState) Normalize() ProxiesState {
+	out := ProxiesState{
+		ActiveGroup: p.ActiveGroup,
+		Sort:        normalizeProxySort(p.Sort),
+		Density:     normalizeProxyDensity(p.Density),
+		Filter:      normalizeProxyFilter(p.Filter),
+		Scope:       normalizeProxyScope(p.Scope),
+		Unknown:     cloneRawMap(p.Unknown),
+	}
+	return out
+}
+
+// ValidProxySort 报告 sort 是否为合法的代理排序模式。
+func ValidProxySort(sort string) bool {
+	switch sort {
+	case ProxySortDefault, ProxySortDelay, ProxySortName, ProxySortRegion:
+		return true
+	}
+	return false
+}
+
+// ValidProxyDensity 报告 density 是否为合法的卡片密度。
+func ValidProxyDensity(density string) bool {
+	return density == ProxyDensityDetailed || density == ProxyDensityCompact
+}
+
+// ValidProxyFilter 报告 filter 是否为合法的成员筛选条件。
+func ValidProxyFilter(filter string) bool {
+	switch filter {
+	case ProxyFilterAll, ProxyFilterAvailable, ProxyFilterUntested, ProxyFilterAttention:
+		return true
+	}
+	return false
+}
+
+// ValidProxyScope 报告 scope 是否为合法的搜索作用域。
+func ValidProxyScope(scope string) bool {
+	return scope == ProxyScopeGroup || scope == ProxyScopeAll
+}
+
+// normalizeProxySort 将未知排序模式回落为 default。
+func normalizeProxySort(sort string) string {
+	if ValidProxySort(sort) {
+		return sort
+	}
+	return ProxySortDefault
+}
+
+// normalizeProxyDensity 将未知密度回落为 detailed。
+func normalizeProxyDensity(density string) string {
+	if ValidProxyDensity(density) {
+		return density
+	}
+	return ProxyDensityDetailed
+}
+
+// normalizeProxyFilter 将未知筛选条件回落为 all。
+func normalizeProxyFilter(filter string) string {
+	if ValidProxyFilter(filter) {
+		return filter
+	}
+	return ProxyFilterAll
+}
+
+// normalizeProxyScope 将未知搜索作用域回落为 group。
+func normalizeProxyScope(scope string) string {
+	if ValidProxyScope(scope) {
+		return scope
+	}
+	return ProxyScopeGroup
+}
+
 // State 是 ui_state.json 的完整内存模型，同时保留未识别的顶层扩展键。
 type State struct {
 	// Connections 保存连接表格相关偏好。
 	Connections ConnectionsState `json:"connections"`
+	// Proxies 保存代理页视图偏好。
+	Proxies ProxiesState `json:"proxies"`
 	// Unknown 保存来自未来版本或外部修改的顶层 JSON 字段。
 	Unknown map[string]json.RawMessage `json:"-"`
 }
@@ -77,6 +257,7 @@ func Default() State {
 			Columns: cols,
 			Sort:    SortDefault,
 		},
+		Proxies: DefaultProxies(),
 	}
 }
 
@@ -108,6 +289,7 @@ func (s State) Normalize() State {
 			Columns: normalizeColumns(s.Connections.Columns),
 			Sort:    normalizeSort(s.Connections.Sort),
 		},
+		Proxies: s.Proxies.Normalize(),
 		Unknown: cloneRawMap(s.Unknown),
 	}
 	return out
