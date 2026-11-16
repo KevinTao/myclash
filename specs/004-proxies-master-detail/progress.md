@@ -2,127 +2,131 @@
 
 **更新**：2026-11-16
 **分支**：`main`
-**最近代码提交**：`583b2c2 feat(ui/proxies): 全部测速去重与进度、测速期顺序冻结`
-**任务状态**：`tasks.md` 38/55 已勾选（Phase 1–2 完成；**US1、US2、US3 完成**；US4–US6 与 Polish 未开始）
+**最近代码提交**：`0ff3107 feat(ui/proxies): 自动组只读与嵌套组进入导航`
+**任务状态**：`tasks.md` 42/55 已勾选（Phase 1–2 完成；**US1、US2、US3、US4 完成**；
+US5–US6 与 Polish 未开始）
 
-## 本切片范围（US3，T033–T038）
+## 本切片范围（US4，T039–T042）
 
-- 全部测速按唯一节点名字去重（排除组名、嵌套组与内置出口），全局并发 8。
-- `TestProgress{Testing,Done,Total}` 驱动进度；每完成一个节点推进一次，
-  收尾时 `Done == Total`、`Testing` 置 false。
-- 结果扇出到所有包含该名字的组；`TestGroup` / `TestNode` 的单次结果也扇出。
-- `NodeView.Testing` 进入快照：卡片延时胶囊显示「测速中…」，切组后仍能看到。
-- 「全部测速」按钮进行中显示 `完成/总数` 并禁用；完成后恢复。
-- 「按延时」排序时冻结测速开始前的卡片顺序，结束后按新结果重排一次。
-- 对应计划中的 **Checkpoint**：请求数、进度与跨组一致性达到 SC-003/SC-004。
-- 下一章从 **Phase 6 / US4（T039–T042）** 开始；`page_proxies_nodes.go` 与
-  `page_proxies_grid.go` 会再次改动，注意保留 `NodeView.Testing` 的渲染。
+- 只读组（`!GroupView.Selectable`）不再呈现可选语义：不画选中勾与选中竖条、
+  悬停不变色、卡片主体点击不调用 `SelectProxy`；工作台头部用
+  `locales.ProxiesReadonlyNote()`（「由内核自动选择」）替代原来的「只读」。
+  延时胶囊仍然可点，单节点与整组测速入口不变。
+- 嵌套组成员（`NodeView.GroupType != ""`）的卡片：组类型图标、组类型 chip、
+  `→ 当前成员` 次行、「进入」按钮。主体点击仍是「把子组设为父组当前成员」，
+  进入按钮切换工作台到子组且不改任何选择。
+- 进入子组后工作台头部显示 `父组 › 子组` 面包屑与「返回」按钮；导航栈只存在
+  会话内（`proxiesViewState.nav`），不写偏好；返回时逐级退回，各组网格滚动
+  位置由既有的 `grids map[string]*ListState` 保留。
+- 循环引用（进入自身，或进入已在导航路径上的组）禁用进入按钮，嵌套卡片次行
+  改显示「循环引用，不能进入」；送经 `App.EnterProxyGroup` 的切换不写偏好。
+- 顺带修正双栏 Row 的交叉轴对齐（见「关键决策 3」）：这是验证 T041 滚动保留
+  时发现的既有布局缺陷，成员多的组会把网格撑出窗口。
+- 对应计划中的 **Checkpoint**：自动组与嵌套组行为符合 FR-013/FR-014。
+- 下一章从 **Phase 7 / US5（T043–T046）** 开始；`page_proxies.go` 的定位链路、
+  `usecase_proxies.go` 的偏好闭环与 `uistate` 回退是本切片的主要改动面。
 
 ## 已完成
 
-### T033 全部测速去重（`internal/app/usecase_delay.go`）
+### T039 只读组（`internal/ui/page_proxies_nodes.go`）
 
-- `uniqueDelayTargets` 收集全部组成员名：`GroupType != ""` 的嵌套组、与组名
-  重名的成员、`builtinOutbound`（DIRECT/REJECT…）全部排除，再排序保证顺序
-  稳定。订阅信息类节点没有特殊分支，自然计入唯一节点总数（FR-021）。
-- `TestAll` 先同步判重（`testAllActive` + `testProgress.Testing`），再在**一次**
-  publish 里写入进度、把所有出现该名字的成员标记为测速中并重建快照；随后
-  `runTestAll` 用 `sem` 限制全局并发（`delayConcurrency = 8`）。
-- 每个结果走 `recordTestAllDelay`：写回、`Done++`、重建；全部结束后
-  `finishTestAll` 清残留标记、`Done=Total`、`Testing=false`、解除顺序冻结。
-- `NodeView` 新增 `Testing bool`（`snapshot.go`）；测速标记是快照字段，UI 不另
-  建状态。
+- `proxyCardContent` 只在 `selected && !readonly` 时画勾选；`proxyCard` 的选中
+  竖条同样受 `readonly` 保护。只读组保留 `AccentSoft` 底色，当前成员仍可辨认，
+  但不再出现「可手动选择」的勾。
+- 悬停态：`case card.Hovered() && !readonly`，只读组不换成 `FillStrong`。
+- 主体点击：`card.Clicked()` 后仅在可选手动组调用 `SelectProxy`。app 层 T016
+  的拦截仍在，UI 也不再呈现可选语义，两层都不发请求。
+- 头部说明：`headTitle` 在 `!g.Selectable` 时显示 `ProxiesReadonlyNote()`；
+  组栏仍用 `ProxiesReadonly()`（只读徽标 + Tooltip 说明）。
+- 延时胶囊（`latencyPill`）与整组测速按钮完全不受只读影响。
 
-### T034 结果扇出（`applyDelay`）
+### T040 嵌套组卡片（`internal/ui/page_proxies_nodes.go`）
 
-- `applyDelay(node, delay, ok)` 遍历全部组，把结果与 `Testing=false` 写到每个
-  `Name == node` 的成员，并删除 `testingRows` 的对应键；`recordDelay` 只负责
-  publish + 重建。
-- `TestGroup` 与 `TestNode` 都改走 `recordDelay(node, …)`，不再按「发起组」
-  写回，因此整组测速与单节点测速同样满足 FR-012。
-- 失败节点按 `Delay=0, Available=false` 记录，其余节点继续测，不中断整体。
+- `proxyCardInput` 汇总卡片绘制输入（组、节点、调色板、密度、地区旗帜、
+  子组当前成员、循环状态），避免 12 个参数逐个传递；`proxyNodeCard` 只负责
+  取子组状态与放置「进入」浮层。
+- 嵌套卡片内容：`groupTypeIcon(kind)` 类型图标（颜色走 `railIconColor`）、
+  名称、`nodeNestedChips` 第二行（组类型 chip + `→ 当前成员`）、延时胶囊。
+  子组不在快照里或 `Now` 为空时显示「未选择」。
+- 「进入」按钮：20×20、`icons.ArrowRight`、读屏名「进入组」、Tooltip 同名；
+  hover 加深底色，循环引用时 `Disabled(true)` + Tooltip「循环引用，不能进入」。
+- **按钮与卡片是兄弟节点**：卡片是 `ButtonBase` 且带 Label，在可达性树里是
+  叶子（`leafRole`），嵌在里面的按钮读屏器根本看不到。因此用外层
+  `mygoui.Box` 包住卡片，按钮 `Absolute().Right(74).Top((height-20)/2)` 浮在
+  卡片右侧；`proxiesNestedEnterRight = 74` 让开 10 DIP 内边距与 58 DIP 胶囊，
+  名称列加 `Padding(0, 24, 0, 0)` 避免长名字穿到按钮底下。
+- 两种点击语义之外：进入按钮的点击不会冒泡到卡片（命中链最内层可交互元素
+  是按钮），卡片主体点击也不会触发进入。
 
-### T035 测速用例（`internal/app/usecase_delay_test.go`）
+### T041 面包屑与返回（`internal/ui/page_proxies.go`、`page_proxies_grid.go`）
 
-新增 `gatedDelayClient`：按名字统计请求、跟踪并发峰值、可让全部或指定名字
-在返回前等待 gate。四个用例：
+- `proxiesViewState.nav []string` 是从根到当前组父组的导航栈，纯会话状态。
+- `enterNestedGroup`：把父组压栈 → `App.EnterProxyGroup(child)`，循环引用
+  （`proxyNavBlocks`）时不压栈也不切换。
+- `leaveNestedGroup`：弹出栈顶 → `App.EnterProxyGroup(parent)`；父组网格状态
+  仍在 `s.proxies.grids` 里，滚动位置天然保留（测试断言 `ListState.Visible()`）。
+- 头部：`len(nav) > 0` 时在标题列左侧插「返回」`SmallButton`
+  （`icons.ArrowLeft`），标题改为 `strings.Join(nav + 当前组, " › ")`；
+  `proxiesBreadcrumbSep = " › "`。
+- 导航复位点：组栏点击（新的入口组）、跨页定位（`syncLocateState`）、全部
+  作用域搜索自动切组（`syncAllScopeSearch`）都会清空 `nav`；`syncProxyNav`
+  在配置变化后剔除已不存在的祖先，活动组本身消失时整条作废。
+- `App.EnterProxyGroup`（`internal/app/usecase_proxies.go`）只改快照里的
+  `Prefs.ActiveGroup` 并重建，**不写 `ui_state.json`**；`SetProxyActiveGroup`
+  仍然是「组栏选择 + 持久化」的入口。两者语义不同，不要合并。
 
-- `TestTestAll_DedupesUniqueNodesAndDrivesProgress`：夹具 74 个节点 + 一个订阅
-  信息节点（加入两个组）→ `Total=75`；挡住 `🇭🇰 香港 01` 时进度停在
-  `Done=Total-1` 且该节点在所有组都标为测速中；放开后请求总数 75、每个名字
-  只请求一次、组名不参与测速、信息节点按普通节点写回；最后逐组核对延时与
-  可用状态，同一名字跨组完全一致。
-- `TestTestAll_FailureDoesNotAbortAndFansOut`：共享节点失败、其余成功；断言
-  失败节点在两个组都是 `(0,false)`，成功节点照常写回，请求数 = 唯一节点数 3。
-- `TestTestAll_CapsGlobalConcurrencyAtEight`：20 个节点全部阻塞时只有 8 个请求
-  启动、峰值恰为 8；放开后 20 个全部完成，峰值仍为 8。
-- `TestTestAll_FreezesDelayOrderWhileTesting`：旧延时顺序 `[B(50) A(100)]`，
-  新结果为 `A(10) B(60)`；挡住 A 的结果时顺序仍是 `[B A]`，结束后变为
-  `[A B]`，证明只重排一次。
+### T042 视图测试（`internal/ui/page_proxies_nested_test.go`，新增）
 
-### T036 进度显示与按钮禁用（`internal/ui/page_proxies.go`）
+- `uiSelectClient`：记录 `Select(group, node)`，`Proxies` 返回错误让选择后的
+  回写提前结束，用例只观察「是否发起了选择」；`waitSelectCalls` 轮询等待。
+- `proxiesReadonlySnapshot` / `proxiesNestedSnapshot` / `proxiesCycleSnapshot`
+  三个夹具：只读自动组；80 个成员（嵌套组在第 61 位，即第 15 行，用于滚动
+  保留）；A → B → A 循环。`showNestedCard` 用 `ListState.ScrollTo(10, Start)`
+  滚到嵌套卡片所在位置。
+- 四个用例：
+  - `TestProxiesPage_ReadonlyGroupExplainsAndIgnoresClicks`：头部有
+    「由内核自动选择」；点未选中成员后当前成员不变、选择请求 0 次、无提示。
+  - `TestProxiesPage_NestedCardBodySelectsChildGroup`：卡片显示 `→ 当前成员`
+    与可聚焦的「进入组」；按钮落在卡片范围内；点卡片主体发出
+    `Select(父组, 子组)` 且不切组。
+  - `TestProxiesPage_EnterNestedGroupShowsBreadcrumbAndReturns`：进入后切到
+    子组、出现 `父组 › 子组`；返回后回到父组、导航栈清空、`Visible()` 仍是
+    进入前的行；再次进入后点组栏父组，面包屑与导航栈一起复位。
+  - `TestProxiesPage_EnterNestedGroupBlocksCycle`：A→B 后，B 里的 A 卡片显示
+    「循环引用，不能进入」、进入按钮 `Disabled`，点击不改变活动组且栈长度
+    不变；返回仍可用。
+- app 层新增 `TestEnterProxyGroup_ChangesWithoutPersisting`：切换成功、持久化
+  仍是父组、缺失组被忽略。
 
-- 抽出 `proxiesTestAllButton`：`Testing` 时按钮文案换成
-  `locales.ProxiesTestAllProgress(Done, Total)`（「测速中 12/74」），并
-  `btn.Disabled(true)`；点击处理同时检查 `!progress.Testing`，双保险。
-- 完成后恢复「全部测速」普通文案（不保留 12/74），按钮重新可用。
-- 单节点测速（延时胶囊）与整组测速（工作台头部「测速」）入口保持不变。
-- 延时胶囊在 `Testing` 时显示 `ProxiesTesting`（「测速中…」）并使用中性色；
-  卡片读屏名因此带上「测速中…」，`nodeCardLabel` 无需再拼一次。
-- 新增文案 `proxiesTestAllProgress`（en/zh 各一条，带 done/total 占位符），
-  已跑 `go tool mygo generate` 刷新 `locales/catalog_gen.go`。
-
-### T037 测速期间顺序冻结
-
-- 实现放在 **app 层**（任务允许「快照里记一份 testingOrder」的选项）：
-  `App.testingOrder map[string][]string` 记录各组显示顺序。
-- `rebuildProxies` → `freezeDelayOrder`：仅当 `Testing` 且排序为 `delay` 时
-  返回冻结表；首次需要时用 `captureNodeOrder` 按当前排序生成，之后复用。
-  测速结束（`Testing=false`）即清空，下一次重建按新结果重排一次。
-- `buildProxiesViewWith` 新增 frozen 参数；`filterGroupViews` 命中冻结表的组
-  走 `freezeNodeOrder`（稳定排序，冻结表里没有的新成员排在末尾），其余仍走
-  `sortNodes`。`buildProxiesView` 保持原签名，既有测试无需改动。
-- UI 仍然只按快照顺序绘制，没有新增任何排序逻辑。
-
-### T038 视图测试（`internal/ui/page_proxies_delay_test.go`，新增）
-
-- 单独建文件，避免 `page_proxies_test.go` 继续膨胀。
-- `TestProxiesPage_TestingStateShowsProgressAndMarksNodes`：注入
-  `Testing{true,3,74}`，断言按钮文案、`tt.Access(...).Disabled`、被测试节点在
-  网格里显示「测速中…」。
-- `TestProxiesPage_TestAllProgressDisablesAndFreezesDelayOrder`：真实点击
-  「全部测速」并注入 `uiDelayClient`（可挡住 A 的结果）。断言进行中进度 1/2、
-  按钮禁用、网格保持 `[B A]`；放开后 `2/2`、顺序变为 `[A B]`、按钮恢复可用。
-
-## 视图状态与不变量（US4+ 直接使用）
+## 视图状态与不变量（US5+ 直接使用）
 
 ```text
 App（主线程 / publish 闭包）
-  testProgress   TestProgress         Testing/Done/Total；完成后 Done=Total、Testing=false
-  testAllActive  bool                 同一帧重复触发保护，收尾时清零
-  testingOrder   map[string][]string  测速期间冻结的各组显示顺序
+  testProgress   TestProgress         Testing/Done/Total（US3）
+  testAllActive  bool                 同一帧重复触发保护（US3）
+  testingOrder   map[string][]string  测速期间冻结的各组显示顺序（US3）
   testingRows    map[string]bool      旧 Rows 的逐组测速标记（T051 删除）
 
 Shell.proxies (proxiesViewState)
   rail        ListState   组栏滚动
-  grids       map[string]*ListState  每个组一份网格滚动
-  gridWidth   float32     上一帧工作台宽度
-  cols        int         当前列数
-  showFlag    bool        卡片是否放得下地区旗帜
+  grids       map[string]*ListState  每个组一份网格滚动（面包屑返回依赖它）
+  gridWidth   float32 / cols int / showFlag bool  上一帧布局
   lastQuery/lastRegion    变化时把活动网格滚回首行
   searchScope/searchQuery 全部作用域切组的去重标记
+  nav         []string    嵌套组导航栈（根→父），只存在于会话内
 ```
 
 - 新 UI 只读 `Groups/Regions/Chain/Prefs/Testing`，**不读 `Rows`/`Filter`**。
-- `Groups[].Nodes` 是过滤、排序（或冻结顺序）之后的可见成员；
-  `Stats` 与 `Regions` 始终是未过滤口径。
-- 视图不排序、不聚合、不解析名称；所有派生仍在 app 层。
+- `nav` 不进快照、不持久化；`App.EnterProxyGroup` 也不写偏好，因此重启后
+  回到 `ui_state.json` 里持久化的入口组。
+- 视图不排序、不聚合、不解析名称；子组当前成员来自 `Groups` 的 `Now`
+  （`nestedGroupNow` 只做按名字查找，不派生新数据）。
 
-## 当前快照契约（US4 直接使用）
+## 当前快照契约（US5 直接使用）
 
 ```text
 Snapshot.Proxies
-  Groups        []GroupView   全部组；成员已排序/冻结、已过滤
+  Groups        []GroupView   全部组；成员已排序/冻结、已过滤（US4 未改字段）
     NodeView{Name,Delay,Available,GroupType,Protocol,Region,Testing}
   Regions       []RegionFacet 活动组地区计数（未过滤成员）
   Prefs         ProxiesPrefs  ActiveGroup/Sort/Density/Filter/Scope/Query/Region
@@ -134,128 +138,156 @@ Snapshot.Proxies
   Rows/Filter   旧页面兼容镜像（UI 已不再读取）
 ```
 
-- `NodeView.Testing` 是本切片新增的唯一快照字段；`GroupView` 未变。
-- 进度在完成后保留 `Done=Total`，UI 只在 `Testing` 为 true 时显示数字。
-- 全局唯一节点口径（`summarizeUniqueNodes`）与测速去重口径一致：嵌套组不计、
-  信息类节点计入。
+- **本切片没有新增快照字段**；只读、嵌套与导航全部由既有 `Selectable`/
+  `GroupType`/`Now` 派生。
+- `EnterProxyGroup` 与 `SetProxyActiveGroup` 都改 `Prefs.ActiveGroup`，差别只在
+  是否调用 `saveProxiesUIState`。
+- `NodeView.GroupType` 非空即视为嵌套组成员；`Protocol`/`Region` 为空是正常
+  形态，不要把它们补成「未知协议」。
 
 ## 关键决策 / 与原文的偏差
 
-1. **冻结顺序放在 app 层**：T037 给了「快照里的 testingOrder」与「视图缓存」
-   两个选项；选前者，保持「UI 不排序」的视图契约。冻结表在 `rebuildProxies`
-   第一次需要时懒生成，若测速中途才切到「按延时」，就从切换时的顺序开始冻结。
-2. **并发常量统一为 8**：`delayConcurrency` 由 4 提到 8，整组测速与全部测速
-   共用同一上限；T033 只要求全部测速全局 8，整组测速顺带受益。
-3. **冻结只覆盖「全部测速」**：`TestProgress` 只描述全部测速；整组/单节点
-   测速仍会实时重排。规格场景 3 针对「全部测速」；若后续要覆盖整组测速，
-   需要额外的 per-group 测速计数，不要复用 `testProgress`。
-4. **`NewWithState` 深拷贝成员切片**：原先只复制 `[]GroupView`，`Nodes`
-   与快照共享底层数组；测速回写与测试渲染并发时会被 `-race` 抓到。现在
-   逐组复制 `Nodes`，同时从快照回填 `testProgress`（预览/UI 测试可带进行中
-   的进度，也阻止再次触发 TestAll）。
-5. **单节点/整组测速只标「发起组」**：结果仍扇出（FR-012），但 `Testing`
-   标记按 data-model 的说明只在发起组显示；全部测速才在所有组标记。
-6. **收尾进度保留数字**：完成后 `Testing=false、Done=Total`，按钮文案恢复
-   普通文本；测试可断言最终进度，又不会常驻一个 74/74 的按钮。
-7. **旧决策仍有效**：`testingRows`/`compatRows` 只喂旧 `Rows`，T051 删除时
-   测速所需状态已是 `NodeView.Testing` + `applyDelay` 的清理逻辑，不要误删；
-   `NewWithState` 回填 `allGroups`；只读组 UI 说明文案留 US4/T039；
-   `groupKind` 与 app 的 `Selectable` 语义仍不完全一致，US4 统一。
-8. **新增文案 1 个**：`proxiesTestAllProgress`；`proxiesTesting` 之前已存在但
-   未被使用，本切片用于延时胶囊与卡片读屏名。
+1. **导航状态放 view state，切换命令不持久化**（进度文档上一章的建议 A）：
+   `nav` 在 `proxiesViewState`，`App.EnterProxyGroup` 只改内存快照。这样重启
+   回到持久化入口组，也避免子组被写进 `activeGroup` 后无面包屑可退。代价：
+   US5 若要让「重启恢复到上次所在组（含子组）」需要另设计，不能直接复用
+   `EnterProxyGroup`。
+2. **「进入」按钮与卡片做成兄弟节点 + 绝对定位**：本框架里带 Label 的
+   `ButtonBase` 在可达性树中是叶子，子按钮不会出现（`leafRole`），把按钮
+   嵌进卡片会让「进入组」对读屏器不可见、也不可单独聚焦（交互契约 §6 要求
+   单独可聚焦）。兄弟节点保住两个独立的按钮角色；卡片内容用右侧 Padding
+   避开浮层。**重写卡片时不要退回嵌套按钮。**
+3. **修正双栏 Row 的对齐（超出 US4 字面范围）**：`mygoui.Row` 交叉轴默认居中，
+   而 Rail/Workbench 的高度此前都是内容高。成员多的组（现网每组 ~74 个成员）
+   会把网格撑到上千 DIP，内容被垂直居中后头部与网格顶部被裁掉、网格也无法
+   滚动。给 `proxiesBody` 的两栏 Row 加 `AlignItems(mygoui.Stretch)` 后，
+   Workbench 拿到确定高度，网格恢复裁剪与滚动，帧预算也略有下降。T041 的
+   「返回后保留滚动位置」此前根本无法成立。
+4. **只读头部文案改为说明句**：`headTitle` 用 `ProxiesReadonlyNote()` 取代
+   「只读」；组栏徽标仍是「只读」。两处都保留 Lock 图标，颜色不是唯一信息。
+5. **循环判定只看导航路径 + 自身**：`proxyNavBlocks` 检查 `child == 父组` 或
+   `child ∈ nav`。更深的环（子组内部再绕回祖先）会在真正走到那一步时被拦截；
+   不在视图层遍历整个包含关系图，避免 UI 做派生。
+6. **嵌套卡片读屏名按契约**：`子组名，组，当前成员`（「组」用新增
+   `proxiesGroupNode`）；具体节点仍是 `名称，协议，地区，延时，状态`。
+   实测延时胶囊不在可达性树里（`Row + OnClick` 没有角色），保持现状。
+7. **T025 的组类型兜底保留**：`nodeProtocolText` 仍含 `GroupType` 分支，虽然
+   嵌套卡片改走 `nodeNestedChips`，但该函数是兜底与测试口径的一部分，别当
+   死代码删掉。
+8. **新增资源**：文案 `proxiesEnterGroup`、`proxiesEnterLoop`、`proxiesBack`、
+   `proxiesNestedNow`、`proxiesGroupNode`（en/zh 各一条，已生成
+   `locales/catalog_gen.go`）；图标 `icons.ArrowLeft`、`icons.ArrowRight`
+   （16×16、currentColor，已加入 `icons_test.go` 的尺寸表）。
+9. **`enterNestedGroup` 保留 bool 返回值**：循环/空子组时返回 false，便于后续
+   在调用处加提示；当前 UI 用 `proxyNavBlocks` 预先禁用按钮。
 
 ## 验证结果
 
 环境：macOS arm64；Go 1.27.4；`GOCACHE=/tmp/myclash-go-cache`（默认缓存在沙箱内
-不可写）。提交时 pre-commit 会跑 `go build`/`go vet`/`checkdoc`，需要把 `GOCACHE`
-传给 git：
+不可写）。提交时 `core.hooksPath=.githooks`，pre-commit 会跑 gofmt/build/vet/
+checkdoc；若 hook 里看不到 `GOCACHE`，先在同一个 shell `export` 再 `git commit`：
 
 ```bash
-GOCACHE=/tmp/myclash-go-cache git commit ...
+export GOCACHE=/tmp/myclash-go-cache
 ```
 
 ```bash
 GOCACHE=/tmp/myclash-go-cache go test ./... -count=1                       # PASS
 GOCACHE=/tmp/myclash-go-cache go test -race ./internal/app \
-  ./internal/config/uistate ./internal/ui                                   # PASS
-GOCACHE=/tmp/myclash-go-cache go vet ./...                                  # PASS
+  ./internal/config/uistate ./internal/ui                                  # PASS（复跑）
+GOCACHE=/tmp/myclash-go-cache go vet ./...                                 # PASS
 GOCACHE=/tmp/myclash-go-cache go vet -tags mygo_noinspector ./...           # PASS
 GOCACHE=/tmp/myclash-go-cache GOLANGCI_LINT_CACHE=/tmp/golangci-cache \
-  golangci-lint run ./...                                                   # 0 issues
-GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal      # PASS
-gofmt -l .                                                                  # 无输出
+  golangci-lint run ./...                                                  # 0 issues
+GOCACHE=/tmp/myclash-go-cache go run ./tools/checkdoc -root ./internal     # PASS
+gofmt -l .                                                                 # 无输出
+GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂等
 ```
 
-帧预算（测试渲染器，非 race；本切片未改网格渲染路径，数值与上一片同量级）：
+- 无窗口环境下 `go test -race ./internal/app` 出现过一次
+  `TestTestNode_UpdatesOnlyThatRow` 5s 超时（`delayKernelClient` 轮询），单独
+  运行与整套复跑均通过；该用例与本切片改动无关，遇到时先单跑确认是否为
+  并行负载导致的偶发超时。
+- 帧预算（测试渲染器，非 race；切组/滚动各 10 帧）：
 
-| 夹具 | 切组 | 滚动 |
-|---|---|---|
-| 74 节点 / 11 组 | 6.74ms/帧 | 4.23ms/帧 |
-| 500 节点 / 50 组 | 5.29ms/帧 | 5.11ms/帧 |
+  | 夹具 | 切组 | 滚动 |
+  |---|---|---|
+  | 74 节点 / 11 组 | 4.86ms/帧 | 3.75ms/帧 |
+  | 500 节点 / 50 组 | 4.61ms/帧 | 4.04ms/帧 |
 
-## 未完成 / 下一章（Phase 6 US4，T039–T042）
+  注意这两个夹具是「节点按组均分」（每组 7/10 个成员）。现网 `proxies_large.yaml`
+  是 11 组、每组 ~74 个成员（同一节点池复制进多个组），网格行数远多于夹具；
+  布局修复后行为正确，但 T054/T055 若要按现网口径记录帧数据，建议再加一个
+  「11 组 × 74 成员」的形状。
 
-目标：自动组不可手动选择；嵌套组区分「选择」与「进入」，并提供返回路径。
+## 未完成 / 下一章（Phase 7 US5，T043–T046）
+
+目标：从规则/连接定位到组并高亮；重启恢复视图偏好，非法值回退。
 
 建议顺序：
 
-1. **T039** `internal/ui/page_proxies_nodes.go` 只读态：`g.Selectable == false`
-   时隐藏勾选与选中竖条、卡片主体点击不发 `SelectProxy`、悬停不提示可选择；
-   延时胶囊保持可点；在卡片或头部展示 `locales.ProxiesReadonlyNote()`
-   （「由内核自动选择」，目前只用于组栏 Tooltip）。app 层 `SelectProxy` 已有
-   拦截（T016），UI 只是不呈现可选语义。
-2. **T040** 嵌套组卡片：`n.GroupType != ""` 时画组类型图标（`icons.GroupAuto/
-   GroupFallback/GroupLoad/GroupRelay` 已有）、`→ 当前节点` 次行与「进入」
-   按钮；主体点击仍走 `SelectProxy`（父组当前成员），进入按钮走新的导航命令。
-   注意两个点击区域不能互相冒泡（`ButtonBase` 里再放按钮时确认命中）。
-3. **T041** 面包屑与返回：进入子组后在工作台头部显示「父组 › 子组」并可返回，
-   保留父组网格滚动位置（`s.proxies.grids` 已按组名保存）；循环引用时禁用进入。
-   **先定导航状态放哪**：若直接用 `SetProxyActiveGroup` 进入子组，会把子组写进
-   `ui_state.json` 的 activeGroup，重启后仍停在子组。建议在 `proxiesViewState`
-   里加 `nav []string` 只做会话内导航，返回时恢复父组与滚动位置；若坚持写偏好，
-   需在进度文档说明并补 T044/T045 的回退断言。
-4. **T042** `internal/ui/page_proxies_test.go`（或继续拆新文件）加视图测试：
-   只读组点击无效果、两种点击语义、面包屑返回、循环提示。
+1. **T043** `internal/ui/page_proxies.go` 的 `syncLocateState` 已有「消费
+   `LocateSeq`、滚组栏到可见、2 秒高亮组行」的骨架；本切片已补「定位清空
+   `nav`」。还差：清掉冲突的 `Filter`/`Region`（`LocateProxyGroup` 只清了
+   `Query`）、组栏与工作台**标题**同时高亮、以及定位到当前被筛选隐藏的组时
+   放宽条件。高亮计时用 `c.After(2*time.Second)`，不要改成轮询。
+2. **T044** `internal/app/usecase_proxies.go` + `internal/config/uistate/model.go`
+   的加载/保存闭环。注意本切片新增了 `EnterProxyGroup`（不持久化）：重启
+   恢复走 `SetProxyActiveGroup` 之外的加载路径，组不存在时回退首组；测试要
+   断言「进入子组 → 重启（重新 `SetDataDir`/加载）→ 仍在父组」。
+3. **T045** 视图与 uistate 测试：定位（含被筛选隐藏的目标组）、重启恢复、
+   损坏回退、组消失回退。定位会用 `LocateProxyGroup`（app 层）驱动，UI 只
+   断言 `locate.group` 与滚动/高亮。
+4. **T046** 复核 `usecase_rules.go` / `usecase_connections_view.go` 的定位写入
+   未被新语义破坏；`LocateProxyGroup` 会改 `Prefs.ActiveGroup`（不持久化），
+   与本切片的导航清空配合，测试里同时断言 `LocateSeq` 推进与 `nav` 清空。
 
 注意事项：
 
-- US4 会改 `page_proxies_nodes.go` 与 `page_proxies_grid.go`；保留
-  `NodeView.Testing` → 「测速中…」的渲染与 `proxiesTestAllButton` 的禁用逻辑，
-  别在重写卡片时丢掉。
-- `nodeRegionText` 目前对嵌套组成员返回空串，等 T040 用「当前节点」次行占位；
-  不要把组类型塞进协议 chip 的逻辑又删掉（T025 的占位分支仍在用）。
-- `proxiesRichSnapshot` 的 Stats 是手工值；若 US4 在 app 层重算并回填，记得同步
-  夹具，避免视图测试与 app 口径不一致。
-- US6（T047–T049）会动窄窗与空态；US2 新控件在窄窗（<760）下的降级仍未处理，
-  T047 需要在隐藏组栏时重新安排工具条宽度。
+- US5 会动 `page_proxies.go` 与 `usecase_proxies.go`；保留
+  `EnterProxyGroup`（会话内）与 `SetProxyActiveGroup`（持久化）的分工，
+  别把定位改成持久化。
+- 面包屑与返回按钮在头部占宽；US6（T047）窄窗（<760）隐藏组栏时要把
+  「返回 + 面包屑 + 类型徽标 + 测速」重新排布，别让标题列被压到 0。
+- `proxiesRichSnapshot` 的 Stats 是手工值；若 US5 在 app 层重算并回填，记得
+  同步夹具。US5 不需要新增快照字段（定位字段已存在）。
+- 空态文案（US6/T048）目前集中在 `proxiesEmpty`/`proxiesGridEmpty`；本切片
+  没动它们。
 
 ## 恢复方式
 
-1. 读 `specs/004-proxies-master-detail/tasks.md` Phase 6、`plan.md` 的 Source Code
-   布局、`contracts/proxies-ui.md` 第 4/6 节与 `data-model.md` 的 GroupStats。
+1. 读 `specs/004-proxies-master-detail/tasks.md` Phase 7、`plan.md` 的 Source Code
+   布局、`contracts/proxies-ui.md` 的定位/持久化两节与 `data-model.md` 的
+   `ProxiesState`。
 2. 先跑基线：
    ```bash
-   GOCACHE=/tmp/myclash-go-cache go test ./internal/app ./internal/config/uistate ./internal/ui
+   GOCACHE=/tmp/myclash-go-cache go test ./internal/app \
+     ./internal/config/uistate ./internal/ui
    ```
-3. 从 T039 开始；每完成一个任务跑 `go test ./internal/ui -run Proxies`，故事结束
-   再跑 `go test ./...`、`go test -race ./internal/...` 与 `golangci-lint run ./...`。
-4. 提交前记得把 `GOCACHE` 传给 git（pre-commit 会跑 `go build`）。
+3. 从 T043 开始；每完成一个任务跑 `go test ./internal/ui -run Proxies`，故事
+   结束再跑 `go test ./...`、`go test -race ./internal/...` 与
+   `golangci-lint run ./...`。
+4. 提交前 `export GOCACHE=/tmp/myclash-go-cache`（pre-commit 会跑 `go build`）。
 
 ## 工作区注意
 
 - 夹具仍只有 `internal/app/testdata/proxies_large.yaml`（11 组/74 节点，脱敏）。
-  UI 测试用 `proxiesScaleSnapshot`（US1）、`proxiesRichSnapshot`（US2）与
-  `proxiesDelaySnapshot`（US3）生成同形数据；口径要对齐。
-- `tt.Find` 只返回第一个匹配，`tt.Texts()`/`HasText` 会包含读屏名：
-  断言网格内容时用 `findInGrid`（排除左侧组栏）或精确文本。**组栏会显示组的
-  当前成员**，节点名若与 `Now` 相同，`tt.Find` 会先命中组栏；测速用例里把
-  `Now` 置空或换用不重名的节点名。
-- `tt.Access(name)` 可读 `Disabled` 等可达性状态，适合断言测速按钮禁用。
-- 控件点击建议用读屏名（「排序」「筛选」「搜索范围」「全部测速」），避免
-  「全部/全部地区」这类可见文字重名。
+  UI 测试用 `proxiesScaleSnapshot`（US1）、`proxiesRichSnapshot`（US2）、
+  `proxiesDelaySnapshot`（US3）与新增的只读/嵌套/循环三个夹具（US4）；口径要对齐。
+- **可达性**：`tt.Access(name)` 按可访问名精确匹配；带 Label 的按钮是叶子，
+  其子元素不会出现在可达性树里（本切片把「进入」做成兄弟节点的原因）。
+  `tt.Find` 能拿到按钮/卡片的矩形，卡片主体点击可用 `ClickAt` 落在左侧区域。
+- **滚动测试**：`shell.proxies.grids[组名].ScrollTo(row, mygoui.Start)` 后
+  再 `tt.Frame()`，用 `Visible()` 断言首行；滚轮 `tt.Scroll` 也生效，但行高与
+  窗口高度相关，断言行号更稳。
+- `tt.Find` 只返回第一个匹配，`tt.Texts()`/`HasText` 会包含读屏名：组栏会显示
+  组的当前成员与全部组名，嵌套组卡片的名字必然与组栏重名，所以卡片定位用
+  读屏名（`nestedCardA11y`）而不是裸名字。
+- 控件点击建议用读屏名（「排序」「筛选」「搜索范围」「全部测速」「进入组」
+  「返回」），避免「全部/全部地区」这类可见文字重名。
 - UI 测试若启动真实测速（会从后台 goroutine publish），app 的 16ms 定时器可能
-  与 `tt.Frame()` 并发提交；`NewWithState` 已深拷贝成员切片，快照只读安全，
-  但断言前仍要 `FlushForTest()` + 轮询，不要假设一次 flush 就落定。
+  与 `tt.Frame()` 并发提交；`NewWithState` 深拷贝成员切片，快照只读安全，
+  但断言前仍要 `FlushForTest()` + 轮询。
 - `ui_state.json` 不在仓库内；`NewWithState` 不会写偏好（`uistatePath` 为空）。
 - 沙箱内默认 `GOCACHE`/`GOMODCACHE` 不可写；`golangci-lint` 还需
   `GOLANGCI_LINT_CACHE=/tmp/golangci-cache`。`go build` 会在 stderr 打一条
@@ -267,5 +299,5 @@ gofmt -l .                                                                  # �
 
 | 提交 | 范围 |
 |---|---|
-| `583b2c2 feat(ui/proxies)` | 全部测速去重、并发 8、TestProgress、结果扇出、NodeView.Testing、按钮进度/禁用、延时胶囊测速态、顺序冻结、app/UI 测试、文案与生成物 |
-| `docs(specs)` | tasks 勾选 T033–T038 与本进度文档 |
+| `0ff3107 feat(ui/proxies)` | 只读组、嵌套卡片与进入按钮、面包屑/返回、会话内导航、`App.EnterProxyGroup`、双栏 Stretch 修正、图标/文案/生成物、app 与 UI 测试 |
+| `docs(specs)` | tasks 勾选 T039–T042 与本进度文档 |

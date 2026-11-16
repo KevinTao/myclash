@@ -111,10 +111,10 @@ description: "Task list for 代理页双栏工作台"
 
 **Independent Test**: 在自动组点击成员无选择、无错误；父组中点击子组卡片主体改变父组成员，点击进入按钮切换到子组并可返回。
 
-- [ ] T039 [US4] 在 `internal/ui/page_proxies_nodes.go` 实现只读态：隐藏勾选、禁用主体点击、保留延时测速，显示“由内核自动选择”说明
-- [ ] T040 [US4] 在 `internal/ui/page_proxies_nodes.go` 实现嵌套组卡片：组图标、`→ 当前节点` 次行、进入按钮；两种点击语义分离
-- [ ] T041 [US4] 在 `internal/ui/page_proxies_grid.go` 实现进入子组后的面包屑与返回，保留父组滚动位置；循环引用时禁用进入
-- [ ] T042 [US4] 在 `internal/ui/page_proxies_test.go` 增加视图测试：只读点击无效果、两种点击语义、面包屑返回、循环提示
+- [x] T039 [US4] 在 `internal/ui/page_proxies_nodes.go` 实现只读态：隐藏勾选、禁用主体点击、保留延时测速，显示“由内核自动选择”说明
+- [x] T040 [US4] 在 `internal/ui/page_proxies_nodes.go` 实现嵌套组卡片：组图标、`→ 当前节点` 次行、进入按钮；两种点击语义分离
+- [x] T041 [US4] 在 `internal/ui/page_proxies_grid.go` 实现进入子组后的面包屑与返回，保留父组滚动位置；循环引用时禁用进入
+- [x] T042 [US4] 在 `internal/ui/page_proxies_test.go` 增加视图测试：只读点击无效果、两种点击语义、面包屑返回、循环提示
 
 **Checkpoint**: 自动组与嵌套组行为符合 FR-013/FR-014
 
