@@ -394,21 +394,21 @@ func (msgs Messages) SysproxyFailed() string {
 	return Catalog.Format(msgs.locale, "sysproxyFailed", nil)
 }
 
-// ProxiesPendingTitle says "Configuration imported"
+// ProxiesPendingTitle says "Core is not running"
 // in the language the app shows.
 func ProxiesPendingTitle() string { return In(i18n.Locale()).ProxiesPendingTitle() }
 
-// ProxiesPendingTitle says "Configuration imported"
+// ProxiesPendingTitle says "Core is not running"
 // in the language of msgs.
 func (msgs Messages) ProxiesPendingTitle() string {
 	return Catalog.Format(msgs.locale, "proxiesPendingTitle", nil)
 }
 
-// ProxiesPendingBody says "The proxy core is not running yet, so nodes cannot be listed. Node listing arrives with the core."
+// ProxiesPendingBody says "Nodes are provided by the core. Start the core, and check the logs if it keeps stopping."
 // in the language the app shows.
 func ProxiesPendingBody() string { return In(i18n.Locale()).ProxiesPendingBody() }
 
-// ProxiesPendingBody says "The proxy core is not running yet, so nodes cannot be listed. Node listing arrives with the core."
+// ProxiesPendingBody says "Nodes are provided by the core. Start the core, and check the logs if it keeps stopping."
 // in the language of msgs.
 func (msgs Messages) ProxiesPendingBody() string {
 	return Catalog.Format(msgs.locale, "proxiesPendingBody", nil)
@@ -3854,4 +3854,86 @@ func ProxiesLocated() string { return In(i18n.Locale()).ProxiesLocated() }
 // in the language of msgs.
 func (msgs Messages) ProxiesLocated() string {
 	return Catalog.Format(msgs.locale, "proxiesLocated", nil)
+}
+
+// ProxiesGroupMenuTitle says "Switch group"
+// in the language the app shows.
+func ProxiesGroupMenuTitle() string { return In(i18n.Locale()).ProxiesGroupMenuTitle() }
+
+// ProxiesGroupMenuTitle says "Switch group"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupMenuTitle() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupMenuTitle", nil)
+}
+
+// ProxiesGroupMenuFoot says "Members and health stay in sync with the group rail."
+// in the language the app shows.
+func ProxiesGroupMenuFoot() string { return In(i18n.Locale()).ProxiesGroupMenuFoot() }
+
+// ProxiesGroupMenuFoot says "Members and health stay in sync with the group rail."
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupMenuFoot() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupMenuFoot", nil)
+}
+
+// ProxiesGroupHealth says "{available}/{total} available"
+// in the language the app shows.
+func ProxiesGroupHealth(available int, total int) string {
+	return In(i18n.Locale()).ProxiesGroupHealth(available, total)
+}
+
+// ProxiesGroupHealth says "{available}/{total} available"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupHealth(available int, total int) string {
+	return Catalog.Format(msgs.locale, "proxiesGroupHealth", map[string]any{"available": available, "total": total})
+}
+
+// ProxiesGroupPickAction says "Choose another group"
+// in the language the app shows.
+func ProxiesGroupPickAction() string { return In(i18n.Locale()).ProxiesGroupPickAction() }
+
+// ProxiesGroupPickAction says "Choose another group"
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupPickAction() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupPickAction", nil)
+}
+
+// ProxiesGroupEmptyBody says "This group has no members. Choose another group to see its nodes."
+// in the language the app shows.
+func ProxiesGroupEmptyBody() string { return In(i18n.Locale()).ProxiesGroupEmptyBody() }
+
+// ProxiesGroupEmptyBody says "This group has no members. Choose another group to see its nodes."
+// in the language of msgs.
+func (msgs Messages) ProxiesGroupEmptyBody() string {
+	return Catalog.Format(msgs.locale, "proxiesGroupEmptyBody", nil)
+}
+
+// ProxiesNoNodesTitle says "No proxy nodes in this configuration"
+// in the language the app shows.
+func ProxiesNoNodesTitle() string { return In(i18n.Locale()).ProxiesNoNodesTitle() }
+
+// ProxiesNoNodesTitle says "No proxy nodes in this configuration"
+// in the language of msgs.
+func (msgs Messages) ProxiesNoNodesTitle() string {
+	return Catalog.Format(msgs.locale, "proxiesNoNodesTitle", nil)
+}
+
+// ProxiesNoNodesBody says "Import a subscription that contains proxy nodes, or check the logs for import problems."
+// in the language the app shows.
+func ProxiesNoNodesBody() string { return In(i18n.Locale()).ProxiesNoNodesBody() }
+
+// ProxiesNoNodesBody says "Import a subscription that contains proxy nodes, or check the logs for import problems."
+// in the language of msgs.
+func (msgs Messages) ProxiesNoNodesBody() string {
+	return Catalog.Format(msgs.locale, "proxiesNoNodesBody", nil)
+}
+
+// ProxiesSearchLabel says "Search groups and nodes"
+// in the language the app shows.
+func ProxiesSearchLabel() string { return In(i18n.Locale()).ProxiesSearchLabel() }
+
+// ProxiesSearchLabel says "Search groups and nodes"
+// in the language of msgs.
+func (msgs Messages) ProxiesSearchLabel() string {
+	return Catalog.Format(msgs.locale, "proxiesSearchLabel", nil)
 }

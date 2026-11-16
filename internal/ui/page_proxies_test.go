@@ -769,3 +769,299 @@ func gridNodeNames(g app.GroupView) []string {
 	}
 	return out
 }
+
+// narrowProxyWidth 是内容宽刚好小于 760 的窗口宽：减去左右页面内边距 44 后
+// 内容宽 716，组栏应折叠为工作台头部的组选择下拉。
+const narrowProxyWidth = 760
+
+// TestProxiesPage_NarrowWindowCollapsesRailIntoHeadSelect 覆盖 FR-018：内容宽
+// 小于 760 时不再画 248 DIP 的组栏，改为头部组选择下拉，节点区占满宽度；
+// 下拉里的每一组都能切换，行为与组栏一致。
+func TestProxiesPage_NarrowWindowCollapsesRailIntoHeadSelect(t *testing.T) {
+	snap := proxiesSnapshot()
+	active := snap.Proxies.Groups[0]
+	target := snap.Proxies.Groups[1]
+	shell, tt := proxiesTester(t, snap, narrowProxyWidth, 600)
+
+	if _, ok := tt.Access(locales.TrayGroups()); ok {
+		t.Fatalf("窄窗下仍绘制了组栏；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(active.Name) {
+		t.Fatalf("窄窗头部缺少当前组名；文本 %q", tt.Texts())
+	}
+	if tt.HasText(target.Name) {
+		t.Fatalf("组栏折叠后仍显示其他组名 %q；文本 %q", target.Name, tt.Texts())
+	}
+	// 头部触发器用与组栏一致的读屏名，读屏器仍能听到类型、健康与只读状态。
+	triggerLabel := railLabel(active, snap.Proxies.Prefs)
+	if _, ok := tt.Access(triggerLabel); !ok {
+		t.Fatalf("窄窗头部缺少组选择触发器 %q；文本 %q", triggerLabel, tt.Texts())
+	}
+	if !tt.HasText(locales.ProxiesGroupHealth(active.Stats.Available, active.Stats.Total)) {
+		t.Fatalf("头部缺少健康摘要；文本 %q", tt.Texts())
+	}
+
+	if err := tt.Click(triggerLabel); err != nil {
+		t.Fatalf("展开组选择下拉: %v", err)
+	}
+	if !tt.HasText(locales.ProxiesGroupMenuTitle()) {
+		t.Fatalf("组选择下拉未展开；文本 %q", tt.Texts())
+	}
+	targetLabel := proxyGroupMenuLabel(target, snap.Proxies.Prefs)
+	if err := tt.Click(targetLabel); err != nil {
+		t.Fatalf("选择组 %q: %v", target.Name, err)
+	}
+	settleProxies(shell, tt)
+	settleProxies(shell, tt)
+
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target.Name {
+		t.Fatalf("下拉切组后活动组 = %q，want %q", got, target.Name)
+	}
+	if !tt.HasText(proxyNodeName(1, 0)) {
+		t.Fatalf("切组后未显示该组成员；文本 %q", tt.Texts())
+	}
+	if tt.HasText(proxyNodeName(0, 0)) {
+		t.Fatalf("切组后仍显示旧组成员；文本 %q", tt.Texts())
+	}
+	if tt.HasText(locales.ProxiesGroupMenuTitle()) {
+		t.Fatalf("选中后下拉未收起；文本 %q", tt.Texts())
+	}
+	// 折叠后节点区占满窗口，不允许横向溢出。
+	checkLayout(t, tt, narrowProxyWidth, 600, []string{
+		target.Name, locales.ProxiesTestAll(), locales.ProxiesTestGroup(),
+		proxyNodeName(1, 0),
+	})
+}
+
+// TestProxiesPage_NarrowLocateKeepsLocatedBadge 断言窄窗折叠布局里跨页定位
+// 仍有文字线索：头部下拉的触发器读屏名追加「已定位」，标题改用强调色。
+func TestProxiesPage_NarrowLocateKeepsLocatedBadge(t *testing.T) {
+	snap := proxiesSnapshot()
+	shell, tt := proxiesTester(t, snap, narrowProxyWidth, 600)
+	target := snap.Proxies.Groups[len(snap.Proxies.Groups)-1].Name
+
+	shell.app.LocateProxyGroup(target)
+	settleProxies(shell, tt)
+	settleProxies(shell, tt)
+
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target {
+		t.Fatalf("定位后活动组 = %q，want %q", got, target)
+	}
+	if !tt.HasText(locales.ProxiesLocated()) {
+		t.Fatalf("窄窗定位后缺少「已定位」提示；文本 %q", tt.Texts())
+	}
+	if !shell.isGroupHighlighted(target, tt.Now()) {
+		t.Fatal("窄窗定位后未点亮高亮窗口")
+	}
+	tt.Advance(2100 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText(locales.ProxiesLocated()) {
+		t.Fatalf("2 秒后仍显示定位提示；文本 %q", tt.Texts())
+	}
+}
+
+// TestProxiesPage_900x600CompletesCoreFlow 覆盖 SC-008：窗口允许的最小尺寸
+// 900×600 下依次切组、搜索、选节点与整组测速，全程无横向溢出、无错误提示。
+func TestProxiesPage_900x600CompletesCoreFlow(t *testing.T) {
+	snap := proxiesSnapshot()
+	shell, tt := proxiesTester(t, snap, 900, 600)
+	target := snap.Proxies.Groups[2].Name
+
+	// 900 宽仍保留组栏（3 列网格），内容宽 856 不小于 760。
+	if _, ok := tt.Access(locales.TrayGroups()); !ok {
+		t.Fatalf("900 宽不应折叠组栏；文本 %q", tt.Texts())
+	}
+	if err := tt.Click(target); err != nil {
+		t.Fatalf("在组栏切换到 %q: %v", target, err)
+	}
+	settleProxies(shell, tt)
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target {
+		t.Fatalf("切组后活动组 = %q，want %q", got, target)
+	}
+
+	// 在搜索框输入节点名片段，只有命中成员留在网格里。
+	if err := tt.Click(locales.ProxiesSearchLabel()); err != nil {
+		t.Fatalf("聚焦搜索框: %v", err)
+	}
+	tt.Type("N01")
+	settleProxies(shell, tt)
+	settleProxies(shell, tt)
+	if got := shell.app.Snapshot().Proxies.Prefs.Query; got != "N01" {
+		t.Fatalf("搜索词 = %q，want N01", got)
+	}
+	node := proxyNodeName(2, 1)
+	if !tt.HasText(node) {
+		t.Fatalf("搜索后缺少命中节点 %q；文本 %q", node, tt.Texts())
+	}
+	if tt.HasText(proxyNodeName(2, 0)) {
+		t.Fatalf("搜索后仍显示未命中节点；文本 %q", tt.Texts())
+	}
+
+	// 选节点与整组测速在没有内核客户端时都应是安全空操作。
+	if err := tt.Click(node); err != nil {
+		t.Fatalf("点击节点 %q: %v", node, err)
+	}
+	settleProxies(shell, tt)
+	if err := tt.Click(locales.ProxiesTestGroup()); err != nil {
+		t.Fatalf("点击整组测速: %v", err)
+	}
+	settleProxies(shell, tt)
+	if notices := shell.app.Snapshot().Notices; len(notices) != 0 {
+		t.Fatalf("全流程产生了错误提示：%+v", notices)
+	}
+	if !tt.HasText(node) {
+		t.Fatalf("全流程后节点消失；文本 %q", tt.Texts())
+	}
+
+	checkLayout(t, tt, 900, 600, []string{
+		locales.NavProxies(), target, node,
+		locales.ProxiesTestAll(), locales.ProxiesTestGroup(),
+	})
+}
+
+// TestProxiesPage_EmptyStatesExplainAndOfferActions 覆盖 FR-019：五类空态与
+// 组为空各有说明与可执行入口，且「组为空」不会和服务信息类节点混淆。
+func TestProxiesPage_EmptyStatesExplainAndOfferActions(t *testing.T) {
+	t.Run("no-profile", func(t *testing.T) {
+		snap := app.DefaultSnapshot()
+		_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		for _, want := range []string{
+			locales.ProxiesEmptyTitle(), locales.ProxiesEmptyBody(),
+			locales.HomeImportUrl(), locales.HomeImportFile(),
+		} {
+			if !tt.HasText(want) {
+				t.Fatalf("无订阅空态缺少 %q；文本 %q", want, tt.Texts())
+			}
+		}
+	})
+
+	t.Run("starting", func(t *testing.T) {
+		snap := app.DefaultSnapshot()
+		snap.Home.Profile.HasProfile = true
+		snap.Run.Phase = app.PhaseStarting
+		_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		if !tt.HasText(locales.CoreStarting()) {
+			t.Fatalf("启动中空态缺少说明；文本 %q", tt.Texts())
+		}
+	})
+
+	t.Run("failed", func(t *testing.T) {
+		snap := app.DefaultSnapshot()
+		snap.Home.Profile.HasProfile = true
+		snap.Run.Phase = app.PhaseFailed
+		snap.Run.FailureDetail = "rules[138] error: can't download MMDB"
+		shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		for _, want := range []string{
+			locales.CoreFailedTitle(), locales.CoreFailedHint(),
+			snap.Run.FailureDetail, locales.CoreRetry(), locales.ObsEmptyFailedLogs(),
+		} {
+			if !tt.HasText(want) {
+				t.Fatalf("失败空态缺少 %q；文本 %q", want, tt.Texts())
+			}
+		}
+		if err := tt.Click(locales.ObsEmptyFailedLogs()); err != nil {
+			t.Fatalf("点击查看日志: %v", err)
+		}
+		settleProxies(shell, tt)
+		if got := shell.router.Path(); got != "/logs" {
+			t.Fatalf("查看日志后路由 = %q，want /logs", got)
+		}
+		if got := shell.app.Snapshot().Logs.Source; got != app.LogSourceApp {
+			t.Fatalf("日志来源 = %q，want %q", got, app.LogSourceApp)
+		}
+	})
+
+	t.Run("not-running", func(t *testing.T) {
+		snap := app.DefaultSnapshot()
+		snap.Home.Profile.HasProfile = true
+		shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		for _, want := range []string{
+			locales.ProxiesPendingTitle(), locales.ProxiesPendingBody(),
+			locales.ObsEmptyFailedLogs(),
+		} {
+			if !tt.HasText(want) {
+				t.Fatalf("未运行空态缺少 %q；文本 %q", want, tt.Texts())
+			}
+		}
+		if err := tt.Click(locales.ObsEmptyFailedLogs()); err != nil {
+			t.Fatalf("点击查看日志: %v", err)
+		}
+		settleProxies(shell, tt)
+		if got := shell.router.Path(); got != "/logs" {
+			t.Fatalf("查看日志后路由 = %q，want /logs", got)
+		}
+	})
+
+	t.Run("ready-without-nodes", func(t *testing.T) {
+		snap := app.DefaultSnapshot()
+		snap.Home.Profile.HasProfile = true
+		snap.Run.Phase = app.PhaseReady
+		_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		for _, want := range []string{
+			locales.ProxiesNoNodesTitle(), locales.ProxiesNoNodesBody(),
+			locales.ObsEmptyFailedLogs(),
+		} {
+			if !tt.HasText(want) {
+				t.Fatalf("无节点空态缺少 %q；文本 %q", want, tt.Texts())
+			}
+		}
+	})
+
+	t.Run("filter-no-match", func(t *testing.T) {
+		snap := proxiesRichSnapshot()
+		shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+		shell.app.SetProxyQuery("不存在")
+		settleProxies(shell, tt)
+		if !tt.HasText(locales.ProxiesNoMatch("不存在")) {
+			t.Fatalf("过滤无结果缺少说明；文本 %q", tt.Texts())
+		}
+		if err := tt.Click(locales.ProxiesClearFilter()); err != nil {
+			t.Fatalf("点击清除筛选: %v", err)
+		}
+		settleProxies(shell, tt)
+		if got := shell.app.Snapshot().Proxies.Prefs.Query; got != "" {
+			t.Fatalf("清除后搜索词 = %q，want 空", got)
+		}
+		if !tt.HasText(snap.Proxies.Groups[0].Nodes[0].Name) {
+			t.Fatalf("清除后成员未恢复；文本 %q", tt.Texts())
+		}
+	})
+
+	t.Run("group-empty", func(t *testing.T) {
+		snap := proxiesRichSnapshot()
+		first := &snap.Proxies.Groups[0]
+		first.Nodes = nil
+		first.Now = ""
+		first.Stats = app.GroupStats{}
+		second := snap.Proxies.Groups[1]
+		shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
+
+		for _, want := range []string{
+			locales.ProxiesGroupEmpty(), locales.ProxiesGroupEmptyBody(),
+			locales.ProxiesGroupPickAction(),
+		} {
+			if !tt.HasText(want) {
+				t.Fatalf("组为空空态缺少 %q；文本 %q", want, tt.Texts())
+			}
+		}
+		// 组为空只说明成员为 0，不能把订阅信息类节点当成空态吞掉。
+		if tt.HasText(locales.ProxiesEmptyTitle()) {
+			t.Fatalf("组为空与无订阅空态混淆；文本 %q", tt.Texts())
+		}
+
+		if err := tt.Click(locales.ProxiesGroupPickAction()); err != nil {
+			t.Fatalf("展开组选择: %v", err)
+		}
+		if err := tt.Click(proxyGroupMenuLabel(second, snap.Proxies.Prefs)); err != nil {
+			t.Fatalf("选择组 %q: %v", second.Name, err)
+		}
+		settleProxies(shell, tt)
+		settleProxies(shell, tt)
+		if got := shell.app.Snapshot().Proxies.ActiveGroup; got != second.Name {
+			t.Fatalf("切换后活动组 = %q，want %q", got, second.Name)
+		}
+		if !tt.HasText(second.Nodes[0].Name) {
+			t.Fatalf("切换后未显示新组成员；文本 %q", tt.Texts())
+		}
+	})
+}

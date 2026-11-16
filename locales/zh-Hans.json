@@ -36,8 +36,8 @@
   "sysproxyNoPrivilege": "需要管理员权限",
   "sysproxyUnsupported": "当前平台不支持",
   "sysproxyFailed": "修改系统代理失败",
-  "proxiesPendingTitle": "配置已导入",
-  "proxiesPendingBody": "代理内核尚未运行，暂时无法列出节点；节点列表会随内核接入一起提供。",
+  "proxiesPendingTitle": "内核未运行",
+  "proxiesPendingBody": "节点列表由内核提供。请先启动内核；若反复停止，可查看日志排查。",
   "proxiesDelay": "{ms} 毫秒",
   "proxiesUntested": "未测速",
   "proxiesUnavailable": "不可用",
@@ -523,6 +523,14 @@
   "proxiesNestedNow": "→ {name}",
   "proxiesGroupNode": "组",
   "proxiesLocated": "已定位",
+  "proxiesGroupMenuTitle": "切换策略组",
+  "proxiesGroupMenuFoot": "成员与健康状态和组栏保持一致。",
+  "proxiesGroupHealth": "{available}/{total} 可用",
+  "proxiesGroupPickAction": "选择其他组",
+  "proxiesGroupEmptyBody": "该组暂无成员。选择其他组即可查看其节点。",
+  "proxiesNoNodesTitle": "当前配置没有代理节点",
+  "proxiesNoNodesBody": "请导入包含代理节点的订阅，或查看日志了解导入问题。",
+  "proxiesSearchLabel": "搜索组与节点",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {
@@ -557,6 +565,16 @@
   "@proxiesTestAllProgress": {
     "placeholders": {
       "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesGroupHealth": {
+    "placeholders": {
+      "available": {
         "type": "int"
       },
       "total": {

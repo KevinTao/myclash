@@ -64,6 +64,9 @@ const (
 
 	// ProxiesRailWidth 是代理页左侧组总览的宽度。
 	ProxiesRailWidth float32 = 248
+	// ProxiesNarrowWidth 是组栏降级为头部下拉的内容宽阈值：页面内容宽
+	// （窗口宽减去左右内边距）小于它时不再占用 248 DIP 画组栏。
+	ProxiesNarrowWidth float32 = 760
 	// ProxiesGroupRowHeight 是组总览单行高度。
 	ProxiesGroupRowHeight float32 = 44
 	// ProxiesHeaderHeight 是右侧工作台头部高度。

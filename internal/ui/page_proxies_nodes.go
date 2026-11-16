@@ -383,19 +383,23 @@ func proxyDelayText(n app.NodeView) string {
 	}
 }
 
-// proxiesEmpty 在没有可渲染组时区分几种状态：无配置、内核启动中、
-// 内核失败、有配置但内核未运行，以及过滤无结果。
+// proxiesEmpty 在没有可渲染组时区分状态：内核启动中、内核失败、无订阅、
+// 有配置但内核未运行、有配置却没有代理节点，以及搜索无结果。每种状态都给
+// 出说明与可执行入口，避免用户停在一句「暂无节点」上。
 func (s *Shell) proxiesEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	mygoui.Column(c).
 		Grow(1).
 		Center().
-		Padding(24, 0, 48).
+		Padding(24, theme.PagePaddingX, 48).
 		Children(func() {
 			switch {
 			case snap.Run.Phase == app.PhaseStarting:
 				s.messageBlock(c, p, icons.Refresh, locales.CoreStarting(), "", nil)
 			case snap.Run.Phase == app.PhaseFailed:
 				s.coreFailure(c, snap, p)
+			case !snap.Home.Profile.HasProfile:
+				s.messageBlock(c, p, icons.Proxies, locales.ProxiesEmptyTitle(),
+					locales.ProxiesEmptyBody(), s.importActions(c, p))
 			case snap.Proxies.Prefs.Query != "":
 				s.messageBlock(c, p, icons.Search,
 					locales.ProxiesNoMatch(snap.Proxies.Prefs.Query), "", func() {
@@ -405,17 +409,34 @@ func (s *Shell) proxiesEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 							s.app.SetProxyQuery("")
 						}
 					})
-			case !snap.Home.Profile.HasProfile:
-				s.messageBlock(c, p, icons.Proxies, locales.ProxiesEmptyTitle(),
-					locales.ProxiesEmptyBody(), s.importActions(c, p))
+			case snap.Run.Phase == app.PhaseReady:
+				// 内核已运行仍没有组：配置里确实没有代理节点，与「未运行」分开说。
+				s.messageBlock(c, p, icons.Proxies, locales.ProxiesNoNodesTitle(),
+					locales.ProxiesNoNodesBody(), s.viewLogsAction(c, p))
 			default:
-				s.messageBlock(c, p, icons.Refresh, locales.ProxiesPendingTitle(),
-					locales.ProxiesPendingBody(), nil)
+				s.messageBlock(c, p, icons.Power, locales.ProxiesPendingTitle(),
+					locales.ProxiesPendingBody(), s.viewLogsAction(c, p))
 			}
 		})
 }
 
-// coreFailure 显示内核失败原因与重试入口。
+// viewLogsAction 返回「查看日志」入口：切到应用日志并跳到日志页，用于内核
+// 未运行或配置里没有节点时排查原因。
+func (s *Shell) viewLogsAction(c *mygoui.Context, p theme.Palette) func() {
+	return func() {
+		if widget.SmallButton(c, p, icons.Logs, locales.ObsEmptyFailedLogs(), false).Clicked() {
+			s.openAppLogs()
+		}
+	}
+}
+
+// openAppLogs 把日志来源切到应用日志并跳转日志页。
+func (s *Shell) openAppLogs() {
+	s.app.SetLogsSource(app.LogSourceApp)
+	s.Navigate("/logs")
+}
+
+// coreFailure 显示内核失败原因与两个入口：重启内核、查看应用日志。
 func (s *Shell) coreFailure(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	card := widget.Card(c, p).
 		Width(560).
@@ -442,9 +463,16 @@ func (s *Shell) coreFailure(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 				MaxWidth(460).
 				Lines(0, 3)
 		}
-		if widget.SmallButton(c, p, icons.Refresh, locales.CoreRetry(), true).Clicked() {
-			s.app.Restore()
-		}
+		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+			if widget.SmallButton(c, p, icons.Refresh, locales.CoreRetry(), true).
+				Clicked() {
+				s.app.Restore()
+			}
+			if widget.SmallButton(c, p, icons.Logs,
+				locales.ObsEmptyFailedLogs(), false).Clicked() {
+				s.openAppLogs()
+			}
+		})
 	})
 }
 

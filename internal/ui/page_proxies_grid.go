@@ -28,7 +28,7 @@ func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.P
 		if !ok {
 			return
 		}
-		s.proxiesWorkbenchHead(c, group, p)
+		s.proxiesWorkbenchHead(c, snap, group, p)
 		s.proxiesControls(c, snap, p)
 		if len(group.Nodes) == 0 {
 			s.proxiesGridEmpty(c, snap, p)
@@ -39,8 +39,9 @@ func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.P
 }
 
 // proxiesWorkbenchHead 绘制 64 DIP 的工作台头部：组名、类型、成员数与当前成员。
+// 窄窗下组名一栏换成组选择下拉（组栏已折叠），其余按钮与信息保持一致。
 func (s *Shell) proxiesWorkbenchHead(
-	c *mygoui.Context, g app.GroupView, p theme.Palette,
+	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
 ) {
 	highlighted := s.isGroupHighlighted(g.Name, c.Now())
 	head := mygoui.Row(c).
@@ -55,10 +56,14 @@ func (s *Shell) proxiesWorkbenchHead(
 		if len(s.proxies.nav) > 0 {
 			s.proxiesBackButton(c, p)
 		}
-		mygoui.Column(c).Grow(1).Gap(3).Children(func() {
-			headTitle(c, g, s.proxies.nav, highlighted, p)
-			headMeta(c, g, p)
-		})
+		if s.proxies.narrow {
+			s.proxiesHeadGroupSelect(c, snap, g, highlighted, p)
+		} else {
+			mygoui.Column(c).Grow(1).Gap(3).Children(func() {
+				headTitle(c, g, s.proxies.nav, highlighted, p)
+				headMeta(c, g, p)
+			})
+		}
 		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestGroup(), false).
 			Clicked() {
 			s.cancelLocate()
@@ -301,8 +306,10 @@ func (s *Shell) proxiesGridEmpty(c *mygoui.Context, snap app.Snapshot, p theme.P
 			s.messageBlock(c, p, icons.Search,
 				locales.ProxiesFilterNoMatch(), "", clear)
 		default:
-			s.messageBlock(c, p, icons.Proxies,
-				locales.ProxiesGroupEmpty(), "", nil)
+			s.messageBlock(c, p, icons.Proxies, locales.ProxiesGroupEmpty(),
+				locales.ProxiesGroupEmptyBody(), func() {
+					s.proxiesGroupPickAction(c, snap, p)
+				})
 		}
 	})
 }

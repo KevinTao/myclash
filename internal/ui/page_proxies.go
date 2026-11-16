@@ -43,6 +43,9 @@ type proxiesViewState struct {
 	// 空表示当前组是导航起点；返回时逐级弹出，上一组的网格滚动位置由
 	// grids 保留。
 	nav []string
+	// narrow 记录上一帧是否处在窄窗降级：内容宽小于 ProxiesNarrowWidth 时
+	// 组栏折叠为工作台头部的组选择下拉，节点区占满宽度。
+	narrow bool
 }
 
 // proxiesBreadcrumbSep 是面包屑分隔符。
@@ -182,6 +185,7 @@ func (s *Shell) leaveNestedGroup() {
 func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	field := mygoui.SearchField(c, &s.filter).
 		Placeholder(locales.ProxiesFilterPlaceholder()).
+		Label(locales.ProxiesSearchLabel()).
 		Height(theme.ControlHeight).
 		Width(200).
 		Radius(theme.RadiusRow)
@@ -263,12 +267,14 @@ func (s *Shell) proxiesTestAllButton(
 	}
 }
 
-// proxiesBody 绘制提示、空态或双栏工作台。
+// proxiesBody 绘制提示、空态或双栏工作台。窄窗（内容宽 < ProxiesNarrowWidth）
+// 不画组栏，工作台占满宽度，并从头部下拉切换组。
 func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if snap.Run.Phase == app.PhaseFailed || len(snap.Proxies.Groups) == 0 {
 		s.proxiesEmpty(c, snap, p)
 		return
 	}
+	s.updateProxyNarrow(c)
 	mygoui.Column(c).Grow(1).Children(func() {
 		s.portFallbackNotice(c, snap, p)
 		s.proxiesPath(c, snap, p)
@@ -281,10 +287,22 @@ func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 			Gap(theme.SpaceL).
 			Padding(0, theme.PagePaddingX, theme.PagePaddingBottom).
 			Children(func() {
-				s.proxiesRail(c, snap, p)
+				if !s.proxies.narrow {
+					s.proxiesRail(c, snap, p)
+				}
 				s.proxiesWorkbench(c, snap, p)
 			})
 	})
+}
+
+// updateProxyNarrow 按窗口内容宽判断是否降级为单栏。内容宽取窗口宽减去页面
+// 左右内边距；窗口尺寸在构建前即可知，因此不必等一帧再测量。
+func (s *Shell) updateProxyNarrow(c *mygoui.Context) {
+	width, _ := c.Size()
+	if width <= 0 {
+		return
+	}
+	s.proxies.narrow = width-2*theme.PagePaddingX < theme.ProxiesNarrowWidth
 }
 
 // portFallbackNotice 提示首选端口被占用后的回退。

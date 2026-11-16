@@ -48,12 +48,7 @@ func (s *Shell) proxiesRailRow(
 		Padding(0, 10).
 		Gap(theme.SpaceS).
 		AlignItems(mygoui.Center).
-		OnClick(func() {
-			s.cancelLocate()
-			// 从组栏选择即为新的导航入口，清空嵌套组路径。
-			s.proxies.nav = nil
-			s.app.SetProxyActiveGroup(g.Name)
-		})
+		OnClick(func() { s.pickProxyGroup(g.Name) })
 	row.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
 		drawRailRow(pt, r, row.Hovered(), active,
 			s.isGroupHighlighted(g.Name, c.Now()), p)
@@ -171,6 +166,207 @@ func healthColor(ratio float32, p theme.Palette) mygoui.Color {
 	default:
 		return p.Red
 	}
+}
+
+// pickProxyGroup 切换活动组：组栏与窄窗头部下拉共用同一语义——取消定位
+// 高亮、清空嵌套导航（选择即为新的导航入口），并持久化活动组偏好。
+func (s *Shell) pickProxyGroup(name string) {
+	s.cancelLocate()
+	s.proxies.nav = nil
+	s.app.SetProxyActiveGroup(name)
+}
+
+// proxiesGroupSelect 描述一枚组选择下拉：本地状态的键、触发器读屏名、
+// 浮层宽度与触发器内容。
+type proxiesGroupSelect struct {
+	key        string
+	label      string
+	panelWidth float32
+	trigger    func(sel mygoui.SelectParts[string])
+}
+
+// proxiesGroupSelectField 绘制组选择下拉：触发器由调用方绘制，浮层列出全部组，
+// 每一项的选中行为与组栏一致。窄窗头部与「组为空」空态共用它。
+func (s *Shell) proxiesGroupSelectField(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette, o proxiesGroupSelect,
+) {
+	current := mygoui.Local(c.Root(), o.key, func() string {
+		return snap.Proxies.ActiveGroup
+	})
+	*current = snap.Proxies.ActiveGroup
+	sel := widget.FieldSelect(c, p, current)
+	sel.Trigger.Label(o.label)
+	o.trigger(sel)
+	sel.Popup(func(panel mygoui.Element) {
+		widget.SelectPanel(panel, p, o.panelWidth)
+		widget.SelectHead(c, p, locales.ProxiesGroupMenuTitle())
+		for _, g := range snap.Proxies.Groups {
+			s.proxiesGroupMenuItem(c, snap, p, sel, g)
+		}
+		widget.SelectFoot(c, p, locales.ProxiesGroupMenuFoot())
+	})
+}
+
+// proxiesGroupMenuItem 绘制组下拉里的一行：打勾、类型图标、组名与当前成员、
+// 成员数；只读组补锁图标。读屏名沿用组栏格式并标明这是「切换策略组」动作。
+func (s *Shell) proxiesGroupMenuItem(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette,
+	sel mygoui.SelectParts[string], g app.GroupView,
+) {
+	active := g.Name == snap.Proxies.ActiveGroup
+	item := sel.Item(g.Name).
+		Padding(7, 8).
+		Radius(theme.RadiusButton).
+		Gap(theme.SpaceS).
+		AlignItems(mygoui.Center).
+		Label(proxyGroupMenuLabel(g, snap.Proxies.Prefs))
+	if item.Highlighted() {
+		item.Background(p.Fill)
+	}
+	if active {
+		item.Background(p.AccentSoft)
+	}
+	item.Children(func() {
+		check := mygoui.Icon(c, icons.Check).FontSize(14).TextColor(p.Accent)
+		if !active {
+			check.Opacity(0)
+		}
+		kind, _ := groupKind(g.Type)
+		mygoui.Icon(c, groupTypeIcon(kind)).FontSize(15).
+			TextColor(railIconColor(kind, active, p))
+		mygoui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			mygoui.Text(c, g.Name).
+				FontSize(theme.TextBody).
+				FontWeight(b2i(active, 600, 500)).
+				TextColor(p.Text).
+				SingleLine()
+			mygoui.Text(c, railNow(g)).
+				FontSize(theme.TextEyebrow).
+				TextColor(p.TextMuted).
+				SingleLine()
+		})
+		if !g.Selectable {
+			mygoui.Icon(c, icons.Lock).FontSize(11).
+				TextColor(p.TextFaint).
+				Label(locales.ProxiesReadonly()).
+				Tooltip(locales.ProxiesReadonlyNote())
+		}
+		widget.Badge(c, p, strconv.Itoa(g.Stats.Total))
+	})
+	if item.Clicked() {
+		s.pickProxyGroup(g.Name)
+	}
+}
+
+// proxyGroupMenuLabel 是组下拉项的读屏名：在组栏读屏名之后补上「切换策略组」，
+// 说明这一行是动作而不是概览。组栏行与下拉项因此不会在可达性树里重名。
+func proxyGroupMenuLabel(g app.GroupView, prefs app.ProxiesPrefs) string {
+	return railLabel(g, prefs) + "，" + locales.ProxiesGroupMenuTitle()
+}
+
+// proxiesHeadGroupSelect 在窄窗口把组栏折叠成工作台头部下拉：触发器显示类型
+// 图标、组名、健康摘要与类型徽标；定位窗口内追加「已定位」徽标并改用强调色，
+// 让 2 秒定位线索在折叠布局里同样存在。
+func (s *Shell) proxiesHeadGroupSelect(
+	c *mygoui.Context, snap app.Snapshot, g app.GroupView, highlighted bool, p theme.Palette,
+) {
+	label := railLabel(g, snap.Proxies.Prefs)
+	if highlighted {
+		label += "，" + locales.ProxiesLocated()
+	}
+	kind, _ := groupKind(g.Type)
+	mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		s.proxiesGroupSelectField(c, snap, p, proxiesGroupSelect{
+			key: "proxies.headGroup", label: label, panelWidth: 300,
+			trigger: func(sel mygoui.SelectParts[string]) {
+				sel.Trigger.Height(40).Padding(0, 8)
+				sel.Trigger.Children(func() {
+					mygoui.Icon(c, groupTypeIcon(kind)).FontSize(15).
+						TextColor(railIconColor(kind, true, p))
+					mygoui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+						headGroupTitleRow(c, g, kind, highlighted, p)
+						headGroupMetaRow(c, g, p)
+					})
+					if !g.Selectable {
+						mygoui.Icon(c, icons.Lock).FontSize(11).
+							TextColor(p.TextFaint)
+					}
+					mygoui.Icon(c, icons.Chevron).FontSize(10).
+						TextColor(p.TextFaint)
+				})
+			},
+		})
+	})
+}
+
+// headGroupTitleRow 绘制窄窗组下拉触发器第一行：组名、定位徽标与类型徽标。
+func headGroupTitleRow(
+	c *mygoui.Context, g app.GroupView, kind string, highlighted bool, p theme.Palette,
+) {
+	titleColor := p.Text
+	if highlighted {
+		titleColor = p.AccentInk
+	}
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Text(c, g.Name).
+			FontSize(theme.TextValue).
+			FontWeight(600).
+			TextColor(titleColor).
+			SingleLine().
+			Grow(1)
+		if highlighted {
+			widget.TypeBadge(c, p, locales.ProxiesLocated(), p.AccentInk, p.AccentSoft)
+		}
+		text, fg, bg := groupBadge(kind, p)
+		widget.TypeBadge(c, p, text, fg, bg)
+	})
+}
+
+// headGroupMetaRow 绘制窄窗组下拉触发器第二行：健康摘要与当前成员。
+func headGroupMetaRow(c *mygoui.Context, g app.GroupView, p theme.Palette) {
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Text(c, locales.ProxiesGroupHealth(g.Stats.Available, g.Stats.Total)).
+			FontSize(theme.TextMicro).
+			TextColor(p.TextMuted).
+			SingleLine()
+		if g.Now == "" {
+			mygoui.Text(c, locales.ProxiesGroupNone()).
+				FontSize(theme.TextMicro).
+				TextColor(p.TextFaint).
+				SingleLine()
+			return
+		}
+		mygoui.Text(c, locales.ProxiesGroupNow(g.Now)).
+			FontSize(theme.TextMicro).
+			TextColor(p.TextMuted).
+			SingleLine().
+			MaxWidth(220)
+	})
+}
+
+// proxiesGroupPickAction 在「组为空」空态里提供切换组的入口：触发器直接写
+// 「选择其他组」，展开后列出全部组，选中即切组。
+func (s *Shell) proxiesGroupPickAction(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette,
+) {
+	mygoui.Box(c).Width(180).Children(func() {
+		s.proxiesGroupSelectField(c, snap, p, proxiesGroupSelect{
+			key: "proxies.groupEmpty", label: locales.ProxiesGroupPickAction(),
+			panelWidth: 300,
+			trigger: func(sel mygoui.SelectParts[string]) {
+				sel.Trigger.Height(theme.ControlHeight)
+				sel.Trigger.Children(func() {
+					mygoui.Text(c, locales.ProxiesGroupPickAction()).
+						FontSize(theme.TextSmall).
+						TextColor(p.AccentInk).
+						SingleLine().
+						Grow(1)
+					mygoui.Icon(c, icons.Chevron).FontSize(10).
+						TextColor(p.TextFaint)
+				})
+			},
+		})
+	})
 }
 
 // drawRailRow 绘制组行的选中、定位高亮、悬停底色与分隔线。

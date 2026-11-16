@@ -36,8 +36,8 @@
   "sysproxyNoPrivilege": "Administrator rights required",
   "sysproxyUnsupported": "Not supported on this platform",
   "sysproxyFailed": "Could not change the system proxy",
-  "proxiesPendingTitle": "Configuration imported",
-  "proxiesPendingBody": "The proxy core is not running yet, so nodes cannot be listed. Node listing arrives with the core.",
+  "proxiesPendingTitle": "Core is not running",
+  "proxiesPendingBody": "Nodes are provided by the core. Start the core, and check the logs if it keeps stopping.",
   "proxiesDelay": "{ms} ms",
   "proxiesUntested": "Not tested",
   "proxiesUnavailable": "Unavailable",
@@ -603,6 +603,14 @@
   "proxiesNestedNow": "→ {name}",
   "proxiesGroupNode": "Group",
   "proxiesLocated": "Located",
+  "proxiesGroupMenuTitle": "Switch group",
+  "proxiesGroupMenuFoot": "Members and health stay in sync with the group rail.",
+  "proxiesGroupHealth": "{available}/{total} available",
+  "proxiesGroupPickAction": "Choose another group",
+  "proxiesGroupEmptyBody": "This group has no members. Choose another group to see its nodes.",
+  "proxiesNoNodesTitle": "No proxy nodes in this configuration",
+  "proxiesNoNodesBody": "Import a subscription that contains proxy nodes, or check the logs for import problems.",
+  "proxiesSearchLabel": "Search groups and nodes",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {
@@ -637,6 +645,16 @@
   "@proxiesTestAllProgress": {
     "placeholders": {
       "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@proxiesGroupHealth": {
+    "placeholders": {
+      "available": {
         "type": "int"
       },
       "total": {
