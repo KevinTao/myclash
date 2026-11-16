@@ -141,9 +141,9 @@ description: "Task list for 代理页双栏工作台"
 
 **Independent Test**: 900×600 下完成切组—搜索—选节点—测速；五种空态均显示正确文案与入口。
 
-- [ ] T047 [US6] 在 `internal/ui/page_proxies_rail.go` 与 `page_proxies_grid.go` 实现窄窗降级：内容宽 < 760 隐藏组栏，工作台头部改为组选择下拉
-- [ ] T048 [US6] 在 `internal/ui/page_proxies_nodes.go` 重画五类状态：无订阅、内核启动中、内核失败、有配置未运行、过滤无结果；组为空单独提示
-- [ ] T049 [US6] 在 `internal/ui/page_proxies_test.go` 增加 900×600、窄窗折叠、五类空态与组为空的视图测试
+- [X] T047 [US6] 在 `internal/ui/page_proxies_rail.go` 与 `page_proxies_grid.go` 实现窄窗降级：内容宽 < 760 隐藏组栏，工作台头部改为组选择下拉
+- [X] T048 [US6] 在 `internal/ui/page_proxies_nodes.go` 重画五类状态：无订阅、内核启动中、内核失败、有配置未运行、过滤无结果；组为空单独提示
+- [X] T049 [US6] 在 `internal/ui/page_proxies_test.go` 增加 900×600、窄窗折叠、五类空态与组为空的视图测试
 
 **Checkpoint**: 小窗口与异常态达到 SC-008
 
