@@ -27,8 +27,13 @@ func prefsFixtureProxies() map[string]client.Proxy {
 // newProxyPrefsApp 用可选的初始 ui_state.json 启动一个就绪的测试应用。
 func newProxyPrefsApp(t *testing.T, initialState string) (*App, string) {
 	t.Helper()
+	return newProxyPrefsAppAt(t, t.TempDir(), initialState)
+}
 
-	dir := t.TempDir()
+// newProxyPrefsAppAt 在指定数据目录启动应用，用于模拟「重启后重新加载」。
+func newProxyPrefsAppAt(t *testing.T, dir, initialState string) (*App, string) {
+	t.Helper()
+
 	if initialState != "" {
 		if err := os.WriteFile(uistate.Path(dir), []byte(initialState), 0o600); err != nil {
 			t.Fatalf("写入初始界面偏好: %v", err)
@@ -151,6 +156,74 @@ func TestSetProxyActiveGroup_MissingFallsBackToFirst(t *testing.T) {
 	}
 	if st.Proxies.ActiveGroup != "🔰 节点选择" {
 		t.Fatalf("活动组未持久化：%q", st.Proxies.ActiveGroup)
+	}
+}
+
+func TestProxiesPrefs_RestartRestoresViewPreferences(t *testing.T) {
+	t.Parallel()
+
+	initial := `{"proxies": {
+		"activeGroup": "♻️ 自动选择",
+		"sort": "name",
+		"density": "compact",
+		"filter": "untested",
+		"scope": "all"
+	}}`
+	a, dir := newProxyPrefsApp(t, initial)
+	a.flush()
+	want := a.Snapshot().Proxies.Prefs
+	if want.ActiveGroup != "♻️ 自动选择" ||
+		want.Sort != uistate.ProxySortName ||
+		want.Density != uistate.ProxyDensityCompact ||
+		want.Filter != uistate.ProxyFilterUntested ||
+		want.Scope != uistate.ProxyScopeAll {
+		t.Fatalf("首次加载的代理偏好 = %+v", want)
+	}
+
+	// 重启：同一数据目录重新加载偏好并等内核给出组列表。
+	b, _ := newProxyPrefsAppAt(t, dir, "")
+	b.flush()
+	got := b.Snapshot().Proxies.Prefs
+	if got != want {
+		t.Fatalf("重启后代理偏好 = %+v，want %+v", got, want)
+	}
+	if active := b.Snapshot().Proxies.ActiveGroup; active != "♻️ 自动选择" {
+		t.Fatalf("重启后活动组 = %q，want ♻️ 自动选择", active)
+	}
+}
+
+func TestProxiesPrefs_MissingActiveGroupFallsBackToFirstGroup(t *testing.T) {
+	t.Parallel()
+
+	initial := `{"proxies": {
+		"activeGroup": "已删除的组",
+		"sort": "region",
+		"density": "compact",
+		"filter": "attention",
+		"scope": "all"
+	}}`
+	a, dir := newProxyPrefsApp(t, initial)
+	a.flush()
+
+	snap := a.Snapshot()
+	first := snap.Proxies.Groups[0].Name
+	if snap.Proxies.ActiveGroup != first || snap.Proxies.Prefs.ActiveGroup != first {
+		t.Fatalf("缺失组未回退首个组：view=%q prefs=%q want %q",
+			snap.Proxies.ActiveGroup, snap.Proxies.Prefs.ActiveGroup, first)
+	}
+	// 回退只发生在内存里，其余偏好不受影响。
+	if snap.Proxies.Prefs.Sort != uistate.ProxySortRegion ||
+		snap.Proxies.Prefs.Density != uistate.ProxyDensityCompact ||
+		snap.Proxies.Prefs.Filter != uistate.ProxyFilterAttention ||
+		snap.Proxies.Prefs.Scope != uistate.ProxyScopeAll {
+		t.Fatalf("回退活动组时改动了其他偏好：%+v", snap.Proxies.Prefs)
+	}
+	st, err := uistate.Load(uistate.Path(dir))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if st.Proxies.ActiveGroup != "已删除的组" {
+		t.Fatalf("回退写回了持久化偏好：%q", st.Proxies.ActiveGroup)
 	}
 }
 

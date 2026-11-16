@@ -161,6 +161,26 @@ func (p ProxiesState) Normalize() ProxiesState {
 	return out
 }
 
+// ResolveActiveGroup 在已知组名清单下解析活动组：名称仍在清单中时原样
+// 返回，否则回退清单里的首个组；清单为空时返回空串，保留「尚未加载配置」
+// 的形态。
+//
+// 回退只发生在内存里，不写回 ui_state.json：用户的原始选择原样保留，
+// 组在下次配置中重新出现时仍能恢复。
+func ResolveActiveGroup(active string, groups []string) string {
+	if active != "" {
+		for _, name := range groups {
+			if name == active {
+				return active
+			}
+		}
+	}
+	if len(groups) > 0 {
+		return groups[0]
+	}
+	return ""
+}
+
 // ValidProxySort 报告 sort 是否为合法的代理排序模式。
 func ValidProxySort(sort string) bool {
 	switch sort {

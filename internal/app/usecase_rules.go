@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
@@ -198,6 +199,11 @@ func (a *App) LocateProxyGroup(group string) {
 			return
 		}
 		s.Proxies.Prefs.Query = ""
+		// FR-016：目标组可能被当前搜索、地区或状态筛选隐藏，定位时自动放宽
+		// 这些条件。放宽只作用于本次会话，不写回 ui_state.json——定位不是
+		// 一次筛选偏好变更，用户的筛选选择应在下次启动时恢复。
+		s.Proxies.Prefs.Region = ""
+		s.Proxies.Prefs.Filter = uistate.ProxyFilterAll
 		// 定位即激活目标组：双栏工作台的右栏必须切到目标组才看得到高亮，
 		// 放在这里改快照，视图层就只负责滚动与高亮，不在绘制期间写状态。
 		s.Proxies.Prefs.ActiveGroup = target

@@ -42,6 +42,7 @@ func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.P
 func (s *Shell) proxiesWorkbenchHead(
 	c *mygoui.Context, g app.GroupView, p theme.Palette,
 ) {
+	highlighted := s.isGroupHighlighted(g.Name, c.Now())
 	head := mygoui.Row(c).
 		Height(theme.ProxiesHeaderHeight).
 		Padding(0, proxiesGridInset).
@@ -55,7 +56,7 @@ func (s *Shell) proxiesWorkbenchHead(
 			s.proxiesBackButton(c, p)
 		}
 		mygoui.Column(c).Grow(1).Gap(3).Children(func() {
-			headTitle(c, g, s.proxies.nav, p)
+			headTitle(c, g, s.proxies.nav, highlighted, p)
 			headMeta(c, g, p)
 		})
 		if widget.SmallButton(c, p, icons.Refresh, locales.ProxiesTestGroup(), false).
@@ -75,19 +76,29 @@ func (s *Shell) proxiesBackButton(c *mygoui.Context, p theme.Palette) {
 }
 
 // headTitle 绘制标题、类型徽标与只读说明。进入嵌套子组后标题改为
-// 「父组 › 子组」的面包屑路径。
-func headTitle(c *mygoui.Context, g app.GroupView, nav []string, p theme.Palette) {
+// 「父组 › 子组」的面包屑路径。跨页定位的 2 秒窗口内标题改用强调色，
+// 并额外显示「已定位」徽标：颜色不是唯一的定位线索，读屏器也能读到。
+func headTitle(
+	c *mygoui.Context, g app.GroupView, nav []string, highlighted bool, p theme.Palette,
+) {
 	title := g.Name
 	if len(nav) > 0 {
 		title = strings.Join(append(append([]string(nil), nav...), g.Name), proxiesBreadcrumbSep)
+	}
+	titleColor := p.Text
+	if highlighted {
+		titleColor = p.AccentInk
 	}
 	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
 		mygoui.Text(c, title).
 			FontSize(theme.TextValue).
 			FontWeight(600).
-			TextColor(p.Text).
+			TextColor(titleColor).
 			SingleLine().
 			MaxWidth(420)
+		if highlighted {
+			widget.TypeBadge(c, p, locales.ProxiesLocated(), p.AccentInk, p.AccentSoft)
+		}
 		kind, _ := groupKind(g.Type)
 		text, fg, bg := groupBadge(kind, p)
 		widget.TypeBadge(c, p, text, fg, bg)

@@ -522,6 +522,7 @@
   "proxiesBack": "返回",
   "proxiesNestedNow": "→ {name}",
   "proxiesGroupNode": "组",
+  "proxiesLocated": "已定位",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {

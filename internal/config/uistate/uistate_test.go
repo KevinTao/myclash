@@ -76,7 +76,8 @@ func TestNormalize_FiltersDuplicatesAppendsMissingAndPreventsAllHidden(t *testin
 }
 
 func TestLoad_CorruptJSON_WarnsFallsBackAndLeavesBadFileUntouched(t *testing.T) {
-	t.Parallel()
+	// 本用例替换进程级 slog 默认处理器；与其他会写日志的并行用例并发执行
+	// 会被 -race 判为数据竞争，因此保持串行（串行用例先于并行用例结束）。
 
 	path := uistate.Path(t.TempDir())
 	corrupt := []byte("{broken json!!!")
@@ -192,6 +193,61 @@ func TestProxiesState_DefaultsAndNormalize(t *testing.T) {
 		got.Filter != uistate.ProxyFilterAll ||
 		got.Scope != uistate.ProxyScopeGroup {
 		t.Fatalf("非法枚举未回退：%+v", got)
+	}
+}
+
+func TestResolveActiveGroup_FallsBackToFirstKnownGroup(t *testing.T) {
+	t.Parallel()
+
+	groups := []string{"🔰 节点选择", "♻️ 自动选择"}
+	cases := []struct {
+		name   string
+		active string
+		groups []string
+		want   string
+	}{
+		{name: "保留存在的组", active: "♻️ 自动选择", groups: groups, want: "♻️ 自动选择"},
+		{name: "缺失回退首个组", active: "已删除的组", groups: groups, want: "🔰 节点选择"},
+		{name: "空偏好回退首个组", active: "", groups: groups, want: "🔰 节点选择"},
+		{name: "还没有组时保持空", active: "已删除的组", groups: nil, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := uistate.ResolveActiveGroup(tc.active, tc.groups); got != tc.want {
+				t.Fatalf("ResolveActiveGroup(%q) = %q, want %q", tc.active, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLoad_CorruptProxiesSegment_FallsBackToDefaultsAndLeavesFileUntouched(t *testing.T) {
+	// 与上面同理：这里会写警告日志，不能与其他并行用例同时运行。
+
+	path := uistate.Path(t.TempDir())
+	corrupt := []byte(`{"connections":{"sort":"dlSpeed"},"proxies":{"sort":123}}`)
+	if err := os.WriteFile(path, corrupt, 0o600); err != nil {
+		t.Fatalf("写入损坏文件: %v", err)
+	}
+
+	got, err := uistate.Load(path)
+	if err == nil {
+		t.Fatal("proxies 段类型错误时 Load 应返回错误供调用方感知")
+	}
+	// 损坏时整体回退默认，不崩溃也不猜半个偏好。
+	if got.Proxies.ActiveGroup != "" ||
+		got.Proxies.Sort != uistate.ProxySortDefault ||
+		got.Proxies.Density != uistate.ProxyDensityDetailed ||
+		got.Proxies.Filter != uistate.ProxyFilterAll ||
+		got.Proxies.Scope != uistate.ProxyScopeGroup {
+		t.Fatalf("损坏 proxies 段未回退默认：%+v", got.Proxies)
+	}
+	after, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatalf("读取原文件: %v", readErr)
+	}
+	if !bytes.Equal(after, corrupt) {
+		t.Fatalf("Load 损坏文件时不该立即覆盖原文件：got %q", after)
 	}
 }
 

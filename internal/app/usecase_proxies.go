@@ -48,8 +48,16 @@ func proxiesPrefsFromState(st uistate.ProxiesState) ProxiesPrefs {
 
 // reloadProxies 按当前偏好重建代理页快照。只在 publish 闭包里调用。
 func (a *App) rebuildProxies(s *Snapshot) {
-	frozen := a.freezeDelayOrder(s.Proxies.Prefs)
-	view := buildProxiesViewWith(a.allGroups, s.Proxies.Prefs, frozen)
+	prefs := s.Proxies.Prefs
+	if len(a.allGroups) > 0 {
+		// 配置换过或组被改名后，持久化的活动组可能已不存在：按 data-model
+		// 的规则回退首个组，并让快照偏好与实际生效组保持一致。回退不写回
+		// ui_state.json，原选择保留到用户主动切换或组重新出现。
+		prefs.ActiveGroup = uistate.ResolveActiveGroup(
+			prefs.ActiveGroup, groupNames(a.allGroups))
+	}
+	frozen := a.freezeDelayOrder(prefs)
+	view := buildProxiesViewWith(a.allGroups, prefs, frozen)
 	view.Testing = a.testProgress
 	view.LocatedGroup = s.Proxies.LocatedGroup
 	view.LocateSeq = s.Proxies.LocateSeq
@@ -192,6 +200,15 @@ func groupNamed(groups []GroupView, name string) bool {
 		}
 	}
 	return false
+}
+
+// groupNames 提取组名清单，供偏好校验与回退使用。
+func groupNames(groups []GroupView) []string {
+	names := make([]string, len(groups))
+	for i, g := range groups {
+		names[i] = g.Name
+	}
+	return names
 }
 
 // saveProxiesUIState 读取现有界面偏好，修改 proxies 段后原子写回；

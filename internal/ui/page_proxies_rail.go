@@ -174,6 +174,9 @@ func healthColor(ratio float32, p theme.Palette) mygoui.Color {
 }
 
 // drawRailRow 绘制组行的选中、定位高亮、悬停底色与分隔线。
+//
+// 定位会同时把目标组设为活动组，所以高亮通常落在 active 行上：选中态是
+// 浅底 + 左侧竖条，定位再叠一圈强调描边，两者同时可见。
 func drawRailRow(
 	pt *mygoui.Painter, r mygoui.Rect, hovered, active, highlighted bool, p theme.Palette,
 ) {
@@ -187,6 +190,9 @@ func drawRailRow(
 		pt.FillRadii(inner, theme.Radii(theme.RadiusRow), p.Accent.Alpha(0.16))
 	case hovered:
 		pt.FillRadii(inner, theme.Radii(theme.RadiusRow), p.Fill)
+	}
+	if highlighted {
+		pt.Stroke(inner, p.AccentBorder, theme.RadiusRow, 1.5)
 	}
 	pt.Line(r.X+10, r.Y+r.H-0.5, r.X+r.W-10, r.Y+r.H-0.5, 1, p.Separator)
 }

@@ -10,6 +10,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/locales"
 )
@@ -283,18 +284,80 @@ func TestProxiesPage_LocateActivatesGroupAndHighlightsFor2Seconds(t *testing.T) 
 	if !shell.isGroupHighlighted(target, tt.Now()) {
 		t.Fatal("定位后未点亮目标组高亮")
 	}
+	// 组栏与工作台标题同时高亮：标题旁的「已定位」徽标让颜色不是唯一线索，
+	// 也让读屏器能读出刚刚定位到这里。
+	if !tt.HasText(locales.ProxiesLocated()) {
+		t.Fatalf("工作台标题未标记定位；文本 %q", tt.Texts())
+	}
 	if !tt.HasText(proxyNodeName(len(snap.Proxies.Groups)-1, 0)) {
 		t.Fatalf("定位后未显示目标组成员；文本 %q", tt.Texts())
 	}
 
 	tt.Advance(1500 * time.Millisecond)
-	if !shell.isGroupHighlighted(target, tt.Now()) {
+	if !shell.isGroupHighlighted(target, tt.Now()) || !tt.HasText(locales.ProxiesLocated()) {
 		t.Fatal("2 秒尚未到期时高亮提前熄灭")
 	}
 	tt.Advance(600 * time.Millisecond)
 	tt.Frame()
 	if shell.isGroupHighlighted(target, tt.Now()) {
 		t.Fatal("超过 2 秒后高亮未自动熄灭")
+	}
+	if tt.HasText(locales.ProxiesLocated()) {
+		t.Fatalf("高亮熄灭后标题仍显示定位徽标；文本 %q", tt.Texts())
+	}
+}
+
+// TestProxiesPage_LocateClearsConflictingFiltersAndScrollsRail 覆盖 FR-016：
+// 目标组被搜索/地区/状态筛选遮挡时自动放宽条件，并把组栏滚到目标行。
+func TestProxiesPage_LocateClearsConflictingFiltersAndScrollsRail(t *testing.T) {
+	// 组数超过一屏，才能验证组栏滚动到目标行。
+	snap := proxiesScaleSnapshot(30, 210)
+	last := len(snap.Proxies.Groups) - 1
+	target := snap.Proxies.Groups[last].Name
+	// 目标组成员全部不可用且未测：在「仅可用」筛选下会被完全隐藏。
+	for i := range snap.Proxies.Groups[last].Nodes {
+		snap.Proxies.Groups[last].Nodes[i].Available = false
+		snap.Proxies.Groups[last].Nodes[i].Delay = 0
+	}
+	snap.Proxies.Groups[last].Now = ""
+
+	shell := New(app.NewWithState(snap))
+	shell.Navigate("/proxies")
+	// 通过 app 制造冲突筛选，而不是直接改快照：只有 app 的 allGroups
+	// 保留完整成员，定位放宽条件后目标组才能重新列出成员。
+	shell.app.SetProxyQuery("不存在的节点")
+	shell.app.SetProxyRegion("香港")
+	shell.app.SetProxyFilter(uistate.ProxyFilterAvailable)
+	shell.app.FlushForTest()
+	tt := mygoui.NewTester(shell.View, proxiesWidth, proxiesHeight)
+
+	if tt.HasText(locales.ProxiesLocated()) {
+		t.Fatal("定位前不应显示定位徽标")
+	}
+
+	shell.app.LocateProxyGroup(target)
+	settleProxies(shell, tt)
+	settleProxies(shell, tt)
+
+	prefs := shell.app.Snapshot().Proxies.Prefs
+	if prefs.Query != "" || prefs.Region != "" || prefs.Filter != uistate.ProxyFilterAll {
+		t.Fatalf("定位未清除冲突筛选：query=%q region=%q filter=%q",
+			prefs.Query, prefs.Region, prefs.Filter)
+	}
+	if shell.filter != "" {
+		t.Fatalf("定位后搜索框未清空：%q", shell.filter)
+	}
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target {
+		t.Fatalf("定位后活动组 = %q，want %q", got, target)
+	}
+	if first, visibleLast := shell.proxies.rail.Visible(); last < first || last > visibleLast {
+		t.Fatalf("组栏未滚到目标行：目标 %d，可见 %d–%d", last, first, visibleLast)
+	}
+	if !tt.HasText(proxyNodeName(last, 0)) {
+		t.Fatalf("放宽筛选后目标组成员仍不可见；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ProxiesLocated()) {
+		t.Fatalf("工作台标题未标记定位；文本 %q", tt.Texts())
 	}
 }
 

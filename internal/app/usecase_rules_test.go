@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
@@ -219,10 +220,22 @@ func TestRules_UpdateProvidersRefreshOnceAndLocateProxyGroup(t *testing.T) {
 
 	a.SetFilter("nonexistent")
 	waitSnapshot(t, a, func(s Snapshot) bool { return s.Proxies.Filter == "nonexistent" })
+	a.SetProxyRegion("香港")
+	a.SetProxyFilter(uistate.ProxyFilterAvailable)
+	waitSnapshot(t, a, func(s Snapshot) bool {
+		return s.Proxies.Prefs.Region == "香港" &&
+			s.Proxies.Prefs.Filter == uistate.ProxyFilterAvailable
+	})
 	a.LocateProxyGroup("PROXY")
 	waitSnapshot(t, a, func(s Snapshot) bool { return s.Proxies.LocateSeq == seqBefore+1 })
 	locSnap := a.Snapshot()
 	if locSnap.Proxies.LocatedGroup != "PROXY" || locSnap.Proxies.Filter != "" {
 		t.Fatalf("跨页定位状态有误：group=%q filter=%q", locSnap.Proxies.LocatedGroup, locSnap.Proxies.Filter)
+	}
+	// FR-016：目标组可能被当前搜索/地区/状态筛选遮挡，定位必须放宽这些条件，
+	// 并直接激活目标组（不持久化，重启仍回到入口组）。
+	if prefs := locSnap.Proxies.Prefs; prefs.Query != "" || prefs.Region != "" ||
+		prefs.Filter != uistate.ProxyFilterAll || prefs.ActiveGroup != "PROXY" {
+		t.Fatalf("定位未放宽筛选或未激活目标组：%+v", prefs)
 	}
 }

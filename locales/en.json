@@ -602,6 +602,7 @@
   "proxiesBack": "Back",
   "proxiesNestedNow": "→ {name}",
   "proxiesGroupNode": "Group",
+  "proxiesLocated": "Located",
   "@proxiesGroupMembers": {
     "placeholders": {
       "count": {

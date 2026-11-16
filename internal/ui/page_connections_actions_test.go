@@ -186,6 +186,13 @@ func TestConnectionsPage_ContextMenu4CopiesSanitizeAndLocateGroup(t *testing.T) 
 		t.Fatalf("进程规则片段 = %q", got)
 	}
 
+	// 定位前把代理页置于与目标冲突的搜索/筛选状态：连接页的定位同样要
+	// 放宽这些条件（FR-016），并激活目标组。
+	a.SetProxyQuery("nonexistent")
+	a.SetProxyRegion("香港")
+	a.SetProxyFilter(uistate.ProxyFilterAvailable)
+	a.FlushForTest()
+
 	if err := tt.RightClick("api.example.com?token=secret_query_tok"); err != nil {
 		t.Fatalf("右键准备定位策略组: %v", err)
 	}
@@ -194,8 +201,16 @@ func TestConnectionsPage_ContextMenu4CopiesSanitizeAndLocateGroup(t *testing.T) 
 		t.Fatalf("选择定位策略组 (menu=%v): %v", tt.Menu(), err)
 	}
 	a.FlushForTest()
-	if loc := a.Snapshot().Proxies.LocatedGroup; loc != "ProxyGroup" {
-		t.Fatalf("LocatedGroup = %q, want ProxyGroup", loc)
+	loc := a.Snapshot().Proxies
+	if loc.LocatedGroup != "ProxyGroup" {
+		t.Fatalf("LocatedGroup = %q, want ProxyGroup", loc.LocatedGroup)
+	}
+	if loc.LocateSeq == 0 {
+		t.Fatal("定位未推进 LocateSeq")
+	}
+	if loc.Prefs.Query != "" || loc.Prefs.Region != "" ||
+		loc.Prefs.Filter != uistate.ProxyFilterAll || loc.Prefs.ActiveGroup != "ProxyGroup" {
+		t.Fatalf("连接页定位未放宽筛选或未激活目标组：%+v", loc.Prefs)
 	}
 	if sh.router.Path() != "/proxies" {
 		t.Fatalf("触发定位策略组后路由 = %q, want /proxies", sh.router.Path())

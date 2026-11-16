@@ -3845,3 +3845,13 @@ func ProxiesGroupNode() string { return In(i18n.Locale()).ProxiesGroupNode() }
 func (msgs Messages) ProxiesGroupNode() string {
 	return Catalog.Format(msgs.locale, "proxiesGroupNode", nil)
 }
+
+// ProxiesLocated says "Located"
+// in the language the app shows.
+func ProxiesLocated() string { return In(i18n.Locale()).ProxiesLocated() }
+
+// ProxiesLocated says "Located"
+// in the language of msgs.
+func (msgs Messages) ProxiesLocated() string {
+	return Catalog.Format(msgs.locale, "proxiesLocated", nil)
+}
