@@ -61,7 +61,6 @@ func (a *App) rebuildProxies(s *Snapshot) {
 	view.Testing = a.testProgress
 	view.LocatedGroup = s.Proxies.LocatedGroup
 	view.LocateSeq = s.Proxies.LocateSeq
-	view.Rows = compatRows(view, a.rowTesting)
 	s.Proxies = view
 }
 
@@ -80,16 +79,6 @@ func (a *App) freezeDelayOrder(prefs ProxiesPrefs) map[string][]string {
 		a.testingOrder = captureNodeOrder(a.allGroups, prefs.Sort)
 	}
 	return a.testingOrder
-}
-
-// rowTesting 报告旧扁平列表里某个节点是否在测速中。
-func (a *App) rowTesting(group, node string) bool {
-	return a.testingRows[testingKey(group, node)]
-}
-
-// testingKey 是旧扁平列表的测速标记键：同名节点跨组独立标记。
-func testingKey(group, node string) string {
-	return group + "\x00" + node
 }
 
 // SetProxyQuery 更新搜索词并重建代理页快照。搜索词不持久化。
@@ -182,13 +171,6 @@ func (a *App) EnterProxyGroup(name string) {
 	})
 }
 
-// SetFilter 是旧代理页搜索入口的兼容壳，等价于 SetProxyQuery。
-//
-// 双栏工作台接管搜索后删除（任务 T051）。
-func (a *App) SetFilter(text string) {
-	a.SetProxyQuery(text)
-}
-
 // groupNamed 报告组列表里是否存在指定名称。
 func groupNamed(groups []GroupView, name string) bool {
 	if name == "" {
@@ -220,6 +202,8 @@ func (a *App) saveProxiesUIState(mutate func(*uistate.ProxiesState)) {
 	if path == "" {
 		return
 	}
+	a.stateMu.Lock()
+	defer a.stateMu.Unlock()
 	st, _ := uistate.Load(path)
 	mutate(&st.Proxies)
 	if err := uistate.Save(path, st); err != nil {

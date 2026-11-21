@@ -197,34 +197,6 @@ type TestProgress struct {
 	Total int
 }
 
-// ProxyRow 是代理页列表中的一行：组头或某个节点。
-type ProxyRow struct {
-	// Kind 取 "group" 或 "node"。
-	Kind string
-	// Group 是所属策略组名（组头行即自身）。
-	Group string
-	// Name 是组名或节点名。
-	Name string
-	// Nodes 是策略组的成员数量，仅组头行有意义。
-	Nodes int
-	// Now 是策略组当前选择的成员，仅组头行有意义。
-	Now string
-	// Delay 是节点最近一次延迟（毫秒），仅节点行有意义。
-	Delay int
-	// Available 表示节点最近一次检查是否可用。
-	Available bool
-	// Selected 表示该节点是所在组的当前选择。
-	Selected bool
-	// Testing 表示该节点正在测速。
-	Testing bool
-}
-
-// 行的种类。
-const (
-	RowGroup = "group"
-	RowNode  = "node"
-)
-
 // ProxiesView 是代理页的展示数据。
 type ProxiesView struct {
 	// Groups 是全部策略组；组顺序保持不变，成员已按偏好排序与筛选。
@@ -238,12 +210,6 @@ type ProxiesView struct {
 	Chain ChainView
 	// Testing 是「全部测速」的进度。
 	Testing TestProgress
-	// Rows 是扁平化后的列表行，供尚未迁移的旧列表直接绘制；
-	// 双栏工作台完成后删除（任务 T051）。
-	Rows []ProxyRow
-	// Filter 是当前搜索词的兼容镜像，等于 Prefs.Query；旧页面迁移后删除。
-	Filter string
-
 	// ActiveGroup 是当前活动组名（偏好非法时回退到第一个组）。
 	ActiveGroup string
 	// ActiveNode 是活动组的当前成员；为空表示尚未选择。
@@ -392,6 +358,8 @@ type Snapshot struct {
 	Rules RulesVM
 	// Logs 是实时日志页的数据。
 	Logs LogsVM
+	// System 是服务模式、TUN 与守卫的系统状态。
+	System SystemView
 	// Notices 是待展示的非阻塞通知。
 	Notices []Notice
 }
@@ -404,5 +372,6 @@ func DefaultSnapshot() Snapshot {
 		Proxies: ProxiesView{Prefs: defaultProxiesPrefs()},
 		Conns:   defaultConnectionsVM(),
 		Logs:    defaultLogsVM(),
+		System:  defaultSystemView(),
 	}
 }

@@ -46,7 +46,6 @@ func (a *App) markGroupTesting(group string) {
 			for ni := range g.Nodes {
 				n := &g.Nodes[ni]
 				n.Testing = true
-				a.testingRows[testingKey(group, n.Name)] = true
 			}
 		}
 		a.rebuildProxies(s)
@@ -96,7 +95,6 @@ func (a *App) applyDelay(node string, delay int, ok bool) {
 			n.Delay = delay
 			n.Available = ok
 			n.Testing = false
-			delete(a.testingRows, testingKey(group.Name, node))
 		}
 	}
 }
@@ -130,7 +128,6 @@ func (a *App) markTesting(group, node string) {
 				}
 			}
 		}
-		a.testingRows[testingKey(group, node)] = true
 		a.rebuildProxies(s)
 	})
 }
@@ -231,7 +228,6 @@ func (a *App) markAllTesting(targets []string) {
 				continue
 			}
 			n.Testing = true
-			a.testingRows[testingKey(group.Name, n.Name)] = true
 		}
 	}
 }
@@ -252,7 +248,6 @@ func (a *App) finishTestAll(targets []string) {
 					continue
 				}
 				n.Testing = false
-				delete(a.testingRows, testingKey(group.Name, n.Name))
 			}
 		}
 		a.testProgress = TestProgress{

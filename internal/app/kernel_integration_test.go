@@ -85,8 +85,8 @@ func TestStartKernel_PortOccupied_StartsOnFallback(t *testing.T) {
 	if snap.Run.MixedPort <= 0 || snap.Run.MixedPort > 65535 {
 		t.Fatalf("回退端口非法：%d", snap.Run.MixedPort)
 	}
-	if len(snap.Proxies.Rows) == 0 {
-		t.Fatalf("回退端口上仍应列出节点，实际行数 %d", len(snap.Proxies.Rows))
+	if visibleNodes(snap) == 0 {
+		t.Fatalf("回退端口上仍应列出节点，实际成员数 %d", visibleNodes(snap))
 	}
 
 	// 回退端口应真的在监听。

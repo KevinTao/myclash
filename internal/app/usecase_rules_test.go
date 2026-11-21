@@ -218,8 +218,8 @@ func TestRules_UpdateProvidersRefreshOnceAndLocateProxyGroup(t *testing.T) {
 		t.Fatal("内置策略 DIRECT 不应推进 LocateSeq")
 	}
 
-	a.SetFilter("nonexistent")
-	waitSnapshot(t, a, func(s Snapshot) bool { return s.Proxies.Filter == "nonexistent" })
+	a.SetProxyQuery("nonexistent")
+	waitSnapshot(t, a, func(s Snapshot) bool { return s.Proxies.Prefs.Query == "nonexistent" })
 	a.SetProxyRegion("香港")
 	a.SetProxyFilter(uistate.ProxyFilterAvailable)
 	waitSnapshot(t, a, func(s Snapshot) bool {
@@ -229,8 +229,8 @@ func TestRules_UpdateProvidersRefreshOnceAndLocateProxyGroup(t *testing.T) {
 	a.LocateProxyGroup("PROXY")
 	waitSnapshot(t, a, func(s Snapshot) bool { return s.Proxies.LocateSeq == seqBefore+1 })
 	locSnap := a.Snapshot()
-	if locSnap.Proxies.LocatedGroup != "PROXY" || locSnap.Proxies.Filter != "" {
-		t.Fatalf("跨页定位状态有误：group=%q filter=%q", locSnap.Proxies.LocatedGroup, locSnap.Proxies.Filter)
+	if locSnap.Proxies.LocatedGroup != "PROXY" || locSnap.Proxies.Prefs.Query != "" {
+		t.Fatalf("跨页定位状态有误：group=%q query=%q", locSnap.Proxies.LocatedGroup, locSnap.Proxies.Prefs.Query)
 	}
 	// FR-016：目标组可能被当前搜索/地区/状态筛选遮挡，定位必须放宽这些条件，
 	// 并直接激活目标组（不持久化，重启仍回到入口组）。

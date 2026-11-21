@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"time"
@@ -41,16 +42,50 @@ type kernelClient interface {
 	Select(ctx context.Context, group, node string) error
 	// Delay 测试节点对 testURL 的延迟（毫秒）。
 	Delay(ctx context.Context, name, testURL string, timeoutMS int) (int, error)
+	// Configs 读取内核运行配置（TUN 是否真的开启）。
+	Configs(ctx context.Context) (client.Configs, error)
 }
 
-// SetKernel 注入内核与它的客户端，并设置写进运行配置的混合端口。
+// SetKernel 注入进程内内核与它的客户端，并设置写进运行配置的混合端口。
+//
+// 若当前实际模式是服务模式，这里只登记进程内内核，不抢占激活槽位。
+
+// SetKernel 注入进程内内核与它的客户端，并设置写进运行配置的混合端口。
+//
+// 若当前实际模式是服务模式，这里只登记进程内内核，不抢占激活槽位。
 func (a *App) SetKernel(eng kernelEngine, cli kernelClient, mixedPort int) {
 	a.mu.Lock()
-	a.kernel = eng
-	a.kernelClient = cli
+	a.embeddedEngine = eng
+	a.embeddedClient = cli
 	a.mixedPort = mixedPort
+	if a.modeActual != ModeService {
+		a.kernel = eng
+		a.kernelClient = cli
+	}
 	a.mu.Unlock()
 }
+
+// SetServiceKernel 注入服务模式内核与它的 REST 客户端。
+//
+// 实际是否使用它由运行模式决定；切换时由 activateRuntimeMode 交换激活槽位。
+
+// SetServiceKernel 注入服务模式内核与它的 REST 客户端。
+//
+// 实际是否使用它由运行模式决定；切换时由 activateRuntimeMode 交换激活槽位。
+func (a *App) SetServiceKernel(eng kernelEngine, cli kernelClient) {
+	a.mu.Lock()
+	a.serviceEngine = eng
+	a.serviceREST = cli
+	if a.modeActual == ModeService {
+		a.kernel = eng
+		a.kernelClient = cli
+	}
+	a.mu.Unlock()
+}
+
+// StartKernel 用配置正文启动内核，并把策略组写进快照。
+//
+// 它立即返回；进度与失败通过 Snapshot.Run 暴露。
 
 // StartKernel 用配置正文启动内核，并把策略组写进快照。
 //
@@ -60,9 +95,13 @@ func (a *App) StartKernel(cfg []byte) {
 }
 
 // startKernelForItem 用某份配置的覆写启动内核。
+
+// startKernelForItem 用某份配置的覆写启动内核。
 func (a *App) startKernelForItem(item profiles.Item, cfg []byte) {
 	a.startKernel(cfg, item)
 }
+
+// startKernel 选择端口并异步执行管道与内核启动。
 
 // startKernel 选择端口并异步执行管道与内核启动。
 func (a *App) startKernel(cfg []byte, item profiles.Item) {
@@ -88,11 +127,15 @@ func (a *App) startKernel(cfg []byte, item profiles.Item) {
 }
 
 // kernelDeps 取回注入的内核与客户端。
+
+// kernelDeps 取回注入的内核与客户端。
 func (a *App) kernelDeps() (kernelEngine, kernelClient) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.kernel, a.kernelClient
 }
+
+// beginKernelStart 发布「正在启动」，并记下本次使用的端口。
 
 // beginKernelStart 发布「正在启动」，并记下本次使用的端口。
 func (a *App) beginKernelStart(port int, fallback bool) {
@@ -106,6 +149,8 @@ func (a *App) beginKernelStart(port int, fallback bool) {
 		s.Run.PreferredPort = preferred
 	})
 }
+
+// runKernel 启动内核并读出策略组；失败时记录原因。
 
 // runKernel 启动内核并读出策略组；失败时记录原因。
 func (a *App) runKernel(
@@ -151,6 +196,8 @@ func (a *App) runKernel(
 }
 
 // publishReady 把就绪状态与策略组写入快照。
+
+// publishReady 把就绪状态与策略组写入快照。
 func (a *App) publishReady(proxies map[string]client.Proxy) {
 	groups, nodes := groupViews(proxies)
 	a.publish(func(s *Snapshot) {
@@ -165,12 +212,18 @@ func (a *App) publishReady(proxies map[string]client.Proxy) {
 // applyGroups 更新策略组，并按当前视图偏好重建代理页快照。
 //
 // 只在 publish 的闭包里调用（主线程），因此不需要额外加锁。
+
+// applyGroups 更新策略组，并按当前视图偏好重建代理页快照。
+//
+// 只在 publish 的闭包里调用（主线程），因此不需要额外加锁。
 func (a *App) applyGroups(s *Snapshot, groups []GroupView) {
 	a.allGroups = groups
 	a.rebuildProxies(s)
 }
 
-// failRun 记录一次启动失败。
+// failRun 记录一次启动失败，并在服务模式下进入降级判定。
+
+// failRun 记录一次启动失败，并在服务模式下进入降级判定。
 func (a *App) failRun(kind errs.Kind, detail string) {
 	slog.Error("内核启动失败", "kind", string(kind), "err", logger.Sanitize(detail))
 	a.publish(func(s *Snapshot) {
@@ -178,7 +231,19 @@ func (a *App) failRun(kind errs.Kind, detail string) {
 		s.Run.Failure = string(kind)
 		s.Run.FailureDetail = detail
 	})
+	a.AddFailure(PendingFailure{
+		ID: "core:start", Kind: "core", Message: "内核启动失败",
+		Detail: detail, Action: "restartCore",
+	})
+	if a.ModeActual() == ModeService && !a.ModeDegraded() {
+		a.degradeToEmbedded(degradeReasonOf(errs.Wrap(kind, "启动内核", errors.New("内核启动失败"))))
+	}
 }
+
+// SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。
+//
+// 自动测速、负载均衡、链式等组不允许手动选择：直接返回并给出原因，
+// 不向内核发起请求，避免把内核拒绝冒泡成失败提示。
 
 // SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。
 //
@@ -222,6 +287,8 @@ func (a *App) SelectProxy(group, node string) {
 }
 
 // rememberSelection 把选择写进 profiles.yaml，重启后据此回放。
+
+// rememberSelection 把选择写进 profiles.yaml，重启后据此回放。
 func (a *App) rememberSelection(group, node string) {
 	dir := a.DataDir()
 	if dir == "" {
@@ -249,6 +316,8 @@ func (a *App) rememberSelection(group, node string) {
 }
 
 // replaySelections 把上次记住的选择重新应用到内核。
+
+// replaySelections 把上次记住的选择重新应用到内核。
 func (a *App) replaySelections(cli kernelClient) {
 	dir := a.DataDir()
 	if dir == "" {
@@ -268,6 +337,8 @@ func (a *App) replaySelections(cli kernelClient) {
 }
 
 // replaySelectedMap 把给定的策略组选择映射回放到内核。
+
+// replaySelectedMap 把给定的策略组选择映射回放到内核。
 func replaySelectedMap(cli kernelClient, selected map[string]string) {
 	if len(selected) == 0 {
 		return
@@ -277,6 +348,11 @@ func replaySelectedMap(cli kernelClient, selected map[string]string) {
 		_ = cli.Select(ctx, group, node)
 	}
 }
+
+// SetMode 切换代理模式并刷新快照。
+//
+// 进程内内核关闭了 REST 的 PATCH /configs，所以这里走内核自身的接口，
+// 而不是发 HTTP 请求。
 
 // SetMode 切换代理模式并刷新快照。
 //
@@ -301,6 +377,8 @@ func (a *App) SetMode(mode string) {
 }
 
 // syncMode 把内核当前模式同步进快照，供启动时使用。
+
+// syncMode 把内核当前模式同步进快照，供启动时使用。
 func (a *App) syncMode(eng kernelEngine) {
 	if eng == nil {
 		return
@@ -308,6 +386,8 @@ func (a *App) syncMode(eng kernelEngine) {
 	mode := eng.Mode()
 	a.publish(func(s *Snapshot) { s.Run.Mode = mode })
 }
+
+// preferredPort 返回配置里的首选端口（未配置时为默认值）。
 
 // preferredPort 返回配置里的首选端口（未配置时为默认值）。
 func (a *App) preferredPort() int {
@@ -318,6 +398,11 @@ func (a *App) preferredPort() int {
 	}
 	return a.mixedPort
 }
+
+// effectivePort 选择本次要用的混合端口。
+//
+// 首选端口被占用时向后回退，并同步系统代理要指向的端口——否则用户开了
+// 系统代理也只会连到一个没在监听的端口。
 
 // effectivePort 选择本次要用的混合端口。
 //
@@ -353,6 +438,8 @@ func (a *App) effectivePort() (port int, fallback bool, err error) {
 }
 
 // refreshAfterReplay 在回放选择后重新读取一次代理表。
+
+// refreshAfterReplay 在回放选择后重新读取一次代理表。
 func (a *App) refreshAfterReplay(cli kernelClient) (map[string]client.Proxy, bool) {
 	got, err := cli.Proxies(context.Background())
 	if err != nil {
@@ -373,99 +460,3 @@ var groupTypes = map[string]bool{
 // groupViews 把内核返回的代理表转换成界面要画的策略组与节点。
 //
 // 内置出口（DIRECT、REJECT 等）不作为组展示；成员名在同一组内保持内核顺序。
-func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
-	names := make([]string, 0, len(proxies))
-	for name := range proxies {
-		names = append(names, name)
-	}
-	sortStrings(names)
-
-	var groups []GroupView
-	nodes := 0
-	for _, name := range names {
-		p := proxies[name]
-		if !groupTypes[toLower(p.Type)] {
-			continue
-		}
-		members := make([]NodeView, 0, len(p.All))
-		for _, member := range p.All {
-			if builtinOutbound(member) {
-				continue
-			}
-			delay := 0
-			available := true
-			groupType := ""
-			protocol := ""
-			if mp, ok := proxies[member]; ok {
-				delay = mp.LastDelay()
-				available = mp.Alive || delay > 0
-				if groupTypes[toLower(mp.Type)] {
-					groupType = mp.Type
-				} else {
-					protocol = protocolShort(mp.Type)
-				}
-			}
-			members = append(members, NodeView{
-				Name: member, Delay: delay, Available: available, GroupType: groupType,
-				Protocol: protocol, Region: parseRegion(member),
-			})
-		}
-		groups = append(groups, GroupView{
-			Name: name, Type: p.Type, Now: p.Now, Nodes: members,
-			Selectable: selectableGroupType(p.Type), Stats: summarizeGroup(members),
-		})
-		nodes += len(members)
-	}
-	return groups, nodes
-}
-
-// sortStrings 排序字符串切片（就地）。
-func sortStrings(list []string) {
-	for i := 1; i < len(list); i++ {
-		for j := i; j > 0 && list[j] < list[j-1]; j-- {
-			list[j], list[j-1] = list[j-1], list[j]
-		}
-	}
-}
-
-// toLower 把 ASCII 大写转小写，够用于比较内核的类型名。
-func toLower(s string) string {
-	out := []byte(s)
-	for i, c := range out {
-		if c >= 'A' && c <= 'Z' {
-			out[i] = c + ('a' - 'A')
-		}
-	}
-	return string(out)
-}
-
-// builtinOutbound 判断是否是内核内置出口，这类成员不作为可选节点。
-func builtinOutbound(name string) bool {
-	switch name {
-	case "DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE":
-		return true
-	}
-	return false
-}
-
-// selectableGroupType 报告该类型的策略组是否允许手动选择成员。
-//
-// 内核只有 Selector、Fallback、URLTest 实现 SelectAble；URLTest 属于自动
-// 测速组，按规格 FR-013 必须只读，因此最终只有 Selector 与 Fallback 可选。
-func selectableGroupType(typ string) bool {
-	switch toLower(typ) {
-	case "selector", "fallback":
-		return true
-	}
-	return false
-}
-
-// findGroup 按名称查找策略组。
-func findGroup(groups []GroupView, name string) (GroupView, bool) {
-	for _, g := range groups {
-		if g.Name == name {
-			return g, true
-		}
-	}
-	return GroupView{}, false
-}

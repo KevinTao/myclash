@@ -193,6 +193,7 @@ func TestSaveProfileOption_FetchFieldChange_TriggersUpdate(t *testing.T) {
 		it, at := idx.Find("u1")
 		return at >= 0 && it.Updated == a.now().Unix()
 	})
+	waitKernelSettled(t, a)
 }
 
 func TestUpdateProxy_SelfProxyRequiresCore(t *testing.T) {

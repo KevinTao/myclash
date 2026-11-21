@@ -19,6 +19,12 @@ import (
 // runtimeConfigFile 是最终下发给内核、并供「运行时配置」查看的文件名。
 const runtimeConfigFile = "clash-verge.yaml"
 
+// RuntimeConfigPath 返回数据目录下运行配置的完整路径。
+//
+// 服务模式的内核由 helper 以 root 读取同一份文件，因此路径必须与进程内
+// 模式一致。
+func RuntimeConfigPath(dir string) string { return filepath.Join(dir, runtimeConfigFile) }
+
 // overrideInputs 是一层覆写在本次管道执行中的实际内容；nil 表示未启用。
 type overrideInputs struct {
 	globalMerge   []byte
@@ -47,16 +53,51 @@ func (a *App) runPipeline(
 	ctx context.Context, body []byte, port int, item profiles.Item, in overrideInputs,
 ) (enhance.Output, error) {
 	dir := a.DataDir()
+	tunEnabled, tunSettings := a.tunPipelineInput()
 	return enhance.Run(ctx, enhance.Input{
 		ProfileName:   item.Name,
 		Body:          body,
 		MixedPort:     port,
 		HomeDir:       dir,
+		TUNEnabled:    tunEnabled,
+		Tun:           tunSettings,
 		GlobalMerge:   in.globalMerge,
 		GlobalScript:  in.globalScript,
 		ProfileMerge:  in.profileMerge,
 		ProfileScript: in.profileScript,
 	})
+}
+
+// tunPipelineInput 读取 TUN 偏好并转换成配置管道输入。
+//
+// 管道只写白名单键；偏好变更后下一次重建配置即生效（TUN 开关与「TUN 设置」
+// 保存都依赖这一点）。
+func (a *App) tunPipelineInput() (bool, enhance.TunSettings) {
+	dir := a.DataDir()
+	if dir == "" {
+		return false, enhance.TunSettings{}
+	}
+	cfg, err := verge.Load(verge.Path(dir))
+	if err != nil {
+		return false, enhance.TunSettings{}
+	}
+	return cfg.EnableTunMode, enhanceTunSettings(cfg.Tun)
+}
+
+// enhanceTunSettings 把配置模型转换成管道输入。
+func enhanceTunSettings(in verge.TunSettings) enhance.TunSettings {
+	return enhance.TunSettings{
+		Stack:               in.Stack,
+		Device:              in.Device,
+		AutoRoute:           in.AutoRoute,
+		RouteExcludeAddress: append([]string(nil), in.RouteExcludeAddress...),
+		StrictRoute:         in.StrictRoute,
+		AutoDetectInterface: in.AutoDetectInterface,
+		DNSHijack:           append([]string(nil), in.DNSHijack...),
+		DNSMode:             in.DNSMode,
+		MTU:                 in.MTU,
+		AutoRedirect:        in.AutoRedirect,
+	}
 }
 
 // loadOverrideInputs 按启用状态读取磁盘上的四份覆写。

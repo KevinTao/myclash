@@ -13,7 +13,8 @@ func (a *App) Shutdown() error {
 	a.shutdownOnce.Do(func() {
 		slog.Info("应用正在关闭并清理运行环境")
 		a.StopScheduler()
-		a.stopRuntime()
+		// 退出顺序：停内核 → 清系统代理 → 拆 TUN → 断开 helper → flush 日志。
+		a.shutdownCleanup()
 		a.closeAppLogger()
 	})
 	return nil
@@ -21,6 +22,8 @@ func (a *App) Shutdown() error {
 
 // stopRuntime 停止内核、采样与日志流并还原系统代理，但不消耗退出用的 shutdownOnce。
 func (a *App) stopRuntime() {
+	a.StopProxyGuard("")
+	a.StopNetworkWatch()
 	a.stopTraffic()
 	a.stopConnectionsSampler()
 	a.stopKernelLogStream()
@@ -37,6 +40,7 @@ func (a *App) stopRuntime() {
 		_ = eng.Stop(ctx)
 	}
 	if proxy != nil && proxyOn {
+		a.proxyDesired.Store(false)
 		_ = proxy.Disable(ctx)
 		a.writeSysproxyMarker(false)
 	}

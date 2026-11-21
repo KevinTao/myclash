@@ -41,8 +41,8 @@ func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	if snap.Run.Phase != PhaseReady {
 		t.Fatalf("Phase = %q, want %q（%s）", snap.Run.Phase, PhaseReady, snap.Run.Failure)
 	}
-	if len(snap.Proxies.Groups) != 1 || len(snap.Proxies.Rows) != 3 {
-		t.Fatalf("组 = %d, 行 = %d；want 1 组 3 行", len(snap.Proxies.Groups), len(snap.Proxies.Rows))
+	if len(snap.Proxies.Groups) != 1 || len(snap.Proxies.Groups[0].Nodes) != 2 {
+		t.Fatalf("组 = %d, 成员 = %d；want 1 组 2 成员", len(snap.Proxies.Groups), len(snap.Proxies.Groups[0].Nodes))
 	}
 	if !eng.started {
 		t.Fatal("内核没有被启动")
@@ -105,15 +105,14 @@ func TestTestGroup_MarksTestingThenRecordsDelays(t *testing.T) {
 		a.flush()
 		snap := a.Snapshot()
 		testing, done := 0, map[string]int{}
-		for _, row := range snap.Proxies.Rows {
-			if row.Kind != RowNode {
-				continue
-			}
-			if row.Testing {
-				testing++
-			}
-			if row.Delay > 0 {
-				done[row.Name] = row.Delay
+		for _, g := range snap.Proxies.Groups {
+			for _, n := range g.Nodes {
+				if n.Testing {
+					testing++
+				}
+				if n.Delay > 0 {
+					done[n.Name] = n.Delay
+				}
 			}
 		}
 		if testing == 0 && len(done) == 2 {
@@ -123,7 +122,7 @@ func TestTestGroup_MarksTestingThenRecordsDelays(t *testing.T) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("测速未在 10s 内完成：%+v", snap.Proxies.Rows)
+			t.Fatalf("测速未在 10s 内完成：%+v", snap.Proxies.Groups)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -248,38 +247,16 @@ func TestStartKernel_PortPickFailure_ReportsPortInUse(t *testing.T) {
 	}
 }
 
-func TestFilterGroups_MatchesGroupThenNodes(t *testing.T) {
-	t.Parallel()
-
-	groups := []GroupView{
-		{Name: "GLOBAL", Now: "HK 01", Nodes: []NodeView{{Name: "HK 01"}, {Name: "JP 01"}}},
-		{Name: "AUTO", Now: "US 01", Nodes: []NodeView{{Name: "US 01"}, {Name: "JP 02"}}},
+// visibleNodes 返回快照里仍在显示（过滤后）的成员总数。
+func visibleNodes(s Snapshot) int {
+	n := 0
+	for _, g := range s.Proxies.Groups {
+		n += len(g.Nodes)
 	}
-
-	// 组名命中：保留整组。
-	got := filterGroups(groups, "global")
-	if len(got) != 1 || len(got[0].Nodes) != 2 {
-		t.Fatalf("按组名过滤结果 = %+v", got)
-	}
-
-	// 节点名命中：只保留命中的节点，并丢弃没有命中的组。
-	got = filterGroups(groups, "jp")
-	if len(got) != 2 {
-		t.Fatalf("按节点名过滤应保留两个组，得到 %d 个", len(got))
-	}
-	for _, g := range got {
-		if len(g.Nodes) != 1 {
-			t.Fatalf("组 %q 成员数 = %d, want 1", g.Name, len(g.Nodes))
-		}
-	}
-
-	// 空串不过滤。
-	if got := filterGroups(groups, "  "); len(got) != 2 {
-		t.Fatalf("空过滤词应返回全部，得到 %d 个组", len(got))
-	}
+	return n
 }
 
-func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
+func TestSetProxyQuery_FiltersVisibleNodes(t *testing.T) {
 	t.Parallel()
 
 	a := New()
@@ -289,21 +266,21 @@ func TestSetFilter_UpdatesVisibleRows(t *testing.T) {
 	a.StartKernel([]byte("proxies: []\n"))
 	waitReadyPhase(t, a, 10*time.Second)
 
-	before := len(a.Snapshot().Proxies.Rows)
+	before := visibleNodes(a.Snapshot())
 	if before == 0 {
-		t.Fatal("前置条件：应已有列表行")
+		t.Fatal("前置条件：应已有可见成员")
 	}
 
-	a.SetFilter("HK")
+	a.SetProxyQuery("HK")
 	waitSnapshot(t, a, func(s Snapshot) bool {
-		return s.Proxies.Filter == "HK" && len(s.Proxies.Rows) < before
+		return s.Proxies.Prefs.Query == "HK" && visibleNodes(s) < before
 	})
-	if got := len(a.Snapshot().Proxies.Rows); got >= before {
-		t.Fatalf("过滤后行数应减少：%d → %d", before, got)
+	if got := visibleNodes(a.Snapshot()); got >= before {
+		t.Fatalf("过滤后可见成员应减少：%d → %d", before, got)
 	}
 
-	a.SetFilter("")
-	waitSnapshot(t, a, func(s Snapshot) bool { return len(s.Proxies.Rows) == before })
+	a.SetProxyQuery("")
+	waitSnapshot(t, a, func(s Snapshot) bool { return visibleNodes(s) == before })
 }
 
 func TestSummarizeGroups_PicksFirstSelectionAndAveragesDelays(t *testing.T) {

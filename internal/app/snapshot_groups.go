@@ -7,34 +7,6 @@ import (
 	"github.com/myclash/myclash/internal/config/uistate"
 )
 
-// 组名命中时保留整组；否则只保留名字命中的节点，且丢弃没有命中的组。
-func filterGroups(groups []GroupView, filter string) []GroupView {
-	needle := strings.ToLower(strings.TrimSpace(filter))
-	if needle == "" {
-		return groups
-	}
-
-	out := make([]GroupView, 0, len(groups))
-	for _, g := range groups {
-		if strings.Contains(strings.ToLower(g.Name), needle) {
-			out = append(out, g)
-			continue
-		}
-		nodes := make([]NodeView, 0, len(g.Nodes))
-		for _, n := range g.Nodes {
-			if strings.Contains(strings.ToLower(n.Name), needle) {
-				nodes = append(nodes, n)
-			}
-		}
-		if len(nodes) == 0 {
-			continue
-		}
-		g.Nodes = nodes
-		out = append(out, g)
-	}
-	return out
-}
-
 // summarizeGroups 计算首页与代理页需要的汇总值。
 func summarizeGroups(v *ProxiesView) {
 	v.ActiveGroup, v.ActiveNode, v.ActiveDelay = "", "", 0
@@ -130,7 +102,6 @@ func buildProxiesViewWith(
 	active := activeGroupName(groups, prefs.ActiveGroup)
 	view := ProxiesView{
 		Prefs:       prefs,
-		Filter:      prefs.Query,
 		ActiveGroup: active,
 	}
 	view.Regions, view.ActiveNode, view.ActiveDelay, view.ActiveAvailable =
@@ -304,24 +275,4 @@ func summarizeUniqueNodes(groups []GroupView) (total, online, average int) {
 		average = delaySum / delayCount
 	}
 	return len(seen), online, average
-}
-
-// compatRows 把快照重新扁平化为旧列表需要的行；双栏工作台完成后删除。
-// testing 为 nil 时不标记测速中的节点。
-func compatRows(view ProxiesView, testing func(group, node string) bool) []ProxyRow {
-	var rows []ProxyRow
-	for _, g := range view.Groups {
-		rows = append(rows, ProxyRow{
-			Kind: RowGroup, Group: g.Name, Name: g.Name,
-			Nodes: g.Stats.Total, Now: g.Now,
-		})
-		for _, n := range g.Nodes {
-			rows = append(rows, ProxyRow{
-				Kind: RowNode, Group: g.Name, Name: n.Name,
-				Delay: n.Delay, Available: n.Available, Selected: n.Name == g.Now,
-				Testing: testing != nil && testing(g.Name, n.Name),
-			})
-		}
-	}
-	return rows
 }

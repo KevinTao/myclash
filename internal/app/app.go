@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"net"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -17,8 +18,47 @@ import (
 	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/core/logger"
+	"github.com/myclash/myclash/internal/net/guard"
 	"github.com/myclash/myclash/internal/net/ports"
+	"github.com/myclash/myclash/internal/privilege/install"
+	"github.com/myclash/myclash/internal/privilege/proto"
 )
+
+// privilegeService 是应用需要的提权服务调用面。
+type privilegeService interface {
+	// Ping 做健康检查。
+	Ping(ctx context.Context) (proto.PingResponse, error)
+	// Status 返回服务与内核状态。
+	Status(ctx context.Context) (proto.StatusResponse, error)
+	// StartCore 启动服务模式内核。
+	StartCore(ctx context.Context, req proto.StartCoreRequest) (proto.StartCoreResponse, error)
+	// StopCore 停止服务模式内核。
+	StopCore(ctx context.Context) (proto.StopCoreResponse, error)
+	// ReplaceCore 让内核重新加载配置。
+	ReplaceCore(ctx context.Context, configPath string) (proto.ReplaceCoreResponse, error)
+	// SetProxy 以管理员权限写入系统代理。
+	SetProxy(ctx context.Context, req proto.SetProxyRequest) (proto.SetProxyResponse, error)
+	// ClearProxy 以管理员权限关闭系统代理。
+	ClearProxy(ctx context.Context) (proto.ClearProxyResponse, error)
+	// Close 关闭与服务端的连接。
+	Close() error
+}
+
+// serviceInstaller 是应用需要的服务安装器调用面。
+//
+// 生产实现是 internal/privilege/install.Installer；测试注入假实现，不触碰真实系统。
+type serviceInstaller interface {
+	// Install 安装并启动服务；force 为 true 时修复或重装。
+	Install(ctx context.Context, force bool) error
+	// Uninstall 停止内核与服务并移除注册项。
+	Uninstall(ctx context.Context) error
+}
+
+// serviceProber 是应用需要的服务状态探测能力。
+type serviceProber interface {
+	// Probe 合并安装记录、二进制与 socket 握手，返回服务状态。
+	Probe(ctx context.Context) (install.Status, error)
+}
 
 // App 是应用状态与用例的唯一入口，可被任意 goroutine 调用。
 type App struct {
@@ -27,6 +67,8 @@ type App struct {
 	win  *mygo.Window
 	// writeMu 串行化索引、正文、覆写与运行配置的写入。
 	writeMu sync.Mutex
+	// stateMu 串行化 ui_state.json 的读改写（失败项、模式、列偏好互不覆盖）。
+	stateMu sync.Mutex
 	// kernelMu 串行化内核启停与重放流程，避免并发激活竞态。
 	kernelMu sync.Mutex
 	// noticeSeq 在 mu 保护下生成单调递增的通知 ID。
@@ -66,6 +108,8 @@ type App struct {
 	proxy     sysproxyManager
 	proxyHost string
 	proxyPort int
+	// proxyDesired 记录用户是否期望保持系统代理开启，供代理守卫判定是否介入。
+	proxyDesired atomic.Bool
 
 	kernel         kernelEngine
 	kernelClient   kernelClient
@@ -74,6 +118,65 @@ type App struct {
 	lastKernelItem profiles.Item
 	// pickPort 探测可用端口；测试可替换成确定实现。
 	pickPort func(preferred int) (int, error)
+
+	// serviceClient 是提权服务客户端；未注入时服务相关能力不可用。
+	serviceClient privilegeService
+	// installer 是服务安装器；未注入时不提供安装动作。
+	installer serviceInstaller
+	// serviceProber 是服务状态探测器；未注入时不做探测。
+	serviceProber serviceProber
+	// serviceOps 是服务动作的单飞令牌（容量 1）。
+	serviceOps chan struct{}
+	// serviceEngine 与 serviceREST 是服务模式的内核与 REST 客户端。
+	serviceEngine kernelEngine
+	serviceREST   kernelClient
+	// embeddedEngine 与 embeddedClient 是进程内内核的原始引用。
+	embeddedEngine kernelEngine
+	embeddedClient kernelClient
+	// modePreference 是运行模式偏好（embedded/service）。
+	modePreference string
+	// modeActual 是实际生效模式（embedded/service/starting）。
+	modeActual string
+	// modeDegraded 表示已从服务模式降级到进程内。
+	modeDegraded bool
+	// modeReason 是降级原因分类。
+	modeReason string
+	// degradeFails 是健康检查连续失败次数。
+	degradeFails int
+	// modeOps 是模式切换的单飞令牌（容量 1）。
+	modeOps chan struct{}
+	// tunVerifier 核实内核是否真的接管了流量；测试可注入。
+	tunVerifier TunVerifier
+	// tunOps 是 TUN 切换的单飞令牌（容量 1）。
+	tunOps chan struct{}
+	// tunRollback 表示正在回滚 TUN 操作；降级流程此时不覆盖界面状态。
+	tunRollback bool
+	// tunIfaceBaseline 是开启 TUN 前的网卡名集合，用于识别新出现的 TUN 网卡。
+	tunIfaceBaseline map[string]bool
+	// tunVerifyBudget 是等待 TUN 就绪的总时长，测试可缩短。
+	tunVerifyBudget time.Duration
+	// proxyGuard 是系统代理守卫；未启动时为 nil。
+	proxyGuard *guard.Guard
+	// netWatcher 是网络/唤醒事件防抖器；未启动时为 nil。
+	netWatcher *guard.Watcher
+	// netUnsub 取消系统网络/唤醒订阅。
+	netUnsub []func()
+	// networkOnline 记录当前网络是否在线（原子可读）。
+	networkOnline atomic.Bool
+	// networkKnown 表示在线状态是否已被系统事件确认；未确认时按在线处理。
+	networkKnown atomic.Bool
+	// expectedVersion 是应用版本，用于与服务版本比对。
+	expectedVersion string
+	// sysNotify 发送系统通知；测试可替换为记录器。
+	sysNotify func(title, body string)
+	// ifaceLister 列出系统网卡名，供 TUN 接管核实使用。
+	ifaceLister func() ([]string, error)
+	// failures 是待处理失败项的权威列表（mu 保护）。
+	failures []PendingFailure
+	// notifyMu 保护 notified。
+	notifyMu sync.Mutex
+	// notified 记录事件键最近一次通知的 Unix 秒，用于 10 分钟去重。
+	notified map[string]int64
 
 	uistatePath string
 	appLogger   *logger.Logger
@@ -98,8 +201,6 @@ type App struct {
 	// testingOrder 是测速开始前各组的显示顺序；排序为延时时用它冻结顺序，
 	// 避免结果陆续返回导致卡片跳动。只在主线程读写。
 	testingOrder map[string][]string
-	// testingRows 记录旧扁平列表里哪些节点正在测速（只在主线程读写）。
-	testingRows map[string]bool
 
 	// onSnapshot 在每次提交后调用，用于同步托盘。
 	onSnapshot func(Snapshot)
@@ -124,13 +225,19 @@ type App struct {
 // New 创建应用，状态为默认值。窗口由 Attach 注入。
 func New() *App {
 	a := &App{
-		snap:        DefaultSnapshot(),
-		proxyHost:   DefaultProxyHost,
-		proxyPort:   DefaultProxyPort,
-		now:         time.Now,
-		busy:        map[string]string{},
-		updating:    map[string]*updateCall{},
-		testingRows: map[string]bool{},
+		snap:            DefaultSnapshot(),
+		proxyHost:       DefaultProxyHost,
+		proxyPort:       DefaultProxyPort,
+		now:             time.Now,
+		busy:            map[string]string{},
+		notified:        map[string]int64{},
+		serviceOps:      make(chan struct{}, 1),
+		modeOps:         make(chan struct{}, 1),
+		tunOps:          make(chan struct{}, 1),
+		tunVerifyBudget: 8 * time.Second,
+		modePreference:  ModeEmbedded,
+		modeActual:      ModeEmbedded,
+		updating:        map[string]*updateCall{},
 		openExternal: func(raw string) error {
 			return mygo.Shell.OpenExternal(raw)
 		},
@@ -141,6 +248,14 @@ func New() *App {
 			mygo.Clipboard.WriteText(text)
 			return nil
 		},
+		sysNotify: func(title, body string) {
+			mygo.RunOnMain(func() {
+				_ = mygo.NewNotification(mygo.NotificationOptions{
+					Title: title, Body: body,
+				}).Show()
+			})
+		},
+		ifaceLister: listInterfaceNames,
 	}
 	a.pickPort = func(preferred int) (int, error) {
 		return ports.Pick(DefaultProxyHost, preferred, 20)
@@ -222,7 +337,28 @@ func (a *App) SetDataDir(dir string) {
 	a.snap.Conns.Sort = uiSt.Connections.Sort
 	a.snap.Proxies.Prefs = proxiesPrefsFromState(uiSt.Proxies)
 	a.snap.Verge.AutoCloseConnection = vCfg.ShouldAutoCloseConnection()
+	a.modePreference = systemModePreference(uiSt.System.Mode)
+	a.modeActual = ModeEmbedded
+	a.snap.System.Mode.Preference = a.modePreference
+	a.snap.System.Mode.Actual = ModeEmbedded
+	a.snap.System.Guard.Stopped = uiSt.System.GuardStopped
+	a.snap.System.Tun.Enabled = vCfg.EnableTunMode
+	a.snap.System.Tun.Settings = tunSettingsView(vCfg.Tun)
+	a.snap.System.Guard.Enabled = vCfg.ProxyGuardEnabled()
+	a.snap.System.Guard.IntervalSeconds = vCfg.GuardIntervalSeconds()
 	a.mu.Unlock()
+
+	if len(uiSt.System.Failures) > 0 {
+		a.LoadFailures(uiSt.System.Failures)
+	}
+}
+
+// systemModePreference 把持久化的模式归一为局部偏好值。
+func systemModePreference(mode string) string {
+	if mode == ModeService {
+		return ModeService
+	}
+	return ModeEmbedded
 }
 
 // SetOpenPathFunc 替换打开目录的实现，供无窗口测试注入。
@@ -267,3 +403,69 @@ func (a *App) DataDir() string {
 
 // Commits 返回已提交的帧数，供测试断言合并行为。
 func (a *App) Commits() int64 { return a.commits.Load() }
+
+// SetServiceClient 注入提权服务客户端；传 nil 表示服务能力不可用。
+func (a *App) SetServiceClient(cli privilegeService) {
+	a.mu.Lock()
+	a.serviceClient = cli
+	a.mu.Unlock()
+}
+
+// SetInstaller 注入服务安装器；传 nil 表示不提供安装动作。
+func (a *App) SetInstaller(inst serviceInstaller) {
+	a.mu.Lock()
+	a.installer = inst
+	a.mu.Unlock()
+}
+
+// SetExpectedVersion 设置应用版本，用于与服务版本比对。
+func (a *App) SetExpectedVersion(version string) {
+	a.mu.Lock()
+	a.expectedVersion = version
+	a.mu.Unlock()
+}
+
+// SetNotifyFunc 替换系统通知实现，供测试记录通知而不真正弹出。
+func (a *App) SetNotifyFunc(fn func(title, body string)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if fn == nil {
+		a.sysNotify = func(string, string) {}
+		return
+	}
+	a.sysNotify = fn
+}
+
+// SetIfaceLister 替换网卡枚举实现，供测试注入确定结果。
+func (a *App) SetIfaceLister(fn func() ([]string, error)) {
+	a.mu.Lock()
+	a.ifaceLister = fn
+	a.mu.Unlock()
+}
+
+// listInterfaceNames 返回本机全部网卡名（忽略索引与地址）。
+func listInterfaceNames() ([]string, error) {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(ifaces))
+	for _, iface := range ifaces {
+		names = append(names, iface.Name)
+	}
+	return names, nil
+}
+
+// SetServiceProber 注入服务状态探测器；传 nil 表示不探测。
+func (a *App) SetServiceProber(prober serviceProber) {
+	a.mu.Lock()
+	a.serviceProber = prober
+	a.mu.Unlock()
+}
+
+// ExpectedVersion 返回当前应用版本（服务版本比对的基准）。
+func (a *App) ExpectedVersion() string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.expectedVersion
+}

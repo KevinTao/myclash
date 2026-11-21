@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/net/sysproxy"
+	"github.com/myclash/myclash/internal/privilege/proto"
 )
 
 // sysproxyManager 是系统代理能力的最小接口，生产实现是 sysproxy.Manager。
@@ -152,6 +154,10 @@ func (a *App) writeSysproxyMarker(active bool) {
 	if path == "" {
 		return
 	}
+	// 数据目录已不存在（退出或测试收尾）时不再重建文件。
+	if _, err := os.Stat(filepath.Dir(path)); err != nil {
+		return
+	}
 	if !active {
 		_ = os.Remove(path)
 		return
@@ -165,11 +171,13 @@ func (a *App) writeSysproxyMarker(active bool) {
 var _ = errs.KindUnknown
 
 // ApplySysproxy 按 enabled 启用或关闭系统代理，过程写进快照。
+//
+// 权限不足且提权服务可用时，经 helper 的特权路径重试一次（FR-034）；
+// 其它错误不转投，避免把普通失败变成服务故障。
 func (a *App) ApplySysproxy(enabled bool) {
 	a.mu.RLock()
-	m, host, port := a.proxy, a.proxyHost, a.proxyPort
+	m := a.proxy
 	a.mu.RUnlock()
-
 	if m == nil {
 		a.publish(func(s *Snapshot) {
 			s.Sysproxy = SysproxyView{Kind: string(errs.KindUnsupported)}
@@ -177,33 +185,95 @@ func (a *App) ApplySysproxy(enabled bool) {
 		return
 	}
 
+	if !enabled {
+		a.proxyDesired.Store(false)
+	}
 	a.publish(func(s *Snapshot) {
 		s.Sysproxy.Busy = true
 		s.Sysproxy.Kind = ""
 	})
 
 	go func() {
-		var err error
-		if enabled {
-			cfg := sysproxy.Config{Host: host, Port: port, Bypass: sysproxy.DefaultBypass()}
-			err = m.Enable(context.Background(), cfg)
-		} else {
-			err = m.Disable(context.Background())
-		}
-		if err != nil {
-			slog.Warn("应用系统代理失败", "enabled", enabled, "err", logger.Sanitize(err.Error()))
-			kind := errs.KindOf(err)
-			a.publish(func(s *Snapshot) {
-				s.Sysproxy.Busy = false
-				s.Sysproxy.Kind = string(kind)
-			})
-			return
-		}
-		a.writeSysproxyMarker(enabled)
-		slog.Info("系统代理已更新", "enabled", enabled, "host", host, "port", port)
-		a.publish(func(s *Snapshot) {
-			s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
-		})
-		a.maybeAutoCloseConnections("sysproxy")
+		err := a.applySysproxyWithFallback(context.Background(), enabled)
+		a.finishSysproxyApply(enabled, err)
 	}()
+}
+
+// applySysproxyWithFallback 先本进程写入，权限不足时经服务重试一次。
+func (a *App) applySysproxyWithFallback(ctx context.Context, enabled bool) error {
+	err := a.applySysproxyOnce(ctx, enabled)
+	if err == nil || errs.KindOf(err) != errs.KindNoPrivilege {
+		return err
+	}
+	if retryErr := a.applySysproxyViaService(ctx, enabled); retryErr == nil {
+		return nil
+	}
+	return err
+}
+
+// finishSysproxyApply 根据写入结果更新快照、标记与失败项。
+func (a *App) finishSysproxyApply(enabled bool, err error) {
+	if err != nil {
+		slog.Warn("应用系统代理失败", "enabled", enabled, "err", logger.Sanitize(err.Error()))
+		kind := errs.KindOf(err)
+		a.publish(func(s *Snapshot) {
+			s.Sysproxy.Busy = false
+			s.Sysproxy.Kind = string(kind)
+		})
+		if kind == errs.KindNoPrivilege {
+			a.AddFailure(PendingFailure{
+				ID: "sysproxy:write", Kind: "service",
+				Message: "写入系统代理需要管理员权限",
+				Detail:  logger.Sanitize(err.Error()), Action: "retryService",
+			})
+		}
+		return
+	}
+	a.mu.RLock()
+	host, port := a.proxyHost, a.proxyPort
+	a.mu.RUnlock()
+	a.proxyDesired.Store(enabled)
+	a.writeSysproxyMarker(enabled)
+	slog.Info("系统代理已更新", "enabled", enabled, "host", host, "port", port)
+	a.publish(func(s *Snapshot) {
+		s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
+	})
+	a.maybeAutoCloseConnections("sysproxy")
+}
+
+// applySysproxyOnce 用本进程权限写入一次系统代理。
+func (a *App) applySysproxyOnce(ctx context.Context, enabled bool) error {
+	a.mu.RLock()
+	m, host, port := a.proxy, a.proxyHost, a.proxyPort
+	a.mu.RUnlock()
+	if m == nil {
+		return errs.Wrap(errs.KindUnsupported, "应用系统代理", errors.New("系统代理不可用"))
+	}
+	if enabled {
+		return m.Enable(ctx, sysproxy.Config{Host: host, Port: port, Bypass: sysproxy.DefaultBypass()})
+	}
+	return m.Disable(ctx)
+}
+
+// applySysproxyViaService 经提权服务重试一次系统代理写入。
+func (a *App) applySysproxyViaService(ctx context.Context, enabled bool) error {
+	a.mu.RLock()
+	cli, host, port := a.serviceClient, a.proxyHost, a.proxyPort
+	a.mu.RUnlock()
+	if cli == nil {
+		return errs.Wrap(errs.KindServiceAbsent, "经服务写入系统代理", errors.New("服务不可用"))
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if _, err := cli.Ping(pingCtx); err != nil {
+		return err
+	}
+	if enabled {
+		_, err := cli.SetProxy(ctx, proto.SetProxyRequest{
+			Host: host, Port: port, Bypass: sysproxy.DefaultBypass(),
+		})
+		return err
+	}
+	_, err := cli.ClearProxy(ctx)
+	return err
 }

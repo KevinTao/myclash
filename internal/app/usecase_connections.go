@@ -475,6 +475,8 @@ func (a *App) saveConnsUIState(cols []uistate.ColumnPref, sortKey string) {
 	if path == "" {
 		return
 	}
+	a.stateMu.Lock()
+	defer a.stateMu.Unlock()
 	st, _ := uistate.Load(path)
 	st.Connections = uistate.ConnectionsState{Columns: cols, Sort: sortKey}
 	if err := uistate.Save(path, st); err != nil {

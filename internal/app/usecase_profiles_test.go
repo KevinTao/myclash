@@ -313,6 +313,8 @@ func TestImportSwitchRestart_KeepsCurrent(t *testing.T) {
 	if len(snap.Profiles.Rows) != 2 || snap.Profiles.Rows[0].UID != first.UID {
 		t.Fatalf("重启后列表 = %+v", snap.Profiles.Rows)
 	}
+	waitKernelSettled(t, app1)
+	waitKernelSettled(t, app2)
 }
 
 func TestDismissNotice_RemovesByIDAndCaps(t *testing.T) {

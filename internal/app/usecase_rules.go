@@ -209,8 +209,6 @@ func (a *App) LocateProxyGroup(group string) {
 		s.Proxies.Prefs.ActiveGroup = target
 		if len(a.allGroups) > 0 {
 			a.rebuildProxies(s)
-		} else {
-			s.Proxies.Filter = ""
 		}
 		s.Proxies.LocatedGroup = target
 		s.Proxies.LocateSeq++

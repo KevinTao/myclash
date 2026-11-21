@@ -283,8 +283,8 @@ func TestSetProxyQuery_ScopeFiltersOnlyActiveGroupAndKeepsSelection(t *testing.T
 	if active.Now != "🇭🇰 香港 01" {
 		t.Fatalf("搜索改变了当前选择：%q", active.Now)
 	}
-	if snap.Proxies.Filter != "日本" {
-		t.Fatalf("兼容镜像 Filter = %q, want 日本", snap.Proxies.Filter)
+	if snap.Proxies.Prefs.Query != "日本" {
+		t.Fatalf("搜索词 = %q, want 日本", snap.Proxies.Prefs.Query)
 	}
 
 	a.SetProxyScope(uistate.ProxyScopeAll)

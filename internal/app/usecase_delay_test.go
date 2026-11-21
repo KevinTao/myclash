@@ -32,13 +32,16 @@ func TestTestNode_UpdatesOnlyThatRow(t *testing.T) {
 
 	a.TestNode("GLOBAL", "HK 01")
 
-	deadline := time.Now().Add(5 * time.Second)
+	// 并行跑全套时应给足等待时间；这里等的是条件而不是墙钟行为。
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		a.flush()
 		got := map[string]int{}
-		for _, row := range a.Snapshot().Proxies.Rows {
-			if row.Kind == RowNode && row.Delay > 0 {
-				got[row.Name] = row.Delay
+		for _, g := range a.Snapshot().Proxies.Groups {
+			for _, n := range g.Nodes {
+				if n.Delay > 0 {
+					got[n.Name] = n.Delay
+				}
 			}
 		}
 		if got["HK 01"] == 55 {

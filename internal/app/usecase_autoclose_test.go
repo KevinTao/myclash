@@ -98,6 +98,7 @@ func waitCountAtLeast(t *testing.T, counter *atomic.Int32, want int32, label str
 
 func TestAutoClose_DefaultEnabledTriggersOnAll4EntrypointsAndFailureOnlyWarns(t *testing.T) {
 	a, cli, proxy, secondUID, lg := setupAutocloseApp(t, nil)
+	t.Cleanup(func() { waitAppIdle(t, a) })
 	if !a.Snapshot().Verge.AutoCloseConnection {
 		t.Fatal("未显式关闭时默认 AutoCloseConnection 应为 true")
 	}

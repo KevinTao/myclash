@@ -43,6 +43,7 @@ func sampleProxies() map[string]client.Proxy {
 // fakeEngine 记录启动配置与模式切换。
 type fakeEngine struct {
 	started bool
+	stops   int
 	err     error
 	mode    string
 	config  []byte
@@ -72,13 +73,21 @@ func (f *fakeEngine) Start(_ context.Context, cfg []byte) error {
 	return f.err
 }
 
-// Stop 实现内核能力。
-func (f *fakeEngine) Stop(context.Context) error { return nil }
+// Stop 实现内核能力并记录调用次数。
+func (f *fakeEngine) Stop(context.Context) error {
+	f.stops++
+	f.started = false
+	return nil
+}
 
 // fakeKernelClient 返回固定的代理表。
 type fakeKernelClient struct {
 	proxies map[string]client.Proxy
 	selects []string
+	configs *client.Configs
+	// configsSeq 按调用顺序返回 /configs，耗尽后沿用末项。
+	configsSeq []client.Configs
+	configsAt  int
 }
 
 // Proxies 返回固定代理表。
@@ -95,6 +104,22 @@ func (f *fakeKernelClient) Select(_ context.Context, group, node string) error {
 // Delay 返回固定延迟。
 func (f *fakeKernelClient) Delay(context.Context, string, string, int) (int, error) {
 	return 0, nil
+}
+
+// Configs 返回固定的运行配置（默认 TUN 关闭）；配置了序列时按序返回。
+func (f *fakeKernelClient) Configs(context.Context) (client.Configs, error) {
+	if len(f.configsSeq) > 0 {
+		at := f.configsAt
+		if at >= len(f.configsSeq) {
+			at = len(f.configsSeq) - 1
+		}
+		f.configsAt++
+		return f.configsSeq[at], nil
+	}
+	if f.configs == nil {
+		return client.Configs{}, nil
+	}
+	return *f.configs, nil
 }
 
 // testClock 是可手动推进的时钟，避免测试依赖墙钟时间。
@@ -253,6 +278,55 @@ func waitSnapshot(t *testing.T, a *App, cond func(Snapshot) bool) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("等待快照超时：%+v", a.Snapshot())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// waitKernelSettled 等待后台内核启动流程结束（Ready、Failed 或未运行）。
+//
+// 内核启动在 goroutine 里完成；测试结束前等它落定，避免临时目录清理与
+// 后台写文件（失败项持久化）竞争。
+func waitKernelSettled(t *testing.T, a *App) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	lastCommit := a.Commits()
+	quietSince := time.Now()
+	for {
+		a.flush()
+		phase := a.Snapshot().Run.Phase
+		if commits := a.Commits(); commits != lastCommit {
+			lastCommit = commits
+			quietSince = time.Now()
+		}
+		terminal := phase == PhaseReady || phase == PhaseFailed || phase == PhaseNotRunning
+		if terminal && time.Since(quietSince) > 30*time.Millisecond {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("等待内核流程结束超时：%+v", a.Snapshot().Run)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// waitAppIdle 等待后台提交静默一段时间（测试收尾用，避免与临时目录清理竞争）。
+func waitAppIdle(t *testing.T, a *App) {
+	t.Helper()
+	last := a.Commits()
+	since := time.Now()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		a.flush()
+		if commits := a.Commits(); commits != last {
+			last = commits
+			since = time.Now()
+		}
+		if time.Since(since) > 40*time.Millisecond {
+			return
+		}
+		if time.Now().After(deadline) {
+			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

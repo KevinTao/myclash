@@ -230,6 +230,13 @@ func (a *App) SaveProfileBody(uid, text string) error {
 		slog.Error("应用编辑配置失败", "uid", uid, "err", logger.Sanitize(err.Error()))
 		return err
 	}
+	return a.commitEditedBody(dir, idx, at, uid, text, item)
+}
+
+// commitEditedBody 写正文与索引、恢复自动更新并提示。
+func (a *App) commitEditedBody(
+	dir string, idx profiles.Index, at int, uid, text string, item profiles.Item,
+) error {
 	if err := profiles.WriteItemBody(dir, item, []byte(text)); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入配置正文", err)
 	}
