@@ -29,6 +29,8 @@ coverage.*
 vendor/
 
 # ---- MyGo ----
+# 提权服务二进制：由 tools/buildhelper 生成，不提交（打包时按平台取用并签名）
+/resources/*/bin/
 # `mygo dev` 的开发期产物
 .mygo/
 # `mygo build` 的输出目录（macOS/Windows/Linux 各平台子目录）

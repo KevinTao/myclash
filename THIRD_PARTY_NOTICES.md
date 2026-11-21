@@ -11,6 +11,8 @@ MyClash 以 GPL-3.0 发布。下列第三方组件随源码或构建产物分发
 | `github.com/metacubex/mihomo` | v1.19.33 | GPL-3.0 | 代理内核（以 Go 库嵌入） |
 | `gopkg.in/yaml.v3` | v3.0.1 | MIT / Apache-2.0（双许可，取 MIT） | YAML 解析与保真写回 |
 | `github.com/dop251/goja` | v0.0.0-20261110204830-f493a2b600d6 | MIT | Clash Verge 兼容的 JS 覆写脚本 |
+| `golang.org/x/image` | v0.46.0 | BSD-3-Clause | WebP 图标解码 |
+| `golang.org/x/sys` | v0.48.0 | BSD-3-Clause | unix socket 对端凭据（`SO_PEERCRED`/`LOCAL_PEERCRED`）、Windows 命名管道与进程令牌 |
 
 ## goja 引入的传递依赖
 

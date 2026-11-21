@@ -15,3 +15,12 @@
 [tools]
 go = "1.27.3"
 golangci-lint = "2.15.0"
+
+# Go 的默认构建缓存（~/Library/Caches/go-build）在受限环境 / 沙箱里可能不可写，
+# 表现为 `go run ./tools/buildhelper` 直接失败：
+#   open .../go-build/...: operation not permitted
+# 这里把缓存指到项目内的 .tmp/（已在 .gitignore 中忽略），mise 激活的 shell
+# 会自动生效；未使用 mise 时请手动 export 同样的变量（见 README / quickstart）。
+[env]
+GOCACHE = "{{config_root}}/.tmp/go-cache"
+GOLANGCI_LINT_CACHE = "{{config_root}}/.tmp/golangci-cache"

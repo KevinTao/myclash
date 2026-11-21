@@ -102,6 +102,26 @@ jobs:
         shell: bash
         run: CGO_ENABLED=0 go build ./...
 
+  helper-crossbuild:
+    name: helper-crossbuild
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: build helper for all release targets
+        run: go run ./tools/buildhelper -all
+      - name: verify artifacts
+        run: |
+          for target in darwin-arm64 darwin-amd64 windows-amd64 linux-amd64 linux-arm64; do
+            if [ ! -f "resources/$target/bin/myclash-helper" ] && [ ! -f "resources/$target/bin/myclash-helper.exe" ]; then
+              echo "缺少 helper 产物: resources/$target/bin/"
+              exit 1
+            fi
+          done
+          ls -l resources/*/bin/
+
   i18n-generated:
     name: i18n-generated
     runs-on: ubuntu-latest
