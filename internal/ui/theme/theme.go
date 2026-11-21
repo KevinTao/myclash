@@ -173,185 +173,210 @@ func Shade(c mygoui.Color, t float32) mygoui.Color {
 }
 
 // LightPalette 返回浅色方案的不透明色板。
+//
+// 分三段构造：容器与文字、强调色与语义色、光效与装饰；装成一份色板返回，
+// 避免一个函数塞进整张色表。
 func LightPalette() Palette {
-	return Palette{
-		Dark: false,
+	p := Palette{Dark: false}
+	lightChrome(&p)
+	lightAccents(&p)
+	lightEffects(&p)
+	return p
+}
 
-		Window:  mygoui.Hex("#f5f5f7"),
-		Topbar:  mygoui.Hex("#ffffff"),
-		Tabbar:  mygoui.Hex("#fbfbfd"),
-		Content: mygoui.Hex("#fafafc"),
-		Toolbar: mygoui.RGBA(255, 255, 255, 0.16),
+// lightChrome 填充浅色的容器、卡片与文字颜色。
+func lightChrome(p *Palette) {
+	p.Window = mygoui.Hex("#f5f5f7")
+	p.Topbar = mygoui.Hex("#ffffff")
+	p.Tabbar = mygoui.Hex("#fbfbfd")
+	p.Content = mygoui.Hex("#fafafc")
+	p.Toolbar = mygoui.RGBA(255, 255, 255, 0.16)
 
-		Card:          mygoui.Hex("#ffffff"),
-		CardSubtle:    mygoui.RGBA(120, 120, 128, 0.07),
-		CardHover:     mygoui.Hex("#ffffff"),
-		CardSolid:     mygoui.Hex("#ffffff"),
-		CardHighlight: mygoui.RGBA(255, 255, 255, 0.90),
-		CardBorder:    mygoui.RGBA(60, 60, 67, 0.10),
-		Separator:     mygoui.RGBA(60, 60, 67, 0.10),
-		Fill:          mygoui.RGBA(120, 120, 128, 0.11),
-		FillStrong:    mygoui.RGBA(120, 120, 128, 0.20),
+	p.Card = mygoui.Hex("#ffffff")
+	p.CardSubtle = mygoui.RGBA(120, 120, 128, 0.07)
+	p.CardHover = mygoui.Hex("#ffffff")
+	p.CardSolid = mygoui.Hex("#ffffff")
+	p.CardHighlight = mygoui.RGBA(255, 255, 255, 0.90)
+	p.CardBorder = mygoui.RGBA(60, 60, 67, 0.10)
+	p.Separator = mygoui.RGBA(60, 60, 67, 0.10)
+	p.Fill = mygoui.RGBA(120, 120, 128, 0.11)
+	p.FillStrong = mygoui.RGBA(120, 120, 128, 0.20)
 
-		Text:      mygoui.Hex("#1d1d1f"),
-		TextMuted: mygoui.RGBA(60, 60, 67, 0.74),
-		TextFaint: mygoui.RGBA(60, 60, 67, 0.50),
+	p.Text = mygoui.Hex("#1d1d1f")
+	p.TextMuted = mygoui.RGBA(60, 60, 67, 0.74)
+	p.TextFaint = mygoui.RGBA(60, 60, 67, 0.50)
+}
 
-		Accent:        mygoui.Hex("#007aff"),
-		AccentSoft:    mygoui.RGBA(0, 122, 255, 0.12),
-		AccentBorder:  mygoui.RGBA(0, 122, 255, 0.35),
-		AccentPressed: mygoui.Hex("#0062cc"),
-		AccentInk:     mygoui.Hex("#0058c4"),
-		AccentText:    mygoui.Hex("#ffffff"),
-		PrimaryFrom:   mygoui.Hex("#1a8cff"),
-		PrimaryTo:     mygoui.Hex("#0077ed"),
+// lightAccents 填充浅色的强调色、语义色与首屏渐变。
+func lightAccents(p *Palette) {
+	p.Accent = mygoui.Hex("#007aff")
+	p.AccentSoft = mygoui.RGBA(0, 122, 255, 0.12)
+	p.AccentBorder = mygoui.RGBA(0, 122, 255, 0.35)
+	p.AccentPressed = mygoui.Hex("#0062cc")
+	p.AccentInk = mygoui.Hex("#0058c4")
+	p.AccentText = mygoui.Hex("#ffffff")
+	p.PrimaryFrom = mygoui.Hex("#1a8cff")
+	p.PrimaryTo = mygoui.Hex("#0077ed")
 
-		Blue:       mygoui.Hex("#007aff"),
-		Purple:     mygoui.Hex("#af52de"),
-		PurpleSoft: mygoui.RGBA(175, 82, 222, 0.12),
-		PurpleText: mygoui.Hex("#8e3fc2"),
+	p.Blue = mygoui.Hex("#007aff")
+	p.Purple = mygoui.Hex("#af52de")
+	p.PurpleSoft = mygoui.RGBA(175, 82, 222, 0.12)
+	p.PurpleText = mygoui.Hex("#8e3fc2")
 
-		Green:      mygoui.Hex("#34c759"),
-		GreenSoft:  mygoui.RGBA(52, 199, 89, 0.14),
-		GreenText:  mygoui.Hex("#167f33"),
-		Orange:     mygoui.Hex("#ff9500"),
-		OrangeSoft: mygoui.RGBA(255, 149, 0, 0.14),
-		OrangeText: mygoui.Hex("#8f5500"),
-		Red:        mygoui.Hex("#ff3b30"),
-		RedSoft:    mygoui.RGBA(255, 59, 48, 0.14),
-		RedText:    mygoui.Hex("#c0271e"),
+	p.Green = mygoui.Hex("#34c759")
+	p.GreenSoft = mygoui.RGBA(52, 199, 89, 0.14)
+	p.GreenText = mygoui.Hex("#167f33")
+	p.Orange = mygoui.Hex("#ff9500")
+	p.OrangeSoft = mygoui.RGBA(255, 149, 0, 0.14)
+	p.OrangeText = mygoui.Hex("#8f5500")
+	p.Red = mygoui.Hex("#ff3b30")
+	p.RedSoft = mygoui.RGBA(255, 59, 48, 0.14)
+	p.RedText = mygoui.Hex("#c0271e")
 
-		HeroFrom: mygoui.RGBA(0, 122, 255, 0.10),
-		HeroMid:  mygoui.RGBA(175, 82, 222, 0.08),
-		HeroTo:   mygoui.RGBA(255, 149, 0, 0.06),
+	p.HeroFrom = mygoui.RGBA(0, 122, 255, 0.10)
+	p.HeroMid = mygoui.RGBA(175, 82, 222, 0.08)
+	p.HeroTo = mygoui.RGBA(255, 149, 0, 0.06)
 
-		ChartDown:    mygoui.Hex("#0a84ff"),
-		ChartDownTop: mygoui.RGBA(10, 132, 255, 0.28),
-		ChartUp:      mygoui.Hex("#af52de"),
-		ChartUpTop:   mygoui.RGBA(175, 82, 222, 0.26),
+	p.ChartDown = mygoui.Hex("#0a84ff")
+	p.ChartDownTop = mygoui.RGBA(10, 132, 255, 0.28)
+	p.ChartUp = mygoui.Hex("#af52de")
+	p.ChartUpTop = mygoui.RGBA(175, 82, 222, 0.26)
+}
 
-		RingTrack:  mygoui.RGBA(120, 120, 128, 0.18),
-		Shadow:     mygoui.RGBA(0, 0, 0, 0.10),
-		ShadowSoft: mygoui.RGBA(0, 0, 0, 0.03),
-		ShadowDeep: mygoui.RGBA(0, 0, 0, 0.05),
-		GlowBlue:   mygoui.RGBA(0, 122, 255, 0.07),
-		GlowPurple: mygoui.RGBA(175, 82, 222, 0.07),
+// lightEffects 填充浅色的阴影、光效、分段与文档图标渐变。
+func lightEffects(p *Palette) {
+	p.RingTrack = mygoui.RGBA(120, 120, 128, 0.18)
+	p.Shadow = mygoui.RGBA(0, 0, 0, 0.10)
+	p.ShadowSoft = mygoui.RGBA(0, 0, 0, 0.03)
+	p.ShadowDeep = mygoui.RGBA(0, 0, 0, 0.05)
+	p.GlowBlue = mygoui.RGBA(0, 122, 255, 0.07)
+	p.GlowPurple = mygoui.RGBA(175, 82, 222, 0.07)
 
-		HeroInsetTop:  mygoui.RGBA(255, 255, 255, 0.65),
-		HeroInsetEdge: mygoui.RGBA(255, 255, 255, 0.20),
-		HeroShadow:    mygoui.RGBA(0, 122, 255, 0.10),
+	p.HeroInsetTop = mygoui.RGBA(255, 255, 255, 0.65)
+	p.HeroInsetEdge = mygoui.RGBA(255, 255, 255, 0.20)
+	p.HeroShadow = mygoui.RGBA(0, 122, 255, 0.10)
 
-		TabFrom:     mygoui.RGBA(255, 255, 255, 0.95),
-		TabTo:       mygoui.RGBA(255, 255, 255, 0.82),
-		SegmentFrom: mygoui.RGBA(255, 255, 255, 1),
-		SegmentTo:   mygoui.RGBA(255, 255, 255, 0.88),
+	p.TabFrom = mygoui.RGBA(255, 255, 255, 0.95)
+	p.TabTo = mygoui.RGBA(255, 255, 255, 0.82)
+	p.SegmentFrom = mygoui.RGBA(255, 255, 255, 1)
+	p.SegmentTo = mygoui.RGBA(255, 255, 255, 0.88)
 
-		GroupHeadFrom: mygoui.RGBA(255, 255, 255, 0.30),
-		RowFrom:       mygoui.RGBA(0, 122, 255, 0.10),
-		RowTo:         mygoui.RGBA(0, 122, 255, 0.04),
-		DotRing:       mygoui.RGBA(0, 122, 255, 0.18),
+	p.GroupHeadFrom = mygoui.RGBA(255, 255, 255, 0.30)
+	p.RowFrom = mygoui.RGBA(0, 122, 255, 0.10)
+	p.RowTo = mygoui.RGBA(0, 122, 255, 0.04)
+	p.DotRing = mygoui.RGBA(0, 122, 255, 0.18)
 
-		DocBlueFrom:   mygoui.Hex("#5e9eff"),
-		DocBlueTo:     mygoui.Hex("#007aff"),
-		DocPurpleFrom: mygoui.Hex("#c77af5"),
-		DocPurpleTo:   mygoui.Hex("#9b4dd6"),
-		DocGrayFrom:   mygoui.Hex("#a3a3ab"),
-		DocGrayTo:     mygoui.Hex("#7a7a82"),
-		DocOrangeFrom: mygoui.Hex("#ffc04d"),
-		DocOrangeTo:   mygoui.Hex("#f28b00"),
-	}
+	p.DocBlueFrom = mygoui.Hex("#5e9eff")
+	p.DocBlueTo = mygoui.Hex("#007aff")
+	p.DocPurpleFrom = mygoui.Hex("#c77af5")
+	p.DocPurpleTo = mygoui.Hex("#9b4dd6")
+	p.DocGrayFrom = mygoui.Hex("#a3a3ab")
+	p.DocGrayTo = mygoui.Hex("#7a7a82")
+	p.DocOrangeFrom = mygoui.Hex("#ffc04d")
+	p.DocOrangeTo = mygoui.Hex("#f28b00")
 }
 
 // DarkPalette 返回深色方案的不透明色板。
 //
 // 与 LightPalette 结构一致、仅取值不同；合并两者会牺牲可读性。
 func DarkPalette() Palette {
-	return Palette{
-		Dark: true,
+	p := Palette{Dark: true}
+	darkChrome(&p)
+	darkAccents(&p)
+	darkEffects(&p)
+	return p
+}
 
-		Window:  mygoui.Hex("#141416"),
-		Topbar:  mygoui.Hex("#1f1f22"),
-		Tabbar:  mygoui.Hex("#1b1b1e"),
-		Content: mygoui.Hex("#1a1a1d"),
-		Toolbar: mygoui.RGBA(30, 30, 34, 0.18),
+// darkChrome 填充深色的容器、卡片与文字颜色。
+func darkChrome(p *Palette) {
+	p.Window = mygoui.Hex("#141416")
+	p.Topbar = mygoui.Hex("#1f1f22")
+	p.Tabbar = mygoui.Hex("#1b1b1e")
+	p.Content = mygoui.Hex("#1a1a1d")
+	p.Toolbar = mygoui.RGBA(30, 30, 34, 0.18)
 
-		Card:          mygoui.Hex("#26262a"),
-		CardSubtle:    mygoui.RGBA(255, 255, 255, 0.07),
-		CardHover:     mygoui.RGBA(255, 255, 255, 0.13),
-		CardSolid:     mygoui.Hex("#26262a"),
-		CardHighlight: mygoui.RGBA(255, 255, 255, 0.08),
-		CardBorder:    mygoui.RGBA(255, 255, 255, 0.09),
-		Separator:     mygoui.RGBA(255, 255, 255, 0.10),
-		Fill:          mygoui.RGBA(120, 120, 128, 0.26),
-		FillStrong:    mygoui.RGBA(120, 120, 128, 0.42),
+	p.Card = mygoui.Hex("#26262a")
+	p.CardSubtle = mygoui.RGBA(255, 255, 255, 0.07)
+	p.CardHover = mygoui.RGBA(255, 255, 255, 0.13)
+	p.CardSolid = mygoui.Hex("#26262a")
+	p.CardHighlight = mygoui.RGBA(255, 255, 255, 0.08)
+	p.CardBorder = mygoui.RGBA(255, 255, 255, 0.09)
+	p.Separator = mygoui.RGBA(255, 255, 255, 0.10)
+	p.Fill = mygoui.RGBA(120, 120, 128, 0.26)
+	p.FillStrong = mygoui.RGBA(120, 120, 128, 0.42)
 
-		Text:      mygoui.Hex("#f5f5f7"),
-		TextMuted: mygoui.RGBA(235, 235, 245, 0.62),
-		TextFaint: mygoui.RGBA(235, 235, 245, 0.44),
+	p.Text = mygoui.Hex("#f5f5f7")
+	p.TextMuted = mygoui.RGBA(235, 235, 245, 0.62)
+	p.TextFaint = mygoui.RGBA(235, 235, 245, 0.44)
+}
 
-		Accent:        mygoui.Hex("#0a84ff"),
-		AccentSoft:    mygoui.RGBA(10, 132, 255, 0.22),
-		AccentBorder:  mygoui.RGBA(10, 132, 255, 0.45),
-		AccentPressed: mygoui.Hex("#0068d6"),
-		AccentInk:     mygoui.Hex("#62b0ff"),
-		AccentText:    mygoui.Hex("#ffffff"),
-		PrimaryFrom:   mygoui.Hex("#1a8cff"),
-		PrimaryTo:     mygoui.Hex("#0077ed"),
+// darkAccents 填充深色的强调色、语义色与首屏渐变。
+func darkAccents(p *Palette) {
+	p.Accent = mygoui.Hex("#0a84ff")
+	p.AccentSoft = mygoui.RGBA(10, 132, 255, 0.22)
+	p.AccentBorder = mygoui.RGBA(10, 132, 255, 0.45)
+	p.AccentPressed = mygoui.Hex("#0068d6")
+	p.AccentInk = mygoui.Hex("#62b0ff")
+	p.AccentText = mygoui.Hex("#ffffff")
+	p.PrimaryFrom = mygoui.Hex("#1a8cff")
+	p.PrimaryTo = mygoui.Hex("#0077ed")
 
-		Blue:       mygoui.Hex("#0a84ff"),
-		Purple:     mygoui.Hex("#bf5af2"),
-		PurpleSoft: mygoui.RGBA(191, 90, 242, 0.18),
-		PurpleText: mygoui.Hex("#d18cff"),
+	p.Blue = mygoui.Hex("#0a84ff")
+	p.Purple = mygoui.Hex("#bf5af2")
+	p.PurpleSoft = mygoui.RGBA(191, 90, 242, 0.18)
+	p.PurpleText = mygoui.Hex("#d18cff")
 
-		Green:      mygoui.Hex("#30d158"),
-		GreenSoft:  mygoui.RGBA(48, 209, 88, 0.20),
-		GreenText:  mygoui.Hex("#5fe07f"),
-		Orange:     mygoui.Hex("#ff9f0a"),
-		OrangeSoft: mygoui.RGBA(255, 159, 10, 0.20),
-		OrangeText: mygoui.Hex("#ffb340"),
-		Red:        mygoui.Hex("#ff453a"),
-		RedSoft:    mygoui.RGBA(255, 69, 58, 0.20),
-		RedText:    mygoui.Hex("#ff7a72"),
+	p.Green = mygoui.Hex("#30d158")
+	p.GreenSoft = mygoui.RGBA(48, 209, 88, 0.20)
+	p.GreenText = mygoui.Hex("#5fe07f")
+	p.Orange = mygoui.Hex("#ff9f0a")
+	p.OrangeSoft = mygoui.RGBA(255, 159, 10, 0.20)
+	p.OrangeText = mygoui.Hex("#ffb340")
+	p.Red = mygoui.Hex("#ff453a")
+	p.RedSoft = mygoui.RGBA(255, 69, 58, 0.20)
+	p.RedText = mygoui.Hex("#ff7a72")
 
-		HeroFrom: mygoui.RGBA(10, 132, 255, 0.16),
-		HeroMid:  mygoui.RGBA(191, 90, 242, 0.12),
-		HeroTo:   mygoui.RGBA(255, 159, 10, 0.08),
+	p.HeroFrom = mygoui.RGBA(10, 132, 255, 0.16)
+	p.HeroMid = mygoui.RGBA(191, 90, 242, 0.12)
+	p.HeroTo = mygoui.RGBA(255, 159, 10, 0.08)
 
-		ChartDown:    mygoui.Hex("#0a84ff"),
-		ChartDownTop: mygoui.RGBA(10, 132, 255, 0.30),
-		ChartUp:      mygoui.Hex("#bf5af2"),
-		ChartUpTop:   mygoui.RGBA(191, 90, 242, 0.28),
+	p.ChartDown = mygoui.Hex("#0a84ff")
+	p.ChartDownTop = mygoui.RGBA(10, 132, 255, 0.30)
+	p.ChartUp = mygoui.Hex("#bf5af2")
+	p.ChartUpTop = mygoui.RGBA(191, 90, 242, 0.28)
+}
 
-		RingTrack:  mygoui.RGBA(255, 255, 255, 0.10),
-		Shadow:     mygoui.RGBA(0, 0, 0, 0.55),
-		ShadowSoft: mygoui.RGBA(0, 0, 0, 0.15),
-		ShadowDeep: mygoui.RGBA(0, 0, 0, 0.30),
-		GlowBlue:   mygoui.RGBA(10, 132, 255, 0.09),
-		GlowPurple: mygoui.RGBA(191, 90, 242, 0.07),
+// darkEffects 填充深色的阴影、光效、分段与文档图标渐变。
+func darkEffects(p *Palette) {
+	p.RingTrack = mygoui.RGBA(255, 255, 255, 0.10)
+	p.Shadow = mygoui.RGBA(0, 0, 0, 0.55)
+	p.ShadowSoft = mygoui.RGBA(0, 0, 0, 0.15)
+	p.ShadowDeep = mygoui.RGBA(0, 0, 0, 0.30)
+	p.GlowBlue = mygoui.RGBA(10, 132, 255, 0.09)
+	p.GlowPurple = mygoui.RGBA(191, 90, 242, 0.07)
 
-		HeroInsetTop:  mygoui.RGBA(255, 255, 255, 0.10),
-		HeroInsetEdge: mygoui.RGBA(255, 255, 255, 0.04),
-		HeroShadow:    mygoui.RGBA(0, 0, 0, 0.30),
+	p.HeroInsetTop = mygoui.RGBA(255, 255, 255, 0.10)
+	p.HeroInsetEdge = mygoui.RGBA(255, 255, 255, 0.04)
+	p.HeroShadow = mygoui.RGBA(0, 0, 0, 0.30)
 
-		TabFrom:     mygoui.RGBA(84, 84, 90, 0.95),
-		TabTo:       mygoui.RGBA(70, 70, 76, 0.90),
-		SegmentFrom: mygoui.RGBA(84, 84, 90, 1),
-		SegmentTo:   mygoui.RGBA(72, 72, 78, 0.90),
+	p.TabFrom = mygoui.RGBA(84, 84, 90, 0.95)
+	p.TabTo = mygoui.RGBA(70, 70, 76, 0.90)
+	p.SegmentFrom = mygoui.RGBA(84, 84, 90, 1)
+	p.SegmentTo = mygoui.RGBA(72, 72, 78, 0.90)
 
-		GroupHeadFrom: mygoui.RGBA(255, 255, 255, 0.04),
-		RowFrom:       mygoui.RGBA(10, 132, 255, 0.18),
-		RowTo:         mygoui.RGBA(10, 132, 255, 0.06),
-		DotRing:       mygoui.RGBA(10, 132, 255, 0.24),
+	p.GroupHeadFrom = mygoui.RGBA(255, 255, 255, 0.04)
+	p.RowFrom = mygoui.RGBA(10, 132, 255, 0.18)
+	p.RowTo = mygoui.RGBA(10, 132, 255, 0.06)
+	p.DotRing = mygoui.RGBA(10, 132, 255, 0.24)
 
-		DocBlueFrom:   mygoui.Hex("#5e9eff"),
-		DocBlueTo:     mygoui.Hex("#007aff"),
-		DocPurpleFrom: mygoui.Hex("#c77af5"),
-		DocPurpleTo:   mygoui.Hex("#9b4dd6"),
-		DocGrayFrom:   mygoui.Hex("#a3a3ab"),
-		DocGrayTo:     mygoui.Hex("#7a7a82"),
-		DocOrangeFrom: mygoui.Hex("#ffc400"),
-		DocOrangeTo:   mygoui.Hex("#f28b00"),
-	}
+	p.DocBlueFrom = mygoui.Hex("#5e9eff")
+	p.DocBlueTo = mygoui.Hex("#007aff")
+	p.DocPurpleFrom = mygoui.Hex("#c77af5")
+	p.DocPurpleTo = mygoui.Hex("#9b4dd6")
+	p.DocGrayFrom = mygoui.Hex("#a3a3ab")
+	p.DocGrayTo = mygoui.Hex("#7a7a82")
+	p.DocOrangeFrom = mygoui.Hex("#ffc400")
+	p.DocOrangeTo = mygoui.Hex("#f28b00")
 }
 
 // ListTheme 返回列表行使用的框架主题：选中行铺强调色浅底，而不是框架

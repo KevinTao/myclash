@@ -360,3 +360,8 @@ func TestProxiesPage_EnterNestedGroupBlocksCycle(t *testing.T) {
 		t.Fatalf("返回后活动组 = %q，want %q", got, a)
 	}
 }
+
+// Configs 实现内核客户端；UI 用例不关心 TUN 状态。
+func (c *uiSelectClient) Configs(context.Context) (client.Configs, error) {
+	return client.Configs{}, nil
+}

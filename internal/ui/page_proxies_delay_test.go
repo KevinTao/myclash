@@ -195,3 +195,8 @@ func TestProxiesPage_TestAllProgressDisablesAndFreezesDelayOrder(t *testing.T) {
 		t.Fatalf("测速完成后按钮仍禁用：%+v", info)
 	}
 }
+
+// Configs 实现内核客户端；UI 用例不关心 TUN 状态。
+func (c *uiDelayClient) Configs(context.Context) (client.Configs, error) {
+	return client.Configs{}, nil
+}

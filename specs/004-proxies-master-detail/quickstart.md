@@ -59,7 +59,9 @@ go test ./internal/ui -run 'Proxies|Layout' -v
 - 只读组点击无选择、无错误提示；嵌套组卡片主体与进入按钮语义不同。
 - 定位：目标组被激活、滚动到可见、高亮状态在 2 秒窗口内。
 - 空态：无订阅、启动中、失败、过滤无结果、组为空。
-- 键盘：组栏上下键切换、`Cmd/Ctrl+F` 聚焦搜索、`Esc` 清空。
+- 键盘：组栏上下键切换、`Cmd/Ctrl+F` 聚焦搜索、`Esc` 清空后再按一次退出
+  焦点、网格方向键移动焦点、`Enter` 选择、`Space` 只测速；窄窗头部组下拉
+  `Enter`/`Space` 展开、`Esc` 收起。
 
 ## 4. 性能验证
 
@@ -79,9 +81,15 @@ go test ./internal/ui -run 'Virtual' -v
 ```bash
 go run ./tools/preview -out docs/design-preview -page proxies
 go run ./tools/preview -out docs/design-preview -page proxies -dark
+go run ./tools/preview -out docs/design-preview -page proxies -width 900 -name proxies-900
+go run ./tools/preview -out docs/design-preview -page proxies -width 760 -name proxies-760
 ```
 
-预期：浅色/深色各一张，展示 11 组/74 节点、详细密度、协议与地区 chip；另生成一张 900 宽窄窗预览（用于评审），以及一张 760 宽折叠预览（内容宽 716 < 760）。
+预期：`proxies.png`、`proxies-dark.png`、`proxies-900.png`、`proxies-760.png`
+四张，展示 11 组/74 节点/29 地区/3 协议/3 层嵌套、详细密度、协议与地区
+chip。900 宽仍是双栏 3 列；760 宽内容宽 716 < 760，组栏折叠为头部下拉。
+`tools/preview/main_test.go` 守卫数据形状（11/74/29/3/3 层）、1180 的 4 列、
+900 的双栏 3 列、760 的折叠与头部下拉，以及双主题亮度差。
 
 ## 6. 手工端到端场景
 
@@ -114,6 +122,30 @@ go vet ./...
 - `go run ./tools/preview -page home` 等既有预览不受影响。
 - `ui_state.json` 中 `connections` 段与未知字段保持不变。
 
-## 8. 完成判定
+## 8. 宪章 VI 可测量门禁记录（2026-11-17）
+
+环境：macOS arm64；Go 1.27.4；`GOCACHE=/tmp/myclash-go-cache`。
+
+| 门禁 | 命令/用例 | 结果 |
+|---|---|---|
+| 全量测试 | `go test ./... -count=1` | PASS（20 个包） |
+| 竞态 | `go test -race ./internal/... -count=1` | PASS |
+| 静态检查 | `go vet ./...`、`go vet -tags mygo_noinspector ./...` | 无输出 |
+| 文档注释 | `go run ./tools/checkdoc -root ./internal` | PASS |
+| 格式/生成 | `gofmt -l .`、`go tool mygo generate` | 无输出；生成物无差异 |
+| 帧预算 11 组/74 节点 | `go test ./internal/ui -run TestProxiesPage_FrameBudget -count=3 -v` | 切组 4.24–5.04 ms，滚动 3.69–3.89 ms |
+| 帧预算 50 组/500 节点 | 同上 | 切组 4.49–4.68 ms，滚动 3.99–4.05 ms |
+| 虚拟化 | `TestProxiesPage_GridBuildsOnlyVisibleRows`（500 节点） | PASS，一帧只建可视行 |
+| 测速请求数 | `TestTestAll_DedupesUniqueNodesAndDrivesProgress` | 75 次 = 74 个节点 + 1 个订阅信息节点，同名只请求一次 |
+| 只读组不发起选择 | `TestProxiesPage_ReadonlyGroupDoesNotSelect` 等 US4 用例 | PASS |
+| 持久化往返 | `go test ./internal/config/uistate -count=1` | PASS |
+| 双主题预览 | 第 5 节的四条命令 | 四张 PNG 已生成，深色/浅色平均亮度差 ≥ 40 |
+| 脱敏 | `TestSampleProxiesIsSanitized`、`internal/app/testdata/proxies_large.yaml` | 无真实订阅地址/域名/口令 |
+
+帧预算口径：测试渲染器没有 GPU，整块玻璃面板的背景模糊比纯色卡片多约
+4–5 ms；应用实际走 Metal/HLSL/GLSL 着色器，因此 16 ms 上限抓的是「忘记
+虚拟化」这类数十毫秒回退，而不是像素级性能。
+
+## 9. 完成判定
 
 满足 `spec.md` 的 SC-001 至 SC-009，并且以上命令全部通过、双主题预览已更新、未引入真实订阅数据。

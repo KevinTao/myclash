@@ -15,8 +15,12 @@ import (
 )
 
 // proxiesRail 绘制左侧组总览：固定宽度的玻璃列表，只构建可视行。
+//
+// 列表同时承载键盘选择：Selected 指向 railSel，方向键在焦点进入组栏后切换
+// 选择，Choose 把选择写回活动组，因此键盘与单击走同一条 pickProxyGroup。
 func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	groups := snap.Proxies.Groups
+	s.syncRailSelection(snap)
 	mygoui.Column(c).Width(theme.ProxiesRailWidth).Children(func() {
 		widget.List(c, p, &s.proxies.rail, widget.ListOptions{
 			Rows:        len(groups),
@@ -34,8 +38,32 @@ func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 				return railLabel(groups[i], snap.Proxies.Prefs)
 			},
 			Row: func(i int) { s.proxiesRailRow(c, snap, groups[i], p) },
+			Choose: func(row int) {
+				if row < 0 || row >= len(groups) {
+					return
+				}
+				// 单击已经切过的组不再重复下发命令；方向键换到新组时才切换。
+				if groups[row].Name == s.app.Snapshot().Proxies.ActiveGroup {
+					return
+				}
+				s.pickProxyGroup(groups[row].Name)
+			},
 		})
 	})
+}
+
+// syncRailSelection 让组栏的键盘选择跟随活动组，但只在活动组由外部改变
+// （定位、组下拉、启动恢复）时同步：方向键刚改的选择在下一次快照里就是
+// 活动组，直接覆盖会让按键被吃掉。
+func (s *Shell) syncRailSelection(snap app.Snapshot) {
+	s.proxies.rail.Selected = &s.proxies.railSel
+	if s.proxies.railActive == snap.Proxies.ActiveGroup {
+		return
+	}
+	s.proxies.railActive = snap.Proxies.ActiveGroup
+	if idx := groupIndex(snap.Proxies.Groups, snap.Proxies.ActiveGroup); idx >= 0 {
+		s.proxies.railSel = idx
+	}
 }
 
 // proxiesRailRow 绘制一行组概览：类型图标、组名、当前成员、成员数与健康条。
@@ -279,7 +307,7 @@ func (s *Shell) proxiesHeadGroupSelect(
 		s.proxiesGroupSelectField(c, snap, p, proxiesGroupSelect{
 			key: "proxies.headGroup", label: label, panelWidth: 300,
 			trigger: func(sel mygoui.SelectParts[string]) {
-				sel.Trigger.Height(40).Padding(0, 8)
+				sel.Trigger.Height(40).Padding(0, 8).Bind(&s.proxies.headGroupFocus)
 				sel.Trigger.Children(func() {
 					mygoui.Icon(c, groupTypeIcon(kind)).FontSize(15).
 						TextColor(railIconColor(kind, true, p))

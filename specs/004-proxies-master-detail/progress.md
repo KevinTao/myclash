@@ -1,12 +1,30 @@
 # 实施进度与交接（004 代理页双栏工作台）
 
-**更新**：2026-11-16
+**更新**：2026-11-17
 **分支**：`main`
-**最近代码提交**：`b7caf38 feat(ui/proxies): 窄窗组选择下拉与五类空态`
-**任务状态**：`tasks.md` 49/55 已勾选（Phase 1–2 与 US1–US6 完成；
-Polish T050–T055 未开始）
+**最近代码提交**：`a386829 docs(specs): 记录 004 US6 进度与 Polish 入口`
+**任务状态**：`tasks.md` 55/55 全部完成（Phase 1–2、US1–US6、Polish T050–T055）
 
-## 本切片范围（US6，T047–T049）
+## 本切片范围（Polish，T050–T055）
+
+- **键盘（T050）**：组栏上下键切组、`Cmd/Ctrl+F` 聚焦搜索、`Esc` 清空后再按
+  一次退出焦点、网格方向键按列数移动焦点、`Enter` 选择、`Space` 只测速；
+  窄窗头部组下拉 `Enter`/`Space` 展开、`Esc` 收起。6 个新用例覆盖全部路径。
+- **旧模型清理（T051）**：删除 `ProxyRow`/`Rows`/`Filter` 兼容镜像、
+  `filterGroups`、`compatRows`、`SetFilter` 旧入口与 `testingRows` 死状态；
+  视图只读 `Groups/Regions/Prefs/Chain/Testing`。`locales` 清掉三条不再使用
+  的文案并重跑生成器。
+- **预览（T052）**：代理页数据改为 11 组/74 节点/29 地区/3 协议/3 层嵌套；
+  `-name` 参数让 900 与 760 宽截图有独立文件名；新增数据形状、布局与双主题
+  亮度差的渲染级测试。
+- **文档（T053）**：`docs/ui/list.md` 新增「选择与键盘」与「代理页工作台」
+  两节（双栏、密度、排序、地区、只读组、窄窗、空态与键位表）；README 补
+  900/760 两张截图与 `-name` 生成命令。
+- **门禁（T054/T055）**：全量测试、race、vet、checkdoc、gofmt、生成器、
+  golangci-lint 全绿；74/11 与 500/50 帧数据、测速请求数与双主题截图已记入
+  `quickstart.md` 第 8 节。
+
+## 上一章范围（US6，T047–T049）
 
 - **窄窗降级**：页面内容宽（窗口宽减左右内边距 44）小于 `theme.ProxiesNarrowWidth`
   （760）时不再画 248 DIP 的组栏，工作台占满宽度，头部标题列换成组选择下拉。
@@ -26,7 +44,97 @@ Polish T050–T055 未开始）
 - 对应计划中的 **Checkpoint**：小窗口与异常态达到 SC-008。
 - 下一章是 **Polish（T050–T055）**：键盘、旧模型清理、预览、文档与完整门禁。
 
-## 已完成
+## 已完成（Polish）
+
+### T050 键盘与焦点
+
+`internal/ui/widget/list.go`
+
+- `ListOptions` 新增 `Choose func(row int)`：列表在选择变化后回调行号（与
+  `Selected`/`Selection` 配套），`List` 返回内层 `ui.List` 而不是外层材质
+  包装，调用方可以直接挂 `OnChange`。
+- 抽出 `applyListIdentity` / `attachChoose`，把 `List` 的圈复杂度从 14 降到
+  12 以下（golangci-lint gocyclo）。
+
+`internal/ui/page_proxies.go`
+
+- `proxiesViewState` 新增 `railSel`/`railActive`（组栏键盘选择）、
+  `searchFocus`/`headGroupFocus`（`mygoui.Handle`）、`searchFocused`、
+  `cards`（按「组名+节点名」缓存的卡片焦点句柄）。
+- `proxiesShortcuts` 注册 `Cmd/Ctrl+F` → `searchFocus.Focus(c)`；
+  `leaveProxySearch` 在搜索框已空时按 `Esc` 把焦点交给组栏（窄窗交给头部
+  组下拉）。
+- `focusProxyCard` 按成员下标 + 列数换算相邻卡片，并把目标行
+  `ScrollIntoView`。
+
+`internal/ui/page_proxies_rail.go`
+
+- 组栏 `ListState.Selected` 指向 `railSel`，`Choose` 把行号写回
+  `pickProxyGroup`；与单击完全同语义（取消定位、清空 `nav`、持久化）。
+- `syncRailSelection` 只在活动组被外部改变时同步选择，避免方向键的选择被
+  下一帧快照覆盖。
+- 窄窗头部触发器绑定 `headGroupFocus`。
+
+`internal/ui/page_proxies_nodes.go`
+
+- 每张卡片 `Bind` 焦点句柄；方向键 `OnShortcut` 移动焦点，`Space` 只对
+  具体节点注册（嵌套组成员的 `Space` 仍是选择）。
+- 卡片 `FocusRing(false)` 并自绘 2 DIP 强调色焦点环：方向键移动焦点不属于
+  框架认定的「键盘来源」焦点，默认环不会亮。
+
+`internal/ui/page_proxies_keyboard_test.go`（新文件）
+
+- `TestProxiesPage_RailArrowKeysSwitchGroup`、`CmdFFocusesSearch`、
+  `EscapeClearsSearchThenLeavesFocus`、`GridArrowKeysMoveFocus`、
+  `EnterSelectsSpaceTests`（注入记录型内核客户端，断言 Enter 触发一次
+  `Select`、Space 只触发 `Delay` 且当前成员不变）、
+  `NarrowHeadSelectKeyboardOpensAndCloses`。
+
+### T051 删除旧模型
+
+- `internal/app/snapshot.go`：删 `ProxyRow`、`RowGroup`/`RowNode`、
+  `ProxiesView.Rows`、`ProxiesView.Filter`。
+- `internal/app/snapshot_groups.go`：删 `filterGroups`、`compatRows` 与
+  `Filter: prefs.Query`。
+- `internal/app/usecase_proxies.go`：删 `view.Rows = compatRows(...)`、
+  `rowTesting`、`testingKey`、`SetFilter` 兼容壳。
+- `internal/app/usecase_delay.go` + `app.go`：删 `testingRows` 写点与字段。
+- `internal/app/usecase_rules.go`：删定位时写 `s.Proxies.Filter` 的兼容分支。
+- 测试：`engine_test.go` 改用 `Groups[].Nodes`，删 `TestFilterGroups_*`，
+  把 `TestSetFilter_UpdatesVisibleRows` 改为 `TestSetProxyQuery_FiltersVisibleNodes`
+  （新增 `visibleNodes` 助手）；`kernel_integration_test.go`、
+  `usecase_delay_test.go`、`usecase_rules_test.go`、`usecase_proxies_test.go`
+  同步；UI 的 `shell_test.go`/`layout_test.go` 删 `Rows` 赋值。
+- `locales/*.json` 删 `proxiesGroupFilter`、`proxiesGroupFilterUnavailable`、
+  `proxiesCollapse` 并重跑 `go tool mygo generate`。
+
+### T052 预览与截图
+
+- `tools/preview/main.go`：`sampleProxies` 改为 11 组/74 节点/29 地区/
+  3 协议/3 层嵌套（入口组列出全部节点并嵌入子组，链路 4 步、Depth 3）；
+  新增 `previewRegions`/`previewNodes`/`previewStats`/`previewRegionFacets`/
+  `previewChain` 等助手；`-name` 覆盖输出文件名；删 `flatten`。
+- 生成 `proxies.png`（1180 浅色）、`proxies-dark.png`、`proxies-900.png`
+  （900 双栏 3 列）、`proxies-760.png`（折叠为头部下拉）。
+- 新增 `tools/preview/main_test.go`：数据形状（11/74/29/3/3 层）、每个嵌套
+  成员都存在、脱敏检查、1180 首行 4 列 + 组栏 248×高、900 双栏 3 列、760
+  折叠且头部下拉可展开、深浅主题平均亮度差 ≥ 40。
+
+### T053 文档
+
+- `docs/ui/list.md`：新增「选择与键盘」（`Selected` + `Choose` 的用法与
+  幂等约定）与「代理页工作台」（双栏、密度、排序、地区、只读组、窄窗阈值、
+  六类空态、键位表、2 DIP 自绘焦点环）；预览命令补 `-dark`/`-name`。
+- `README.md`：补 900/760 两张截图与四条生成命令，说明双栏与折叠。
+
+### T054 / T055 门禁
+
+见 `quickstart.md` 第 8 节的表格：全量测试、race、vet（含 `mygo_noinspector`
+标签）、checkdoc、gofmt、生成器与 golangci-lint 全绿；74/11 切组
+4.24–5.04 ms、滚动 3.69–3.89 ms，500/50 切组 4.49–4.68 ms、滚动
+3.99–4.05 ms；全部测速请求数 75 = 74 节点 + 1 个订阅信息节点。
+
+## 已完成（US6，上一章）
 
 ### T047 窄窗折叠组栏为头部组选择下拉
 
@@ -102,7 +210,7 @@ Polish T050–T055 未开始）
   成员）、组为空（说明 + 选择其他组，切换后显示新组成员，且不与无订阅空态
   混淆）。
 
-## 视图状态与不变量（Polish 直接使用）
+## 视图状态与不变量
 
 ```text
 Shell.locate
@@ -118,6 +226,12 @@ Shell.proxies (proxiesViewState)
   searchScope/searchQuery 全部作用域切组的去重标记
   nav         []string    嵌套组导航栈（根→父），只存在于会话内
   narrow      bool        内容宽 < 760，组栏折叠为头部下拉
+  railSel     int         组栏键盘选择行（ListState.Selected 指向它）
+  railActive  string      railSel 最后一次同步的活动组名
+  searchFocus Handle      搜索框句柄，Cmd/Ctrl+F 聚焦
+  headGroupFocus Handle   窄窗组下拉触发器句柄，Esc 退出搜索时接焦点
+  searchFocused bool      搜索框是否持有键盘焦点（决定 Esc 是否接管）
+  cards       map[string]*Handle  卡片焦点句柄（键 = 组名 + 节点名）
   filter      string      搜索框文本（Shell 字段，与 app 的 Prefs.Query 同步）
 
 App
@@ -125,13 +239,15 @@ App
   uistatePath string       空表示测试/预览不写偏好
 ```
 
-- 新 UI 只读 `Groups/Regions/Chain/Prefs/Testing`，**不读 `Rows`/`Filter`**。
+- 视图只读 `Groups/Regions/Chain/Prefs/Testing`；`Rows`/`Filter` 已随 T051 删除。
+- 键盘状态全部是纯视图状态：`railSel`/`railActive`/`searchFocused`/`cards`
+  不进快照、不持久化；切组仍通过 `SetProxyActiveGroup` 落盘。
 - `nav` 不进快照、不持久化；定位与组栏/下拉切组都会清空 `nav`。
 - `narrow` 是纯视图状态，不进快照、不持久化；`c.Size()` 每帧重算。
 - 定位放宽筛选只改内存；`SetProxyFilter` 等 setter 才会写 `ui_state.json`。
 - 快照偏好中的 `ActiveGroup` 在组列表非空时**总是实际生效组**。
 
-## 当前快照契约（Polish 直接使用）
+## 当前快照契约
 
 ```text
 Snapshot.Proxies
@@ -146,14 +262,14 @@ Snapshot.Proxies
   Total/Online  全局唯一节点去重后的总数/可用数
   LocatedGroup  跨页定位目标（既有）
   LocateSeq     定位序号（既有）
-  Rows/Filter   旧页面兼容镜像（UI 已不再读取，T051 删除）
 ```
 
-- 本切片没有新增快照字段；窄窗只读窗口尺寸，不写偏好。
+- Polish 没有新增快照字段，只删除了 `Rows`/`Filter` 兼容镜像：视图现在只读
+  `Groups/Regions/Prefs/Chain/Testing`，旧扁平行模型与 `compatRows` 都已移除。
 - `Prefs.ActiveGroup` 的语义仍是「组列表非空时一定存在」；若后续需要记住
   子组或组暂缺时不回退，要重新设计而不是改回退点。
-- `Rows`/`Filter` 仍保留给旧模型；T051 删除时同步清理
-  `LocateProxyGroup` 里 `len(a.allGroups)==0` 的 `s.Proxies.Filter` 兼容分支。
+- 键盘选择（`railSel`）是纯视图状态，不写偏好；写回活动组仍走
+  `SetProxyActiveGroup`，因此重启恢复的仍是持久化偏好。
 
 ## 关键决策 / 与原文的偏差
 
@@ -182,6 +298,23 @@ Snapshot.Proxies
    「请切换组」没有可执行入口。内嵌下拉让两种布局都有同一个动作。
 8. **给搜索框补 Label 而不是在测试里点 placeholder**：placeholder 不是稳定的
    可访问名；补 Label 同时提升读屏体验，也为 T050 的 `Cmd/Ctrl+F` 留锚点。
+9. **组栏键盘选择用 `ListState.Selected` + `Choose`，不另写一份键处理**：
+   框架的 List 已经处理上下键、Home/End、首字母定位与滚动跟随；再挂一套
+   `OnShortcut` 会与它抢同一个键（同一节点上两份注册，谁先消费不确定）。
+   `Choose` 回调在构帧之后运行，把行号交给 `pickProxyGroup`，与单击同语义。
+   `syncRailSelection` 只在活动组被外部改变时同步，避免方向键刚做的选择被
+   下一帧快照覆盖。
+10. **`Esc` 是两段式**：搜索框非空时框架自带的清除按钮会先消费 `Esc`（清空
+    并保持焦点）；为空时才轮到页面的窗级快捷键，把焦点交回组栏/头部下拉。
+    要做到「一次 Esc 清空并退出」必须绕过 SearchField 的清除逻辑（手工清
+    editor 文本），代价大于收益；契约已按两段式改写。
+11. **卡片自绘 2 DIP 焦点环**：方向键换焦点通过 `Handle.Focus` 完成，不属于
+    框架记录的「键盘来源」焦点（`focusVisible` 不会置位），默认焦点环不亮。
+    卡片因此 `FocusRing(false)` 关掉默认环，在 `Focused()` 时用强调色描一圈，
+    鼠标点进来也保持一致的可视焦点。
+12. **`Space` 只在具体节点上注册**：嵌套组卡片不是出口，测速对它没有意义；
+    让它保持 ButtonBase 的点击（= 选择子组），与 `Enter` 一致。具体节点上
+    `Space` 通过 `OnShortcut` 顶掉按钮激活，因此不会误触选择。
 
 ## 验证结果
 
@@ -208,43 +341,41 @@ GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂
   `headGroupTitleRow`/`headGroupMetaRow` 后 0 issues。
 - 预览已手工渲染 760×600 与 900×600 到 `/tmp/us6preview` 做几何复核；仓库内
   `docs/design-preview/` 未更新，留给 T052。
-- 没有重测帧预算：本切片只改头部与空态，未触及网格虚拟化。T054/T055 仍需
-  按 quickstart 记录 74/11 与 500/50 帧数据。
+- ~~没有重测帧预算~~：Polish 已按 quickstart 第 8 节记录：74/11 切组
+  4.24–5.04 ms、滚动 3.69–3.89 ms；500/50 切组 4.49–4.68 ms、滚动
+  3.99–4.05 ms（3 次取样，均远低于 16 ms 预算）。
+- `go test ./...`、`go test -race ./internal/...`、`go vet ./...`、
+  `go vet -tags mygo_noinspector ./...`、`checkdoc`、`gofmt -l .`、
+  `go tool mygo generate` 与 `golangci-lint run ./...` 全部通过（0 issues）。
+- 新预览四张已生成；`tools/preview/main_test.go` 断言 1180 首行 4 列、组栏
+  248 宽、760 折叠且头部下拉可展开、深浅主题平均亮度差 ≥ 40。
 
-## 未完成 / 下一章（Phase 9 Polish，T050–T055）
+## 全部任务已完成 / 后续可选工作
 
-1. **T050 键盘** `internal/ui/page_proxies.go` 与 `internal/ui/shell.go`：
-   组栏上下键切组、`Cmd/Ctrl+F` 聚焦搜索、`Esc` 清空、网格方向键与
-   Enter/Space。搜索框已有稳定 Label 可用于聚焦测试；`ListState` 已有键盘行为，
-   组栏不要再写一份，先把现状读一遍，避免双份处理。窄窗头部下拉的键盘展开
-   也要一并考虑（至少 Enter/Space 可开、Esc 可关）。
-2. **T051 删除旧模型**：`internal/app/snapshot.go` 的 `ProxyRow/Rows`、
-   `flattenGroups`、`filterGroups`，`page_proxies*.go` 的 `collapsedNodes`、
-   `expanded`、显示全部/收起，同步清 `engine_test.go`、`layout_test.go`。
-   注意：
-   - `LocateProxyGroup` 里 `len(a.allGroups)==0` 的兼容分支（写
-     `s.Proxies.Filter`）随 `Filter` 一起清理；
-   - 删 `filterGroups` 前确认 `snapshot_groups.go` 的新过滤路径不依赖它；
-   - 旧文案 `proxiesShowAll`/`proxiesCollapse`/`proxiesGroupFilter*` 若不再使用，
-     从 `locales/*.json` 删除后重跑 `go tool mygo generate`。
-3. **T052 预览**：`tools/preview` 的代理页数据改为 11 组/74 节点，生成浅色、
-   深色与 900 宽三张到 `docs/design-preview/`。建议顺手加一张 760 宽折叠预览，
-   与本次 `-width 760` 复核口径一致。
-4. **T053 文档**：`docs/ui/list.md` 的代理页章节与 `README.md` 截图引用，说明
-   双栏、密度、排序、地区、只读组与窄窗折叠；把本进度里「760 阈值与最小窗口
-   900 的矛盾」写清楚，避免下一次评审再踩。
-5. **T054/T055 完整门禁**：`go test ./...`、`go test -race ./internal/...`、
-   `go vet ./...`、`go run ./tools/preview -page proxies`，按 quickstart 逐项
-   记录；补 74/11 与 500/50 帧数据、测速请求数、双主题截图；确认无真实订阅
-   数据进入仓库。注意 `internal/net/ports` 的端口测试偶发失败，复跑即可，
-   但如果连续复现要单独修测试。
+`tasks.md` 55/55 已勾选。本分支可以评审与提交，剩余的是产品与质量层面的
+可选项，不是任务缺口：
+
+1. **真机端到端**：`go tool mygo dev` 按 quickstart 第 6 节 S1–S12 走一遍，
+   重点看新键盘路径（`Cmd+F`、`Esc`、网格方向键、`Space` 测速）在真实窗口
+   与输入法下的手感，以及 900×600 最小窗口的滚动。
+2. **760 折叠是预览口径**：主窗口最小宽度 900，折叠分支只在 760 宽预览与
+   视图测试里可达。若产品希望 900 就折叠，需要同时修订 FR-018、SC-008、
+   列数公式与 US1 三列验收（见「关键决策」第 1 条）。
+3. **可选的清理**：`tools/preview` 里既有的订阅示例名 `xb1821.com` 是
+   Polish 之前就存在的占位值，本切片没有改动它（代理页截图不显示该字段）；
+   若要彻底满足「仓库内无任何域名形态示例」，可改成 `机场 · 主订阅` 并重生成
+   home/profiles 截图。
 
 注意事项：
 
-- US6 之后 `page_proxies*.go` 仍是活跃改动面；保留 `EnterProxyGroup`（会话内）
+- `page_proxies*.go` 仍是活跃改动面；保留 `EnterProxyGroup`（会话内）
   与 `SetProxyActiveGroup`（持久化）的分工，窄窗下拉也走 `pickProxyGroup`。
 - 定位高亮的 2 秒计时用 `c.After(2*time.Second)`，不要改成轮询；测试推进用
   `tt.Advance`。窄窗定位线索由 `proxiesHeadGroupSelect` 承担。
+- 组栏键盘选择依赖 `ListState.Selected` + `ListOptions.Choose`；不要再给组栏
+  另挂 Up/Down 的 `OnShortcut`，否则同一个键会有两份注册、谁先消费不确定。
+- 卡片焦点环是自绘的（`FocusRing(false)` + 2 DIP `pt.Stroke`）；改卡片边框/
+  背景时不要把这圈描边覆盖掉，否则键盘焦点在深色下几乎不可见。
 - 夹具仍是手工构造、不经过 app 过滤：UI 测试制造筛选时用 app setter
   （`SetProxyQuery`/`SetProxyRegion`/`SetProxyFilter`），否则 `NewWithState`
   的 `allGroups` 会与快照一起被改掉。
@@ -252,19 +383,18 @@ GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂
 - `locales/catalog_gen.go` 是生成物，不要手改；新增文案后跑
   `go tool mygo generate`。
 
-## 恢复方式
+## 恢复方式（如需继续）
 
-1. 读 `specs/004-proxies-master-detail/tasks.md` Phase 9、`plan.md` 的
-   Source Code 布局、`contracts/proxies-ui.md` 的交互/可达性两节与
-   `quickstart.md`。
-2. 先跑基线：
+1. 读 `specs/004-proxies-master-detail/quickstart.md` 第 8 节的门禁记录、
+   `contracts/proxies-ui.md` 的交互/可达性两节与 `tasks.md`（已全部勾选）。
+2. 跑基线：
    ```bash
    GOCACHE=/tmp/myclash-go-cache go test ./internal/app \
-     ./internal/config/uistate ./internal/ui
+     ./internal/config/uistate ./internal/ui ./tools/preview
    ```
-3. 从 T050 开始；键盘/清理是不同文件，可并行（T050 与 T051 都碰
-   `page_proxies*.go` 时按 T050 → T051 顺序）。每个任务后跑
-   `go test ./internal/ui -run Proxies`，Polish 结束再跑全量门禁。
+3. 改键盘相关代码后至少跑
+   `go test ./internal/ui -run 'Proxies' -count=1` 与
+   `go test ./tools/preview -count=1`；改夹具或预览数据还要重生成四张图。
 4. 提交前 `export GOCACHE=/tmp/myclash-go-cache`（pre-commit 会跑 `go build`）。
 
 ## 工作区注意
@@ -294,9 +424,12 @@ GOCACHE=/tmp/myclash-go-cache go tool mygo generate                        # 幂
   `GOLANGCI_LINT_CACHE=/tmp/golangci-cache`。
 - `.agents/worktrees/exp-tray-popover` 是另一份实验工作树，不要在其中改动。
 
-## 提交清单（本切片）
+## 提交清单（Phase 9）
 
 | 提交 | 范围 |
 |---|---|
-| `feat(ui/proxies)` | 窄窗 760 降级与头部组选择下拉、`pickProxyGroup` 复用、组为空内嵌下拉、五类空态重排与查看日志入口、搜索框 Label、`proxiesNoNodes*`/组下拉文案与生成物、760/900/空态视图测试 |
-| `docs(specs)` | tasks 勾选 T047–T049、quickstart 窄窗口径修正与本进度文档 |
+| `feat(ui/proxies)` | 键盘（组栏上下键、`Cmd/Ctrl+F`、两段式 `Esc`、网格方向键、`Enter`/`Space`、窄窗下拉键位）、`ListOptions.Choose`、卡片 2 DIP 自绘焦点环、6 个键盘用例 |
+| `refactor(app/proxies)` | 删除 `ProxyRow`/`Rows`/`Filter`、`filterGroups`/`compatRows`、`SetFilter`、`testingRows`、定位的 Filter 兼容分支；同步 app/UI 测试与三条废弃文案 |
+| `feat(tools/preview)` | 代理页 11 组/74 节点/29 地区/3 协议/3 层嵌套、`-name` 参数、四张预览、`main_test.go` 数据与渲染守卫 |
+| `docs(ui)` | `docs/ui/list.md` 的选择与键盘、代理页工作台两节；README 补 900/760 截图与命令 |
+| `docs(specs)` | tasks 全部勾选、contracts 交互键盘口径、quickstart 门禁记录与本进度文档 |

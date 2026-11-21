@@ -153,12 +153,12 @@ description: "Task list for 代理页双栏工作台"
 
 **Purpose**: 键盘、旧代码清理、文档、预览与完整门禁
 
-- [ ] T050 [P] 在 `internal/ui/page_proxies.go` 与 `internal/ui/shell.go` 实现键盘：组栏上下键切组、`Cmd/Ctrl+F` 聚焦搜索、`Esc` 清空、网格方向键与 Enter/Space；在 `internal/ui/page_proxies_test.go` 增加键盘测试
-- [ ] T051 [P] 删除旧模型与交互：`internal/app/snapshot.go` 的 `ProxyRow/Rows`、`flattenGroups`、`filterGroups`，`internal/ui/page_proxies*.go` 的 `collapsedNodes`、`expanded`、显示全部/收起；同步更新 `internal/app/engine_test.go`、`internal/ui/layout_test.go`
-- [ ] T052 [P] 更新 `tools/preview/main.go` 的代理页数据为 11 组/74 节点，并生成浅色、深色与 900 宽三张预览到 `docs/design-preview/`
-- [ ] T053 [P] 更新 `docs/ui/list.md` 的代理页章节与 `README.md` 截图引用，说明双栏、密度、排序、地区与只读组
-- [ ] T054 运行完整门禁：`go test ./...`、`go test -race ./internal/...`、`go vet ./...`、`go run ./tools/preview -page proxies`，按 `specs/004-proxies-master-detail/quickstart.md` 逐项记录结果
-- [ ] T055 在 `specs/004-proxies-master-detail/quickstart.md` 复核宪章 VI 的可测量门禁：附 74/11 与 500/50 帧数据、测速请求数、双主题截图，确认无真实订阅数据进入仓库
+- [X] T050 [P] 在 `internal/ui/page_proxies.go` 与 `internal/ui/shell.go` 实现键盘：组栏上下键切组、`Cmd/Ctrl+F` 聚焦搜索、`Esc` 清空、网格方向键与 Enter/Space；在 `internal/ui/page_proxies_test.go` 增加键盘测试
+- [X] T051 [P] 删除旧模型与交互：`internal/app/snapshot.go` 的 `ProxyRow/Rows`、`flattenGroups`、`filterGroups`，`internal/ui/page_proxies*.go` 的 `collapsedNodes`、`expanded`、显示全部/收起；同步更新 `internal/app/engine_test.go`、`internal/ui/layout_test.go`
+- [X] T052 [P] 更新 `tools/preview/main.go` 的代理页数据为 11 组/74 节点，并生成浅色、深色与 900 宽三张预览到 `docs/design-preview/`
+- [X] T053 [P] 更新 `docs/ui/list.md` 的代理页章节与 `README.md` 截图引用，说明双栏、密度、排序、地区与只读组
+- [X] T054 运行完整门禁：`go test ./...`、`go test -race ./internal/...`、`go vet ./...`、`go run ./tools/preview -page proxies`，按 `specs/004-proxies-master-detail/quickstart.md` 逐项记录结果
+- [X] T055 在 `specs/004-proxies-master-detail/quickstart.md` 复核宪章 VI 的可测量门禁：附 74/11 与 500/50 帧数据、测速请求数、双主题截图，确认无真实订阅数据进入仓库
 
 ---
 

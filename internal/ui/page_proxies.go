@@ -46,6 +46,19 @@ type proxiesViewState struct {
 	// narrow 记录上一帧是否处在窄窗降级：内容宽小于 ProxiesNarrowWidth 时
 	// 组栏折叠为工作台头部的组选择下拉，节点区占满宽度。
 	narrow bool
+	// railSel 是组栏的键盘选择行，railActive 是它最后一次同步的活动组名。
+	// 只记录两者不同，用来区分「方向键换了选择」与「活动组被外部改了」。
+	railSel    int
+	railActive string
+	// searchFocus 绑定搜索框，供 Cmd/Ctrl+F 聚焦；headGroupFocus 绑定窄窗
+	// 头部的组选择触发器，Esc 离开搜索框时把焦点交给它。
+	searchFocus    mygoui.Handle
+	headGroupFocus mygoui.Handle
+	// searchFocused 记录搜索框是否持有键盘焦点：Esc 只在搜索框内接管焦点。
+	searchFocused bool
+	// cards 按「组名 + 节点名」缓存卡片焦点句柄，方向键据此在网格内移动
+	// 焦点；句柄按需创建，切组后同一节点的焦点仍可复用。
+	cards map[string]*mygoui.Handle
 }
 
 // proxiesBreadcrumbSep 是面包屑分隔符。
@@ -56,12 +69,21 @@ func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	s.syncLocateState(c, snap)
 	s.syncProxyNav(snap)
 	s.syncAllScopeSearch(snap)
+	s.proxiesShortcuts(c)
 	s.pageShell(c, p, locales.NavProxies(), func() {
 		s.proxiesSearch(c, snap, p)
 	}, func() {
 		s.proxiesActions(c, snap, p)
 	}, func() {
 		s.proxiesBody(c, snap, p)
+	})
+}
+
+// proxiesShortcuts 注册代理页自己的键盘入口。Cmd/Ctrl+F 在页面任意焦点位置
+// 聚焦搜索框；页面每帧构建，所以它只在代理页生效。
+func (s *Shell) proxiesShortcuts(c *mygoui.Context) {
+	c.OnWindowShortcut(mygoui.Cmd, mygoui.KeyF, func() {
+		s.proxies.searchFocus.Focus(c)
 	})
 }
 
@@ -182,13 +204,21 @@ func (s *Shell) leaveNestedGroup() {
 
 // proxiesSearch 绘制搜索框与作用域 segmented；改动立即写入快照，由 app
 // 层重算命中。清空由搜索框自带的清除按钮、空态入口与工具条的清除筛选承担。
+// 搜索框非空时 Esc 清空；已经为空时 Esc 把焦点交给组栏或窄窗组下拉。
 func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	field := mygoui.SearchField(c, &s.filter).
 		Placeholder(locales.ProxiesFilterPlaceholder()).
 		Label(locales.ProxiesSearchLabel()).
 		Height(theme.ControlHeight).
 		Width(200).
-		Radius(theme.RadiusRow)
+		Radius(theme.RadiusRow).
+		Bind(&s.proxies.searchFocus)
+	s.proxies.searchFocused = field.Focused()
+	// 空态（启动中/失败/无订阅）没有组栏也没有头部下拉，Esc 不注册退出焦点，
+	// 免得把焦点请求挂到一个永远不出现的控件上。
+	if s.proxies.searchFocused && len(snap.Proxies.Groups) > 0 {
+		c.OnWindowShortcut(0, mygoui.KeyEscape, func() { s.leaveProxySearch(c) })
+	}
 	if field.Changed() {
 		s.cancelLocate()
 		s.app.SetProxyQuery(s.filter)
@@ -324,6 +354,50 @@ func (s *Shell) portFallbackNotice(c *mygoui.Context, snap app.Snapshot, p theme
 				Grow(1).
 				Wrap()
 		})
+}
+
+// leaveProxySearch 把键盘焦点移出搜索框：宽窗交给组栏，窄窗交给头部的组
+// 下拉，让 Esc 之后可以继续用方向键切组。两者都不存在时什么也不做。
+func (s *Shell) leaveProxySearch(c *mygoui.Context) {
+	if s.proxies.narrow {
+		s.proxies.headGroupFocus.Focus(c)
+		return
+	}
+	if !s.proxies.rail.Focus(c) {
+		s.proxies.headGroupFocus.Focus(c)
+	}
+}
+
+// proxyCardHandle 返回一张卡片的焦点句柄，按组名与节点名缓存：同名节点在
+// 不同组里各有一张卡片，因此键要带上组名。
+func (s *Shell) proxyCardHandle(group, node string) *mygoui.Handle {
+	if s.proxies.cards == nil {
+		s.proxies.cards = map[string]*mygoui.Handle{}
+	}
+	key := group + "\x00" + node
+	h := s.proxies.cards[key]
+	if h == nil {
+		h = &mygoui.Handle{}
+		s.proxies.cards[key] = h
+	}
+	return h
+}
+
+// focusProxyCard 把键盘焦点移向网格里相邻的卡片，delta 是成员列表中的偏移
+// （左右为 ±1，上下为 ±列数）。越界时焦点留在原地，并把目标行滚进可视区。
+func (s *Shell) focusProxyCard(c *mygoui.Context, in proxyCardInput, delta int) {
+	nodes := in.group.Nodes
+	to := in.index + delta
+	if delta == 0 || in.index < 0 || in.index >= len(nodes) || to < 0 || to >= len(nodes) {
+		return
+	}
+	s.proxyCardHandle(in.group.Name, nodes[to].Name).Focus(c)
+	if s.proxies.cols <= 0 {
+		return
+	}
+	if st := s.proxies.grids[in.group.Name]; st != nil {
+		st.ScrollIntoView(to / s.proxies.cols)
+	}
 }
 
 // groupIndex 返回组在组总览中的下标；找不到时返回 -1。

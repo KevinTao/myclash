@@ -255,7 +255,7 @@ func (s *Shell) proxiesGridRow(
 					mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Height(height)
 					continue
 				}
-				s.proxyNodeCard(c, snap, g, g.Nodes[i], p, height, detailed, showFlag)
+				s.proxyNodeCard(c, snap, g, g.Nodes[i], p, height, detailed, showFlag, i)
 			}
 		})
 }
