@@ -3,6 +3,7 @@ package verge_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ func TestLoad_MissingFile_ReturnsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if got != verge.Default() {
+	if !reflect.DeepEqual(got, verge.Default()) {
 		t.Fatalf("Load = %+v, want %+v", got, verge.Default())
 	}
 }
@@ -40,7 +41,11 @@ func TestSave_ThenLoad_RoundTrips(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "verge.yaml")
-	want := verge.Config{ThemeMode: verge.ThemeDark, Language: "zh-Hans", StartPage: "/proxies", TrayClick: verge.TrayMenu}
+	want := verge.Default()
+	want.ThemeMode = verge.ThemeDark
+	want.Language = "zh-Hans"
+	want.StartPage = "/proxies"
+	want.TrayClick = verge.TrayMenu
 	if err := verge.Save(path, want); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -49,7 +54,7 @@ func TestSave_ThenLoad_RoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("读回 %+v, want %+v", got, want)
 	}
 }

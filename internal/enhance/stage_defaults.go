@@ -26,7 +26,9 @@ var authoritativeKeys = []string{
 // geoxMirror 是地理数据镜像，避免 GitHub 直连超时。
 const geoxMirror = "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release"
 
-// stageDefaults 覆盖端口、控制器与缺失的默认值，并关闭 TUN。
+// stageDefaults 覆盖端口、控制器与缺失的默认值。
+//
+// TUN 不在这里关闭：它由 stageTun 按界面偏好决定（见 stage_tun.go）。
 func stageDefaults(_ context.Context, in *Input) error {
 	m := in.doc
 	deleteKeys(m, defaultDeleteKeys)
@@ -49,19 +51,6 @@ func stageDefaults(_ context.Context, in *Input) error {
 			"asn":     geoxMirror + "/GeoLite2-ASN.mmdb",
 		})
 	}
-	if tun := mappingValue(m, "tun"); tun != nil && tun.Kind == yaml.MappingNode {
-		setNested(tun, "enable", false)
-	}
-	return nil
-}
-
-// stageTun 按开关强制 TUN 状态；本切片始终关闭。
-func stageTun(_ context.Context, in *Input) error {
-	tun := mappingValue(in.doc, "tun")
-	if tun == nil || tun.Kind != yaml.MappingNode {
-		return nil
-	}
-	setNested(tun, "enable", in.TUNEnabled)
 	return nil
 }
 
@@ -76,9 +65,13 @@ func stageCaptureAuthoritative(_ context.Context, in *Input) error {
 			in.authoritative[key] = copyNode(v)
 		}
 	}
-	if tun := mappingValue(in.doc, "tun"); tun != nil {
-		if v := mappingValue(tun, "enable"); v != nil {
-			in.authoritative["tun.enable"] = copyNode(v)
+	tun := mappingValue(in.doc, "tun")
+	for _, key := range in.tunKeys {
+		if tun == nil || tun.Kind != yaml.MappingNode {
+			break
+		}
+		if v := mappingValue(tun, key); v != nil {
+			in.authoritative["tun."+key] = copyNode(v)
 		}
 	}
 	return nil
@@ -146,18 +139,22 @@ func stageEnforceAuthoritative(_ context.Context, in *Input) error {
 		}
 		setValueNode(in.doc, key, copyNode(want))
 	}
-	if want := in.authoritative["tun.enable"]; want != nil {
+	for _, key := range in.tunKeys {
+		want := in.authoritative["tun."+key]
+		if want == nil {
+			continue
+		}
 		tun := mappingValue(in.doc, "tun")
 		if tun == nil || tun.Kind != yaml.MappingNode {
 			// 脚本删掉了整个 tun 块：重建后再回填。
-			setValue(in.doc, "tun", map[string]any{"enable": false})
+			setValue(in.doc, "tun", map[string]any{})
 			tun = mappingValue(in.doc, "tun")
 		}
-		cur := mappingValue(tun, "enable")
+		cur := mappingValue(tun, key)
 		if nodeText(cur) != nodeText(want) {
-			in.discarded = append(in.discarded, "tun.enable")
+			in.discarded = append(in.discarded, "tun."+key)
 		}
-		setNestedNode(tun, "enable", copyNode(want))
+		setNestedNode(tun, key, copyNode(want))
 	}
 	sort.Strings(in.discarded)
 	in.discarded = uniqueStrings(in.discarded)

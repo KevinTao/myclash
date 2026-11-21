@@ -16,6 +16,32 @@ import (
 	"github.com/myclash/myclash/internal/errs"
 )
 
+// TunSettings 是配置管道使用的 TUN 白名单字段。
+//
+// 它与 verge.TunSettings 同构；单独定义是为了让管道不依赖应用设置包。
+type TunSettings struct {
+	// Stack 取 mips、gvisor、system 或 mixed。
+	Stack string
+	// Device 是自定义网卡名；空表示由内核分配。
+	Device string
+	// AutoRoute 控制是否自动接管路由。
+	AutoRoute bool
+	// RouteExcludeAddress 是不接管的目标网段（CIDR）。
+	RouteExcludeAddress []string
+	// StrictRoute 控制是否启用严格路由。
+	StrictRoute bool
+	// AutoDetectInterface 控制是否自动探测出口网卡。
+	AutoDetectInterface bool
+	// DNSHijack 是劫持的 DNS 地址列表。
+	DNSHijack []string
+	// DNSMode 是内核的 DNS 模式；空表示内核默认。
+	DNSMode string
+	// MTU 是 TUN 网卡的最大传输单元；0 表示内核默认。
+	MTU int
+	// AutoRedirect 仅在 Linux 生效。
+	AutoRedirect bool
+}
+
 // Input 是一次管道执行的输入。
 type Input struct {
 	// ProfileName 是当前配置名，脚本可通过第二个参数读取。
@@ -35,10 +61,14 @@ type Input struct {
 	// HomeDir 是内核工作目录，校验 GEOIP/GEOSITE 规则时用于查找本地地理数据；
 	// 为空时沿用 mihomo 的默认目录。
 	HomeDir string
-	// TUNEnabled 为 false 时强制关闭 TUN（本切片不提供 TUN）。
+	// TUNEnabled 是界面下发的 TUN 开关；它是唯一决定 tun.enable 的来源。
 	TUNEnabled bool
+	// Tun 是 TUN 白名单字段的偏好值；非法值在写入前归一化。
+	Tun TunSettings
 	// doc 是当前阶段的文档节点，仅包内使用。
 	doc *yaml.Node
+	// tunKeys 是本次实际写入的 tun 子键，供权威回填使用。
+	tunKeys []string
 	// authoritative 保存界面拥有字段的执行前快照。
 	authoritative map[string]*yaml.Node
 	// discarded 是执行过程中被回填覆盖的字段路径。

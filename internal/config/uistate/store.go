@@ -61,25 +61,50 @@ func decodeState(path string, data []byte) (State, error) {
 		}
 	}
 
-	unknown := make(map[string]json.RawMessage, len(raw))
-	for k, v := range raw {
-		if k != "connections" && k != "proxies" {
-			unknown[k] = append([]byte(nil), v...)
-		}
+	system, err := decodeSystem(path, raw["system"])
+	if err != nil {
+		return Default(), err
 	}
+
+	unknown := splitUnknown(raw)
 
 	st := State{
 		Connections: conn,
 		Proxies:     proxies,
+		System:      system,
 		Unknown:     unknown,
 	}
 	return st.Normalize(), nil
 }
 
+// splitUnknown 收集除三个已知段以外的顶层字段。
+func splitUnknown(raw map[string]json.RawMessage) map[string]json.RawMessage {
+	unknown := make(map[string]json.RawMessage, len(raw))
+	for k, v := range raw {
+		if k != "connections" && k != "proxies" && k != "system" {
+			unknown[k] = append([]byte(nil), v...)
+		}
+	}
+	return unknown
+}
+
+// decodeSystem 解析 system 段；缺省时返回默认系统状态。
+func decodeSystem(path string, raw json.RawMessage) (SystemState, error) {
+	if len(raw) == 0 {
+		return DefaultSystem(), nil
+	}
+	var system SystemState
+	if err := json.Unmarshal(raw, &system); err != nil {
+		slog.Warn("解析系统段失败，回退默认配置", "path", path, "err", err)
+		return DefaultSystem(), fmt.Errorf("解析 %s system: %w", filepath.Base(path), err)
+	}
+	return system, nil
+}
+
 // Save 归一化并原子写入 ui_state.json（0600 权限 + .bak 备份），保留所有未知键。
 func Save(path string, s State) error {
 	norm := s.Normalize()
-	out := make(map[string]json.RawMessage, len(norm.Unknown)+2)
+	out := make(map[string]json.RawMessage, len(norm.Unknown)+3)
 	for k, v := range norm.Unknown {
 		out[k] = append([]byte(nil), v...)
 	}
@@ -95,6 +120,12 @@ func Save(path string, s State) error {
 		return fmt.Errorf("编码 %s proxies: %w", filepath.Base(path), err)
 	}
 	out["proxies"] = proxyBytes
+
+	sysBytes, err := json.Marshal(norm.System)
+	if err != nil {
+		return fmt.Errorf("编码 %s system: %w", filepath.Base(path), err)
+	}
+	out["system"] = sysBytes
 
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

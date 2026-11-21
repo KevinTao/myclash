@@ -7,7 +7,10 @@ package verge
 import (
 	"errors"
 	"io/fs"
+	"net"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/myclash/myclash/internal/config/store"
 )
@@ -28,6 +31,41 @@ type Config struct {
 	EnableGlobalScript *bool `yaml:"enable_global_script,omitempty"`
 	// AutoCloseConnection 控制链路变更时是否自动关闭活动连接；nil 等价开启。
 	AutoCloseConnection *bool `yaml:"auto_close_connection,omitempty"`
+	// EnableTunMode 是 TUN 开关的用户偏好；实际是否接管由内核与网卡核实。
+	EnableTunMode bool `yaml:"enable_tun_mode"`
+	// Tun 是 TUN 的白名单设置；未写的键回落到默认值。
+	Tun TunSettings `yaml:"tun,omitempty"`
+	// EnableProxyGuard 控制系统代理守卫是否启用；nil 等价开启。
+	EnableProxyGuard *bool `yaml:"enable_proxy_guard,omitempty"`
+	// ProxyGuardDuration 是守卫校验周期（秒）；0 表示使用默认值。
+	ProxyGuardDuration int `yaml:"proxy_guard_duration,omitempty"`
+}
+
+// TunSettings 是 TUN 只允许写入内核的白名单字段（FR-018）。
+//
+// 内核配置里的其它 TUN 高级键不在这里出现：管道只覆盖本节字段，其余键
+// 保持用户在配置里写的值。
+type TunSettings struct {
+	// Stack 取 mips、gvisor、system 或 mixed。
+	Stack string `yaml:"stack"`
+	// Device 是自定义网卡名；空表示由内核分配。
+	Device string `yaml:"device"`
+	// AutoRoute 控制是否自动接管路由。
+	AutoRoute bool `yaml:"auto-route"`
+	// RouteExcludeAddress 是不接管的目标网段（CIDR）。
+	RouteExcludeAddress []string `yaml:"route-exclude-address"`
+	// StrictRoute 控制是否启用严格路由，避免流量绕过。
+	StrictRoute bool `yaml:"strict-route"`
+	// AutoDetectInterface 控制是否自动探测出口网卡。
+	AutoDetectInterface bool `yaml:"auto-detect-interface"`
+	// DNSHijack 是劫持的 DNS 地址列表，如 any:53、tcp://any:53。
+	DNSHijack []string `yaml:"dns-hijack"`
+	// DNSMode 是内核的 DNS 模式；空表示由内核决定。
+	DNSMode string `yaml:"dns-mode"`
+	// MTU 是 TUN 网卡的最大传输单元；0 表示内核默认，合法区间 576–9000。
+	MTU int `yaml:"mtu"`
+	// AutoRedirect 仅在 Linux 生效，其他平台忽略。
+	AutoRedirect bool `yaml:"auto-redirect"`
 }
 
 // 设置项的默认值与合法取值。
@@ -41,14 +79,49 @@ const (
 	TrayNone       = "none"
 
 	DefaultStartPage = "/"
+
+	TunStackMips   = "mips"
+	TunStackGvisor = "gvisor"
+	TunStackSystem = "system"
+	TunStackMixed  = "mixed"
+
+	// DefaultTunStack 是新建 TUN 设置时的协议栈。
+	DefaultTunStack = TunStackMips
+	// DefaultTunDNSHijack 是默认劫持全部 DNS 查询。
+	DefaultTunDNSHijack = "any:53"
+	// DefaultTunMTU 表示由内核决定 MTU。
+	DefaultTunMTU = 0
+	// MinTunMTU 与 MaxTunMTU 是 MTU 的合法闭区间。
+	MinTunMTU = 576
+	MaxTunMTU = 9000
+
+	// DefaultProxyGuardDuration 是守卫的默认校验周期（秒）。
+	DefaultProxyGuardDuration = 30
+	// MinProxyGuardDuration 与 MaxProxyGuardDuration 是周期钳制边界（秒）。
+	MinProxyGuardDuration = 5
+	MaxProxyGuardDuration = 300
 )
 
 // Default 返回默认设置：跟随系统外观与语言、启动进首页、点击托盘显示窗口。
 func Default() Config {
 	return Config{
-		ThemeMode: ThemeSystem,
-		StartPage: DefaultStartPage,
-		TrayClick: TrayShowWindow,
+		ThemeMode:          ThemeSystem,
+		StartPage:          DefaultStartPage,
+		TrayClick:          TrayShowWindow,
+		Tun:                DefaultTun(),
+		ProxyGuardDuration: DefaultProxyGuardDuration,
+	}
+}
+
+// DefaultTun 返回 TUN 的默认白名单设置：mips、自动路由、自动探测出口、
+// 劫持 any:53，网卡与 MTU 交给内核。
+func DefaultTun() TunSettings {
+	return TunSettings{
+		Stack:               DefaultTunStack,
+		AutoRoute:           true,
+		AutoDetectInterface: true,
+		DNSHijack:           []string{DefaultTunDNSHijack},
+		MTU:                 DefaultTunMTU,
 	}
 }
 
@@ -70,6 +143,130 @@ func (c Config) ShouldAutoCloseConnection() bool {
 	return c.AutoCloseConnection == nil || *c.AutoCloseConnection
 }
 
+// ProxyGuardEnabled 返回系统代理守卫是否启用；未设置时默认开启。
+func (c Config) ProxyGuardEnabled() bool {
+	return c.EnableProxyGuard == nil || *c.EnableProxyGuard
+}
+
+// GuardIntervalSeconds 返回守卫的校验周期（秒），已钳制到合法区间。
+func (c Config) GuardIntervalSeconds() int {
+	return ClampGuardDuration(c.ProxyGuardDuration)
+}
+
+// ClampGuardDuration 把守卫周期钳制到 5–300 秒；0 或负数回落到默认值。
+func ClampGuardDuration(sec int) int {
+	if sec == 0 {
+		return DefaultProxyGuardDuration
+	}
+	if sec < MinProxyGuardDuration {
+		return MinProxyGuardDuration
+	}
+	if sec > MaxProxyGuardDuration {
+		return MaxProxyGuardDuration
+	}
+	return sec
+}
+
+// ValidTunStack 报告 stack 是否属于四个合法协议栈。
+func ValidTunStack(stack string) bool {
+	switch stack {
+	case TunStackMips, TunStackGvisor, TunStackSystem, TunStackMixed:
+		return true
+	}
+	return false
+}
+
+// ValidTunMTU 报告 mtu 是否合法：0（内核默认）或 576–9000。
+func ValidTunMTU(mtu int) bool {
+	return mtu == DefaultTunMTU || (mtu >= MinTunMTU && mtu <= MaxTunMTU)
+}
+
+// ValidDNSHijack 报告单条 DNS 劫持项是否合法。
+//
+// 接受 `any:53`、`tcp://any:53`、`udp://any:53` 以及 `[::]:53` 这类写法：
+// 去掉可选协议前缀后必须是 host:port，且端口为 1–65535。
+func ValidDNSHijack(value string) bool {
+	raw := strings.TrimSpace(value)
+	for _, prefix := range []string{"tcp://", "udp://"} {
+		raw = strings.TrimPrefix(raw, prefix)
+	}
+	host, port, err := net.SplitHostPort(raw)
+	if err != nil || host == "" {
+		return false
+	}
+	n, convErr := strconv.Atoi(port)
+	return convErr == nil && n > 0 && n <= 65535
+}
+
+// ValidCIDR 报告 value 是否是合法 CIDR。
+func ValidCIDR(value string) bool {
+	_, _, err := net.ParseCIDR(strings.TrimSpace(value))
+	return err == nil
+}
+
+// validTunDevice 报告自定义网卡名是否合法（空表示交给内核分配）。
+func validTunDevice(device string) bool {
+	if device == "" {
+		return true
+	}
+	if len(device) > 32 {
+		return false
+	}
+	for _, r := range device {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '.' || r == '_' || r == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// Normalize 把非法字段回落到安全值，并保留合法的高级设置。
+func (t TunSettings) Normalize() TunSettings {
+	out := t
+	if !ValidTunStack(out.Stack) {
+		out.Stack = DefaultTunStack
+	}
+	if !validTunDevice(out.Device) {
+		out.Device = ""
+	}
+	if !ValidTunMTU(out.MTU) {
+		out.MTU = DefaultTunMTU
+	}
+	out.RouteExcludeAddress = filterValid(out.RouteExcludeAddress, ValidCIDR)
+	if out.DNSHijack == nil {
+		out.DNSHijack = []string{DefaultTunDNSHijack}
+	} else {
+		out.DNSHijack = filterValid(out.DNSHijack, ValidDNSHijack)
+		if out.DNSHijack == nil {
+			// 显式写的空列表表示「不劫持任何 DNS」，不要回落成默认值。
+			out.DNSHijack = []string{}
+		}
+	}
+	return out
+}
+
+// filterValid 保留通过校验的项，并去掉首尾空白；没有合法项时返回 nil。
+func filterValid(in []string, valid func(string) bool) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(in))
+	for _, item := range in {
+		trimmed := strings.TrimSpace(item)
+		if trimmed == "" || !valid(trimmed) {
+			continue
+		}
+		out = append(out, trimmed)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // Path 返回数据目录下的 verge.yaml 路径。
 func Path(dir string) string { return filepath.Join(dir, "verge.yaml") }
 
@@ -87,6 +284,8 @@ func (c Config) Normalize() Config {
 	if out.StartPage == "" {
 		out.StartPage = DefaultStartPage
 	}
+	out.Tun = out.Tun.Normalize()
+	out.ProxyGuardDuration = ClampGuardDuration(out.ProxyGuardDuration)
 	return out
 }
 
