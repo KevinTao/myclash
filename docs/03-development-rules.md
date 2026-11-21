@@ -545,7 +545,12 @@ func TestSystemProxy_Enable_WhenNoPrivilege_ReturnsKind(t *testing.T)
 
 ## 12. 发布与分发
 
-1. **构建**：CI 三平台交叉编译，使用发布形态（`-trimpath -tags mygo_noinspector -ldflags "-s -w"`）。
+1. **构建**：先构建提权服务二进制，再打包应用（顺序不能反，`mygo build` 会在构建时把 `resources/<goos>-<goarch>/` 合并进 App Bundle）：
+   ```bash
+   go run ./tools/buildhelper -all    # 5 个发布目标 → resources/<goos>-<goarch>/bin/
+   go tool mygo build                 # 合并资源、签名、生成安装包
+   ```
+   发布形态使用 `-trimpath -tags mygo_noinspector -ldflags "-s -w"`。helper 由 CI 的 `helper-crossbuild` 作业验证；最终用户**不需要**运行 buildhelper，也不会手动启动 helper —— 安装服务后由 launchd/systemd/SCM 按 `RunAtLoad`/`enable --now`/`start=auto` 自动启动并保活。
 2. **签名**：macOS 签名 + 公证；Windows 代码签名；Linux 提供 deb/rpm/安装脚本。
 3. **更新清单**：由 mygo updater 生成，签名后上传；保留最近 3 个版本的增量包。
 4. **CHANGELOG**：按 Keep a Changelog 格式，面向用户（不写「重构了 xxx」这种内部改动）。

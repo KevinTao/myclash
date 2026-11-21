@@ -311,9 +311,16 @@ myclash/
 │   │   └── sandbox*.go          # 隐藏子命令、goja、三平台 RSS 读取
 │   ├── core/                    # manager / runstate / timer / tray / hotkey / logger
 │   │   └── logger/              # 全链路 4 类隐私脱敏、5MiB 轮转、尾载与 5000 错保 AppRing
-│   ├── mihomo/                  # client(REST+流式日志) / embed / sidecar / Engine 接口
+│   ├── mihomo/                  # client(REST+流式日志) / embed / corehost / sidecar / Engine 接口
+│   │   ├── corehost/            # --core 模式：以 root 跑内核 + stdin reload/shutdown + core.log
+│   │   └── sidecar/             # 服务模式内核引擎（实现 app.kernelEngine，经 privilege/client 调用）
 │   ├── net/                     # sysproxy / pac / ports / guard
+│   │   └── guard/               # 系统代理守卫周期与网络/唤醒事件防抖
 │   ├── privilege/               # proto / client / server / install
+│   │   ├── proto/               # 20 字节帧 + 8 个白名单 op 的请求/响应
+│   │   ├── client/              # 拨号、握手、按 id 复用、分级超时、断线重连
+│   │   ├── server/              # 对端 UID/SID 鉴权、路径白名单、内核监督与孤儿回收
+│   │   └── install/             # 提权安装/卸载/修复与注册项探测（平台实现成对出现）
 │   ├── singleinstance/          # 唤醒通道（如需自建 PAC 之外的 HTTP）
 │   ├── profile/ backup/ unlock/ updater/ i18n/
 ├── cmd/myclash-helper/          # 提权服务二进制（由 mygo build 打包并签名）
@@ -326,6 +333,15 @@ myclash/
 ui → app → (config, enhance, core, mihomo, net, privilege, backup, profile, unlock)
 app → ui 仅通过「状态结构体」交互，ui 不反向调用 app 的内部字段
 ```
+
+**托管相关子包的边界（M4 新增，F-5 已登记）**：
+
+| 子包 | 职责 | 允许的依赖 | 禁止 |
+|---|---|---|---|
+| `internal/mihomo/corehost` | `--core` 进程：解析参数、启动内核、stdin `reload`/`shutdown`、EOF 退出、日志脱敏落 `core.log` | `mihomo/embed`、`core/logger` | 任何 `app`/`ui`/`privilege` 依赖 |
+| `internal/mihomo/sidecar` | 服务模式内核引擎，实现 `app.kernelEngine`（Start/Stop/SetMode/Mode） | `privilege/client`、`mihomo/client` | 直接执行系统命令、直接读写 `install.json` |
+| `internal/net/guard` | 守卫周期比对与重写、网络/唤醒事件合并防抖 | `net/sysproxy`、`app` 通过注入回调 | 在视图里探测、直接弹通知 |
+| `internal/privilege/*` | 协议、客户端、服务端、安装器与状态探测 | 标准库、`x/sys`、`config/store` | `app`、`ui`、`enhance` |
 
 **为什么把 `app` 与 `ui` 分开**：`ui` 要能在 `ui.Tester` 里独立渲染（测试不需要真实内核），输入是纯 Snapshot；`app` 负责把内核/文件/系统事件变成 Snapshot。这条边界让 80% 的 UI 逻辑可用无窗口测试覆盖。
 
@@ -604,6 +620,13 @@ type Engine interface {
 
 **切换策略**：开启 TUN → 必须有服务 → Engine 切 sidecar；用户手动选择「独立内核进程」也可切。
 
+**实现口径（M4，`specs/005-service-tun-takeover`）**：
+
+- 两种托管形态都实现同一个 `kernelEngine`（`Start`/`Stop`/`SetMode`/`Mode`）：进程内是 `embed.Engine`，服务模式是 `mihomo/sidecar.Engine`（经 `privilege/client` 调 `startCore`/`stopCore`/`replaceCore`）。
+- 应用只保留「一个激活引擎」：切换模式时先停止当前内核、交换激活的引擎与 REST 客户端、再用最近一份运行配置重启内核；观测链路（连接/规则/日志）不需要感知模式。
+- 模式状态：偏好（`ui_state.json` 的 `system.mode`）与实际模式分离；`Actual=starting` 期间单飞，后到请求合并。服务不可用时 10 秒内降级到进程内、关 TUN、发一次通知，服务恢复后按偏好自动切回。
+- `SetMode` 不依赖 REST `PATCH /configs`（embed 模式禁用）：服务模式下把 `mode` 写回运行配置再 `replaceCore`，语义等价且不需要新增协议操作。
+
 ### 5.6 系统代理（自研）
 
 mygo 的 `netproxy` 只让**本应用**的请求走系统代理（`netproxy/netproxy.go:1-35`），不提供写入。
@@ -649,10 +672,34 @@ type Frame struct {
 
 打包：helper 作为 `resources/<platform>/bin/myclash-helper` 由 `mygo build` 一并签名（`docs/distribution.md:216-268`），macOS 可用 `macos.helperEntitlements` 单独授权。安装时用 `osascript`/`pkexec`/UAC 提权运行 `myclash-helper install`。
 
+**实现口径（M4，`specs/005-service-tun-takeover`）**：
+
+- **帧**：20 字节头 `MCS1` + `version`(u16) + `kind`(u8) + `flags`(u8) + `id`(u64) + `length`(u32)，body 为 UTF-8 JSON，`length ≤ 1 MiB`；magic/version/flags 非法、body 非法 JSON 一律关闭连接并记 `proto_invalid`。客户端按 `id` 复用请求，响应回填同 `id`；未知 `id` 丢弃。
+- **操作白名单**：`ping`、`version`、`status`、`startCore`、`stopCore`、`replaceCore`、`setProxy`、`clearProxy`；不提供任意命令、任意路径读写或任意 URL 请求。结果码与 `errs.Kind` 一一映射（`permission`/`notInstalled`/`versionMismatch`/`invalidRequest`/`busy`/`coreStartFailed`/`coreNotRunning`/`timeout`/`unsupported`/`internal`）。
+- **超时**：`ping`/`version`/`status` 2s；`startCore` 服务端 95s、客户端 90s；`stopCore`/`replaceCore` 服务端 15s、客户端 10s；`setProxy`/`clearProxy` 10s。服务端同一连接上 `startCore`/`stopCore`/`replaceCore` 串行，`status`/`ping` 可在途并行。
+- **鉴权**：只接受安装用户与 root/SYSTEM。macOS `LOCAL_PEERCRED`（`unix.GetsockoptXucred`）、Linux `SO_PEERCRED`（`unix.GetsockoptUcred`）比较 UID；Windows 用 `GetNamedPipeClientProcessId` 取进程令牌 `TokenUser` 比较 SID。UID/SID 来自安装时写下的 `install.json`，不信任请求体自述。
+- **路径白名单**：只从 `install.json` 记录的 `data_dir` 读配置与写日志/socket。`startCore` 校验 `appPath == install.json.app_path`、`configPath`/`socketPath`/`logPath` 位于 `data_dir` 之下、`configPath` basename 匹配 `clash-verge*.yaml`、`secret` 长度 16–128 且仅 `[A-Za-z0-9_-]`；所有路径 `EvalSymlinks` 后再做前缀校验，逃出即 `invalidRequest`。
+- **内核监督**：以新进程组启动 `appPath --core --config <path> --socket <path> --log <path>`，stdin 第一行下发 `secret <s>`（不经 argv，避免被 `ps` 看到），随后是 `reload`/`shutdown`；stdout/stderr 经脱敏写入 `logs/core.log`。停止先发 `shutdown`，5s 未退再强杀进程组。应用崩溃后 stdin EOF，内核自行退出；helper 另有 10s 孤儿回收计时兜底。`state.json` 记录 PID + 进程启动时间 + 可执行路径三元组，回收前逐项校验，避免 PID 复用误杀。
+- **幂等**：`startCore` 发现已有内核且 `configPath`/`socketPath` 相同，则发 `reload` 并返回现有 PID；`stopCore` 无内核时返回成功。
+- **安装记录与状态**：`install.json`（版本/协议/app_path/data_dir/uid/gid/sid/installed_at）与 `state.json`（内核 PID/启动时间/路径）均为原子写；前者 0644、后者 0600，属主 root。探测顺序：socket 握手（2s）→ 平台注册项 → helper 二进制，四态（未安装/已安装未运行/运行中/版本不匹配）由此推导。
+
+**实现状态（M4）**：`internal/privilege/{proto,client,server,install}` 与
+`cmd/myclash-helper` 已按本口径落地；协议/客户端测试覆盖率 ≥ 80%，服务端 ≥ 70%，
+安装器 ≥ 70%。Windows 命名管道与 SID 鉴权仅交叉编译通过，真机验收待做。
+
 ### 5.8 TUN
 
 - 只暴露白名单字段（`stack`/`device`/`auto-route`/`route-exclude-address`/`strict-route`/`auto-detect-interface`/`dns-hijack`/`dns-mode`/`mtu`，Linux 另有 `auto-redirect`），默认 `stack=mips`、`dns-hijack=[any:53]`（`constants.rs:71-76`）。
 - 开关流程：校验服务 → 写设置 → 重生成配置 → 请求服务重启内核 → 等就绪 → 刷新状态；失败自动关 TUN 并通知（对齐上游 `TunModeAutoDisabled`）。
+
+**实现口径（M4，`specs/005-service-tun-takeover`）**：
+
+- **偏好归属**：开关写 `verge.yaml` 的 `enable_tun_mode`，细节写追加键 `tun`（`stack`/`device`/`auto-route`/`route-exclude-address`/`strict-route`/`auto-detect-interface`/`dns-hijack`/`dns-mode`/`mtu`/`auto-redirect`）。读取时归一化：非法 `stack` 回落 `mips`、`mtu` 只接受 `0` 或 `576–9000`、`dns-hijack` 与 `route-exclude-address` 丢弃非法项、`device` 只允许 `[A-Za-z0-9._-]{0,32}`。Clash Verge 读取本文件时忽略 `tun` 追加键。
+- **管道写入**：`internal/enhance/stage_tun.go` 只覆盖上述白名单键，`tun.enable` 以 GUI 偏好为准，配置里其余 TUN 高级键原样保留；管道阶段顺序仍是 `defaults → tun → dns → …`，`stage_defaults` 不再强制关闭 TUN。
+- **开启顺序**：校验服务就绪 → 写偏好 → 重建运行配置 → 以服务模式重启内核（`replaceCore`）→ 等待内核就绪 → 核实接管 → 回显；全程单飞，界面只读进行中态。
+- **接管核实**：`GET /configs` 的 `tun.enable` 为真，且 `net.Interfaces()` 中存在与偏好 `device` 同名（或平台默认前缀 `utun`/`Meta`/`mihomo`）的网卡，二者一致才算 `Active=true`。只信实际接管，不信偏好或运行配置（FR-022）。
+- **失败回滚**：任一步失败 → 恢复开启前的配置字节、模式偏好与内核状态（以非 TUN 模式重启），写失败项并展示分类原因；不得留下「显示已开启、实际未接管」。降级到进程内模式时强制关闭 TUN。
+- **与系统代理独立**：TUN 开关不改变系统代理的用户设置，反之亦然；两者同时开启若被内核拒绝，按失败路径整体回滚。
 
 ### 5.9 单实例、深链、PAC
 
@@ -865,6 +912,10 @@ CI 流水线：
 | **M7 打磨发布** | 无障碍、RTL、快照测试、迁移向导、签名公证、包管理器 | 验收与回归 | 2 周 |
 
 合计 **20 周（单人）**；两人并行（UI 与内核/系统分线）约 **11–13 周**。
+
+**交付状态（2026-11-17）**：M0–M4 已实现，自动化门禁（`go test`、`-race`、`vet`、
+`checkdoc`、`gofmt`、`golangci-lint`）全绿；M4 的真机项（授权安装、真实 TUN、S1–S12）
+仍待按 `specs/005-service-tun-takeover/quickstart.md` 执行。M5–M7 待规划。
 
 > 与 v0.1（12–16 周）的差额主要来自 UI 全量重写（约 +5 周），抵消部分来自「无前端构建链、无 IPC 契约维护、UI 测试更快」的节省。
 

@@ -102,6 +102,13 @@ Go 没有「类文件」的概念，但**文件归属必须可预测**。新增�
 | 内核生命周期 / 状态机 / 结构化脱敏日志 | `internal/core/manager/*.go`、`internal/core/runstate/*.go`、`internal/core/logger/*.go` | `func (m *Manager) <Verb>(...)`、`logger.Sanitize` |
 | 系统代理某平台实现 | `internal/net/sysproxy/sysproxy_<goos>.go` | 每个平台一份 + `sysproxy_other.go` |
 | 提权协议一条消息 | `internal/privilege/proto/<op>.go` | `type <Op>Request struct` |
+| 提权协议帧/客户端/服务端 | `internal/privilege/{proto/frame.go,client/client.go,server/*.go}` | 每个 op 一个文件；平台鉴权成对 + `_other.go` |
+| 提权服务安装与状态探测 | `internal/privilege/install/{install,service,service_spec,elevate,probe}.go`（平台差异用 `runtime.GOOS` 纯函数 + `_windows/_other.go` 兜底） | `func Install/LocalInstall/Probe(...)` |
+| helper 子命令入口 | `cmd/myclash-helper/main.go` | `serve` / `install` / `uninstall` / `status` |
+| 服务模式内核引擎 | `internal/mihomo/sidecar/engine.go` | 实现 `app.kernelEngine` 的四方法 |
+| `--core` 内核托管 | `internal/mihomo/corehost/corehost.go` | `func Run(...)`，不依赖 `app`/`ui` |
+| 系统代理守卫与网络监视 | `internal/net/guard/{guard,network}.go` | `type Guard`、`type NetworkWatcher` |
+| 构建辅助工具 | `tools/<tool>/main.go` + `main_test.go` | 与 `tools/preview`、`tools/checkdoc` 同构 |
 | 某个外部命令的封装 | 该命令所属领域包内 `<tool>_<goos>.go` | `func run<Tool>(ctx, args...)` |
 | 新语言文案 | `locales/<tag>.json`（源语言 `en`） | 扁平键，见 §12 |
 | 新测试 | 与被测文件同包同目录 `_test.go` | 见 §11 |
