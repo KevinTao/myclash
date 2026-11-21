@@ -28,7 +28,7 @@ var Routes = []Route{
 	{Path: "/rules", Label: locales.NavRules, Icon: icons.Rules},
 	{Path: "/logs", Label: locales.NavLogs, Icon: icons.Logs},
 	{Path: "/unlock", Label: locales.NavUnlock, Icon: icons.Unlock, Planned: "v0.4"},
-	{Path: "/settings", Label: locales.NavSettings, Icon: icons.Settings, Planned: "v0.2"},
+	{Path: "/settings", Label: locales.NavSettings, Icon: icons.Settings},
 }
 
 // routeFor 返回 path 对应的路由；未知路径回落到首页。

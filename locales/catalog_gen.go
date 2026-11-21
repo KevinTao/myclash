@@ -2020,26 +2020,6 @@ func (msgs Messages) SysproxyModeTunUnavailable() string {
 	return Catalog.Format(msgs.locale, "sysproxyModeTunUnavailable", nil)
 }
 
-// ProxiesGroupFilter says "Filter this group"
-// in the language the app shows.
-func ProxiesGroupFilter() string { return In(i18n.Locale()).ProxiesGroupFilter() }
-
-// ProxiesGroupFilter says "Filter this group"
-// in the language of msgs.
-func (msgs Messages) ProxiesGroupFilter() string {
-	return Catalog.Format(msgs.locale, "proxiesGroupFilter", nil)
-}
-
-// ProxiesGroupFilterUnavailable says "Filtering inside a group is not available yet; use the search in the toolbar."
-// in the language the app shows.
-func ProxiesGroupFilterUnavailable() string { return In(i18n.Locale()).ProxiesGroupFilterUnavailable() }
-
-// ProxiesGroupFilterUnavailable says "Filtering inside a group is not available yet; use the search in the toolbar."
-// in the language of msgs.
-func (msgs Messages) ProxiesGroupFilterUnavailable() string {
-	return Catalog.Format(msgs.locale, "proxiesGroupFilterUnavailable", nil)
-}
-
 // ProxiesShowAll says "Show all {count} nodes"
 // in the language the app shows.
 func ProxiesShowAll(count int) string { return In(i18n.Locale()).ProxiesShowAll(count) }
@@ -2048,16 +2028,6 @@ func ProxiesShowAll(count int) string { return In(i18n.Locale()).ProxiesShowAll(
 // in the language of msgs.
 func (msgs Messages) ProxiesShowAll(count int) string {
 	return Catalog.Format(msgs.locale, "proxiesShowAll", map[string]any{"count": count})
-}
-
-// ProxiesCollapse says "Collapse"
-// in the language the app shows.
-func ProxiesCollapse() string { return In(i18n.Locale()).ProxiesCollapse() }
-
-// ProxiesCollapse says "Collapse"
-// in the language of msgs.
-func (msgs Messages) ProxiesCollapse() string {
-	return Catalog.Format(msgs.locale, "proxiesCollapse", nil)
 }
 
 // ProfilesMoreActions says "More actions"
@@ -3936,4 +3906,1034 @@ func ProxiesSearchLabel() string { return In(i18n.Locale()).ProxiesSearchLabel()
 // in the language of msgs.
 func (msgs Messages) ProxiesSearchLabel() string {
 	return Catalog.Format(msgs.locale, "proxiesSearchLabel", nil)
+}
+
+// SettingsGroupsTitle says "Groups"
+// in the language the app shows.
+func SettingsGroupsTitle() string { return In(i18n.Locale()).SettingsGroupsTitle() }
+
+// SettingsGroupsTitle says "Groups"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupsTitle() string {
+	return Catalog.Format(msgs.locale, "settingsGroupsTitle", nil)
+}
+
+// SettingsGroupSystem says "System & permissions"
+// in the language the app shows.
+func SettingsGroupSystem() string { return In(i18n.Locale()).SettingsGroupSystem() }
+
+// SettingsGroupSystem says "System & permissions"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupSystem() string {
+	return Catalog.Format(msgs.locale, "settingsGroupSystem", nil)
+}
+
+// SettingsSystemBody says "Install the privileged service to run the core with administrator rights, enable TUN, and keep the system proxy in pl…"
+// in the language the app shows.
+func SettingsSystemBody() string { return In(i18n.Locale()).SettingsSystemBody() }
+
+// SettingsSystemBody says "Install the privileged service to run the core with administrator rights, enable TUN, and keep the system proxy in pl…"
+// in the language of msgs.
+func (msgs Messages) SettingsSystemBody() string {
+	return Catalog.Format(msgs.locale, "settingsSystemBody", nil)
+}
+
+// SettingsMoreGroups says "More settings arrive in later versions."
+// in the language the app shows.
+func SettingsMoreGroups() string { return In(i18n.Locale()).SettingsMoreGroups() }
+
+// SettingsMoreGroups says "More settings arrive in later versions."
+// in the language of msgs.
+func (msgs Messages) SettingsMoreGroups() string {
+	return Catalog.Format(msgs.locale, "settingsMoreGroups", nil)
+}
+
+// ServiceLabel says "Privileged service"
+// in the language the app shows.
+func ServiceLabel() string { return In(i18n.Locale()).ServiceLabel() }
+
+// ServiceLabel says "Privileged service"
+// in the language of msgs.
+func (msgs Messages) ServiceLabel() string {
+	return Catalog.Format(msgs.locale, "serviceLabel", nil)
+}
+
+// ServiceStatusLabel says "Privileged service status"
+// in the language the app shows.
+func ServiceStatusLabel() string { return In(i18n.Locale()).ServiceStatusLabel() }
+
+// ServiceStatusLabel says "Privileged service status"
+// in the language of msgs.
+func (msgs Messages) ServiceStatusLabel() string {
+	return Catalog.Format(msgs.locale, "serviceStatusLabel", nil)
+}
+
+// ServiceStateNotInstalled says "Not installed"
+// in the language the app shows.
+func ServiceStateNotInstalled() string { return In(i18n.Locale()).ServiceStateNotInstalled() }
+
+// ServiceStateNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) ServiceStateNotInstalled() string {
+	return Catalog.Format(msgs.locale, "serviceStateNotInstalled", nil)
+}
+
+// ServiceStateInstalledNotRunning says "Installed, not running"
+// in the language the app shows.
+func ServiceStateInstalledNotRunning() string {
+	return In(i18n.Locale()).ServiceStateInstalledNotRunning()
+}
+
+// ServiceStateInstalledNotRunning says "Installed, not running"
+// in the language of msgs.
+func (msgs Messages) ServiceStateInstalledNotRunning() string {
+	return Catalog.Format(msgs.locale, "serviceStateInstalledNotRunning", nil)
+}
+
+// ServiceStateRunning says "Running {version}"
+// in the language the app shows.
+func ServiceStateRunning(version string) string {
+	return In(i18n.Locale()).ServiceStateRunning(version)
+}
+
+// ServiceStateRunning says "Running {version}"
+// in the language of msgs.
+func (msgs Messages) ServiceStateRunning(version string) string {
+	return Catalog.Format(msgs.locale, "serviceStateRunning", map[string]any{"version": version})
+}
+
+// ServiceStateNeedsRepair says "Version mismatch, repair required"
+// in the language the app shows.
+func ServiceStateNeedsRepair() string { return In(i18n.Locale()).ServiceStateNeedsRepair() }
+
+// ServiceStateNeedsRepair says "Version mismatch, repair required"
+// in the language of msgs.
+func (msgs Messages) ServiceStateNeedsRepair() string {
+	return Catalog.Format(msgs.locale, "serviceStateNeedsRepair", nil)
+}
+
+// ServiceStateBusy says "Working: {action}"
+// in the language the app shows.
+func ServiceStateBusy(action string) string { return In(i18n.Locale()).ServiceStateBusy(action) }
+
+// ServiceStateBusy says "Working: {action}"
+// in the language of msgs.
+func (msgs Messages) ServiceStateBusy(action string) string {
+	return Catalog.Format(msgs.locale, "serviceStateBusy", map[string]any{"action": action})
+}
+
+// ServiceExpectedVersion says "Expected {version}"
+// in the language the app shows.
+func ServiceExpectedVersion(version string) string {
+	return In(i18n.Locale()).ServiceExpectedVersion(version)
+}
+
+// ServiceExpectedVersion says "Expected {version}"
+// in the language of msgs.
+func (msgs Messages) ServiceExpectedVersion(version string) string {
+	return Catalog.Format(msgs.locale, "serviceExpectedVersion", map[string]any{"version": version})
+}
+
+// ServiceActionBusyInstall says "Installing…"
+// in the language the app shows.
+func ServiceActionBusyInstall() string { return In(i18n.Locale()).ServiceActionBusyInstall() }
+
+// ServiceActionBusyInstall says "Installing…"
+// in the language of msgs.
+func (msgs Messages) ServiceActionBusyInstall() string {
+	return Catalog.Format(msgs.locale, "serviceActionBusyInstall", nil)
+}
+
+// ServiceActionBusyRepair says "Repairing…"
+// in the language the app shows.
+func ServiceActionBusyRepair() string { return In(i18n.Locale()).ServiceActionBusyRepair() }
+
+// ServiceActionBusyRepair says "Repairing…"
+// in the language of msgs.
+func (msgs Messages) ServiceActionBusyRepair() string {
+	return Catalog.Format(msgs.locale, "serviceActionBusyRepair", nil)
+}
+
+// ServiceActionBusyReinstall says "Reinstalling…"
+// in the language the app shows.
+func ServiceActionBusyReinstall() string { return In(i18n.Locale()).ServiceActionBusyReinstall() }
+
+// ServiceActionBusyReinstall says "Reinstalling…"
+// in the language of msgs.
+func (msgs Messages) ServiceActionBusyReinstall() string {
+	return Catalog.Format(msgs.locale, "serviceActionBusyReinstall", nil)
+}
+
+// ServiceActionBusyUninstall says "Uninstalling…"
+// in the language the app shows.
+func ServiceActionBusyUninstall() string { return In(i18n.Locale()).ServiceActionBusyUninstall() }
+
+// ServiceActionBusyUninstall says "Uninstalling…"
+// in the language of msgs.
+func (msgs Messages) ServiceActionBusyUninstall() string {
+	return Catalog.Format(msgs.locale, "serviceActionBusyUninstall", nil)
+}
+
+// ServiceActionInstall says "Install service"
+// in the language the app shows.
+func ServiceActionInstall() string { return In(i18n.Locale()).ServiceActionInstall() }
+
+// ServiceActionInstall says "Install service"
+// in the language of msgs.
+func (msgs Messages) ServiceActionInstall() string {
+	return Catalog.Format(msgs.locale, "serviceActionInstall", nil)
+}
+
+// ServiceActionRepair says "Repair service"
+// in the language the app shows.
+func ServiceActionRepair() string { return In(i18n.Locale()).ServiceActionRepair() }
+
+// ServiceActionRepair says "Repair service"
+// in the language of msgs.
+func (msgs Messages) ServiceActionRepair() string {
+	return Catalog.Format(msgs.locale, "serviceActionRepair", nil)
+}
+
+// ServiceActionReinstall says "Reinstall service"
+// in the language the app shows.
+func ServiceActionReinstall() string { return In(i18n.Locale()).ServiceActionReinstall() }
+
+// ServiceActionReinstall says "Reinstall service"
+// in the language of msgs.
+func (msgs Messages) ServiceActionReinstall() string {
+	return Catalog.Format(msgs.locale, "serviceActionReinstall", nil)
+}
+
+// ServiceActionUninstall says "Uninstall service"
+// in the language the app shows.
+func ServiceActionUninstall() string { return In(i18n.Locale()).ServiceActionUninstall() }
+
+// ServiceActionUninstall says "Uninstall service"
+// in the language of msgs.
+func (msgs Messages) ServiceActionUninstall() string {
+	return Catalog.Format(msgs.locale, "serviceActionUninstall", nil)
+}
+
+// ServiceInstallHint says "Installing writes a system service and asks for administrator approval. It does not change your settings, and you can…"
+// in the language the app shows.
+func ServiceInstallHint() string { return In(i18n.Locale()).ServiceInstallHint() }
+
+// ServiceInstallHint says "Installing writes a system service and asks for administrator approval. It does not change your settings, and you can…"
+// in the language of msgs.
+func (msgs Messages) ServiceInstallHint() string {
+	return Catalog.Format(msgs.locale, "serviceInstallHint", nil)
+}
+
+// ServiceLastError says "Last error: {error}"
+// in the language the app shows.
+func ServiceLastError(error string) string { return In(i18n.Locale()).ServiceLastError(error) }
+
+// ServiceLastError says "Last error: {error}"
+// in the language of msgs.
+func (msgs Messages) ServiceLastError(error string) string {
+	return Catalog.Format(msgs.locale, "serviceLastError", map[string]any{"error": error})
+}
+
+// ServiceViewLogs says "View app logs"
+// in the language the app shows.
+func ServiceViewLogs() string { return In(i18n.Locale()).ServiceViewLogs() }
+
+// ServiceViewLogs says "View app logs"
+// in the language of msgs.
+func (msgs Messages) ServiceViewLogs() string {
+	return Catalog.Format(msgs.locale, "serviceViewLogs", nil)
+}
+
+// ServiceUnsupportedReason says "Not supported on this platform"
+// in the language the app shows.
+func ServiceUnsupportedReason() string { return In(i18n.Locale()).ServiceUnsupportedReason() }
+
+// ServiceUnsupportedReason says "Not supported on this platform"
+// in the language of msgs.
+func (msgs Messages) ServiceUnsupportedReason() string {
+	return Catalog.Format(msgs.locale, "serviceUnsupportedReason", nil)
+}
+
+// ServiceNeedInstall says "Install the privileged service first"
+// in the language the app shows.
+func ServiceNeedInstall() string { return In(i18n.Locale()).ServiceNeedInstall() }
+
+// ServiceNeedInstall says "Install the privileged service first"
+// in the language of msgs.
+func (msgs Messages) ServiceNeedInstall() string {
+	return Catalog.Format(msgs.locale, "serviceNeedInstall", nil)
+}
+
+// ServiceUninstallConfirmTitle says "Uninstall the privileged service?"
+// in the language the app shows.
+func ServiceUninstallConfirmTitle() string { return In(i18n.Locale()).ServiceUninstallConfirmTitle() }
+
+// ServiceUninstallConfirmTitle says "Uninstall the privileged service?"
+// in the language of msgs.
+func (msgs Messages) ServiceUninstallConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "serviceUninstallConfirmTitle", nil)
+}
+
+// ServiceUninstallConfirmBody says "The core will stop and this app will keep working with the in-process core. TUN will no longer be available."
+// in the language the app shows.
+func ServiceUninstallConfirmBody() string { return In(i18n.Locale()).ServiceUninstallConfirmBody() }
+
+// ServiceUninstallConfirmBody says "The core will stop and this app will keep working with the in-process core. TUN will no longer be available."
+// in the language of msgs.
+func (msgs Messages) ServiceUninstallConfirmBody() string {
+	return Catalog.Format(msgs.locale, "serviceUninstallConfirmBody", nil)
+}
+
+// ModeLabel says "Runtime mode"
+// in the language the app shows.
+func ModeLabel() string { return In(i18n.Locale()).ModeLabel() }
+
+// ModeLabel says "Runtime mode"
+// in the language of msgs.
+func (msgs Messages) ModeLabel() string {
+	return Catalog.Format(msgs.locale, "modeLabel", nil)
+}
+
+// ModeEmbedded says "In-process"
+// in the language the app shows.
+func ModeEmbedded() string { return In(i18n.Locale()).ModeEmbedded() }
+
+// ModeEmbedded says "In-process"
+// in the language of msgs.
+func (msgs Messages) ModeEmbedded() string {
+	return Catalog.Format(msgs.locale, "modeEmbedded", nil)
+}
+
+// ModeService says "Service mode"
+// in the language the app shows.
+func ModeService() string { return In(i18n.Locale()).ModeService() }
+
+// ModeService says "Service mode"
+// in the language of msgs.
+func (msgs Messages) ModeService() string {
+	return Catalog.Format(msgs.locale, "modeService", nil)
+}
+
+// ModeStarting says "Switching…"
+// in the language the app shows.
+func ModeStarting() string { return In(i18n.Locale()).ModeStarting() }
+
+// ModeStarting says "Switching…"
+// in the language of msgs.
+func (msgs Messages) ModeStarting() string {
+	return Catalog.Format(msgs.locale, "modeStarting", nil)
+}
+
+// ModeDegradedBadge says " (degraded)"
+// in the language the app shows.
+func ModeDegradedBadge() string { return In(i18n.Locale()).ModeDegradedBadge() }
+
+// ModeDegradedBadge says " (degraded)"
+// in the language of msgs.
+func (msgs Messages) ModeDegradedBadge() string {
+	return Catalog.Format(msgs.locale, "modeDegradedBadge", nil)
+}
+
+// ModeDegradeNote says "Degraded to in-process: {reason}"
+// in the language the app shows.
+func ModeDegradeNote(reason string) string { return In(i18n.Locale()).ModeDegradeNote(reason) }
+
+// ModeDegradeNote says "Degraded to in-process: {reason}"
+// in the language of msgs.
+func (msgs Messages) ModeDegradeNote(reason string) string {
+	return Catalog.Format(msgs.locale, "modeDegradeNote", map[string]any{"reason": reason})
+}
+
+// ModeServiceUnavailable says "Requires a running privileged service"
+// in the language the app shows.
+func ModeServiceUnavailable() string { return In(i18n.Locale()).ModeServiceUnavailable() }
+
+// ModeServiceUnavailable says "Requires a running privileged service"
+// in the language of msgs.
+func (msgs Messages) ModeServiceUnavailable() string {
+	return Catalog.Format(msgs.locale, "modeServiceUnavailable", nil)
+}
+
+// ModeServiceUnavailableHint says "Install or repair the service to use service mode."
+// in the language the app shows.
+func ModeServiceUnavailableHint() string { return In(i18n.Locale()).ModeServiceUnavailableHint() }
+
+// ModeServiceUnavailableHint says "Install or repair the service to use service mode."
+// in the language of msgs.
+func (msgs Messages) ModeServiceUnavailableHint() string {
+	return Catalog.Format(msgs.locale, "modeServiceUnavailableHint", nil)
+}
+
+// ModeReasonPermission says "administrator approval was denied"
+// in the language the app shows.
+func ModeReasonPermission() string { return In(i18n.Locale()).ModeReasonPermission() }
+
+// ModeReasonPermission says "administrator approval was denied"
+// in the language of msgs.
+func (msgs Messages) ModeReasonPermission() string {
+	return Catalog.Format(msgs.locale, "modeReasonPermission", nil)
+}
+
+// ModeReasonNotInstalled says "the service is not installed"
+// in the language the app shows.
+func ModeReasonNotInstalled() string { return In(i18n.Locale()).ModeReasonNotInstalled() }
+
+// ModeReasonNotInstalled says "the service is not installed"
+// in the language of msgs.
+func (msgs Messages) ModeReasonNotInstalled() string {
+	return Catalog.Format(msgs.locale, "modeReasonNotInstalled", nil)
+}
+
+// ModeReasonNotRunning says "the service is not running"
+// in the language the app shows.
+func ModeReasonNotRunning() string { return In(i18n.Locale()).ModeReasonNotRunning() }
+
+// ModeReasonNotRunning says "the service is not running"
+// in the language of msgs.
+func (msgs Messages) ModeReasonNotRunning() string {
+	return Catalog.Format(msgs.locale, "modeReasonNotRunning", nil)
+}
+
+// ModeReasonProtoMismatch says "the service version does not match"
+// in the language the app shows.
+func ModeReasonProtoMismatch() string { return In(i18n.Locale()).ModeReasonProtoMismatch() }
+
+// ModeReasonProtoMismatch says "the service version does not match"
+// in the language of msgs.
+func (msgs Messages) ModeReasonProtoMismatch() string {
+	return Catalog.Format(msgs.locale, "modeReasonProtoMismatch", nil)
+}
+
+// ModeReasonTimeout says "the service did not answer in time"
+// in the language the app shows.
+func ModeReasonTimeout() string { return In(i18n.Locale()).ModeReasonTimeout() }
+
+// ModeReasonTimeout says "the service did not answer in time"
+// in the language of msgs.
+func (msgs Messages) ModeReasonTimeout() string {
+	return Catalog.Format(msgs.locale, "modeReasonTimeout", nil)
+}
+
+// ModeReasonCoreStartFailed says "the core failed to start"
+// in the language the app shows.
+func ModeReasonCoreStartFailed() string { return In(i18n.Locale()).ModeReasonCoreStartFailed() }
+
+// ModeReasonCoreStartFailed says "the core failed to start"
+// in the language of msgs.
+func (msgs Messages) ModeReasonCoreStartFailed() string {
+	return Catalog.Format(msgs.locale, "modeReasonCoreStartFailed", nil)
+}
+
+// TunLabel says "TUN mode"
+// in the language the app shows.
+func TunLabel() string { return In(i18n.Locale()).TunLabel() }
+
+// TunLabel says "TUN mode"
+// in the language of msgs.
+func (msgs Messages) TunLabel() string {
+	return Catalog.Format(msgs.locale, "tunLabel", nil)
+}
+
+// TunStarting says "Switching…"
+// in the language the app shows.
+func TunStarting() string { return In(i18n.Locale()).TunStarting() }
+
+// TunStarting says "Switching…"
+// in the language of msgs.
+func (msgs Messages) TunStarting() string {
+	return Catalog.Format(msgs.locale, "tunStarting", nil)
+}
+
+// TunGuideTitle says "A privileged service is required to turn on TUN"
+// in the language the app shows.
+func TunGuideTitle() string { return In(i18n.Locale()).TunGuideTitle() }
+
+// TunGuideTitle says "A privileged service is required to turn on TUN"
+// in the language of msgs.
+func (msgs Messages) TunGuideTitle() string {
+	return Catalog.Format(msgs.locale, "tunGuideTitle", nil)
+}
+
+// TunGuideBody says "TUN takes over all traffic and needs the core to run as administrator."
+// in the language the app shows.
+func TunGuideBody() string { return In(i18n.Locale()).TunGuideBody() }
+
+// TunGuideBody says "TUN takes over all traffic and needs the core to run as administrator."
+// in the language of msgs.
+func (msgs Messages) TunGuideBody() string {
+	return Catalog.Format(msgs.locale, "tunGuideBody", nil)
+}
+
+// TunGuideInstall says "Install service"
+// in the language the app shows.
+func TunGuideInstall() string { return In(i18n.Locale()).TunGuideInstall() }
+
+// TunGuideInstall says "Install service"
+// in the language of msgs.
+func (msgs Messages) TunGuideInstall() string {
+	return Catalog.Format(msgs.locale, "tunGuideInstall", nil)
+}
+
+// TunGuideWhy says "Why is it needed?"
+// in the language the app shows.
+func TunGuideWhy() string { return In(i18n.Locale()).TunGuideWhy() }
+
+// TunGuideWhy says "Why is it needed?"
+// in the language of msgs.
+func (msgs Messages) TunGuideWhy() string {
+	return Catalog.Format(msgs.locale, "tunGuideWhy", nil)
+}
+
+// TunGuideWhyBody says "Creating a virtual network interface requires administrator rights. The service is installed with your approval and c…"
+// in the language the app shows.
+func TunGuideWhyBody() string { return In(i18n.Locale()).TunGuideWhyBody() }
+
+// TunGuideWhyBody says "Creating a virtual network interface requires administrator rights. The service is installed with your approval and c…"
+// in the language of msgs.
+func (msgs Messages) TunGuideWhyBody() string {
+	return Catalog.Format(msgs.locale, "tunGuideWhyBody", nil)
+}
+
+// TunGuideClose says "Close"
+// in the language the app shows.
+func TunGuideClose() string { return In(i18n.Locale()).TunGuideClose() }
+
+// TunGuideClose says "Close"
+// in the language of msgs.
+func (msgs Messages) TunGuideClose() string {
+	return Catalog.Format(msgs.locale, "tunGuideClose", nil)
+}
+
+// TunEnabledNotice says "TUN is on"
+// in the language the app shows.
+func TunEnabledNotice() string { return In(i18n.Locale()).TunEnabledNotice() }
+
+// TunEnabledNotice says "TUN is on"
+// in the language of msgs.
+func (msgs Messages) TunEnabledNotice() string {
+	return Catalog.Format(msgs.locale, "tunEnabledNotice", nil)
+}
+
+// TunDisabledNotice says "TUN is off"
+// in the language the app shows.
+func TunDisabledNotice() string { return In(i18n.Locale()).TunDisabledNotice() }
+
+// TunDisabledNotice says "TUN is off"
+// in the language of msgs.
+func (msgs Messages) TunDisabledNotice() string {
+	return Catalog.Format(msgs.locale, "tunDisabledNotice", nil)
+}
+
+// TunFailed says "Could not turn on TUN"
+// in the language the app shows.
+func TunFailed() string { return In(i18n.Locale()).TunFailed() }
+
+// TunFailed says "Could not turn on TUN"
+// in the language of msgs.
+func (msgs Messages) TunFailed() string {
+	return Catalog.Format(msgs.locale, "tunFailed", nil)
+}
+
+// TunFailurePermission says "administrator approval was denied"
+// in the language the app shows.
+func TunFailurePermission() string { return In(i18n.Locale()).TunFailurePermission() }
+
+// TunFailurePermission says "administrator approval was denied"
+// in the language of msgs.
+func (msgs Messages) TunFailurePermission() string {
+	return Catalog.Format(msgs.locale, "tunFailurePermission", nil)
+}
+
+// TunFailureService says "the privileged service is unavailable"
+// in the language the app shows.
+func TunFailureService() string { return In(i18n.Locale()).TunFailureService() }
+
+// TunFailureService says "the privileged service is unavailable"
+// in the language of msgs.
+func (msgs Messages) TunFailureService() string {
+	return Catalog.Format(msgs.locale, "tunFailureService", nil)
+}
+
+// TunFailureConfig says "the configuration was rejected"
+// in the language the app shows.
+func TunFailureConfig() string { return In(i18n.Locale()).TunFailureConfig() }
+
+// TunFailureConfig says "the configuration was rejected"
+// in the language of msgs.
+func (msgs Messages) TunFailureConfig() string {
+	return Catalog.Format(msgs.locale, "tunFailureConfig", nil)
+}
+
+// TunFailureTimeout says "the core did not become ready in time"
+// in the language the app shows.
+func TunFailureTimeout() string { return In(i18n.Locale()).TunFailureTimeout() }
+
+// TunFailureTimeout says "the core did not become ready in time"
+// in the language of msgs.
+func (msgs Messages) TunFailureTimeout() string {
+	return Catalog.Format(msgs.locale, "tunFailureTimeout", nil)
+}
+
+// TunFailureKernelRejected says "the core rejected the TUN configuration"
+// in the language the app shows.
+func TunFailureKernelRejected() string { return In(i18n.Locale()).TunFailureKernelRejected() }
+
+// TunFailureKernelRejected says "the core rejected the TUN configuration"
+// in the language of msgs.
+func (msgs Messages) TunFailureKernelRejected() string {
+	return Catalog.Format(msgs.locale, "tunFailureKernelRejected", nil)
+}
+
+// TunFailureVerify says "TUN takeover could not be verified"
+// in the language the app shows.
+func TunFailureVerify() string { return In(i18n.Locale()).TunFailureVerify() }
+
+// TunFailureVerify says "TUN takeover could not be verified"
+// in the language of msgs.
+func (msgs Messages) TunFailureVerify() string {
+	return Catalog.Format(msgs.locale, "tunFailureVerify", nil)
+}
+
+// TunNeedService says "Requires the privileged service"
+// in the language the app shows.
+func TunNeedService() string { return In(i18n.Locale()).TunNeedService() }
+
+// TunNeedService says "Requires the privileged service"
+// in the language of msgs.
+func (msgs Messages) TunNeedService() string {
+	return Catalog.Format(msgs.locale, "tunNeedService", nil)
+}
+
+// TunSettingsButton says "TUN settings…"
+// in the language the app shows.
+func TunSettingsButton() string { return In(i18n.Locale()).TunSettingsButton() }
+
+// TunSettingsButton says "TUN settings…"
+// in the language of msgs.
+func (msgs Messages) TunSettingsButton() string {
+	return Catalog.Format(msgs.locale, "tunSettingsButton", nil)
+}
+
+// TunSettingsTitle says "TUN settings"
+// in the language the app shows.
+func TunSettingsTitle() string { return In(i18n.Locale()).TunSettingsTitle() }
+
+// TunSettingsTitle says "TUN settings"
+// in the language of msgs.
+func (msgs Messages) TunSettingsTitle() string {
+	return Catalog.Format(msgs.locale, "tunSettingsTitle", nil)
+}
+
+// TunStack says "Stack"
+// in the language the app shows.
+func TunStack() string { return In(i18n.Locale()).TunStack() }
+
+// TunStack says "Stack"
+// in the language of msgs.
+func (msgs Messages) TunStack() string {
+	return Catalog.Format(msgs.locale, "tunStack", nil)
+}
+
+// TunMTU says "MTU"
+// in the language the app shows.
+func TunMTU() string { return In(i18n.Locale()).TunMTU() }
+
+// TunMTU says "MTU"
+// in the language of msgs.
+func (msgs Messages) TunMTU() string {
+	return Catalog.Format(msgs.locale, "tunMTU", nil)
+}
+
+// TunAutoRoute says "Auto route"
+// in the language the app shows.
+func TunAutoRoute() string { return In(i18n.Locale()).TunAutoRoute() }
+
+// TunAutoRoute says "Auto route"
+// in the language of msgs.
+func (msgs Messages) TunAutoRoute() string {
+	return Catalog.Format(msgs.locale, "tunAutoRoute", nil)
+}
+
+// TunStrictRoute says "Strict route"
+// in the language the app shows.
+func TunStrictRoute() string { return In(i18n.Locale()).TunStrictRoute() }
+
+// TunStrictRoute says "Strict route"
+// in the language of msgs.
+func (msgs Messages) TunStrictRoute() string {
+	return Catalog.Format(msgs.locale, "tunStrictRoute", nil)
+}
+
+// TunAutoDetectInterface says "Auto detect interface"
+// in the language the app shows.
+func TunAutoDetectInterface() string { return In(i18n.Locale()).TunAutoDetectInterface() }
+
+// TunAutoDetectInterface says "Auto detect interface"
+// in the language of msgs.
+func (msgs Messages) TunAutoDetectInterface() string {
+	return Catalog.Format(msgs.locale, "tunAutoDetectInterface", nil)
+}
+
+// TunDNSHijack says "DNS hijack (one per line)"
+// in the language the app shows.
+func TunDNSHijack() string { return In(i18n.Locale()).TunDNSHijack() }
+
+// TunDNSHijack says "DNS hijack (one per line)"
+// in the language of msgs.
+func (msgs Messages) TunDNSHijack() string {
+	return Catalog.Format(msgs.locale, "tunDNSHijack", nil)
+}
+
+// TunRouteExclude says "Exclude routes (CIDR, one per line)"
+// in the language the app shows.
+func TunRouteExclude() string { return In(i18n.Locale()).TunRouteExclude() }
+
+// TunRouteExclude says "Exclude routes (CIDR, one per line)"
+// in the language of msgs.
+func (msgs Messages) TunRouteExclude() string {
+	return Catalog.Format(msgs.locale, "tunRouteExclude", nil)
+}
+
+// TunAutoRedirect says "Auto redirect (Linux only)"
+// in the language the app shows.
+func TunAutoRedirect() string { return In(i18n.Locale()).TunAutoRedirect() }
+
+// TunAutoRedirect says "Auto redirect (Linux only)"
+// in the language of msgs.
+func (msgs Messages) TunAutoRedirect() string {
+	return Catalog.Format(msgs.locale, "tunAutoRedirect", nil)
+}
+
+// TunSave says "Save TUN settings"
+// in the language the app shows.
+func TunSave() string { return In(i18n.Locale()).TunSave() }
+
+// TunSave says "Save TUN settings"
+// in the language of msgs.
+func (msgs Messages) TunSave() string {
+	return Catalog.Format(msgs.locale, "tunSave", nil)
+}
+
+// TunErrorMTU says "MTU must be empty, 0, or between 576 and 9000."
+// in the language the app shows.
+func TunErrorMTU() string { return In(i18n.Locale()).TunErrorMTU() }
+
+// TunErrorMTU says "MTU must be empty, 0, or between 576 and 9000."
+// in the language of msgs.
+func (msgs Messages) TunErrorMTU() string {
+	return Catalog.Format(msgs.locale, "tunErrorMTU", nil)
+}
+
+// TunErrorStack says "Choose one of mips, gvisor, system, or mixed."
+// in the language the app shows.
+func TunErrorStack() string { return In(i18n.Locale()).TunErrorStack() }
+
+// TunErrorStack says "Choose one of mips, gvisor, system, or mixed."
+// in the language of msgs.
+func (msgs Messages) TunErrorStack() string {
+	return Catalog.Format(msgs.locale, "tunErrorStack", nil)
+}
+
+// TunErrorDNS says "Each entry must look like any:53 or tcp://any:53."
+// in the language the app shows.
+func TunErrorDNS() string { return In(i18n.Locale()).TunErrorDNS() }
+
+// TunErrorDNS says "Each entry must look like any:53 or tcp://any:53."
+// in the language of msgs.
+func (msgs Messages) TunErrorDNS() string {
+	return Catalog.Format(msgs.locale, "tunErrorDNS", nil)
+}
+
+// TunErrorCIDR says "Each entry must be a valid CIDR."
+// in the language the app shows.
+func TunErrorCIDR() string { return In(i18n.Locale()).TunErrorCIDR() }
+
+// TunErrorCIDR says "Each entry must be a valid CIDR."
+// in the language of msgs.
+func (msgs Messages) TunErrorCIDR() string {
+	return Catalog.Format(msgs.locale, "tunErrorCIDR", nil)
+}
+
+// TunSettingsSaved says "TUN settings saved."
+// in the language the app shows.
+func TunSettingsSaved() string { return In(i18n.Locale()).TunSettingsSaved() }
+
+// TunSettingsSaved says "TUN settings saved."
+// in the language of msgs.
+func (msgs Messages) TunSettingsSaved() string {
+	return Catalog.Format(msgs.locale, "tunSettingsSaved", nil)
+}
+
+// GuardLabel says "Proxy guard"
+// in the language the app shows.
+func GuardLabel() string { return In(i18n.Locale()).GuardLabel() }
+
+// GuardLabel says "Proxy guard"
+// in the language of msgs.
+func (msgs Messages) GuardLabel() string {
+	return Catalog.Format(msgs.locale, "guardLabel", nil)
+}
+
+// GuardIntervalLabel says "Check interval (seconds)"
+// in the language the app shows.
+func GuardIntervalLabel() string { return In(i18n.Locale()).GuardIntervalLabel() }
+
+// GuardIntervalLabel says "Check interval (seconds)"
+// in the language of msgs.
+func (msgs Messages) GuardIntervalLabel() string {
+	return Catalog.Format(msgs.locale, "guardIntervalLabel", nil)
+}
+
+// GuardStoppedRepeatedBody says "The system proxy could not be kept after repeated attempts."
+// in the language the app shows.
+func GuardStoppedRepeatedBody() string { return In(i18n.Locale()).GuardStoppedRepeatedBody() }
+
+// GuardStoppedRepeatedBody says "The system proxy could not be kept after repeated attempts."
+// in the language of msgs.
+func (msgs Messages) GuardStoppedRepeatedBody() string {
+	return Catalog.Format(msgs.locale, "guardStoppedRepeatedBody", nil)
+}
+
+// GuardStoppedPermissionBody says "Administrator rights are required to change the system proxy."
+// in the language the app shows.
+func GuardStoppedPermissionBody() string { return In(i18n.Locale()).GuardStoppedPermissionBody() }
+
+// GuardStoppedPermissionBody says "Administrator rights are required to change the system proxy."
+// in the language of msgs.
+func (msgs Messages) GuardStoppedPermissionBody() string {
+	return Catalog.Format(msgs.locale, "guardStoppedPermissionBody", nil)
+}
+
+// GuardStoppedDisabledBody says "The guard is turned off."
+// in the language the app shows.
+func GuardStoppedDisabledBody() string { return In(i18n.Locale()).GuardStoppedDisabledBody() }
+
+// GuardStoppedDisabledBody says "The guard is turned off."
+// in the language of msgs.
+func (msgs Messages) GuardStoppedDisabledBody() string {
+	return Catalog.Format(msgs.locale, "guardStoppedDisabledBody", nil)
+}
+
+// GuardReenable says "Re-enable guard"
+// in the language the app shows.
+func GuardReenable() string { return In(i18n.Locale()).GuardReenable() }
+
+// GuardReenable says "Re-enable guard"
+// in the language of msgs.
+func (msgs Messages) GuardReenable() string {
+	return Catalog.Format(msgs.locale, "guardReenable", nil)
+}
+
+// NetworkLabel says "Network monitor"
+// in the language the app shows.
+func NetworkLabel() string { return In(i18n.Locale()).NetworkLabel() }
+
+// NetworkLabel says "Network monitor"
+// in the language of msgs.
+func (msgs Messages) NetworkLabel() string {
+	return Catalog.Format(msgs.locale, "networkLabel", nil)
+}
+
+// NetworkBody says "Rechecks and restores the system proxy and TUN after network changes or wake-ups."
+// in the language the app shows.
+func NetworkBody() string { return In(i18n.Locale()).NetworkBody() }
+
+// NetworkBody says "Rechecks and restores the system proxy and TUN after network changes or wake-ups."
+// in the language of msgs.
+func (msgs Messages) NetworkBody() string {
+	return Catalog.Format(msgs.locale, "networkBody", nil)
+}
+
+// NetworkOfflineNote says "Network is offline; proxy checks are paused."
+// in the language the app shows.
+func NetworkOfflineNote() string { return In(i18n.Locale()).NetworkOfflineNote() }
+
+// NetworkOfflineNote says "Network is offline; proxy checks are paused."
+// in the language of msgs.
+func (msgs Messages) NetworkOfflineNote() string {
+	return Catalog.Format(msgs.locale, "networkOfflineNote", nil)
+}
+
+// FailuresTitle says "Pending issues"
+// in the language the app shows.
+func FailuresTitle() string { return In(i18n.Locale()).FailuresTitle() }
+
+// FailuresTitle says "Pending issues"
+// in the language of msgs.
+func (msgs Messages) FailuresTitle() string {
+	return Catalog.Format(msgs.locale, "failuresTitle", nil)
+}
+
+// FailuresEmpty says "Nothing needs attention."
+// in the language the app shows.
+func FailuresEmpty() string { return In(i18n.Locale()).FailuresEmpty() }
+
+// FailuresEmpty says "Nothing needs attention."
+// in the language of msgs.
+func (msgs Messages) FailuresEmpty() string {
+	return Catalog.Format(msgs.locale, "failuresEmpty", nil)
+}
+
+// FailureRetry says "Retry: {reason}"
+// in the language the app shows.
+func FailureRetry(reason string) string { return In(i18n.Locale()).FailureRetry(reason) }
+
+// FailureRetry says "Retry: {reason}"
+// in the language of msgs.
+func (msgs Messages) FailureRetry(reason string) string {
+	return Catalog.Format(msgs.locale, "failureRetry", map[string]any{"reason": reason})
+}
+
+// FailureViewLogs says "View app logs"
+// in the language the app shows.
+func FailureViewLogs() string { return In(i18n.Locale()).FailureViewLogs() }
+
+// FailureViewLogs says "View app logs"
+// in the language of msgs.
+func (msgs Messages) FailureViewLogs() string {
+	return Catalog.Format(msgs.locale, "failureViewLogs", nil)
+}
+
+// GuardStoppedFailureMessage says "System proxy could not be kept; automatic restore stopped"
+// in the language the app shows.
+func GuardStoppedFailureMessage() string { return In(i18n.Locale()).GuardStoppedFailureMessage() }
+
+// GuardStoppedFailureMessage says "System proxy could not be kept; automatic restore stopped"
+// in the language of msgs.
+func (msgs Messages) GuardStoppedFailureMessage() string {
+	return Catalog.Format(msgs.locale, "guardStoppedFailureMessage", nil)
+}
+
+// MigrationTitle says "Privileged service needs attention"
+// in the language the app shows.
+func MigrationTitle() string { return In(i18n.Locale()).MigrationTitle() }
+
+// MigrationTitle says "Privileged service needs attention"
+// in the language of msgs.
+func (msgs Messages) MigrationTitle() string {
+	return Catalog.Format(msgs.locale, "migrationTitle", nil)
+}
+
+// MigrationBodyVersionMismatch says "The installed service ({version}) does not match this app."
+// in the language the app shows.
+func MigrationBodyVersionMismatch(version string) string {
+	return In(i18n.Locale()).MigrationBodyVersionMismatch(version)
+}
+
+// MigrationBodyVersionMismatch says "The installed service ({version}) does not match this app."
+// in the language of msgs.
+func (msgs Messages) MigrationBodyVersionMismatch(version string) string {
+	return Catalog.Format(msgs.locale, "migrationBodyVersionMismatch", map[string]any{"version": version})
+}
+
+// MigrationBodyProtoMismatch says "The installed service speaks an older protocol version."
+// in the language the app shows.
+func MigrationBodyProtoMismatch() string { return In(i18n.Locale()).MigrationBodyProtoMismatch() }
+
+// MigrationBodyProtoMismatch says "The installed service speaks an older protocol version."
+// in the language of msgs.
+func (msgs Messages) MigrationBodyProtoMismatch() string {
+	return Catalog.Format(msgs.locale, "migrationBodyProtoMismatch", nil)
+}
+
+// MigrationBodyTunWithoutService says "TUN is on, but the privileged service is unavailable, so traffic is not being taken over."
+// in the language the app shows.
+func MigrationBodyTunWithoutService() string {
+	return In(i18n.Locale()).MigrationBodyTunWithoutService()
+}
+
+// MigrationBodyTunWithoutService says "TUN is on, but the privileged service is unavailable, so traffic is not being taken over."
+// in the language of msgs.
+func (msgs Messages) MigrationBodyTunWithoutService() string {
+	return Catalog.Format(msgs.locale, "migrationBodyTunWithoutService", nil)
+}
+
+// MigrationUseService says "Switch to service mode (install/repair)"
+// in the language the app shows.
+func MigrationUseService() string { return In(i18n.Locale()).MigrationUseService() }
+
+// MigrationUseService says "Switch to service mode (install/repair)"
+// in the language of msgs.
+func (msgs Messages) MigrationUseService() string {
+	return Catalog.Format(msgs.locale, "migrationUseService", nil)
+}
+
+// MigrationUseEmbedded says "Keep normal mode (turn off TUN)"
+// in the language the app shows.
+func MigrationUseEmbedded() string { return In(i18n.Locale()).MigrationUseEmbedded() }
+
+// MigrationUseEmbedded says "Keep normal mode (turn off TUN)"
+// in the language of msgs.
+func (msgs Messages) MigrationUseEmbedded() string {
+	return Catalog.Format(msgs.locale, "migrationUseEmbedded", nil)
+}
+
+// MigrationDontShow says "Do not ask again for this issue"
+// in the language the app shows.
+func MigrationDontShow() string { return In(i18n.Locale()).MigrationDontShow() }
+
+// MigrationDontShow says "Do not ask again for this issue"
+// in the language of msgs.
+func (msgs Messages) MigrationDontShow() string {
+	return Catalog.Format(msgs.locale, "migrationDontShow", nil)
+}
+
+// MigrationDismiss says "Later"
+// in the language the app shows.
+func MigrationDismiss() string { return In(i18n.Locale()).MigrationDismiss() }
+
+// MigrationDismiss says "Later"
+// in the language of msgs.
+func (msgs Messages) MigrationDismiss() string {
+	return Catalog.Format(msgs.locale, "migrationDismiss", nil)
+}
+
+// MigrationWorking says "Working…"
+// in the language the app shows.
+func MigrationWorking() string { return In(i18n.Locale()).MigrationWorking() }
+
+// MigrationWorking says "Working…"
+// in the language of msgs.
+func (msgs Messages) MigrationWorking() string {
+	return Catalog.Format(msgs.locale, "migrationWorking", nil)
+}
+
+// MigrationFailed says "Could not complete: {error}"
+// in the language the app shows.
+func MigrationFailed(error string) string { return In(i18n.Locale()).MigrationFailed(error) }
+
+// MigrationFailed says "Could not complete: {error}"
+// in the language of msgs.
+func (msgs Messages) MigrationFailed(error string) string {
+	return Catalog.Format(msgs.locale, "migrationFailed", map[string]any{"error": error})
+}
+
+// TunResidueFailure says "TUN may have been left behind by the last crash; restart the system if you cannot get online"
+// in the language the app shows.
+func TunResidueFailure() string { return In(i18n.Locale()).TunResidueFailure() }
+
+// TunResidueFailure says "TUN may have been left behind by the last crash; restart the system if you cannot get online"
+// in the language of msgs.
+func (msgs Messages) TunResidueFailure() string {
+	return Catalog.Format(msgs.locale, "tunResidueFailure", nil)
+}
+
+// TunResidueNoticeTitle says "TUN leftovers detected"
+// in the language the app shows.
+func TunResidueNoticeTitle() string { return In(i18n.Locale()).TunResidueNoticeTitle() }
+
+// TunResidueNoticeTitle says "TUN leftovers detected"
+// in the language of msgs.
+func (msgs Messages) TunResidueNoticeTitle() string {
+	return Catalog.Format(msgs.locale, "tunResidueNoticeTitle", nil)
+}
+
+// TunResidueNoticeBody says "The app exited unexpectedly last time. If you still cannot get online, restart the system."
+// in the language the app shows.
+func TunResidueNoticeBody() string { return In(i18n.Locale()).TunResidueNoticeBody() }
+
+// TunResidueNoticeBody says "The app exited unexpectedly last time. If you still cannot get online, restart the system."
+// in the language of msgs.
+func (msgs Messages) TunResidueNoticeBody() string {
+	return Catalog.Format(msgs.locale, "tunResidueNoticeBody", nil)
 }

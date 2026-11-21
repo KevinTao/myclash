@@ -63,11 +63,6 @@ func TestShell_ProxiesWithGroups_RendersNodes(t *testing.T) {
 		Nodes: []app.NodeView{{Name: "HK 01", Delay: 120, Available: true}, {Name: "JP 01", Available: true}},
 	}}
 	snap.Proxies.Groups = groups
-	snap.Proxies.Rows = []app.ProxyRow{
-		{Kind: app.RowGroup, Group: "GLOBAL", Name: "GLOBAL"},
-		{Kind: app.RowNode, Group: "GLOBAL", Name: "HK 01", Delay: 120, Available: true, Selected: true},
-		{Kind: app.RowNode, Group: "GLOBAL", Name: "JP 01", Available: true},
-	}
 
 	tt := newTester(t, snap)
 	if err := tt.Click(locales.NavProxies()); err != nil {
@@ -264,11 +259,6 @@ func TestShell_CrossPageLocateAndManualActionCancelsHighlight(t *testing.T) {
 			{Name: "JP 01", Delay: 90, Available: true},
 		},
 	}}
-	snap.Proxies.Rows = []app.ProxyRow{
-		{Kind: app.RowGroup, Group: "PROXY", Name: "PROXY", Now: "HK 01", Nodes: 2},
-		{Kind: app.RowNode, Group: "PROXY", Name: "HK 01", Delay: 60, Available: true, Selected: true},
-		{Kind: app.RowNode, Group: "PROXY", Name: "JP 01", Delay: 90, Available: true},
-	}
 
 	a := app.NewWithState(snap)
 	sh := New(a)

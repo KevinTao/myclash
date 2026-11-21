@@ -7,11 +7,13 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"image"
 	"image/png"
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 
 	mygoui "github.com/egoist/mygo/ui"
 
@@ -21,26 +23,66 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// main 按参数渲染一页并写出 PNG。
-func main() {
+// previewOptions 是预览工具的命令行参数。
+type previewOptions struct {
+	// out 是输出目录。
+	out string
+	// page 是页面名。
+	page string
+	// dark 表示渲染深色方案。
+	dark bool
+	// width 与 height 是窗口尺寸。
+	width, height int
+	// name 是输出文件名（不含 .png）。
+	name string
+}
+
+// parseFlags 解析命令行参数。
+func parseFlags() previewOptions {
 	out := flag.String("out", ".", "输出目录")
 	page := flag.String(
 		"page", "proxies",
-		"页面：home / proxies / profiles / connections / rules / logs / tables",
+		"页面：home / proxies / profiles / connections / rules / logs / settings / tables",
 	)
 	dark := flag.Bool("dark", false, "渲染深色方案")
 	width := flag.Int("width", 1180, "窗口宽度")
 	height := flag.Int("height", 760, "窗口高度")
+	name := flag.String(
+		"name", "", "输出文件名（不含 .png）；留空按页面与主题生成，如 proxies-dark")
 	flag.Parse()
+	return previewOptions{
+		out: *out, page: *page, dark: *dark,
+		width: *width, height: *height, name: *name,
+	}
+}
 
-	if *page == "tables" {
-		renderTables(*out, *dark, *width, *height)
+// main 按参数渲染一页并写出 PNG。
+func main() {
+	opts := parseFlags()
+	if opts.page == "tables" {
+		renderTables(opts.out, opts.dark, opts.width, opts.height)
 		return
 	}
 
+	tt := previewTester(opts)
+	if err := tt.Click(tabLabel(opts.page)); err != nil {
+		log.Fatalf("切换到 %s: %v", opts.page, err)
+	}
+	path := filepath.Join(opts.out, outputName(opts.page, opts.name, opts.dark)+".png")
+	if err := writePNG(path, tt.Image()); err != nil {
+		log.Fatalf("写出 %s: %v", path, err)
+	}
+	log.Printf("已渲染 %s", path)
+}
+
+// previewTester 构造带壁纸与外壳的测试渲染器。
+func previewTester(opts previewOptions) *mygoui.Tester {
 	snap := sampleSnapshot()
+	if opts.page == "settings" {
+		snap = sampleSettingsSnapshot()
+	}
 	snap.Verge.ThemeMode = "light"
-	if *dark {
+	if opts.dark {
 		snap.Verge.ThemeMode = "dark"
 	}
 
@@ -54,23 +96,22 @@ func main() {
 		})
 		root.Children(func() { shell.View(c) })
 	}
-	tt := mygoui.NewTester(view, *width, *height)
-	tt.SetDark(*dark)
+	tt := mygoui.NewTester(view, opts.width, opts.height)
+	tt.SetDark(opts.dark)
 	tt.SetVibrancy(true)
+	return tt
+}
 
-	if err := tt.Click(tabLabel(*page)); err != nil {
-		log.Fatalf("切换到 %s: %v", *page, err)
+// outputName 返回输出文件名（不含 .png）：优先用 -name，否则按页面与主题
+// 生成，例如 proxies 与 proxies-dark。
+func outputName(page, name string, dark bool) string {
+	if name != "" {
+		return name
 	}
-
-	name := *page + ".png"
-	if *dark {
-		name = *page + "-dark.png"
+	if dark {
+		return page + "-dark"
 	}
-	path := filepath.Join(*out, name)
-	if err := writePNG(path, tt.Image()); err != nil {
-		log.Fatalf("写出 %s: %v", path, err)
-	}
-	log.Printf("已渲染 %s", path)
+	return page
 }
 
 // writePNG 把渲染结果写到 path。
@@ -100,6 +141,8 @@ func tabLabel(page string) string {
 		return locales.NavRules()
 	case "logs":
 		return locales.NavLogs()
+	case "settings":
+		return locales.NavSettings()
 	default:
 		return locales.NavProxies()
 	}
@@ -159,41 +202,267 @@ func sampleTraffic(snap *app.Snapshot) {
 	snap.Traffic.MinuteYLabels = [5]string{"40M", "30M", "20M", "10M", "0"}
 }
 
-// sampleProxies 填三个策略组，覆盖选中、未选中与不可用三种行。
-func sampleProxies(snap *app.Snapshot) {
-	groups := []app.GroupView{
-		{Name: "🚀 节点选择", Type: "Selector", Now: "🇭🇰 香港 01 · IPLC", Nodes: []app.NodeView{
-			{Name: "🇭🇰 香港 01 · IPLC", Delay: 42, Available: true},
-			{Name: "🇭🇰 香港 02 · IPLC", Delay: 48, Available: true},
-			{Name: "🇭🇰 香港 03 · BGP", Delay: 58, Available: true},
-			{Name: "🇯🇵 东京 01", Delay: 86, Available: true},
-			{Name: "🇯🇵 东京 02", Delay: 92, Available: true},
-			{Name: "🇯🇵 大阪 01", Delay: 104, Available: true},
-			{Name: "🇸🇬 新加坡 01", Delay: 163, Available: true},
-			{Name: "🇸🇬 新加坡 02", Delay: 178, Available: true},
-			{Name: "🇺🇸 洛杉矶 01", Delay: 186, Available: true},
-			{Name: "🇺🇸 洛杉矶 03", Delay: 0, Available: false},
-			{Name: "🇩🇪 法兰克福 01", Delay: 248, Available: true},
-			{Name: "🇬🇧 伦敦 01", Delay: 0, Available: false},
-		}},
-		{Name: "♻️ 自动选择", Type: "URLTest", Now: "🇭🇰 香港 01 · IPLC", Nodes: []app.NodeView{
-			{Name: "🇭🇰 香港 01 · IPLC", Delay: 42, Available: true},
-			{Name: "🇯🇵 日本 03 · IEPL", Delay: 78, Available: true},
-		}},
-		{Name: "🌍 国外媒体", Type: "Fallback", Now: "🇺🇸 美国 05 · 流媒体", Nodes: []app.NodeView{
-			{Name: "🇺🇸 美国 05 · 流媒体", Delay: 268, Available: true},
-			{Name: "🚀 节点选择", GroupType: "Selector"},
-		}},
+// previewRegion 是预览数据里的一个地区：名称、旗帜与节点数。29 个地区合计
+// 74 个节点，与内部大配置夹具的口径一致。
+type previewRegion struct {
+	code, label, flag string
+	count             int
+}
+
+// previewRegions 返回预览用的地区表。
+func previewRegions() []previewRegion {
+	return []previewRegion{
+		{"HK", "香港", "🇭🇰", 5},
+		{"JP", "日本", "🇯🇵", 5},
+		{"US", "美国", "🇺🇸", 5},
+		{"SG", "新加坡", "🇸🇬", 5},
+		{"TW", "台湾", "🇹🇼", 5},
+		{"KR", "韩国", "🇰🇷", 3},
+		{"MY", "马来西亚", "🇲🇾", 3},
+		{"TH", "泰国", "🇹🇭", 3},
+		{"GB", "英国", "🇬🇧", 3},
+		{"DE", "德国", "🇩🇪", 2},
+		{"FR", "法国", "🇫🇷", 2},
+		{"NL", "荷兰", "🇳🇱", 2},
+		{"CA", "加拿大", "🇨🇦", 2},
+		{"AU", "澳大利亚", "🇦🇺", 2},
+		{"IT", "意大利", "🇮🇹", 2},
+		{"CH", "瑞士", "🇨🇭", 2},
+		{"UA", "乌克兰", "🇺🇦", 2},
+		{"TR", "土耳其", "🇹🇷", 2},
+		{"IS", "冰岛", "🇮🇸", 2},
+		{"IN", "印度", "🇮🇳", 1},
+		{"VN", "越南", "🇻🇳", 2},
+		{"PH", "菲律宾", "🇵🇭", 2},
+		{"ID", "印度尼西亚", "🇮🇩", 1},
+		{"KH", "柬埔寨", "🇰🇭", 1},
+		{"MX", "墨西哥", "🇲🇽", 2},
+		{"BR", "巴西", "🇧🇷", 2},
+		{"AR", "阿根廷", "🇦🇷", 2},
+		{"NO", "挪威", "🇳🇴", 2},
+		{"NG", "尼日利亚", "🇳🇬", 2},
 	}
+}
+
+// previewNodes 按地区表生成 74 个节点：三种协议轮换，延时从 38ms 起起伏，
+// 每第 13 个节点标为不可用，让健康条与红色胶囊都能出现在预览里。
+func previewNodes() []app.NodeView {
+	protocols := []string{"trojan", "hy2", "ss"}
+	var out []app.NodeView
+	idx := 0
+	for _, r := range previewRegions() {
+		for i := 1; i <= r.count; i++ {
+			idx++
+			available := idx%13 != 0
+			delay := 0
+			if available {
+				delay = 38 + (idx*17)%240
+			}
+			out = append(out, app.NodeView{
+				Name:      fmt.Sprintf("%s %s %02d", r.flag, r.label, i),
+				Delay:     delay,
+				Available: available,
+				Protocol:  protocols[idx%len(protocols)],
+				Region:    app.RegionRef{Code: r.code, Label: r.label, Flag: r.flag},
+			})
+		}
+	}
+	return out
+}
+
+// previewPicker 按地区前缀从节点表里挑成员，最多取 limit 个；用于把一个
+// 组写成「香港 3 个、日本 2 个……」这样的可读形式。
+func previewPicker(nodes []app.NodeView) func(flag string, limit int) []app.NodeView {
+	return func(flag string, limit int) []app.NodeView {
+		var out []app.NodeView
+		for _, n := range nodes {
+			if n.Region.Flag != flag || len(out) >= limit {
+				continue
+			}
+			out = append(out, n)
+		}
+		return out
+	}
+}
+
+// sampleProxies 填 11 个组、74 个节点、29 个地区、3 层嵌套的代理页数据。
+func sampleProxies(snap *app.Snapshot) {
+	nodes := previewNodes()
+	pick := previewPicker(nodes)
+	auto := previewGroup("♻️ 自动选择", "URLTest", false, concatNodes(
+		pick("🇭🇰", 3), pick("🇯🇵", 3), pick("🇺🇸", 2), pick("🇸🇬", 2)))
+	groups := []app.GroupView{
+		// 入口组像真实订阅一样列出全部 74 个节点，并额外指向一个子组，
+		// 让截图同时出现嵌套卡片、进入按钮与三层链路。
+		previewGroup("🚀 代理", "Selector", true, concatNodes(
+			[]app.NodeView{previewNested("🔰 节点选择", "Selector")}, nodes)),
+		previewGroup("🔰 节点选择", "Selector", true, concatNodes(
+			[]app.NodeView{previewNested("♻️ 自动选择", "URLTest")},
+			pick("🇭🇰", 2), pick("🇯🇵", 2), pick("🇺🇸", 2), pick("🇸🇬", 2),
+			pick("🇹🇼", 2), pick("🇰🇷", 2))),
+		previewGroup("🤖 AI 服务", "Selector", true, concatNodes(
+			[]app.NodeView{previewNested("🔰 节点选择", "Selector")},
+			pick("🇯🇵", 5), pick("🇺🇸", 5), pick("🇸🇬", 5))),
+		previewGroup("📺 流媒体", "Selector", true, concatNodes(
+			pick("🇺🇸", 5), pick("🇯🇵", 3), pick("🇸🇬", 3), pick("🇭🇰", 2), pick("🇬🇧", 2))),
+		previewGroup("🎮 游戏", "Selector", true, concatNodes(
+			pick("🇯🇵", 5), pick("🇰🇷", 3), pick("🇭🇰", 3), pick("🇹🇼", 2))),
+		previewGroup("🌍 国际", "Selector", true, concatNodes(
+			pick("🇺🇸", 5), pick("🇬🇧", 3), pick("🇩🇪", 2), pick("🇫🇷", 2), pick("🇳🇱", 2))),
+		previewGroup("🇨🇳 国内", "Selector", true, concatNodes(
+			pick("🇭🇰", 5), pick("🇹🇼", 5), pick("🇸🇬", 5))),
+		previewGroup("📱 社交", "Selector", true, concatNodes(
+			pick("🇸🇬", 5), pick("🇺🇸", 3), pick("🇯🇵", 2), pick("🇭🇰", 2))),
+		previewGroup("🎵 音乐", "Selector", true, concatNodes(
+			pick("🇺🇸", 4), pick("🇯🇵", 4), pick("🇭🇰", 2))),
+		previewGroup("🛒 购物", "Selector", true, concatNodes(
+			pick("🇺🇸", 3), pick("🇯🇵", 3), pick("🇸🇬", 2), pick("🇭🇰", 2))),
+		auto,
+	}
+	groups[0].Now = "🔰 节点选择"
+	groups[1].Now = "♻️ 自动选择"
+	groups[len(groups)-1].Now = "🇭🇰 香港 01"
 	snap.Proxies.Groups = groups
-	snap.Proxies.Rows = flatten(groups)
-	snap.Proxies.ActiveGroup = "🚀 节点选择"
-	snap.Proxies.ActiveNode = "🇭🇰 香港 01 · IPLC"
-	snap.Proxies.ActiveDelay = 42
-	snap.Proxies.ActiveAvailable = true
-	snap.Proxies.AverageDelay = 104
-	snap.Proxies.Total = 15
-	snap.Proxies.Online = 13
+	snap.Proxies.Prefs = app.ProxiesPrefs{
+		ActiveGroup: "🚀 代理", Sort: "default", Density: "detailed",
+		Filter: "all", Scope: "group",
+	}
+	snap.Proxies.ActiveGroup = "🚀 代理"
+	snap.Proxies.ActiveNode = groups[0].Now
+	snap.Proxies.Regions = previewRegionFacets(groups[0].Nodes)
+	snap.Proxies.Chain = previewChain(groups, "🚀 代理")
+	snap.Proxies.ActiveDelay = snap.Proxies.Chain.Terminal.Delay
+	snap.Proxies.ActiveAvailable = snap.Proxies.Chain.Terminal.Available
+	snap.Proxies.Total, snap.Proxies.Online = previewTotals(nodes)
+}
+
+// previewNested 把一个组写成另一个组的成员。
+func previewNested(name, typ string) app.NodeView {
+	return app.NodeView{Name: name, GroupType: typ, Available: true}
+}
+
+// previewGroup 用成员构造策略组，并按完整成员列表计算概览统计。
+func previewGroup(name, typ string, selectable bool, nodes []app.NodeView) app.GroupView {
+	return app.GroupView{
+		Name: name, Type: typ, Nodes: nodes, Selectable: selectable,
+		Stats: previewStats(nodes),
+	}
+}
+
+// concatNodes 顺次拼接多段成员。
+func concatNodes(parts ...[]app.NodeView) []app.NodeView {
+	var out []app.NodeView
+	for _, part := range parts {
+		out = append(out, part...)
+	}
+	return out
+}
+
+// previewStats 与 app 的组概览口径一致：可用数、未测数、需关注数与平均延时。
+func previewStats(nodes []app.NodeView) app.GroupStats {
+	stats := app.GroupStats{Total: len(nodes)}
+	sum, tested := 0, 0
+	for _, n := range nodes {
+		if n.Available {
+			stats.Available++
+		}
+		if n.Available && n.Delay == 0 {
+			stats.Untested++
+		}
+		if !n.Available || n.Delay > 300 {
+			stats.Attention++
+		}
+		if n.Available && n.Delay > 0 {
+			sum += n.Delay
+			tested++
+		}
+	}
+	if tested > 0 {
+		stats.AverageDelay = sum / tested
+	}
+	return stats
+}
+
+// previewRegionFacets 统计一个组的地区分布，按节点数降序，供地区筛选条使用。
+func previewRegionFacets(nodes []app.NodeView) []app.RegionFacet {
+	index := map[string]int{}
+	var out []app.RegionFacet
+	for _, n := range nodes {
+		if n.GroupType != "" {
+			continue
+		}
+		key := n.Region.Label
+		if i, ok := index[key]; ok {
+			out[i].Count++
+			continue
+		}
+		index[key] = len(out)
+		out = append(out, app.RegionFacet{
+			Code: n.Region.Code, Label: n.Region.Label, Flag: n.Region.Flag, Count: 1,
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
+	return out
+}
+
+// previewChain 沿每个组的当前成员向下解析，得到活动组到具体节点的链路。
+func previewChain(groups []app.GroupView, active string) app.ChainView {
+	byName := make(map[string]app.GroupView, len(groups))
+	for _, g := range groups {
+		byName[g.Name] = g
+	}
+	var chain app.ChainView
+	name := active
+	for depth := 0; depth < 8; depth++ {
+		g, ok := byName[name]
+		if !ok {
+			break
+		}
+		chain.Steps = append(chain.Steps, app.ChainStep{
+			Name: g.Name, Kind: app.ChainStepGroup, Available: true,
+		})
+		chain.Depth++
+		node, ok := previewMember(g, g.Now)
+		if !ok {
+			return chain
+		}
+		if node.GroupType == "" {
+			chain.Steps = append(chain.Steps, app.ChainStep{
+				Name: node.Name, Kind: app.ChainStepNode,
+				Delay: node.Delay, Available: node.Available,
+			})
+			chain.Terminal = node
+			return chain
+		}
+		name = node.Name
+	}
+	chain.Truncated = true
+	return chain
+}
+
+// previewMember 返回组里指定名字的成员。
+func previewMember(g app.GroupView, name string) (app.NodeView, bool) {
+	for _, n := range g.Nodes {
+		if n.Name == name {
+			return n, true
+		}
+	}
+	return app.NodeView{}, false
+}
+
+// previewTotals 统计唯一节点的总数与可用数，与「全部测速」的去重口径一致。
+func previewTotals(nodes []app.NodeView) (total, online int) {
+	seen := map[string]bool{}
+	for _, n := range nodes {
+		if _, ok := seen[n.Name]; ok {
+			continue
+		}
+		seen[n.Name] = true
+		if n.Available {
+			online++
+		}
+	}
+	return len(seen), online
 }
 
 // sampleProfiles 填四份配置，覆盖当前项、普通项、本地文件与失败项。
@@ -223,19 +492,4 @@ func sampleProfiles(snap *app.Snapshot) {
 			},
 		},
 	}
-}
-
-// flatten 把策略组展开成列表行，与 app 的投影保持一致。
-func flatten(groups []app.GroupView) []app.ProxyRow {
-	var rows []app.ProxyRow
-	for _, g := range groups {
-		rows = append(rows, app.ProxyRow{Kind: app.RowGroup, Group: g.Name, Name: g.Name})
-		for _, n := range g.Nodes {
-			rows = append(rows, app.ProxyRow{
-				Kind: app.RowNode, Group: g.Name, Name: n.Name,
-				Delay: n.Delay, Available: n.Available, Selected: n.Name == g.Now,
-			})
-		}
-	}
-	return rows
 }

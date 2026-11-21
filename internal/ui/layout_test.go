@@ -169,17 +169,6 @@ func layoutSnapshot() app.Snapshot {
 	snap.Proxies.ActiveDelay = 42
 	snap.Proxies.ActiveAvailable = true
 	snap.Proxies.AverageDelay = 108
-	for _, g := range groups {
-		snap.Proxies.Rows = append(snap.Proxies.Rows, app.ProxyRow{
-			Kind: app.RowGroup, Group: g.Name, Name: g.Name, Nodes: len(g.Nodes), Now: g.Now,
-		})
-		for _, n := range g.Nodes {
-			snap.Proxies.Rows = append(snap.Proxies.Rows, app.ProxyRow{
-				Kind: app.RowNode, Group: g.Name, Name: n.Name,
-				Delay: n.Delay, Available: n.Available, Selected: n.Name == g.Now,
-			})
-		}
-	}
 	return snap
 }
 

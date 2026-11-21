@@ -6,7 +6,6 @@ package ui
 
 import (
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -15,7 +14,6 @@ import (
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/ui/dialog"
-	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
@@ -42,6 +40,24 @@ type Shell struct {
 	profileIcons profileIconCache
 	// confirm 是当前确认框状态。
 	confirm dialog.Confirm
+	// serviceConfirm 是卸载提权服务的二次确认。
+	serviceConfirm dialog.Confirm
+	// tunOn 是 TUN 开关的编辑值。
+	tunOn bool
+	// tunDlg 是 TUN 设置对话框状态。
+	tunDlg dialog.TunSettings
+	// tunGuideOpen 控制顶栏的「需要提权服务」引导卡片。
+	tunGuideOpen bool
+	// tunGuideWhy 控制引导卡片里的原因说明是否展开。
+	tunGuideWhy bool
+	// guardOn 是代理守卫开关的编辑值。
+	guardOn bool
+	// guardInterval 是守卫周期的编辑值（秒）。
+	guardInterval float64
+	// migration 是迁移/修复向导的界面状态。
+	migration dialog.ServiceMigration
+	// migrationFingerprint 是向导已同步的指纹，避免每帧重置草稿。
+	migrationFingerprint string
 	// pendingDelete 是等待确认删除的配置。
 	pendingDelete []string
 	// profileForm 是订阅字段表单的界面状态。
@@ -120,134 +136,13 @@ func (s *Shell) View(c *mygoui.Context) {
 		mygoui.Box(c).Height(1).Background(p.Separator)
 		s.tabbar(c, p)
 		mygoui.Box(c).Height(1).Background(p.Separator)
+		if s.tunGuideOpen {
+			s.tunGuide(c, p)
+			mygoui.Box(c).Height(1).Background(p.Separator)
+		}
 		s.content(c, snap, p)
 	})
 	s.overlay(c, snap)
-}
-
-// topbar 绘制应用标识、代理方式、系统代理开关与设置入口。
-//
-// 版式对齐设计稿：标识与标题在左，代理方式分段控件、开关与齿轮靠右。
-// TUN 模式当前版本不提供（需要 root 与独立内核），保留分段位置并置为
-// 不可选，避免界面与服务能力对不上。
-func (s *Shell) topbar(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	bar := c.TitleBar()
-	mygoui.Row(c).
-		Height(max(theme.TopbarHeight, bar.Height)).
-		Padding(0, theme.SpaceL+bar.Right, 0, theme.SpaceL+bar.Left).
-		Gap(theme.SpaceM).
-		AlignItems(mygoui.Center).
-		Background(p.Topbar).
-		DragWindow().
-		Children(func() {
-			if s.logo != nil {
-				mygoui.Image(c, s.logo).Size(26, 26).Label("MyClash")
-			} else {
-				widget.IconTile(c, 26, 7, p.Accent, p.Purple, p.AccentText, icons.Bolt, 14)
-			}
-			mygoui.Text(c, "MyClash").
-				FontSize(theme.TextRow).
-				FontWeight(600).
-				LetterSpacing(-0.13).
-				TextColor(p.Text)
-			statusPill(c, snap, p)
-			mygoui.Spacer(c)
-			s.proxyMode(c, p)
-			s.powerButton(c, snap, p)
-			settings := widget.IconButton(c, p, icons.Settings, locales.NavSettings(),
-				s.router.Path() == "/settings")
-			if settings.Clicked() {
-				s.router.Push("/settings")
-			}
-		})
-}
-
-// proxyMode 绘制代理方式分段控件。系统代理是唯一可用的方式，TUN 保留位置
-// 并置为禁用；选中态只反映当前事实，不提供切换。
-func (s *Shell) proxyMode(c *mygoui.Context, p theme.Palette) {
-	track := widget.SegmentTrack(c, p)
-	track.Children(func() {
-		widget.Segment(c, p, locales.SysproxyModeSystem(), true)
-		tun := widget.Segment(c, p, locales.SysproxyModeTun(), false)
-		tun.Disabled(true)
-		tun.Tooltip(locales.SysproxyModeTunUnavailable())
-	})
-	track.Label(locales.SysproxyModeLabel())
-}
-
-// statusPill 概括内核当前阶段。
-func statusPill(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	text, fg, bg, dot := runStatus(snap, p)
-	widget.Pill(c, p, text, fg, bg, dot)
-}
-
-// powerButton 绘制顶部的系统代理开关。
-func (s *Shell) powerButton(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	st := snap.Sysproxy
-	if !st.Busy {
-		s.proxyOn = st.Enabled
-	}
-	text, fg, bg, border := powerLook(st, s.proxyOn, p)
-
-	b := mygoui.ButtonBase(c).
-		Height(theme.TabHeight).
-		Padding(0, 13, 0, 11).
-		Radius(15).
-		Gap(7).
-		AlignItems(mygoui.Center).
-		Background(bg).
-		Border(1, border).
-		Tooltip(locales.SysproxyLabel()).
-		Disabled(st.Busy).
-		Transition(mygoui.ElementTransition{Duration: 180 * time.Millisecond, Colors: true})
-	if b.Hovered() && !st.Busy {
-		b.Background(p.FillStrong)
-	}
-	if s.proxyOn && !st.Busy && st.Kind == "" {
-		b.Shadow(0, 0, 0, 3, p.Green.Alpha(0.10)).
-			Shadow(0, 2, 10, 0, p.Green.Alpha(0.22))
-	}
-	b.Children(func() {
-		if st.Busy {
-			mygoui.Spinner(c).FontSize(12)
-			return
-		}
-		dot := p.TextFaint
-		if s.proxyOn {
-			dot = p.Green
-		}
-		mygoui.Box(c).Size(8, 8).Radius(4).Background(dot).
-			Shadow(0, 0, 8, 0, dot.Alpha(0.55))
-		mygoui.Text(c, text).FontSize(theme.TextBody).FontWeight(600).TextColor(fg).SingleLine()
-	})
-	if b.Clicked() && !st.Busy {
-		s.proxyOn = !s.proxyOn
-		s.app.ApplySysproxy(s.proxyOn)
-	}
-}
-
-// powerLook 返回系统代理胶囊的文本与配色。
-func powerLook(st app.SysproxyView, on bool, p theme.Palette) (
-	text string, fg, bg, border mygoui.Color,
-) {
-	text, fg, bg, border = locales.SysproxyOff(), p.TextMuted, p.Fill, p.CardBorder
-	if on {
-		text, fg, bg, border = locales.SysproxyOn(), p.GreenText,
-			p.Green.Alpha(0.12), p.Green.Alpha(0.30)
-	}
-	switch {
-	case st.Busy:
-		return locales.SysproxyBusy(), p.TextMuted, p.Fill, p.CardBorder
-	case st.Kind == "noPrivilege":
-		return locales.SysproxyNoPrivilege(), p.OrangeText,
-			p.OrangeSoft, p.Orange.Alpha(0.30)
-	case st.Kind == "unsupported":
-		return locales.SysproxyUnsupported(), p.OrangeText,
-			p.OrangeSoft, p.Orange.Alpha(0.30)
-	case st.Kind != "":
-		return locales.SysproxyFailed(), p.RedText, p.RedSoft, p.Red.Alpha(0.30)
-	}
-	return text, fg, bg, border
 }
 
 // tabbar 绘制页面标签；设置项靠右，与其他标签分开。
@@ -382,6 +277,8 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 		s.proxiesPage(c, snap, p)
 	case "/profiles":
 		s.profilesPage(c, snap, p)
+	case "/settings":
+		s.settingsPage(c, snap, p)
 	default:
 		s.obsOrPlaceholderPage(c, p, snap, r)
 	}
@@ -392,6 +289,9 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	s.obsOverlay(c)
 	dialog.ConfirmDialog(c, &s.confirm, s.runPendingDelete)
+	dialog.ConfirmDialog(c, &s.serviceConfirm, func() { s.app.UninstallService() })
+	dialog.TunSettingsDialog(c, &s.tunDlg, dialog.TunSettingsActions{Save: s.saveTunSettings})
+	s.migrationOverlay(c, snap)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },
 		Create: func() { s.app.ImportURLNewWith(s.pendingImport, s.importDlg.AddOnly) },
@@ -470,20 +370,6 @@ func (s *Shell) pickAndImport() {
 		}
 		s.app.ImportFile(paths[0])
 	}()
-}
-
-// runStatus 把运行阶段映射为状态胶囊的文本与配色。
-func runStatus(snap app.Snapshot, p theme.Palette) (text string, fg, bg, dot mygoui.Color) {
-	switch snap.Run.Phase {
-	case app.PhaseReady:
-		return locales.CoreReady(), p.GreenText, p.GreenSoft, p.Green
-	case app.PhaseStarting:
-		return locales.CoreStarting(), p.OrangeText, p.OrangeSoft, p.Orange
-	case app.PhaseFailed:
-		return locales.HeroFailed(), p.RedText, p.RedSoft, p.Red
-	default:
-		return locales.HeroStopped(), p.TextMuted, p.Fill, p.TextFaint
-	}
 }
 
 // weight 返回选中标签的字重。
