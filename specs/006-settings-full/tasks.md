@@ -17,9 +17,9 @@ description: "M5 设置全量实施任务清单（006-settings-full）"
 
 **Purpose**: 在架构与代码规范中登记新包位置并准备国际化占位
 
-- [ ] T001 在 `docs/02-technical-architecture.md` §4 与 `docs/04-coding-standards.md` §2.5 登记 `internal/net/pac` 与 `internal/config/dns` 的包职责与依赖边界
-- [ ] T002 [P] 新增 `docs/adr/0005-settings-schema-and-pac.md` 记录 ADR-013 设置目录 schema、PAC 本地服务、DNS 覆写与轻量模式生命周期决策
-- [ ] T003 [P] 核对 `internal/ui/page_settings*.go` 既有结构，确保扩展 7 分组后单文件严格 `≤ 500` 行
+- [x] T001 在 `docs/02-technical-architecture.md` §4 与 `docs/04-coding-standards.md` §2.5 登记 `internal/net/pac` 与 `internal/config/dns` 的包职责与依赖边界
+- [x] T002 [P] 新增 `docs/adr/0006-settings-schema-and-pac.md` 记录 ADR-013 设置目录 schema、PAC 本地服务、DNS 覆写与轻量模式生命周期决策
+- [x] T003 [P] 核对 `internal/ui/page_settings*.go` 既有结构，确保扩展 7 分组后单文件严格 `≤ 500` 行
 
 ---
 
@@ -29,17 +29,17 @@ description: "M5 设置全量实施任务清单（006-settings-full）"
 
 **⚠️ CRITICAL**: 所有用户故事均依赖本阶段完成
 
-- [ ] T004 扩展 `internal/config/verge/model.go` 与新建 `internal/config/verge/settings_defaults.go`，补齐 `data-model.md` §1 全部字段、默认值、归一化与 `MergeYAMLKeepingUnknown` 兼容
-- [ ] T005 [P] 编写 `internal/config/verge/settings_test.go`，覆盖全部新字段默认值、非法值回落、YAML 往返与未知键保留
-- [ ] T006 [P] 新建 `internal/config/dns/model.go` 与 `internal/config/dns/store.go`，实现 `dns_config.yaml` 模型校验与 `0600` 原子读写
-- [ ] T007 [P] 编写 `internal/config/dns/dns_test.go`，覆盖默认回落、字段校验、原子写入与未知键保留
-- [ ] T008 [P] 扩展 `internal/config/uistate/model.go`（`LastPage`、`SettingsGroup`）与 `internal/config/profiles/model.go`（`Option.UseDNSOverride *bool`）并补单测
-- [ ] T009 新建 `internal/net/pac/server.go` 与 `internal/net/pac/server_test.go`，实现仅监听 `127.0.0.1` 的 PAC HTTP 服务（开启返回 200 并替换 `%mixed-port%`，关闭返回 503）
-- [ ] T010 扩展 `internal/net/sysproxy/sysproxy.go` 及三平台实现，新增 `EnablePAC(ctx, pacURL)`、`Status.PACURL`、`Status.Bypass` 并补单测
-- [ ] T011 扩展 `internal/enhance/stage_defaults.go` 与新建 `internal/enhance/stage_dns.go`，接入 `allow-lan`/绑定地址/IPv6/统一延时/日志级别/多端口/外部控制器/CORS/隧道/DNS 覆写及 `BuiltinEnhanced` 开关（`ST-29a`）
-- [ ] T012 [P] 编写 `internal/enhance/stage_dns_test.go` 与更新 `internal/enhance/pipeline_test.go`，覆盖 DNS 开关切换、外部控制器默认关闭、`ST-29a` 开关前后差异
-- [ ] T013 [P] 新建 `internal/core/logger/cleanup.go` 与 `internal/core/logger/cleanup_test.go`，支持动态更新日志级别/大小/保留数及按天清理历史日志（绝不删除当日文件）
-- [ ] T014 新建 `internal/app/snapshot_settings.go` 与 `internal/app/usecase_settings.go`，挂载 `Snapshot.Settings` 并提供统一设置读改写与重载触发机制
+- [x] T004 扩展 `internal/config/verge/model.go` 与新建 `internal/config/verge/settings_defaults.go`，补齐 `data-model.md` §1 全部字段、默认值、归一化与 `MergeYAMLKeepingUnknown` 兼容
+- [x] T005 [P] 编写 `internal/config/verge/settings_test.go`，覆盖全部新字段默认值、非法值回落、YAML 往返与未知键保留
+- [x] T006 [P] 新建 `internal/config/dns/model.go` 与 `internal/config/dns/store.go`，实现 `dns_config.yaml` 模型校验与 `0600` 原子读写
+- [x] T007 [P] 编写 `internal/config/dns/dns_test.go`，覆盖默认回落、字段校验、原子写入与未知键保留
+- [x] T008 [P] 扩展 `internal/config/uistate/model.go`（`LastPage`、`SettingsGroup`）与 `internal/config/profiles/model.go`（`Option.UseDNSOverride *bool`）并补单测
+- [x] T009 新建 `internal/net/pac/server.go` 与 `internal/net/pac/server_test.go`，实现仅监听 `127.0.0.1` 的 PAC HTTP 服务（开启返回 200 并替换 `%mixed-port%`，关闭返回 503）
+- [x] T010 扩展 `internal/net/sysproxy/sysproxy.go` 及三平台实现，新增 `EnablePAC(ctx, pacURL)`、`Status.PACURL`、`Status.Bypass` 并补单测
+- [x] T011 扩展 `internal/enhance/stage_defaults.go` 与新建 `internal/enhance/stage_dns.go`，接入 `allow-lan`/绑定地址/IPv6/统一延时/日志级别/多端口/外部控制器/CORS/隧道/DNS 覆写及 `BuiltinEnhanced` 开关（`ST-29a`）
+- [x] T012 [P] 编写 `internal/enhance/stage_dns_test.go` 与更新 `internal/enhance/pipeline_test.go`，覆盖 DNS 开关切换、外部控制器默认关闭、`ST-29a` 开关前后差异
+- [x] T013 [P] 新建 `internal/core/logger/cleanup.go` 与 `internal/core/logger/cleanup_test.go`，支持动态更新日志级别/大小/保留数及按天清理历史日志（绝不删除当日文件）
+- [x] T014 新建 `internal/app/snapshot_settings.go` 与 `internal/app/usecase_settings.go`，挂载 `Snapshot.Settings` 并提供统一设置读改写与重载触发机制
 
 **Checkpoint**: 底层配置、管道、PAC、日志清理与 `Snapshot.Settings` 全部就绪且单测通过
 
@@ -52,17 +52,17 @@ description: "M5 设置全量实施任务清单（006-settings-full）"
 **Independent Test**: `ui.Tester` 可切换 7 分组并搜索跳转高亮任意项；开机自启与静默启动通过注入 seam 验证；PAC 开启返回 200 替换端口、关闭返回 503；打开系统页不触发写系统代理
 
 ### Tests for User Story 1
-- [ ] T015 [P] [US1] 编写 `internal/app/usecase_autostart_test.go` 与 `internal/app/usecase_pac_test.go`（覆盖登录项失败回滚、静默启动判定、PAC 端口联动与 503）
-- [ ] T016 [P] [US1] 编写 `internal/ui/dialog/sysproxy_detail_test.go` 与扩展 `internal/ui/page_settings_test.go`（覆盖 7 分组切换、`Cmd/Ctrl+K` 搜索定位高亮、窄窗折叠、系统代理只读展示）
+- [x] T015 [P] [US1] 编写 `internal/app/usecase_autostart_test.go` 与 `internal/app/usecase_pac_test.go`（覆盖登录项失败回滚、静默启动判定、PAC 端口联动与 503）
+- [x] T016 [P] [US1] 编写 `internal/ui/dialog/sysproxy_detail_test.go` 与扩展 `internal/ui/page_settings_test.go`（覆盖 7 分组切换、`Cmd/Ctrl+K` 搜索定位高亮、窄窗折叠、系统代理只读展示）
 
 ### Implementation for User Story 1
-- [ ] T017 [P] [US1] 实现 `internal/app/usecase_autostart.go`（`autostartManager` seam、`SetAutoLaunch`、`SetSilentStart`、`ShouldStartSilently`）
-- [ ] T018 [P] [US1] 实现 `internal/app/usecase_pac.go`（管理 `pac.Server` 生命周期、`SaveSysproxyDetail`、绕过列表校验、混合端口变化自动刷新 PAC）
-- [ ] T019 [US1] 新建 `internal/ui/settings_schema.go`，建立 7 分组与全部设置项的声明式目录和搜索索引（ADR-013）
-- [ ] T020 [US1] 升级 `internal/ui/page_settings.go`，实现 7 分组左栏（窄窗折叠下拉）、顶部 `SearchField`、`Cmd/Ctrl+K` 快捷键、搜索结果扁平列表与 2 秒高亮定位
-- [ ] T021 [US1] 扩展 `internal/ui/page_settings_system.go`，增加开机自启、静默启动开关、系统代理「当前生效状态」只读卡与「系统代理细节…」弹窗入口
-- [ ] T022 [US1] 实现 `internal/ui/dialog/sysproxy_detail.go`（代理主机、绕过列表编辑与恢复默认、PAC 模式开关与脚本编辑器）
-- [ ] T023 [US1] 在 `main.go` 接入 `mygo.App.OpenAtLogin`/`SetOpenAtLogin`/`WasOpenedAtLogin` 与静默启动分支，并在 `locales/*.json` 补齐 US1 词条后执行 `go tool mygo generate`
+- [x] T017 [P] [US1] 实现 `internal/app/usecase_autostart.go`（`autostartManager` seam、`SetAutoLaunch`、`SetSilentStart`、`ShouldStartSilently`）
+- [x] T018 [P] [US1] 实现 `internal/app/usecase_pac.go`（管理 `pac.Server` 生命周期、`SaveSysproxyDetail`、绕过列表校验、混合端口变化自动刷新 PAC）
+- [x] T019 [US1] 新建 `internal/ui/settings_schema.go`，建立 7 分组与全部设置项的声明式目录和搜索索引（ADR-013）
+- [x] T020 [US1] 升级 `internal/ui/page_settings.go`，实现 7 分组左栏（窄窗折叠下拉）、顶部 `SearchField`、`Cmd/Ctrl+K` 快捷键、搜索结果扁平列表与 2 秒高亮定位
+- [x] T021 [US1] 扩展 `internal/ui/page_settings_system.go`，增加开机自启、静默启动开关、系统代理「当前生效状态」只读卡与「系统代理细节…」弹窗入口
+- [x] T022 [US1] 实现 `internal/ui/dialog/sysproxy_detail.go`（代理主机、绕过列表编辑与恢复默认、PAC 模式开关与脚本编辑器）
+- [x] T023 [US1] 在 `main.go` 接入 `mygo.App.OpenAtLogin`/`SetOpenAtLogin`/`WasOpenedAtLogin` 与静默启动分支，并在 `locales/*.json` 补齐 US1 词条后执行 `go tool mygo generate`
 
 **Checkpoint**: US1 独立可用并通过 `go test -race ./internal/net/pac ./internal/app ./internal/ui/...`
 

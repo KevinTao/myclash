@@ -7,7 +7,7 @@
 | 状态 | Draft，待评审 |
 | 输入 | `docs/01-product-requirements.md` v0.2 |
 | 现状基线 | clash-verge-rev v2.6.0 @ `389dddf5`（Tauri 2.12 + Rust + React 19） |
-| 目标基线 | mygo v0.8.3 @ `fececd37`（Go 1.27.3，纯 Go 无 cgo，MIT） |
+| 目标基线 | mygo v0.10.0（Go 1.27.4，纯 Go 无 cgo，MIT） |
 | 内核 | mihomo `github.com/metacubex/mihomo` v1.19.33（GPL-3.0），已验证可进程内嵌入 |
 
 ---
@@ -341,6 +341,8 @@ app → ui 仅通过「状态结构体」交互，ui 不反向调用 app 的内�
 | `internal/mihomo/corehost` | `--core` 进程：解析参数、启动内核、stdin `reload`/`shutdown`、EOF 退出、日志脱敏落 `core.log` | `mihomo/embed`、`core/logger` | 任何 `app`/`ui`/`privilege` 依赖 |
 | `internal/mihomo/sidecar` | 服务模式内核引擎，实现 `app.kernelEngine`（Start/Stop/SetMode/Mode） | `privilege/client`、`mihomo/client` | 直接执行系统命令、直接读写 `install.json` |
 | `internal/net/guard` | 守卫周期比对与重写、网络/唤醒事件合并防抖 | `net/sysproxy`、`app` 通过注入回调 | 在视图里探测、直接弹通知 |
+| `internal/net/pac` | 本地 `127.0.0.1` PAC HTTP 服务（动态替换 `%mixed-port%`，关闭返回 503） | 仅标准库 | 监听非回环地址、依赖 `app`/`ui` |
+| `internal/config/dns` | 独立 DNS 覆写（`dns_config.yaml`）模型校验与原子读写 | `config/store`、yaml | 依赖 `app`/`ui`/`enhance` |
 | `internal/privilege/*` | 协议、客户端、服务端、安装器与状态探测 | 标准库、`x/sys`、`config/store` | `app`、`ui`、`enhance` |
 
 **为什么把 `app` 与 `ui` 分开**：`ui` 要能在 `ui.Tester` 里独立渲染（测试不需要真实内核），输入是纯 Snapshot；`app` 负责把内核/文件/系统事件变成 Snapshot。这条边界让 80% 的 UI 逻辑可用无窗口测试覆盖。

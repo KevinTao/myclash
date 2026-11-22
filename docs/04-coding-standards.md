@@ -108,6 +108,8 @@ Go 没有「类文件」的概念，但**文件归属必须可预测**。新增�
 | 服务模式内核引擎 | `internal/mihomo/sidecar/engine.go` | 实现 `app.kernelEngine` 的四方法 |
 | `--core` 内核托管 | `internal/mihomo/corehost/corehost.go` | `func Run(...)`，不依赖 `app`/`ui` |
 | 系统代理守卫与网络监视 | `internal/net/guard/{guard,network}.go` | `type Guard`、`type NetworkWatcher` |
+| 本地 PAC HTTP 服务 | `internal/net/pac/server.go` | `type Server`，仅监听 `127.0.0.1` |
+| 独立 DNS 覆写配置 | `internal/config/dns/{model,store}.go` | `type Config`、`Load`、`Save` |
 | 构建辅助工具 | `tools/<tool>/main.go` + `main_test.go` | 与 `tools/preview`、`tools/checkdoc` 同构 |
 | 某个外部命令的封装 | 该命令所属领域包内 `<tool>_<goos>.go` | `func run<Tool>(ctx, args...)` |
 | 新语言文案 | `locales/<tag>.json`（源语言 `en`） | 扁平键，见 §12 |

@@ -1,33 +1,35 @@
 # 实施进度与交接（006 M5 设置全量）
 
-**更新**：2026-11-21  
+**更新**：2026-11-22  
 **分支**：`main`（Spec 目录 `specs/006-settings-full`）  
-**最近代码提交**：`3c48936 feat(ui/settings): 实现设置页系统分组、TUN/迁移对话框、顶栏分段与预览`  
-**任务状态**：`tasks.md` 0/61（规划已完成，待开始 Phase 1）
+**最近代码提交**：`46e2270 feat(ui/settings): 实现 M5 US1 七分组设置页、Cmd+K 搜索与 PAC 弹窗`  
+**任务状态**：`tasks.md` 23/61（Phase 1 + Phase 2 + Phase 3 US1 MVP 完成，下一步 Phase 4 US2）
 
 ---
 
-## 1. 已完成（规划产物）
+## 1. 已完成
 
-- `spec.md`：5 个用户故事（US1–US5）、31 条 FR（覆盖 `ST-03/04/06–31/36/38/40/42/43`）、7 条 SC、边界条件与 M6/M7 切分边界
-- `research.md`：10 项关键技术决策（R1–R10，含 ADR-013 schema 驱动、mygo LoginItem/GlobalShortcut/Relaunch、本地 PAC、DNS 覆写、轻量模式与脱敏诊断）
-- `data-model.md`：`verge.Config` 扩展字段表、`dns_config.yaml` 模型、`uistate` 扩展与 `Snapshot.Settings` 契约
-- `contracts/settings-ui.md`：7 分组导航、`Cmd/Ctrl+K` 搜索与 12 个设置对话框契约
-- `plan.md`：技术上下文、宪章核对、源码布局与 9 个增量提交切片
-- `tasks.md`：Phase 1–8 共 61 条可执行任务（T001–T061）
-- `quickstart.md`：全量门禁命令、重点测试与 S1–S10 验收表
+- **规划产物**：`spec.md`、`research.md`、`data-model.md`、`contracts/settings-ui.md`、`plan.md`、`tasks.md`、`quickstart.md`
+- **Phase 1 Setup（T001–T003）**：`docs/02` §4 与 `docs/04` §2.5 登记 `internal/net/pac` 与 `internal/config/dns`；新增 `docs/adr/0006-settings-schema-and-pac.md`
+- **Phase 2 Foundational（T004–T014）**：`verge`/`dns`/`uistate`/`profiles` 扩展、`internal/net/pac`、`sysproxy` 三平台 PAC、`enhance` DNS/内核项/`ST-29a`、`logger/cleanup.go`、`Snapshot.Settings`
+- **Phase 3 US1 MVP（T015–T023）**：
+  - `internal/app/usecase_autostart.go` & `usecase_pac.go` + 竞态单测（同时修正 `verge.Config` 可切换 `bool` 字段去除 `omitempty`）
+  - `internal/ui/settings_schema.go`（7 分组声明式目录与中英文即时检索索引）
+  - `internal/ui/page_settings.go`（7 分组左栏、窄窗横向折叠、`Cmd/Ctrl+K` 搜索、搜索空态、2 秒高亮定位）
+  - `internal/ui/page_settings_system*.go` & `dialog/sysproxy_detail.go`（开机自启、静默启动、只读系统代理详情、PAC/绕过编辑弹窗）
+  - `main.go` 接入 `mygo.App` 登录项/静默启动与 PAC 服务；`locales/*.json` 补齐词条并重生成 `catalog_gen.go`
 
 ## 2. 已验证的命令与结果
 
-- `.specify/scripts/bash/create-new-feature.sh --json --short-name 'settings-full' ...`：已创建 `specs/006-settings-full` 并更新 `.specify/feature.json`
-- `.specify/scripts/bash/setup-plan.sh --json`：已初始化 `plan.md`
-- `go doc github.com/egoist/mygo.Application` / `GlobalShortcutModule`：已确认 `OpenAtLogin`/`SetOpenAtLogin`/`WasOpenedAtLogin`/`Relaunch` 与 `GlobalShortcut` API 可直接复用，零新增外部依赖
+- `go test -race -count=1 ./internal/config/... ./internal/net/pac/... ./internal/net/sysproxy/... ./internal/core/logger/... ./internal/enhance/...`：全部 PASS
+- `go test -race -count=1 ./internal/app -run 'AutoLaunch|ShouldStartSilently|SaveSysproxyDetail|Settings|Sysproxy|Guard'`：全部 PASS
+- `go test -v -count=1 ./internal/ui -run 'Settings'` & `go test -count=1 ./internal/ui/dialog/...`：全部 PASS
+- `gofmt`、`checkdoc -root ./internal`、`golangci-lint`（`0 issues`）、`go build .`：全部通过
 
 ## 3. 未完成
 
-- **前置建议**：先分批提交工作区中既有未提交改动（004 Polish、005 M4、代理守卫修复与托盘图标修复），保持 M5 起点干净
-- **Phase 1–2（T001–T014）**：文档登记、`verge`/`dns`/`uistate` 模型、`internal/net/pac`、`sysproxy` PAC、`enhance` DNS/内核项、`logger` 清理、`Snapshot.Settings`
-- **Phase 3–7（T015–T056）**：US1（MVP：7 分组 + 搜索 + 自启/静默/PAC）→ US2（Clash 内核 + 6 弹窗）→ US3（外观/主题/布局）→ US4（基础/热键/杂项）→ US5（高级/轻量/环境/诊断/关于）
+- **Phase 4 US2（T024–T034）**：Clash 内核分组 + 6 个弹窗（端口、外部控制器、Web UI、隧道、网络接口、DNS 覆写）+ Geo 更新
+- **Phase 5–7（T035–T056）**：US3（外观/主题/布局）→ US4（基础/热键/杂项）→ US5（高级/轻量/环境/诊断/关于）
 - **Phase 8（T057–T061）**：预览截图、性能基准、全量门禁与文档同步
 
 ## 4. 关键决策
