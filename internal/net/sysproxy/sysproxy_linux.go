@@ -21,6 +21,7 @@ const (
 	gnomeHTTPS      = "org.gnome.system.proxy.https"
 	gnomeSocks      = "org.gnome.system.proxy.socks"
 	modeManual      = "manual"
+	modeAuto        = "auto"
 	modeNone        = "none"
 	gsettingsSet    = "set"
 	gsettingsGet    = "get"
@@ -29,6 +30,18 @@ const (
 
 // Enable 实现 Manager。
 func (m *linuxManager) Enable(ctx context.Context, cfg Config) error {
+	if cfg.PACURL != "" {
+		steps := [][]string{
+			{gsettingsScheme, gsettingsSet, gnomeProxy, "mode", modeAuto},
+			{gsettingsScheme, gsettingsSet, gnomeProxy, "autoconfig-url", cfg.PACURL},
+		}
+		for _, step := range steps {
+			if out, err := m.run(ctx, step[0], step[1:]...); err != nil {
+				return wrapCommandError("设置系统 PAC 代理", out, err)
+			}
+		}
+		return nil
+	}
 	steps := [][]string{
 		{gsettingsScheme, gsettingsSet, gnomeProxy, "mode", modeManual},
 		{gsettingsScheme, gsettingsSet, gnomeHTTP, "host", cfg.Host},
@@ -72,6 +85,13 @@ func (m *linuxManager) Current(ctx context.Context) (Status, error) {
 	}
 	st := Status{Enabled: strings.Contains(string(modeOut), modeManual)}
 	if !st.Enabled {
+		if strings.Contains(string(modeOut), modeAuto) {
+			if urlOut, urlErr := m.run(ctx, gsettingsScheme, gsettingsGet, gnomeProxy, "autoconfig-url"); urlErr == nil {
+				if url := strings.Trim(strings.TrimSpace(string(urlOut)), "'"); url != "" {
+					return Status{Enabled: true, PACURL: url}, nil
+				}
+			}
+		}
 		return st, nil
 	}
 

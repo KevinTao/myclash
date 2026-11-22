@@ -46,9 +46,11 @@ func TestDarwinEnable_SetsProxyForEveryService(t *testing.T) {
 	}
 
 	want := []string{
+		"networksetup -setautoproxystate Wi-Fi off",
 		"networksetup -setwebproxy Wi-Fi 127.0.0.1 7897",
 		"networksetup -setsecurewebproxy Wi-Fi 127.0.0.1 7897",
 		"networksetup -setproxybypassdomains Wi-Fi *.local 192.168.0.0/16",
+		"networksetup -setautoproxystate Ethernet off",
 		"networksetup -setwebproxy Ethernet 127.0.0.1 7897",
 		"networksetup -setsecurewebproxy Ethernet 127.0.0.1 7897",
 		"networksetup -setproxybypassdomains Ethernet *.local 192.168.0.0/16",
@@ -126,11 +128,35 @@ func TestDarwinDisable_TurnsBothProxiesOff(t *testing.T) {
 	want := []string{
 		"networksetup -setwebproxystate Wi-Fi off",
 		"networksetup -setsecurewebproxystate Wi-Fi off",
+		"networksetup -setautoproxystate Wi-Fi off",
 		"networksetup -setwebproxystate Ethernet off",
 		"networksetup -setsecurewebproxystate Ethernet off",
+		"networksetup -setautoproxystate Ethernet off",
 	}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("命令 = %v, want %v", got, want)
+	}
+}
+
+func TestDarwinEnablePAC_AndCurrent(t *testing.T) {
+	t.Parallel()
+
+	const pacURL = "http://127.0.0.1:17890/commands/pac"
+	r := &recorder{out: map[string]string{
+		"networksetup -listallnetworkservices": servicesOutput(),
+		"networksetup -getwebproxy Wi-Fi":      "Enabled: No\nServer: \nPort: 0\n",
+		"networksetup -getautoproxyurl Wi-Fi":  "URL: " + pacURL + "\nEnabled: Yes\n",
+	}}
+	m := newManager(r)
+	if err := m.Enable(context.Background(), Config{PACURL: pacURL}); err != nil {
+		t.Fatalf("Enable PAC: %v", err)
+	}
+	st, err := m.Current(context.Background())
+	if err != nil {
+		t.Fatalf("Current PAC: %v", err)
+	}
+	if !st.Enabled || st.PACURL != pacURL {
+		t.Fatalf("PAC 状态异常：%+v", st)
 	}
 }
 

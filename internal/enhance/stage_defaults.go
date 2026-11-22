@@ -51,11 +51,9 @@ func stageDefaults(_ context.Context, in *Input) error {
 			"asn":     geoxMirror + "/GeoLite2-ASN.mmdb",
 		})
 	}
+	applyCoreSettings(m, in.Core)
 	return nil
 }
-
-// stageDNS 预留给后续 DNS 覆写；当前不修改文档。
-func stageDNS(context.Context, *Input) error { return nil }
 
 // stageCaptureAuthoritative 记录界面字段在覆写前的值。
 func stageCaptureAuthoritative(_ context.Context, in *Input) error {
@@ -168,7 +166,9 @@ func stageNormalize(_ context.Context, in *Input) error {
 			setValue(in.doc, "bind-address", "*")
 		}
 	}
-	normalizeProxiesCompat(in.doc)
+	if in.Core.BuiltinEnhanced == nil || *in.Core.BuiltinEnhanced {
+		normalizeProxiesCompat(in.doc)
+	}
 	return nil
 }
 

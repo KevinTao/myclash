@@ -48,10 +48,24 @@ func (m *darwinManager) Enable(ctx context.Context, cfg Config) error {
 	return nil
 }
 
-// applyService 为一个网络服务设置 HTTP/HTTPS 代理与绕过列表。
+// applyService 为一个网络服务设置 HTTP/HTTPS 或 PAC 代理与绕过列表。
 func (m *darwinManager) applyService(ctx context.Context, svc string, cfg Config) error {
+	if cfg.PACURL != "" {
+		for _, cmd := range [][]string{
+			{"-setwebproxystate", svc, "off"},
+			{"-setsecurewebproxystate", svc, "off"},
+			{"-setautoproxyurl", svc, cfg.PACURL},
+			{"-setautoproxystate", svc, "on"},
+		} {
+			if out, err := m.run(ctx, "networksetup", cmd...); err != nil {
+				return wrapCommandError("设置系统 PAC 代理", out, err)
+			}
+		}
+		return nil
+	}
 	port := portString(cfg.Port)
 	for _, cmd := range [][]string{
+		{"-setautoproxystate", svc, "off"},
 		{"-setwebproxy", svc, cfg.Host, port},
 		{"-setsecurewebproxy", svc, cfg.Host, port},
 	} {
@@ -79,6 +93,7 @@ func (m *darwinManager) Disable(ctx context.Context) error {
 		for _, cmd := range [][]string{
 			{"-setwebproxystate", svc, "off"},
 			{"-setsecurewebproxystate", svc, "off"},
+			{"-setautoproxystate", svc, "off"},
 		} {
 			if _, err := m.run(ctx, "networksetup", cmd...); err != nil {
 				slog.Warn("关闭系统代理失败", "service", svc, "err", err)
@@ -88,7 +103,7 @@ func (m *darwinManager) Disable(ctx context.Context) error {
 	return nil
 }
 
-// Current 实现 Manager：读取第一个启用代理的网络服务。
+// Current 实现 Manager：读取第一个启用代理或 PAC 的网络服务。
 func (m *darwinManager) Current(ctx context.Context) (Status, error) {
 	services, err := m.services(ctx)
 	if err != nil {
@@ -100,14 +115,18 @@ func (m *darwinManager) Current(ctx context.Context) (Status, error) {
 			return Status{}, wrapCommandError("读取系统代理", out, runErr)
 		}
 		st := parseDarwinProxy(string(out))
-		if !st.Enabled {
-			continue
+		if st.Enabled {
+			bypass, bypassErr := m.run(ctx, "networksetup", "-getproxybypassdomains", svc)
+			if bypassErr == nil {
+				st.Bypass = parseLines(string(bypass))
+			}
+			return st, nil
 		}
-		bypass, bypassErr := m.run(ctx, "networksetup", "-getproxybypassdomains", svc)
-		if bypassErr == nil {
-			st.Bypass = parseLines(string(bypass))
+		if pacOut, pacErr := m.run(ctx, "networksetup", "-getautoproxyurl", svc); pacErr == nil {
+			if pacURL, ok := parseDarwinPAC(string(pacOut)); ok {
+				return Status{Enabled: true, PACURL: pacURL}, nil
+			}
 		}
-		return st, nil
 	}
 	return Status{}, nil
 }
@@ -154,6 +173,26 @@ func parseDarwinProxy(out string) Status {
 		st.Host = net.IPv4zero.String()
 	}
 	return st
+}
+
+// parseDarwinPAC 解析 `networksetup -getautoproxyurl` 输出。
+func parseDarwinPAC(out string) (string, bool) {
+	var url string
+	var enabled bool
+	for _, line := range strings.Split(out, "\n") {
+		key, val, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		key, val = strings.TrimSpace(key), strings.TrimSpace(val)
+		switch key {
+		case "Enabled":
+			enabled = strings.EqualFold(val, "yes")
+		case "URL":
+			url = val
+		}
+	}
+	return url, enabled && url != "" && !strings.EqualFold(url, "(null)")
 }
 
 // parseLines 把多行输出切成非空行。

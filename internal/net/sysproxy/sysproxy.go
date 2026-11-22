@@ -20,18 +20,22 @@ type Config struct {
 	Host string
 	// Port 是代理端口。
 	Port int
+	// PACURL 非空时启用 PAC 自动配置模式并指向该地址（ST-30）。
+	PACURL string
 	// Bypass 是不走代理的地址列表。
 	Bypass []string
 }
 
 // Status 是系统当前实际生效的代理设置。
 type Status struct {
-	// Enabled 表示系统是否启用了 HTTP 代理。
+	// Enabled 表示系统是否启用了 HTTP 代理或 PAC 自动配置。
 	Enabled bool
 	// Host 是系统记录的代理主机。
 	Host string
 	// Port 是系统记录的代理端口。
 	Port int
+	// PACURL 是系统当前启用的 PAC 地址；非 PAC 模式时为空。
+	PACURL string
 	// Bypass 是系统的绕过列表。
 	Bypass []string
 }

@@ -20,6 +20,18 @@ const (
 
 // Enable 实现 Manager。
 func (m *windowsManager) Enable(ctx context.Context, cfg Config) error {
+	if cfg.PACURL != "" {
+		steps := [][]string{
+			{regExe, "add", inetSettingsKey, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "0", "/f"},
+			{regExe, "add", inetSettingsKey, "/v", "AutoConfigURL", "/t", "REG_SZ", "/d", cfg.PACURL, "/f"},
+		}
+		for _, step := range steps {
+			if out, err := m.run(ctx, step[0], step[1:]...); err != nil {
+				return wrapCommandError("设置系统 PAC 代理", out, err)
+			}
+		}
+		return nil
+	}
 	server := cfg.Host + ":" + portString(cfg.Port)
 	steps := [][]string{
 		{regExe, "add", inetSettingsKey, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f"},
@@ -35,6 +47,7 @@ func (m *windowsManager) Enable(ctx context.Context, cfg Config) error {
 			return wrapCommandError("设置系统代理", out, err)
 		}
 	}
+	_, _ = m.run(ctx, regExe, "delete", inetSettingsKey, "/v", "AutoConfigURL", "/f")
 	return nil
 }
 
@@ -45,6 +58,7 @@ func (m *windowsManager) Disable(ctx context.Context) error {
 	if err != nil {
 		return wrapCommandError("关闭系统代理", out, err)
 	}
+	_, _ = m.run(ctx, regExe, "delete", inetSettingsKey, "/v", "AutoConfigURL", "/f")
 	return nil
 }
 
@@ -56,6 +70,11 @@ func (m *windowsManager) Current(ctx context.Context) (Status, error) {
 	}
 	st := Status{Enabled: strings.Contains(string(enableOut), "0x1")}
 	if !st.Enabled {
+		if pacOut, pacErr := m.run(ctx, regExe, "query", inetSettingsKey, "/v", "AutoConfigURL"); pacErr == nil {
+			if url := lastField(string(pacOut)); strings.HasPrefix(url, "http") {
+				return Status{Enabled: true, PACURL: url}, nil
+			}
+		}
 		return st, nil
 	}
 

@@ -65,6 +65,12 @@ type Input struct {
 	TUNEnabled bool
 	// Tun 是 TUN 白名单字段的偏好值；非法值在写入前归一化。
 	Tun TunSettings
+	// Core 是界面下发的内核参数偏好；零值时保持既有默认行为。
+	Core CoreSettings
+	// DNSEnabled 控制是否应用独立 DNS 覆写（ST-19）。
+	DNSEnabled bool
+	// DNS 是独立 DNS 覆写内容；仅在 DNSEnabled 为真时写入运行时配置。
+	DNS DNSSettings
 	// doc 是当前阶段的文档节点，仅包内使用。
 	doc *yaml.Node
 	// tunKeys 是本次实际写入的 tun 子键，供权威回填使用。
