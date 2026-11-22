@@ -29,6 +29,8 @@ type Option struct {
 	EnableMerge *bool `yaml:"enable_merge,omitempty"`
 	// EnableScript 控制配置级 Script 是否启用；nil 表示文件存在即启用。
 	EnableScript *bool `yaml:"enable_script,omitempty"`
+	// UseDNSOverride 控制本配置是否启用独立 DNS 覆写；nil 表示跟随全局（ST-19）。
+	UseDNSOverride *bool `yaml:"use_dns_override,omitempty"`
 }
 
 // 订阅字段的边界与默认值。

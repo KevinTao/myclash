@@ -66,26 +66,45 @@ func decodeState(path string, data []byte) (State, error) {
 		return Default(), err
 	}
 
+	settings, err := decodeSettings(path, raw["settings"])
+	if err != nil {
+		return Default(), err
+	}
+
 	unknown := splitUnknown(raw)
 
 	st := State{
 		Connections: conn,
 		Proxies:     proxies,
 		System:      system,
+		Settings:    settings,
 		Unknown:     unknown,
 	}
 	return st.Normalize(), nil
 }
 
-// splitUnknown 收集除三个已知段以外的顶层字段。
+// splitUnknown 收集除四个已知段以外的顶层字段。
 func splitUnknown(raw map[string]json.RawMessage) map[string]json.RawMessage {
 	unknown := make(map[string]json.RawMessage, len(raw))
 	for k, v := range raw {
-		if k != "connections" && k != "proxies" && k != "system" {
+		if k != "connections" && k != "proxies" && k != "system" && k != "settings" {
 			unknown[k] = append([]byte(nil), v...)
 		}
 	}
 	return unknown
+}
+
+// decodeSettings 解析 settings 段；缺省时返回默认设置状态。
+func decodeSettings(path string, raw json.RawMessage) (SettingsState, error) {
+	if len(raw) == 0 {
+		return DefaultSettings(), nil
+	}
+	var settings SettingsState
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		slog.Warn("解析设置段失败，回退默认配置", "path", path, "err", err)
+		return DefaultSettings(), fmt.Errorf("解析 %s settings: %w", filepath.Base(path), err)
+	}
+	return settings, nil
 }
 
 // decodeSystem 解析 system 段；缺省时返回默认系统状态。
@@ -126,6 +145,12 @@ func Save(path string, s State) error {
 		return fmt.Errorf("编码 %s system: %w", filepath.Base(path), err)
 	}
 	out["system"] = sysBytes
+
+	settingsBytes, err := json.Marshal(norm.Settings)
+	if err != nil {
+		return fmt.Errorf("编码 %s settings: %w", filepath.Base(path), err)
+	}
+	out["settings"] = settingsBytes
 
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

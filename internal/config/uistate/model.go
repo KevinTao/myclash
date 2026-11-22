@@ -249,6 +249,8 @@ type State struct {
 	Proxies ProxiesState `json:"proxies"`
 	// System 保存运行模式偏好、迁移指纹与待处理失败项。
 	System SystemState `json:"system"`
+	// Settings 保存上次访问路由与上次打开的设置分组。
+	Settings SettingsState `json:"settings"`
 	// Unknown 保存来自未来版本或外部修改的顶层 JSON 字段。
 	Unknown map[string]json.RawMessage `json:"-"`
 }
@@ -279,8 +281,9 @@ func Default() State {
 			Columns: cols,
 			Sort:    SortDefault,
 		},
-		Proxies: DefaultProxies(),
-		System:  DefaultSystem(),
+		Proxies:  DefaultProxies(),
+		System:   DefaultSystem(),
+		Settings: DefaultSettings(),
 	}
 }
 
@@ -312,9 +315,10 @@ func (s State) Normalize() State {
 			Columns: normalizeColumns(s.Connections.Columns),
 			Sort:    normalizeSort(s.Connections.Sort),
 		},
-		Proxies: s.Proxies.Normalize(),
-		System:  s.System.Normalize(),
-		Unknown: cloneRawMap(s.Unknown),
+		Proxies:  s.Proxies.Normalize(),
+		System:   s.System.Normalize(),
+		Settings: s.Settings.Normalize(),
+		Unknown:  cloneRawMap(s.Unknown),
 	}
 	return out
 }

@@ -39,6 +39,95 @@ type Config struct {
 	EnableProxyGuard *bool `yaml:"enable_proxy_guard,omitempty"`
 	// ProxyGuardDuration 是守卫校验周期（秒）；0 表示使用默认值。
 	ProxyGuardDuration int `yaml:"proxy_guard_duration,omitempty"`
+
+	// EnableAutoLaunch 控制是否开机自启（ST-03）。
+	EnableAutoLaunch bool `yaml:"enable_auto_launch"`
+	// EnableSilentStart 控制开机自启时是否静默启动（ST-04）。
+	EnableSilentStart bool `yaml:"enable_silent_start"`
+	// ProxyHost 是系统代理与环境变量使用的代理主机，默认 127.0.0.1（ST-30）。
+	ProxyHost string `yaml:"proxy_host,omitempty"`
+	// EnableSystemProxyPAC 控制是否启用系统代理 PAC 自动配置（ST-30）。
+	EnableSystemProxyPAC bool `yaml:"proxy_auto_config"`
+	// PACContent 是自定义 PAC 脚本内容，支持 %mixed-port% 占位符（ST-30）。
+	PACContent string `yaml:"pac_file_content,omitempty"`
+	// SystemProxyBypass 是自定义系统代理绕过列表（ST-30）。
+	SystemProxyBypass string `yaml:"system_proxy_bypass"`
+
+	// AllowLAN 控制是否允许局域网设备连接混合端口（ST-06）。
+	AllowLAN bool `yaml:"allow_lan"`
+	// BindAddress 是允许局域网连接时的绑定地址，默认 *（ST-06）。
+	BindAddress string `yaml:"bind_address,omitempty"`
+	// IPv6 控制内核是否启用 IPv6（ST-07）。
+	IPv6 bool `yaml:"ipv6"`
+	// UnifiedDelay 控制是否启用统一延时；nil 等价开启（ST-08）。
+	UnifiedDelay *bool `yaml:"unified_delay,omitempty"`
+	// ClashLogLevel 是内核日志级别：debug/info/warning/error/silent（ST-09）。
+	ClashLogLevel string `yaml:"clash_log_level,omitempty"`
+	// MixedPort 是首选混合端口，默认 7897（ST-10）。
+	MixedPort int `yaml:"verge_mixed_port,omitempty"`
+	// SocksPort 是可选 SOCKS 端口；0 表示不单独监听（ST-10）。
+	SocksPort int `yaml:"verge_socks_port"`
+	// HTTPPort 是可选 HTTP 端口；0 表示不单独监听（ST-10）。
+	HTTPPort int `yaml:"verge_port"`
+	// RedirPort 是可选 Redir 端口；0 表示不监听（ST-10）。
+	RedirPort int `yaml:"verge_redir_port"`
+	// TProxyPort 是可选 TProxy 端口；0 表示不监听（ST-10）。
+	TProxyPort int `yaml:"verge_tproxy_port"`
+	// EnableRandomPort 控制启动时是否随机挑选混合端口（ST-10）。
+	EnableRandomPort bool `yaml:"enable_random_port"`
+	// EnableExternalController 控制是否启用外部 TCP 控制器；默认关闭（ST-12）。
+	EnableExternalController bool `yaml:"enable_external_controller"`
+	// ExternalController 是外部控制器监听地址，默认 127.0.0.1:9097（ST-12）。
+	ExternalController string `yaml:"external_controller,omitempty"`
+	// ExternalSecret 是外部控制器密钥；首次启用时自动生成（ST-12）。
+	ExternalSecret string `yaml:"secret"`
+	// ExternalCORS 是外部控制器的 CORS 配置（ST-13）。
+	ExternalCORS CORSConfig `yaml:"external_controller_cors,omitempty"`
+	// WebUIList 是内置与用户自定义的 Web UI 模板列表（ST-14）。
+	WebUIList []string `yaml:"web_ui_list,omitempty"`
+	// Tunnels 是内核隧道规则列表（ST-17）。
+	Tunnels []TunnelRule `yaml:"tunnels,omitempty"`
+
+	// ThemeSetting 是自定义主题预设与色板/圆角/密度配置（ST-22）。
+	ThemeSetting ThemeSetting `yaml:"theme_setting,omitempty"`
+	// Layout 是界面与托盘布局开关集合（ST-23）。
+	Layout LayoutSetting `yaml:"layout,omitempty"`
+	// StartupScript 是启动后异步执行的脚本路径（ST-26）。
+	StartupScript string `yaml:"startup_script"`
+	// EnableGlobalHotkey 控制是否启用全局热键（ST-28）。
+	EnableGlobalHotkey bool `yaml:"enable_global_hotkey"`
+	// Hotkeys 保存「action,accelerator」形式的热键映射（ST-28）。
+	Hotkeys []string `yaml:"hotkeys,omitempty"`
+
+	// AppLogLevel 是应用日志级别：debug/info/warning/error（ST-29）。
+	AppLogLevel string `yaml:"app_log_level,omitempty"`
+	// AppLogMaxSizeMB 是单份应用日志轮转阈值（MiB），默认 10（ST-29）。
+	AppLogMaxSizeMB int `yaml:"app_log_max_size,omitempty"`
+	// AppLogMaxFiles 是应用日志保留份数，默认 5（ST-29）。
+	AppLogMaxFiles int `yaml:"app_log_max_files,omitempty"`
+	// AutoLogCleanDays 是历史日志自动清理天数：0(永不)/1/7/30/90（ST-29）。
+	AutoLogCleanDays int `yaml:"auto_log_clean"`
+	// AutoCheckUpdate 控制是否自动检查更新；nil 等价开启（ST-29）。
+	AutoCheckUpdate *bool `yaml:"auto_check_update,omitempty"`
+	// ProxyLayoutColumn 是代理页列数偏好：0(自动) 或 1–4（ST-29）。
+	ProxyLayoutColumn int `yaml:"proxy_layout_column"`
+	// DefaultLatencyTest 是默认测速 URL（ST-29）。
+	DefaultLatencyTest string `yaml:"default_latency_test,omitempty"`
+	// DefaultLatencyTimeout 是默认测速超时（毫秒），默认 5000（ST-29）。
+	DefaultLatencyTimeout int `yaml:"default_latency_timeout,omitempty"`
+	// EnableAutoDelayDetection 控制是否启用定时自动测速（ST-29）。
+	EnableAutoDelayDetection bool `yaml:"enable_auto_delay_detection"`
+	// AutoDelayDetectionInterval 是自动测速间隔（分钟），默认 5（ST-29）。
+	AutoDelayDetectionInterval int `yaml:"auto_delay_detection_interval,omitempty"`
+	// EnableBuiltinEnhanced 控制是否启用内置增强；nil 等价开启（ST-29a）。
+	EnableBuiltinEnhanced *bool `yaml:"enable_builtin_enhanced,omitempty"`
+
+	// EnableAutoLightWeightMode 控制关闭窗口后是否自动进入轻量模式（ST-38）。
+	EnableAutoLightWeightMode bool `yaml:"enable_auto_light_weight_mode"`
+	// AutoLightWeightMinutes 是自动进入轻量模式的延时（分钟），默认 10（ST-38）。
+	AutoLightWeightMinutes int `yaml:"auto_light_weight_minutes,omitempty"`
+	// EnvType 是复制代理环境变量的默认 shell 格式（ST-27）。
+	EnvType string `yaml:"env_type,omitempty"`
 }
 
 // TunSettings 是 TUN 只允许写入内核的白名单字段（FR-018）。
@@ -105,11 +194,29 @@ const (
 // Default 返回默认设置：跟随系统外观与语言、启动进首页、点击托盘显示窗口。
 func Default() Config {
 	return Config{
-		ThemeMode:          ThemeSystem,
-		StartPage:          DefaultStartPage,
-		TrayClick:          TrayShowWindow,
-		Tun:                DefaultTun(),
-		ProxyGuardDuration: DefaultProxyGuardDuration,
+		ThemeMode:                  ThemeSystem,
+		StartPage:                  DefaultStartPage,
+		TrayClick:                  TrayShowWindow,
+		Tun:                        DefaultTun(),
+		ProxyGuardDuration:         DefaultProxyGuardDuration,
+		ProxyHost:                  DefaultProxyHost,
+		PACContent:                 DefaultPACContent,
+		BindAddress:                DefaultBindAddress,
+		ClashLogLevel:              DefaultLogLevel,
+		MixedPort:                  DefaultMixedPort,
+		ExternalController:         DefaultExternalController,
+		WebUIList:                  DefaultWebUIList(),
+		ThemeSetting:               DefaultThemeSetting(),
+		Layout:                     DefaultLayoutSetting(),
+		AppLogLevel:                DefaultLogLevel,
+		AppLogMaxSizeMB:            DefaultAppLogMaxSizeMB,
+		AppLogMaxFiles:             DefaultAppLogMaxFiles,
+		AutoLogCleanDays:           DefaultAutoLogCleanDays,
+		DefaultLatencyTest:         DefaultLatencyTestURL,
+		DefaultLatencyTimeout:      DefaultLatencyTimeoutMs,
+		AutoDelayDetectionInterval: DefaultAutoDelayMinutes,
+		AutoLightWeightMinutes:     DefaultAutoLightWeightMinutes,
+		EnvType:                    DefaultEnvType(),
 	}
 }
 
@@ -286,7 +393,7 @@ func (c Config) Normalize() Config {
 	}
 	out.Tun = out.Tun.Normalize()
 	out.ProxyGuardDuration = ClampGuardDuration(out.ProxyGuardDuration)
-	return out
+	return out.normalizeSettings()
 }
 
 // Load 读取 path 的设置。文件不存在时返回默认值且不报错。
