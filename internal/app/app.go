@@ -19,6 +19,7 @@ import (
 	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/net/guard"
+	"github.com/myclash/myclash/internal/net/pac"
 	"github.com/myclash/myclash/internal/net/ports"
 	"github.com/myclash/myclash/internal/privilege/install"
 	"github.com/myclash/myclash/internal/privilege/proto"
@@ -110,6 +111,10 @@ type App struct {
 	proxyPort int
 	// proxyDesired 记录用户是否期望保持系统代理开启，供代理守卫判定是否介入。
 	proxyDesired atomic.Bool
+	// autostart 封装开机登录项能力；生产由 main 注入 mygo.App，测试可注入替身。
+	autostart autostartManager
+	// pacServer 是仅监听 127.0.0.1 的内置 PAC HTTP 服务。
+	pacServer *pac.Server
 
 	kernel         kernelEngine
 	kernelClient   kernelClient

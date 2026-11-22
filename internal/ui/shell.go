@@ -50,10 +50,19 @@ type Shell struct {
 	tunGuideOpen bool
 	// tunGuideWhy 控制引导卡片里的原因说明是否展开。
 	tunGuideWhy bool
+	// proxyModeTab 是顶栏代理方式标签栏的选中档；切换在途时保留点击的那一档。
+	proxyModeTab int
 	// guardOn 是代理守卫开关的编辑值。
 	guardOn bool
 	// guardInterval 是守卫周期的编辑值（秒）。
 	guardInterval float64
+	// autoLaunchOn 与 silentStartOn 是开机自启与静默启动开关的编辑值。
+	autoLaunchOn  bool
+	silentStartOn bool
+	// settings 保存设置页当前分组、搜索词与 2 秒高亮状态。
+	settings settingsViewState
+	// sysproxyDlg 是系统代理细节与 PAC 编辑对话框状态。
+	sysproxyDlg dialog.SysproxyDetail
 	// migration 是迁移/修复向导的界面状态。
 	migration dialog.ServiceMigration
 	// migrationFingerprint 是向导已同步的指纹，避免每帧重置草稿。
@@ -291,6 +300,9 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.ConfirmDialog(c, &s.confirm, s.runPendingDelete)
 	dialog.ConfirmDialog(c, &s.serviceConfirm, func() { s.app.UninstallService() })
 	dialog.TunSettingsDialog(c, &s.tunDlg, dialog.TunSettingsActions{Save: s.saveTunSettings})
+	dialog.SysproxyDetailDialog(c, &s.sysproxyDlg, dialog.SysproxyDetailActions{
+		Save: s.app.SaveSysproxyDetail,
+	})
 	s.migrationOverlay(c, snap)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },

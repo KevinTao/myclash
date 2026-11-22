@@ -34,6 +34,10 @@ func (s *Shell) settingsSystemGroup(c *mygoui.Context, snap app.Snapshot, p them
 			widget.Divider(c, p)
 			s.settingsFailuresSection(c, snap, p)
 		}
+		widget.Divider(c, p)
+		s.settingsStartupSection(c, snap, p)
+		widget.Divider(c, p)
+		s.settingsSysproxyDetailSection(c, snap, p)
 	})
 }
 

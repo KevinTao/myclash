@@ -312,6 +312,10 @@ type SysproxyView struct {
 	Host string
 	// Port 是系统记录的代理端口。
 	Port int
+	// PACURL 是系统当前启用的 PAC 地址；非 PAC 模式时为空。
+	PACURL string
+	// BypassSummary 是系统当前绕过列表的只读摘要文本。
+	BypassSummary string
 	// Busy 表示正在应用开关。
 	Busy bool
 	// Kind 是最近一次失败类别；空表示没有错误。
@@ -360,6 +364,8 @@ type Snapshot struct {
 	Logs LogsVM
 	// System 是服务模式、TUN 与守卫的系统状态。
 	System SystemView
+	// Settings 是设置页全量分组与对话框共享的只读视图。
+	Settings SettingsView
 	// Notices 是待展示的非阻塞通知。
 	Notices []Notice
 }
@@ -367,11 +373,12 @@ type Snapshot struct {
 // DefaultSnapshot 返回首次启动时的状态：无配置、未启动、跟随系统主题。
 func DefaultSnapshot() Snapshot {
 	return Snapshot{
-		Run:     RunState{Phase: PhaseNotRunning, Mode: "rule"},
-		Verge:   Settings{ThemeMode: "system", StartPage: "/", AutoCloseConnection: true},
-		Proxies: ProxiesView{Prefs: defaultProxiesPrefs()},
-		Conns:   defaultConnectionsVM(),
-		Logs:    defaultLogsVM(),
-		System:  defaultSystemView(),
+		Run:      RunState{Phase: PhaseNotRunning, Mode: "rule"},
+		Verge:    Settings{ThemeMode: "system", StartPage: "/", AutoCloseConnection: true},
+		Proxies:  ProxiesView{Prefs: defaultProxiesPrefs()},
+		Conns:    defaultConnectionsVM(),
+		Logs:     defaultLogsVM(),
+		System:   defaultSystemView(),
+		Settings: defaultSettingsView(),
 	}
 }

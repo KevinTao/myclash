@@ -4937,3 +4937,363 @@ func TunResidueNoticeBody() string { return In(i18n.Locale()).TunResidueNoticeBo
 func (msgs Messages) TunResidueNoticeBody() string {
 	return Catalog.Format(msgs.locale, "tunResidueNoticeBody", nil)
 }
+
+// SettingsGroupClash says "Clash core"
+// in the language the app shows.
+func SettingsGroupClash() string { return In(i18n.Locale()).SettingsGroupClash() }
+
+// SettingsGroupClash says "Clash core"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupClash() string {
+	return Catalog.Format(msgs.locale, "settingsGroupClash", nil)
+}
+
+// SettingsGroupAppearance says "Appearance & layout"
+// in the language the app shows.
+func SettingsGroupAppearance() string { return In(i18n.Locale()).SettingsGroupAppearance() }
+
+// SettingsGroupAppearance says "Appearance & layout"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupAppearance() string {
+	return Catalog.Format(msgs.locale, "settingsGroupAppearance", nil)
+}
+
+// SettingsGroupGeneral says "General & hotkeys"
+// in the language the app shows.
+func SettingsGroupGeneral() string { return In(i18n.Locale()).SettingsGroupGeneral() }
+
+// SettingsGroupGeneral says "General & hotkeys"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupGeneral() string {
+	return Catalog.Format(msgs.locale, "settingsGroupGeneral", nil)
+}
+
+// SettingsGroupBackup says "Backup & sync"
+// in the language the app shows.
+func SettingsGroupBackup() string { return In(i18n.Locale()).SettingsGroupBackup() }
+
+// SettingsGroupBackup says "Backup & sync"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupBackup() string {
+	return Catalog.Format(msgs.locale, "settingsGroupBackup", nil)
+}
+
+// SettingsGroupAdvanced says "Advanced"
+// in the language the app shows.
+func SettingsGroupAdvanced() string { return In(i18n.Locale()).SettingsGroupAdvanced() }
+
+// SettingsGroupAdvanced says "Advanced"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupAdvanced() string {
+	return Catalog.Format(msgs.locale, "settingsGroupAdvanced", nil)
+}
+
+// SettingsGroupAbout says "About"
+// in the language the app shows.
+func SettingsGroupAbout() string { return In(i18n.Locale()).SettingsGroupAbout() }
+
+// SettingsGroupAbout says "About"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupAbout() string {
+	return Catalog.Format(msgs.locale, "settingsGroupAbout", nil)
+}
+
+// SettingsSearchLabel says "Search settings"
+// in the language the app shows.
+func SettingsSearchLabel() string { return In(i18n.Locale()).SettingsSearchLabel() }
+
+// SettingsSearchLabel says "Search settings"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchLabel() string {
+	return Catalog.Format(msgs.locale, "settingsSearchLabel", nil)
+}
+
+// SettingsSearchPlaceholder says "Search settings (⌘K / Ctrl+K)"
+// in the language the app shows.
+func SettingsSearchPlaceholder() string { return In(i18n.Locale()).SettingsSearchPlaceholder() }
+
+// SettingsSearchPlaceholder says "Search settings (⌘K / Ctrl+K)"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsSearchPlaceholder", nil)
+}
+
+// SettingsSearchEmptyTitle says "No matching settings"
+// in the language the app shows.
+func SettingsSearchEmptyTitle() string { return In(i18n.Locale()).SettingsSearchEmptyTitle() }
+
+// SettingsSearchEmptyTitle says "No matching settings"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "settingsSearchEmptyTitle", nil)
+}
+
+// SettingsSearchEmptyBody says "Try another keyword such as port, DNS, PAC, or hotkey."
+// in the language the app shows.
+func SettingsSearchEmptyBody() string { return In(i18n.Locale()).SettingsSearchEmptyBody() }
+
+// SettingsSearchEmptyBody says "Try another keyword such as port, DNS, PAC, or hotkey."
+// in the language of msgs.
+func (msgs Messages) SettingsSearchEmptyBody() string {
+	return Catalog.Format(msgs.locale, "settingsSearchEmptyBody", nil)
+}
+
+// SettingsSearchClear says "Clear search"
+// in the language the app shows.
+func SettingsSearchClear() string { return In(i18n.Locale()).SettingsSearchClear() }
+
+// SettingsSearchClear says "Clear search"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchClear() string {
+	return Catalog.Format(msgs.locale, "settingsSearchClear", nil)
+}
+
+// SettingsGroupPendingTitle says "Group coming in next slice"
+// in the language the app shows.
+func SettingsGroupPendingTitle() string { return In(i18n.Locale()).SettingsGroupPendingTitle() }
+
+// SettingsGroupPendingTitle says "Group coming in next slice"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupPendingTitle() string {
+	return Catalog.Format(msgs.locale, "settingsGroupPendingTitle", nil)
+}
+
+// SettingsGroupPendingBody says "This settings group will be wired in the next M5 story; config models are ready."
+// in the language the app shows.
+func SettingsGroupPendingBody() string { return In(i18n.Locale()).SettingsGroupPendingBody() }
+
+// SettingsGroupPendingBody says "This settings group will be wired in the next M5 story; config models are ready."
+// in the language of msgs.
+func (msgs Messages) SettingsGroupPendingBody() string {
+	return Catalog.Format(msgs.locale, "settingsGroupPendingBody", nil)
+}
+
+// SettingsBackupPlaceholderTitle says "Backup & sync arrive in M6"
+// in the language the app shows.
+func SettingsBackupPlaceholderTitle() string {
+	return In(i18n.Locale()).SettingsBackupPlaceholderTitle()
+}
+
+// SettingsBackupPlaceholderTitle says "Backup & sync arrive in M6"
+// in the language of msgs.
+func (msgs Messages) SettingsBackupPlaceholderTitle() string {
+	return Catalog.Format(msgs.locale, "settingsBackupPlaceholderTitle", nil)
+}
+
+// SettingsBackupPlaceholderBody says "Local zip backups and WebDAV sync are scheduled for M6; existing unknown keys in verge.yaml are preserved."
+// in the language the app shows.
+func SettingsBackupPlaceholderBody() string { return In(i18n.Locale()).SettingsBackupPlaceholderBody() }
+
+// SettingsBackupPlaceholderBody says "Local zip backups and WebDAV sync are scheduled for M6; existing unknown keys in verge.yaml are preserved."
+// in the language of msgs.
+func (msgs Messages) SettingsBackupPlaceholderBody() string {
+	return Catalog.Format(msgs.locale, "settingsBackupPlaceholderBody", nil)
+}
+
+// SettingsAutoLaunchLabel says "Launch at login"
+// in the language the app shows.
+func SettingsAutoLaunchLabel() string { return In(i18n.Locale()).SettingsAutoLaunchLabel() }
+
+// SettingsAutoLaunchLabel says "Launch at login"
+// in the language of msgs.
+func (msgs Messages) SettingsAutoLaunchLabel() string {
+	return Catalog.Format(msgs.locale, "settingsAutoLaunchLabel", nil)
+}
+
+// SettingsAutoLaunchBody says "Automatically start MyClash when you sign in."
+// in the language the app shows.
+func SettingsAutoLaunchBody() string { return In(i18n.Locale()).SettingsAutoLaunchBody() }
+
+// SettingsAutoLaunchBody says "Automatically start MyClash when you sign in."
+// in the language of msgs.
+func (msgs Messages) SettingsAutoLaunchBody() string {
+	return Catalog.Format(msgs.locale, "settingsAutoLaunchBody", nil)
+}
+
+// SettingsSilentStartLabel says "Silent start"
+// in the language the app shows.
+func SettingsSilentStartLabel() string { return In(i18n.Locale()).SettingsSilentStartLabel() }
+
+// SettingsSilentStartLabel says "Silent start"
+// in the language of msgs.
+func (msgs Messages) SettingsSilentStartLabel() string {
+	return Catalog.Format(msgs.locale, "settingsSilentStartLabel", nil)
+}
+
+// SettingsSilentStartBody says "Start minimized to the tray when launched at login."
+// in the language the app shows.
+func SettingsSilentStartBody() string { return In(i18n.Locale()).SettingsSilentStartBody() }
+
+// SettingsSilentStartBody says "Start minimized to the tray when launched at login."
+// in the language of msgs.
+func (msgs Messages) SettingsSilentStartBody() string {
+	return Catalog.Format(msgs.locale, "settingsSilentStartBody", nil)
+}
+
+// SettingsSysproxyCurrentTitle says "Current system proxy (read-only)"
+// in the language the app shows.
+func SettingsSysproxyCurrentTitle() string { return In(i18n.Locale()).SettingsSysproxyCurrentTitle() }
+
+// SettingsSysproxyCurrentTitle says "Current system proxy (read-only)"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyCurrentTitle() string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyCurrentTitle", nil)
+}
+
+// SettingsSysproxyStatusOn says "Enabled"
+// in the language the app shows.
+func SettingsSysproxyStatusOn() string { return In(i18n.Locale()).SettingsSysproxyStatusOn() }
+
+// SettingsSysproxyStatusOn says "Enabled"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyStatusOn() string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyStatusOn", nil)
+}
+
+// SettingsSysproxyStatusOff says "Disabled"
+// in the language the app shows.
+func SettingsSysproxyStatusOff() string { return In(i18n.Locale()).SettingsSysproxyStatusOff() }
+
+// SettingsSysproxyStatusOff says "Disabled"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyStatusOff() string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyStatusOff", nil)
+}
+
+// SettingsSysproxyPACLabel says "PAC URL: {url}"
+// in the language the app shows.
+func SettingsSysproxyPACLabel(url string) string {
+	return In(i18n.Locale()).SettingsSysproxyPACLabel(url)
+}
+
+// SettingsSysproxyPACLabel says "PAC URL: {url}"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyPACLabel(url string) string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyPACLabel", map[string]any{"url": url})
+}
+
+// SettingsSysproxyAddrLabel says "Address: {host}:{port}"
+// in the language the app shows.
+func SettingsSysproxyAddrLabel(host string, port string) string {
+	return In(i18n.Locale()).SettingsSysproxyAddrLabel(host, port)
+}
+
+// SettingsSysproxyAddrLabel says "Address: {host}:{port}"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyAddrLabel(host string, port string) string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyAddrLabel", map[string]any{"host": host, "port": port})
+}
+
+// SettingsSysproxyBypassLabel says "Bypass: {summary}"
+// in the language the app shows.
+func SettingsSysproxyBypassLabel(summary string) string {
+	return In(i18n.Locale()).SettingsSysproxyBypassLabel(summary)
+}
+
+// SettingsSysproxyBypassLabel says "Bypass: {summary}"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyBypassLabel(summary string) string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyBypassLabel", map[string]any{"summary": summary})
+}
+
+// SettingsSysproxyDetailButton says "Proxy & PAC details…"
+// in the language the app shows.
+func SettingsSysproxyDetailButton() string { return In(i18n.Locale()).SettingsSysproxyDetailButton() }
+
+// SettingsSysproxyDetailButton says "Proxy & PAC details…"
+// in the language of msgs.
+func (msgs Messages) SettingsSysproxyDetailButton() string {
+	return Catalog.Format(msgs.locale, "settingsSysproxyDetailButton", nil)
+}
+
+// SysproxyDetailTitle says "System proxy & PAC details"
+// in the language the app shows.
+func SysproxyDetailTitle() string { return In(i18n.Locale()).SysproxyDetailTitle() }
+
+// SysproxyDetailTitle says "System proxy & PAC details"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailTitle() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailTitle", nil)
+}
+
+// SysproxyDetailHost says "Proxy host"
+// in the language the app shows.
+func SysproxyDetailHost() string { return In(i18n.Locale()).SysproxyDetailHost() }
+
+// SysproxyDetailHost says "Proxy host"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailHost() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailHost", nil)
+}
+
+// SysproxyDetailBypass says "Bypass list (comma, semicolon, or newline separated)"
+// in the language the app shows.
+func SysproxyDetailBypass() string { return In(i18n.Locale()).SysproxyDetailBypass() }
+
+// SysproxyDetailBypass says "Bypass list (comma, semicolon, or newline separated)"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailBypass() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailBypass", nil)
+}
+
+// SysproxyDetailResetBypass says "Reset default bypass"
+// in the language the app shows.
+func SysproxyDetailResetBypass() string { return In(i18n.Locale()).SysproxyDetailResetBypass() }
+
+// SysproxyDetailResetBypass says "Reset default bypass"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailResetBypass() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailResetBypass", nil)
+}
+
+// SysproxyDetailEnablePAC says "Enable PAC auto-configuration"
+// in the language the app shows.
+func SysproxyDetailEnablePAC() string { return In(i18n.Locale()).SysproxyDetailEnablePAC() }
+
+// SysproxyDetailEnablePAC says "Enable PAC auto-configuration"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailEnablePAC() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailEnablePAC", nil)
+}
+
+// SysproxyDetailPACScript says "PAC script (supports %mixed-port% placeholder)"
+// in the language the app shows.
+func SysproxyDetailPACScript() string { return In(i18n.Locale()).SysproxyDetailPACScript() }
+
+// SysproxyDetailPACScript says "PAC script (supports %mixed-port% placeholder)"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailPACScript() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailPACScript", nil)
+}
+
+// SysproxyDetailResetPAC says "Reset default PAC"
+// in the language the app shows.
+func SysproxyDetailResetPAC() string { return In(i18n.Locale()).SysproxyDetailResetPAC() }
+
+// SysproxyDetailResetPAC says "Reset default PAC"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailResetPAC() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailResetPAC", nil)
+}
+
+// SysproxyDetailSave says "Save proxy settings"
+// in the language the app shows.
+func SysproxyDetailSave() string { return In(i18n.Locale()).SysproxyDetailSave() }
+
+// SysproxyDetailSave says "Save proxy settings"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailSave() string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailSave", nil)
+}
+
+// SysproxyDetailPACURLHint says "Built-in PAC URL: {url}"
+// in the language the app shows.
+func SysproxyDetailPACURLHint(url string) string {
+	return In(i18n.Locale()).SysproxyDetailPACURLHint(url)
+}
+
+// SysproxyDetailPACURLHint says "Built-in PAC URL: {url}"
+// in the language of msgs.
+func (msgs Messages) SysproxyDetailPACURLHint(url string) string {
+	return Catalog.Format(msgs.locale, "sysproxyDetailPACURLHint", map[string]any{"url": url})
+}

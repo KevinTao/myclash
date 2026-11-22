@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/myclash/myclash/internal/core/logger"
@@ -67,16 +68,30 @@ func (a *App) RefreshSysproxy() {
 			return
 		}
 		enabled := st.Enabled
-		if enabled && wantPort > 0 && st.Port > 0 && st.Port != wantPort {
+		if enabled && st.PACURL == "" && wantPort > 0 && st.Port > 0 && st.Port != wantPort {
 			enabled = false
 		}
-		next := SysproxyView{Enabled: enabled, Host: st.Host, Port: st.Port}
+		bypassSummary := strings.Join(st.Bypass, ", ")
+		next := SysproxyView{
+			Enabled:       enabled,
+			Host:          st.Host,
+			Port:          st.Port,
+			PACURL:        st.PACURL,
+			BypassSummary: bypassSummary,
+		}
 		a.publish(func(s *Snapshot) {
 			// 值没变就不写，避免每 5 秒触发一次无意义重绘。
 			if s.Sysproxy == next {
 				return
 			}
 			s.Sysproxy = next
+			s.Settings.SysproxyDetail = SysproxyDetailView{
+				Enabled:       st.Enabled,
+				Host:          st.Host,
+				Port:          st.Port,
+				PACURL:        st.PACURL,
+				BypassSummary: bypassSummary,
+			}
 		})
 	}()
 }
@@ -250,7 +265,10 @@ func (a *App) applySysproxyOnce(ctx context.Context, enabled bool) error {
 		return errs.Wrap(errs.KindUnsupported, "应用系统代理", errors.New("系统代理不可用"))
 	}
 	if enabled {
-		return m.Enable(ctx, sysproxy.Config{Host: host, Port: port, Bypass: sysproxy.DefaultBypass()})
+		if pacURL := a.effectivePACURL(); pacURL != "" {
+			return m.Enable(ctx, sysproxy.Config{PACURL: pacURL})
+		}
+		return m.Enable(ctx, sysproxy.Config{Host: host, Port: port, Bypass: a.effectiveBypassList()})
 	}
 	return m.Disable(ctx)
 }

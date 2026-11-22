@@ -122,6 +122,14 @@ func setupRuntime(a *app.App) {
 	slog.Info("应用初始化完成", "dir", dir)
 
 	a.SetSysproxy(sysproxy.Default(), app.DefaultProxyHost, app.DefaultProxyPort)
+	a.SetAutostart(mygo.App)
+	if err := a.RefreshSettings(); err != nil {
+		slog.Warn("加载应用设置失败", "err", err)
+	}
+	a.RefreshAutoLaunch()
+	if err := a.StartPACServer(); err != nil {
+		slog.Warn("启动本地 PAC 服务失败", "err", err)
+	}
 
 	socket := embed.SocketPath(dir)
 	secret, secretErr := randomSecret()
@@ -192,6 +200,7 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 		MinWidth:      900,
 		MinHeight:     600,
 		StateKey:      "main",
+		Hidden:        a.ShouldStartSilently(),
 		Transparent:   true,
 		Vibrancy:      mygo.VibrancyGlass,
 		TitleBarStyle: mygo.TitleBarHiddenInset,

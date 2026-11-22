@@ -2,11 +2,13 @@ package ui
 
 import (
 	"log/slog"
+	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/core/logger"
+	"github.com/myclash/myclash/internal/ui/dialog"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -74,6 +76,90 @@ func guardStopText(reason string) string {
 	default:
 		return locales.GuardStoppedRepeatedBody()
 	}
+}
+
+// settingsStartupSection 绘制开机自启与静默启动开关（ST-03、ST-04）。
+func (s *Shell) settingsStartupSection(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	s.autoLaunchOn = snap.Settings.AutoLaunch
+	wantAuto := s.autoLaunchOn
+	s.silentStartOn = snap.Settings.Config.EnableSilentStart
+	wantSilent := s.silentStartOn
+
+	box := mygoui.Column(c).Gap(theme.SpaceS)
+	if s.isSettingHighlighted(c, "system.autolaunch") || s.isSettingHighlighted(c, "system.silent") {
+		box.Padding(theme.SpaceXS, theme.SpaceS).Radius(theme.RadiusRow).Border(1, p.Accent)
+	}
+	box.Children(func() {
+		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+			mygoui.Switch(c, &s.autoLaunchOn).Label(locales.SettingsAutoLaunchLabel())
+			if s.autoLaunchOn != wantAuto {
+				if err := s.app.SetAutoLaunch(s.autoLaunchOn); err != nil {
+					logUIFailure("设置开机自启失败", err)
+				}
+			}
+			mygoui.Column(c).Children(func() {
+				mygoui.Text(c, locales.SettingsAutoLaunchLabel()).
+					FontSize(theme.TextBody).TextColor(p.Text).SingleLine()
+				mygoui.Text(c, locales.SettingsAutoLaunchBody()).
+					FontSize(theme.TextMicro).TextColor(p.TextFaint).SingleLine()
+			})
+		})
+		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+			mygoui.Switch(c, &s.silentStartOn).Label(locales.SettingsSilentStartLabel())
+			if s.silentStartOn != wantSilent {
+				if err := s.app.SetSilentStart(s.silentStartOn); err != nil {
+					logUIFailure("设置静默启动失败", err)
+				}
+			}
+			mygoui.Column(c).Children(func() {
+				mygoui.Text(c, locales.SettingsSilentStartLabel()).
+					FontSize(theme.TextBody).TextColor(p.Text).SingleLine()
+				mygoui.Text(c, locales.SettingsSilentStartBody()).
+					FontSize(theme.TextMicro).TextColor(p.TextFaint).SingleLine()
+			})
+		})
+	})
+}
+
+// settingsSysproxyDetailSection 只读展示系统代理当前状态并提供 PAC/绕过细节入口（ST-30/30a）。
+func (s *Shell) settingsSysproxyDetailSection(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette,
+) {
+	detail := snap.Settings.SysproxyDetail
+	statusText := locales.SettingsSysproxyStatusOff()
+	tagBg, tagFg, dot := p.Fill, p.TextMuted, mygoui.Transparent
+	if detail.Enabled {
+		statusText = locales.SettingsSysproxyStatusOn()
+		tagBg, tagFg, dot = p.GreenSoft, p.GreenText, p.Green
+	}
+
+	box := mygoui.Column(c).Gap(theme.SpaceXS)
+	if s.isSettingHighlighted(c, "system.sysproxy") {
+		box.Padding(theme.SpaceXS, theme.SpaceS).Radius(theme.RadiusRow).Border(1, p.Accent)
+	}
+	box.Children(func() {
+		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+			mygoui.Text(c, locales.SettingsSysproxyCurrentTitle()).
+				FontSize(theme.TextBody).TextColor(p.Text).SingleLine()
+			widget.Pill(c, p, statusText, tagFg, tagBg, dot)
+			mygoui.Spacer(c)
+			if widget.SmallButton(c, p, icons.Settings,
+				locales.SettingsSysproxyDetailButton(), false).Clicked() {
+				s.sysproxyDlg = dialog.NewSysproxyDetail(snap.Settings)
+			}
+		})
+		if detail.PACURL != "" {
+			mygoui.Text(c, locales.SettingsSysproxyPACLabel(detail.PACURL)).
+				FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
+		} else if detail.Host != "" && detail.Port > 0 {
+			mygoui.Text(c, locales.SettingsSysproxyAddrLabel(detail.Host, strconv.Itoa(detail.Port))).
+				FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
+		}
+		if detail.BypassSummary != "" {
+			mygoui.Text(c, locales.SettingsSysproxyBypassLabel(detail.BypassSummary)).
+				FontSize(theme.TextMicro).TextColor(p.TextFaint).Lines(0, 2)
+		}
+	})
 }
 
 // settingsNetworkSection 绘制网络监视的只读说明。
