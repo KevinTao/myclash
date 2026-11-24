@@ -124,6 +124,16 @@ func (msgs Messages) NavSettings() string {
 	return Catalog.Format(msgs.locale, "navSettings", nil)
 }
 
+// NavSections says "Main navigation"
+// in the language the app shows.
+func NavSections() string { return In(i18n.Locale()).NavSections() }
+
+// NavSections says "Main navigation"
+// in the language of msgs.
+func (msgs Messages) NavSections() string {
+	return Catalog.Format(msgs.locale, "navSections", nil)
+}
+
 // PlaceholderTitle says "Not available yet"
 // in the language the app shows.
 func PlaceholderTitle() string { return In(i18n.Locale()).PlaceholderTitle() }
@@ -5296,4 +5306,1516 @@ func SysproxyDetailPACURLHint(url string) string {
 // in the language of msgs.
 func (msgs Messages) SysproxyDetailPACURLHint(url string) string {
 	return Catalog.Format(msgs.locale, "sysproxyDetailPACURLHint", map[string]any{"url": url})
+}
+
+// ClashSettingsBody says "Configure core listening, LAN sharing, external controller, tunnels, and DNS override; saving reloads the core."
+// in the language the app shows.
+func ClashSettingsBody() string { return In(i18n.Locale()).ClashSettingsBody() }
+
+// ClashSettingsBody says "Configure core listening, LAN sharing, external controller, tunnels, and DNS override; saving reloads the core."
+// in the language of msgs.
+func (msgs Messages) ClashSettingsBody() string {
+	return Catalog.Format(msgs.locale, "clashSettingsBody", nil)
+}
+
+// ClashAllowLAN says "Allow LAN"
+// in the language the app shows.
+func ClashAllowLAN() string { return In(i18n.Locale()).ClashAllowLAN() }
+
+// ClashAllowLAN says "Allow LAN"
+// in the language of msgs.
+func (msgs Messages) ClashAllowLAN() string {
+	return Catalog.Format(msgs.locale, "clashAllowLAN", nil)
+}
+
+// ClashBindAddress says "Bind address"
+// in the language the app shows.
+func ClashBindAddress() string { return In(i18n.Locale()).ClashBindAddress() }
+
+// ClashBindAddress says "Bind address"
+// in the language of msgs.
+func (msgs Messages) ClashBindAddress() string {
+	return Catalog.Format(msgs.locale, "clashBindAddress", nil)
+}
+
+// ClashIPv6 says "Enable IPv6"
+// in the language the app shows.
+func ClashIPv6() string { return In(i18n.Locale()).ClashIPv6() }
+
+// ClashIPv6 says "Enable IPv6"
+// in the language of msgs.
+func (msgs Messages) ClashIPv6() string {
+	return Catalog.Format(msgs.locale, "clashIPv6", nil)
+}
+
+// ClashUnifiedDelay says "Unified delay"
+// in the language the app shows.
+func ClashUnifiedDelay() string { return In(i18n.Locale()).ClashUnifiedDelay() }
+
+// ClashUnifiedDelay says "Unified delay"
+// in the language of msgs.
+func (msgs Messages) ClashUnifiedDelay() string {
+	return Catalog.Format(msgs.locale, "clashUnifiedDelay", nil)
+}
+
+// ClashLogLevel says "Core log level"
+// in the language the app shows.
+func ClashLogLevel() string { return In(i18n.Locale()).ClashLogLevel() }
+
+// ClashLogLevel says "Core log level"
+// in the language of msgs.
+func (msgs Messages) ClashLogLevel() string {
+	return Catalog.Format(msgs.locale, "clashLogLevel", nil)
+}
+
+// ClashApplyBasic says "Apply core settings"
+// in the language the app shows.
+func ClashApplyBasic() string { return In(i18n.Locale()).ClashApplyBasic() }
+
+// ClashApplyBasic says "Apply core settings"
+// in the language of msgs.
+func (msgs Messages) ClashApplyBasic() string {
+	return Catalog.Format(msgs.locale, "clashApplyBasic", nil)
+}
+
+// ClashPortsButton says "Ports…"
+// in the language the app shows.
+func ClashPortsButton() string { return In(i18n.Locale()).ClashPortsButton() }
+
+// ClashPortsButton says "Ports…"
+// in the language of msgs.
+func (msgs Messages) ClashPortsButton() string {
+	return Catalog.Format(msgs.locale, "clashPortsButton", nil)
+}
+
+// ClashPortsTitle says "Port configuration"
+// in the language the app shows.
+func ClashPortsTitle() string { return In(i18n.Locale()).ClashPortsTitle() }
+
+// ClashPortsTitle says "Port configuration"
+// in the language of msgs.
+func (msgs Messages) ClashPortsTitle() string {
+	return Catalog.Format(msgs.locale, "clashPortsTitle", nil)
+}
+
+// ClashMixedPort says "Mixed port"
+// in the language the app shows.
+func ClashMixedPort() string { return In(i18n.Locale()).ClashMixedPort() }
+
+// ClashMixedPort says "Mixed port"
+// in the language of msgs.
+func (msgs Messages) ClashMixedPort() string {
+	return Catalog.Format(msgs.locale, "clashMixedPort", nil)
+}
+
+// ClashSocksPort says "SOCKS port (0 to disable)"
+// in the language the app shows.
+func ClashSocksPort() string { return In(i18n.Locale()).ClashSocksPort() }
+
+// ClashSocksPort says "SOCKS port (0 to disable)"
+// in the language of msgs.
+func (msgs Messages) ClashSocksPort() string {
+	return Catalog.Format(msgs.locale, "clashSocksPort", nil)
+}
+
+// ClashHTTPPort says "HTTP port (0 to disable)"
+// in the language the app shows.
+func ClashHTTPPort() string { return In(i18n.Locale()).ClashHTTPPort() }
+
+// ClashHTTPPort says "HTTP port (0 to disable)"
+// in the language of msgs.
+func (msgs Messages) ClashHTTPPort() string {
+	return Catalog.Format(msgs.locale, "clashHTTPPort", nil)
+}
+
+// ClashRedirPort says "Redir port (0 to disable)"
+// in the language the app shows.
+func ClashRedirPort() string { return In(i18n.Locale()).ClashRedirPort() }
+
+// ClashRedirPort says "Redir port (0 to disable)"
+// in the language of msgs.
+func (msgs Messages) ClashRedirPort() string {
+	return Catalog.Format(msgs.locale, "clashRedirPort", nil)
+}
+
+// ClashTProxyPort says "TProxy port (0 to disable)"
+// in the language the app shows.
+func ClashTProxyPort() string { return In(i18n.Locale()).ClashTProxyPort() }
+
+// ClashTProxyPort says "TProxy port (0 to disable)"
+// in the language of msgs.
+func (msgs Messages) ClashTProxyPort() string {
+	return Catalog.Format(msgs.locale, "clashTProxyPort", nil)
+}
+
+// ClashRandomPort says "Randomize mixed port at startup"
+// in the language the app shows.
+func ClashRandomPort() string { return In(i18n.Locale()).ClashRandomPort() }
+
+// ClashRandomPort says "Randomize mixed port at startup"
+// in the language of msgs.
+func (msgs Messages) ClashRandomPort() string {
+	return Catalog.Format(msgs.locale, "clashRandomPort", nil)
+}
+
+// ClashPortsSave says "Save ports"
+// in the language the app shows.
+func ClashPortsSave() string { return In(i18n.Locale()).ClashPortsSave() }
+
+// ClashPortsSave says "Save ports"
+// in the language of msgs.
+func (msgs Messages) ClashPortsSave() string {
+	return Catalog.Format(msgs.locale, "clashPortsSave", nil)
+}
+
+// ClashControllerButton says "External controller & CORS…"
+// in the language the app shows.
+func ClashControllerButton() string { return In(i18n.Locale()).ClashControllerButton() }
+
+// ClashControllerButton says "External controller & CORS…"
+// in the language of msgs.
+func (msgs Messages) ClashControllerButton() string {
+	return Catalog.Format(msgs.locale, "clashControllerButton", nil)
+}
+
+// ClashControllerTitle says "External controller & CORS"
+// in the language the app shows.
+func ClashControllerTitle() string { return In(i18n.Locale()).ClashControllerTitle() }
+
+// ClashControllerTitle says "External controller & CORS"
+// in the language of msgs.
+func (msgs Messages) ClashControllerTitle() string {
+	return Catalog.Format(msgs.locale, "clashControllerTitle", nil)
+}
+
+// ClashControllerEnable says "Enable external TCP controller (off by default)"
+// in the language the app shows.
+func ClashControllerEnable() string { return In(i18n.Locale()).ClashControllerEnable() }
+
+// ClashControllerEnable says "Enable external TCP controller (off by default)"
+// in the language of msgs.
+func (msgs Messages) ClashControllerEnable() string {
+	return Catalog.Format(msgs.locale, "clashControllerEnable", nil)
+}
+
+// ClashControllerAddr says "Listen address (host:port)"
+// in the language the app shows.
+func ClashControllerAddr() string { return In(i18n.Locale()).ClashControllerAddr() }
+
+// ClashControllerAddr says "Listen address (host:port)"
+// in the language of msgs.
+func (msgs Messages) ClashControllerAddr() string {
+	return Catalog.Format(msgs.locale, "clashControllerAddr", nil)
+}
+
+// ClashControllerSecret says "Secret (auto-generated on first enable if blank)"
+// in the language the app shows.
+func ClashControllerSecret() string { return In(i18n.Locale()).ClashControllerSecret() }
+
+// ClashControllerSecret says "Secret (auto-generated on first enable if blank)"
+// in the language of msgs.
+func (msgs Messages) ClashControllerSecret() string {
+	return Catalog.Format(msgs.locale, "clashControllerSecret", nil)
+}
+
+// ClashControllerGenSecret says "Generate secret"
+// in the language the app shows.
+func ClashControllerGenSecret() string { return In(i18n.Locale()).ClashControllerGenSecret() }
+
+// ClashControllerGenSecret says "Generate secret"
+// in the language of msgs.
+func (msgs Messages) ClashControllerGenSecret() string {
+	return Catalog.Format(msgs.locale, "clashControllerGenSecret", nil)
+}
+
+// ClashControllerCORSOrigins says "CORS allow origins (one per line)"
+// in the language the app shows.
+func ClashControllerCORSOrigins() string { return In(i18n.Locale()).ClashControllerCORSOrigins() }
+
+// ClashControllerCORSOrigins says "CORS allow origins (one per line)"
+// in the language of msgs.
+func (msgs Messages) ClashControllerCORSOrigins() string {
+	return Catalog.Format(msgs.locale, "clashControllerCORSOrigins", nil)
+}
+
+// ClashControllerCORSPrivate says "Allow private network preflight"
+// in the language the app shows.
+func ClashControllerCORSPrivate() string { return In(i18n.Locale()).ClashControllerCORSPrivate() }
+
+// ClashControllerCORSPrivate says "Allow private network preflight"
+// in the language of msgs.
+func (msgs Messages) ClashControllerCORSPrivate() string {
+	return Catalog.Format(msgs.locale, "clashControllerCORSPrivate", nil)
+}
+
+// ClashControllerSave says "Save controller"
+// in the language the app shows.
+func ClashControllerSave() string { return In(i18n.Locale()).ClashControllerSave() }
+
+// ClashControllerSave says "Save controller"
+// in the language of msgs.
+func (msgs Messages) ClashControllerSave() string {
+	return Catalog.Format(msgs.locale, "clashControllerSave", nil)
+}
+
+// ClashWebUIButton says "Web UI list…"
+// in the language the app shows.
+func ClashWebUIButton() string { return In(i18n.Locale()).ClashWebUIButton() }
+
+// ClashWebUIButton says "Web UI list…"
+// in the language of msgs.
+func (msgs Messages) ClashWebUIButton() string {
+	return Catalog.Format(msgs.locale, "clashWebUIButton", nil)
+}
+
+// ClashWebUITitle says "Web UI dashboards"
+// in the language the app shows.
+func ClashWebUITitle() string { return In(i18n.Locale()).ClashWebUITitle() }
+
+// ClashWebUITitle says "Web UI dashboards"
+// in the language of msgs.
+func (msgs Messages) ClashWebUITitle() string {
+	return Catalog.Format(msgs.locale, "clashWebUITitle", nil)
+}
+
+// ClashWebUIHint says "Supports %host, %port, and %secret placeholders; opens in your system browser."
+// in the language the app shows.
+func ClashWebUIHint() string { return In(i18n.Locale()).ClashWebUIHint() }
+
+// ClashWebUIHint says "Supports %host, %port, and %secret placeholders; opens in your system browser."
+// in the language of msgs.
+func (msgs Messages) ClashWebUIHint() string {
+	return Catalog.Format(msgs.locale, "clashWebUIHint", nil)
+}
+
+// ClashWebUIOpen says "Open"
+// in the language the app shows.
+func ClashWebUIOpen() string { return In(i18n.Locale()).ClashWebUIOpen() }
+
+// ClashWebUIOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) ClashWebUIOpen() string {
+	return Catalog.Format(msgs.locale, "clashWebUIOpen", nil)
+}
+
+// ClashWebUISave says "Save list"
+// in the language the app shows.
+func ClashWebUISave() string { return In(i18n.Locale()).ClashWebUISave() }
+
+// ClashWebUISave says "Save list"
+// in the language of msgs.
+func (msgs Messages) ClashWebUISave() string {
+	return Catalog.Format(msgs.locale, "clashWebUISave", nil)
+}
+
+// ClashGeoUpdate says "Update Geo data"
+// in the language the app shows.
+func ClashGeoUpdate() string { return In(i18n.Locale()).ClashGeoUpdate() }
+
+// ClashGeoUpdate says "Update Geo data"
+// in the language of msgs.
+func (msgs Messages) ClashGeoUpdate() string {
+	return Catalog.Format(msgs.locale, "clashGeoUpdate", nil)
+}
+
+// ClashGeoUpdating says "Updating Geo…"
+// in the language the app shows.
+func ClashGeoUpdating() string { return In(i18n.Locale()).ClashGeoUpdating() }
+
+// ClashGeoUpdating says "Updating Geo…"
+// in the language of msgs.
+func (msgs Messages) ClashGeoUpdating() string {
+	return Catalog.Format(msgs.locale, "clashGeoUpdating", nil)
+}
+
+// ClashTunnelsButton says "Tunnels…"
+// in the language the app shows.
+func ClashTunnelsButton() string { return In(i18n.Locale()).ClashTunnelsButton() }
+
+// ClashTunnelsButton says "Tunnels…"
+// in the language of msgs.
+func (msgs Messages) ClashTunnelsButton() string {
+	return Catalog.Format(msgs.locale, "clashTunnelsButton", nil)
+}
+
+// ClashTunnelsTitle says "Core tunnels"
+// in the language the app shows.
+func ClashTunnelsTitle() string { return In(i18n.Locale()).ClashTunnelsTitle() }
+
+// ClashTunnelsTitle says "Core tunnels"
+// in the language of msgs.
+func (msgs Messages) ClashTunnelsTitle() string {
+	return Catalog.Format(msgs.locale, "clashTunnelsTitle", nil)
+}
+
+// ClashTunnelsHint says "One per line: network,local:port,target:port,proxy (e.g. tcp/udp,127.0.0.1:6553,1.1.1.1:53,DIRECT)"
+// in the language the app shows.
+func ClashTunnelsHint() string { return In(i18n.Locale()).ClashTunnelsHint() }
+
+// ClashTunnelsHint says "One per line: network,local:port,target:port,proxy (e.g. tcp/udp,127.0.0.1:6553,1.1.1.1:53,DIRECT)"
+// in the language of msgs.
+func (msgs Messages) ClashTunnelsHint() string {
+	return Catalog.Format(msgs.locale, "clashTunnelsHint", nil)
+}
+
+// ClashTunnelsSave says "Save tunnels"
+// in the language the app shows.
+func ClashTunnelsSave() string { return In(i18n.Locale()).ClashTunnelsSave() }
+
+// ClashTunnelsSave says "Save tunnels"
+// in the language of msgs.
+func (msgs Messages) ClashTunnelsSave() string {
+	return Catalog.Format(msgs.locale, "clashTunnelsSave", nil)
+}
+
+// ClashInterfacesButton says "Network interfaces…"
+// in the language the app shows.
+func ClashInterfacesButton() string { return In(i18n.Locale()).ClashInterfacesButton() }
+
+// ClashInterfacesButton says "Network interfaces…"
+// in the language of msgs.
+func (msgs Messages) ClashInterfacesButton() string {
+	return Catalog.Format(msgs.locale, "clashInterfacesButton", nil)
+}
+
+// ClashInterfacesTitle says "Local network interfaces (read-only)"
+// in the language the app shows.
+func ClashInterfacesTitle() string { return In(i18n.Locale()).ClashInterfacesTitle() }
+
+// ClashInterfacesTitle says "Local network interfaces (read-only)"
+// in the language of msgs.
+func (msgs Messages) ClashInterfacesTitle() string {
+	return Catalog.Format(msgs.locale, "clashInterfacesTitle", nil)
+}
+
+// ClashInterfacesRefresh says "Refresh"
+// in the language the app shows.
+func ClashInterfacesRefresh() string { return In(i18n.Locale()).ClashInterfacesRefresh() }
+
+// ClashInterfacesRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) ClashInterfacesRefresh() string {
+	return Catalog.Format(msgs.locale, "clashInterfacesRefresh", nil)
+}
+
+// ClashDNSButton says "DNS override…"
+// in the language the app shows.
+func ClashDNSButton() string { return In(i18n.Locale()).ClashDNSButton() }
+
+// ClashDNSButton says "DNS override…"
+// in the language of msgs.
+func (msgs Messages) ClashDNSButton() string {
+	return Catalog.Format(msgs.locale, "clashDNSButton", nil)
+}
+
+// ClashDNSTitle says "DNS override (dns_config.yaml)"
+// in the language the app shows.
+func ClashDNSTitle() string { return In(i18n.Locale()).ClashDNSTitle() }
+
+// ClashDNSTitle says "DNS override (dns_config.yaml)"
+// in the language of msgs.
+func (msgs Messages) ClashDNSTitle() string {
+	return Catalog.Format(msgs.locale, "clashDNSTitle", nil)
+}
+
+// ClashDNSEnable says "Enable independent DNS override"
+// in the language the app shows.
+func ClashDNSEnable() string { return In(i18n.Locale()).ClashDNSEnable() }
+
+// ClashDNSEnable says "Enable independent DNS override"
+// in the language of msgs.
+func (msgs Messages) ClashDNSEnable() string {
+	return Catalog.Format(msgs.locale, "clashDNSEnable", nil)
+}
+
+// ClashDNSMode says "Enhanced mode"
+// in the language the app shows.
+func ClashDNSMode() string { return In(i18n.Locale()).ClashDNSMode() }
+
+// ClashDNSMode says "Enhanced mode"
+// in the language of msgs.
+func (msgs Messages) ClashDNSMode() string {
+	return Catalog.Format(msgs.locale, "clashDNSMode", nil)
+}
+
+// ClashDNSListen says "Listen address"
+// in the language the app shows.
+func ClashDNSListen() string { return In(i18n.Locale()).ClashDNSListen() }
+
+// ClashDNSListen says "Listen address"
+// in the language of msgs.
+func (msgs Messages) ClashDNSListen() string {
+	return Catalog.Format(msgs.locale, "clashDNSListen", nil)
+}
+
+// ClashDNSFakeIPRange says "Fake-IP range (CIDR)"
+// in the language the app shows.
+func ClashDNSFakeIPRange() string { return In(i18n.Locale()).ClashDNSFakeIPRange() }
+
+// ClashDNSFakeIPRange says "Fake-IP range (CIDR)"
+// in the language of msgs.
+func (msgs Messages) ClashDNSFakeIPRange() string {
+	return Catalog.Format(msgs.locale, "clashDNSFakeIPRange", nil)
+}
+
+// ClashDNSNameserver says "Nameservers (one per line)"
+// in the language the app shows.
+func ClashDNSNameserver() string { return In(i18n.Locale()).ClashDNSNameserver() }
+
+// ClashDNSNameserver says "Nameservers (one per line)"
+// in the language of msgs.
+func (msgs Messages) ClashDNSNameserver() string {
+	return Catalog.Format(msgs.locale, "clashDNSNameserver", nil)
+}
+
+// ClashDNSFallback says "Fallback servers (one per line)"
+// in the language the app shows.
+func ClashDNSFallback() string { return In(i18n.Locale()).ClashDNSFallback() }
+
+// ClashDNSFallback says "Fallback servers (one per line)"
+// in the language of msgs.
+func (msgs Messages) ClashDNSFallback() string {
+	return Catalog.Format(msgs.locale, "clashDNSFallback", nil)
+}
+
+// ClashDNSUseHosts says "Use config hosts"
+// in the language the app shows.
+func ClashDNSUseHosts() string { return In(i18n.Locale()).ClashDNSUseHosts() }
+
+// ClashDNSUseHosts says "Use config hosts"
+// in the language of msgs.
+func (msgs Messages) ClashDNSUseHosts() string {
+	return Catalog.Format(msgs.locale, "clashDNSUseHosts", nil)
+}
+
+// ClashDNSUseSystemHosts says "Use system hosts"
+// in the language the app shows.
+func ClashDNSUseSystemHosts() string { return In(i18n.Locale()).ClashDNSUseSystemHosts() }
+
+// ClashDNSUseSystemHosts says "Use system hosts"
+// in the language of msgs.
+func (msgs Messages) ClashDNSUseSystemHosts() string {
+	return Catalog.Format(msgs.locale, "clashDNSUseSystemHosts", nil)
+}
+
+// ClashDNSSave says "Save DNS override"
+// in the language the app shows.
+func ClashDNSSave() string { return In(i18n.Locale()).ClashDNSSave() }
+
+// ClashDNSSave says "Save DNS override"
+// in the language of msgs.
+func (msgs Messages) ClashDNSSave() string {
+	return Catalog.Format(msgs.locale, "clashDNSSave", nil)
+}
+
+// ClashUWPButton says "UWP loopback utility (Windows only)"
+// in the language the app shows.
+func ClashUWPButton() string { return In(i18n.Locale()).ClashUWPButton() }
+
+// ClashUWPButton says "UWP loopback utility (Windows only)"
+// in the language of msgs.
+func (msgs Messages) ClashUWPButton() string {
+	return Catalog.Format(msgs.locale, "clashUWPButton", nil)
+}
+
+// AppearanceBody says "Switch interface language, light/dark mode, theme presets, and tray or dashboard layout options."
+// in the language the app shows.
+func AppearanceBody() string { return In(i18n.Locale()).AppearanceBody() }
+
+// AppearanceBody says "Switch interface language, light/dark mode, theme presets, and tray or dashboard layout options."
+// in the language of msgs.
+func (msgs Messages) AppearanceBody() string {
+	return Catalog.Format(msgs.locale, "appearanceBody", nil)
+}
+
+// AppearanceLanguage says "Interface language"
+// in the language the app shows.
+func AppearanceLanguage() string { return In(i18n.Locale()).AppearanceLanguage() }
+
+// AppearanceLanguage says "Interface language"
+// in the language of msgs.
+func (msgs Messages) AppearanceLanguage() string {
+	return Catalog.Format(msgs.locale, "appearanceLanguage", nil)
+}
+
+// AppearanceLangSystem says "Follow system"
+// in the language the app shows.
+func AppearanceLangSystem() string { return In(i18n.Locale()).AppearanceLangSystem() }
+
+// AppearanceLangSystem says "Follow system"
+// in the language of msgs.
+func (msgs Messages) AppearanceLangSystem() string {
+	return Catalog.Format(msgs.locale, "appearanceLangSystem", nil)
+}
+
+// AppearanceThemeMode says "Theme mode"
+// in the language the app shows.
+func AppearanceThemeMode() string { return In(i18n.Locale()).AppearanceThemeMode() }
+
+// AppearanceThemeMode says "Theme mode"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeMode() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeMode", nil)
+}
+
+// AppearanceThemeSystem says "System"
+// in the language the app shows.
+func AppearanceThemeSystem() string { return In(i18n.Locale()).AppearanceThemeSystem() }
+
+// AppearanceThemeSystem says "System"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeSystem() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeSystem", nil)
+}
+
+// AppearanceThemeLight says "Light"
+// in the language the app shows.
+func AppearanceThemeLight() string { return In(i18n.Locale()).AppearanceThemeLight() }
+
+// AppearanceThemeLight says "Light"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeLight() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeLight", nil)
+}
+
+// AppearanceThemeDark says "Dark"
+// in the language the app shows.
+func AppearanceThemeDark() string { return In(i18n.Locale()).AppearanceThemeDark() }
+
+// AppearanceThemeDark says "Dark"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeDark() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeDark", nil)
+}
+
+// AppearanceThemePreset says "Theme preset"
+// in the language the app shows.
+func AppearanceThemePreset() string { return In(i18n.Locale()).AppearanceThemePreset() }
+
+// AppearanceThemePreset says "Theme preset"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemePreset() string {
+	return Catalog.Format(msgs.locale, "appearanceThemePreset", nil)
+}
+
+// AppearanceCustomizeButton says "Customize theme…"
+// in the language the app shows.
+func AppearanceCustomizeButton() string { return In(i18n.Locale()).AppearanceCustomizeButton() }
+
+// AppearanceCustomizeButton says "Customize theme…"
+// in the language of msgs.
+func (msgs Messages) AppearanceCustomizeButton() string {
+	return Catalog.Format(msgs.locale, "appearanceCustomizeButton", nil)
+}
+
+// AppearanceLayoutButton says "Layout & tray details…"
+// in the language the app shows.
+func AppearanceLayoutButton() string { return In(i18n.Locale()).AppearanceLayoutButton() }
+
+// AppearanceLayoutButton says "Layout & tray details…"
+// in the language of msgs.
+func (msgs Messages) AppearanceLayoutButton() string {
+	return Catalog.Format(msgs.locale, "appearanceLayoutButton", nil)
+}
+
+// ThemeCustomTitle says "Customize theme"
+// in the language the app shows.
+func ThemeCustomTitle() string { return In(i18n.Locale()).ThemeCustomTitle() }
+
+// ThemeCustomTitle says "Customize theme"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomTitle() string {
+	return Catalog.Format(msgs.locale, "themeCustomTitle", nil)
+}
+
+// ThemeCustomPreset says "Built-in preset"
+// in the language the app shows.
+func ThemeCustomPreset() string { return In(i18n.Locale()).ThemeCustomPreset() }
+
+// ThemeCustomPreset says "Built-in preset"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomPreset() string {
+	return Catalog.Format(msgs.locale, "themeCustomPreset", nil)
+}
+
+// ThemeCustomPrimary says "Primary accent (#RRGGBB)"
+// in the language the app shows.
+func ThemeCustomPrimary() string { return In(i18n.Locale()).ThemeCustomPrimary() }
+
+// ThemeCustomPrimary says "Primary accent (#RRGGBB)"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomPrimary() string {
+	return Catalog.Format(msgs.locale, "themeCustomPrimary", nil)
+}
+
+// ThemeCustomSecondary says "Secondary accent (#RRGGBB)"
+// in the language the app shows.
+func ThemeCustomSecondary() string { return In(i18n.Locale()).ThemeCustomSecondary() }
+
+// ThemeCustomSecondary says "Secondary accent (#RRGGBB)"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomSecondary() string {
+	return Catalog.Format(msgs.locale, "themeCustomSecondary", nil)
+}
+
+// ThemeCustomInfo says "Info color (#RRGGBB)"
+// in the language the app shows.
+func ThemeCustomInfo() string { return In(i18n.Locale()).ThemeCustomInfo() }
+
+// ThemeCustomInfo says "Info color (#RRGGBB)"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomInfo() string {
+	return Catalog.Format(msgs.locale, "themeCustomInfo", nil)
+}
+
+// ThemeCustomWarning says "Warning color (#RRGGBB)"
+// in the language the app shows.
+func ThemeCustomWarning() string { return In(i18n.Locale()).ThemeCustomWarning() }
+
+// ThemeCustomWarning says "Warning color (#RRGGBB)"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomWarning() string {
+	return Catalog.Format(msgs.locale, "themeCustomWarning", nil)
+}
+
+// ThemeCustomError says "Error color (#RRGGBB)"
+// in the language the app shows.
+func ThemeCustomError() string { return In(i18n.Locale()).ThemeCustomError() }
+
+// ThemeCustomError says "Error color (#RRGGBB)"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomError() string {
+	return Catalog.Format(msgs.locale, "themeCustomError", nil)
+}
+
+// ThemeCustomSuccess says "Success color (#RRGGBB)"
+// in the language the app shows.
+func ThemeCustomSuccess() string { return In(i18n.Locale()).ThemeCustomSuccess() }
+
+// ThemeCustomSuccess says "Success color (#RRGGBB)"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomSuccess() string {
+	return Catalog.Format(msgs.locale, "themeCustomSuccess", nil)
+}
+
+// ThemeCustomRadius says "Corner radius"
+// in the language the app shows.
+func ThemeCustomRadius() string { return In(i18n.Locale()).ThemeCustomRadius() }
+
+// ThemeCustomRadius says "Corner radius"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomRadius() string {
+	return Catalog.Format(msgs.locale, "themeCustomRadius", nil)
+}
+
+// ThemeCustomDensity says "Spacing density"
+// in the language the app shows.
+func ThemeCustomDensity() string { return In(i18n.Locale()).ThemeCustomDensity() }
+
+// ThemeCustomDensity says "Spacing density"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomDensity() string {
+	return Catalog.Format(msgs.locale, "themeCustomDensity", nil)
+}
+
+// ThemeCustomReset says "Reset default theme"
+// in the language the app shows.
+func ThemeCustomReset() string { return In(i18n.Locale()).ThemeCustomReset() }
+
+// ThemeCustomReset says "Reset default theme"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomReset() string {
+	return Catalog.Format(msgs.locale, "themeCustomReset", nil)
+}
+
+// ThemeCustomSave says "Save theme"
+// in the language the app shows.
+func ThemeCustomSave() string { return In(i18n.Locale()).ThemeCustomSave() }
+
+// ThemeCustomSave says "Save theme"
+// in the language of msgs.
+func (msgs Messages) ThemeCustomSave() string {
+	return Catalog.Format(msgs.locale, "themeCustomSave", nil)
+}
+
+// LayoutDialogTitle says "Layout & tray details"
+// in the language the app shows.
+func LayoutDialogTitle() string { return In(i18n.Locale()).LayoutDialogTitle() }
+
+// LayoutDialogTitle says "Layout & tray details"
+// in the language of msgs.
+func (msgs Messages) LayoutDialogTitle() string {
+	return Catalog.Format(msgs.locale, "layoutDialogTitle", nil)
+}
+
+// LayoutTrafficGraph says "Show live traffic chart on Home"
+// in the language the app shows.
+func LayoutTrafficGraph() string { return In(i18n.Locale()).LayoutTrafficGraph() }
+
+// LayoutTrafficGraph says "Show live traffic chart on Home"
+// in the language of msgs.
+func (msgs Messages) LayoutTrafficGraph() string {
+	return Catalog.Format(msgs.locale, "layoutTrafficGraph", nil)
+}
+
+// LayoutMemoryUsage says "Show core memory usage"
+// in the language the app shows.
+func LayoutMemoryUsage() string { return In(i18n.Locale()).LayoutMemoryUsage() }
+
+// LayoutMemoryUsage says "Show core memory usage"
+// in the language of msgs.
+func (msgs Messages) LayoutMemoryUsage() string {
+	return Catalog.Format(msgs.locale, "layoutMemoryUsage", nil)
+}
+
+// LayoutProxyGroupIcon says "Show proxy group icons"
+// in the language the app shows.
+func LayoutProxyGroupIcon() string { return In(i18n.Locale()).LayoutProxyGroupIcon() }
+
+// LayoutProxyGroupIcon says "Show proxy group icons"
+// in the language of msgs.
+func (msgs Messages) LayoutProxyGroupIcon() string {
+	return Catalog.Format(msgs.locale, "layoutProxyGroupIcon", nil)
+}
+
+// LayoutCollapseNav says "Collapse navigation rail"
+// in the language the app shows.
+func LayoutCollapseNav() string { return In(i18n.Locale()).LayoutCollapseNav() }
+
+// LayoutCollapseNav says "Collapse navigation rail"
+// in the language of msgs.
+func (msgs Messages) LayoutCollapseNav() string {
+	return Catalog.Format(msgs.locale, "layoutCollapseNav", nil)
+}
+
+// LayoutSystemTitleBar says "Prefer system title bar"
+// in the language the app shows.
+func LayoutSystemTitleBar() string { return In(i18n.Locale()).LayoutSystemTitleBar() }
+
+// LayoutSystemTitleBar says "Prefer system title bar"
+// in the language of msgs.
+func (msgs Messages) LayoutSystemTitleBar() string {
+	return Catalog.Format(msgs.locale, "layoutSystemTitleBar", nil)
+}
+
+// LayoutPauseTrafficOnBlur says "Pause traffic chart rendering when unfocused"
+// in the language the app shows.
+func LayoutPauseTrafficOnBlur() string { return In(i18n.Locale()).LayoutPauseTrafficOnBlur() }
+
+// LayoutPauseTrafficOnBlur says "Pause traffic chart rendering when unfocused"
+// in the language of msgs.
+func (msgs Messages) LayoutPauseTrafficOnBlur() string {
+	return Catalog.Format(msgs.locale, "layoutPauseTrafficOnBlur", nil)
+}
+
+// LayoutTrayShowSpeed says "Show live speed in tray title"
+// in the language the app shows.
+func LayoutTrayShowSpeed() string { return In(i18n.Locale()).LayoutTrayShowSpeed() }
+
+// LayoutTrayShowSpeed says "Show live speed in tray title"
+// in the language of msgs.
+func (msgs Messages) LayoutTrayShowSpeed() string {
+	return Catalog.Format(msgs.locale, "layoutTrayShowSpeed", nil)
+}
+
+// LayoutTrayStyle says "Tray icon style"
+// in the language the app shows.
+func LayoutTrayStyle() string { return In(i18n.Locale()).LayoutTrayStyle() }
+
+// LayoutTrayStyle says "Tray icon style"
+// in the language of msgs.
+func (msgs Messages) LayoutTrayStyle() string {
+	return Catalog.Format(msgs.locale, "layoutTrayStyle", nil)
+}
+
+// LayoutNotifyPosition says "Notification position"
+// in the language the app shows.
+func LayoutNotifyPosition() string { return In(i18n.Locale()).LayoutNotifyPosition() }
+
+// LayoutNotifyPosition says "Notification position"
+// in the language of msgs.
+func (msgs Messages) LayoutNotifyPosition() string {
+	return Catalog.Format(msgs.locale, "layoutNotifyPosition", nil)
+}
+
+// LayoutSave says "Save layout"
+// in the language the app shows.
+func LayoutSave() string { return In(i18n.Locale()).LayoutSave() }
+
+// LayoutSave says "Save layout"
+// in the language of msgs.
+func (msgs Messages) LayoutSave() string {
+	return Catalog.Format(msgs.locale, "layoutSave", nil)
+}
+
+// GeneralBody says "Configure tray click behavior, start page, startup script, global hotkeys, and log or latency options."
+// in the language the app shows.
+func GeneralBody() string { return In(i18n.Locale()).GeneralBody() }
+
+// GeneralBody says "Configure tray click behavior, start page, startup script, global hotkeys, and log or latency options."
+// in the language of msgs.
+func (msgs Messages) GeneralBody() string {
+	return Catalog.Format(msgs.locale, "generalBody", nil)
+}
+
+// GeneralStartPage says "Start page"
+// in the language the app shows.
+func GeneralStartPage() string { return In(i18n.Locale()).GeneralStartPage() }
+
+// GeneralStartPage says "Start page"
+// in the language of msgs.
+func (msgs Messages) GeneralStartPage() string {
+	return Catalog.Format(msgs.locale, "generalStartPage", nil)
+}
+
+// GeneralStartPageLast says "Remember last page"
+// in the language the app shows.
+func GeneralStartPageLast() string { return In(i18n.Locale()).GeneralStartPageLast() }
+
+// GeneralStartPageLast says "Remember last page"
+// in the language of msgs.
+func (msgs Messages) GeneralStartPageLast() string {
+	return Catalog.Format(msgs.locale, "generalStartPageLast", nil)
+}
+
+// GeneralTrayClick says "Tray left-click"
+// in the language the app shows.
+func GeneralTrayClick() string { return In(i18n.Locale()).GeneralTrayClick() }
+
+// GeneralTrayClick says "Tray left-click"
+// in the language of msgs.
+func (msgs Messages) GeneralTrayClick() string {
+	return Catalog.Format(msgs.locale, "generalTrayClick", nil)
+}
+
+// GeneralTrayShowWindow says "Show main window"
+// in the language the app shows.
+func GeneralTrayShowWindow() string { return In(i18n.Locale()).GeneralTrayShowWindow() }
+
+// GeneralTrayShowWindow says "Show main window"
+// in the language of msgs.
+func (msgs Messages) GeneralTrayShowWindow() string {
+	return Catalog.Format(msgs.locale, "generalTrayShowWindow", nil)
+}
+
+// GeneralTrayMenu says "Open tray menu"
+// in the language the app shows.
+func GeneralTrayMenu() string { return In(i18n.Locale()).GeneralTrayMenu() }
+
+// GeneralTrayMenu says "Open tray menu"
+// in the language of msgs.
+func (msgs Messages) GeneralTrayMenu() string {
+	return Catalog.Format(msgs.locale, "generalTrayMenu", nil)
+}
+
+// GeneralTrayNone says "Do nothing"
+// in the language the app shows.
+func GeneralTrayNone() string { return In(i18n.Locale()).GeneralTrayNone() }
+
+// GeneralTrayNone says "Do nothing"
+// in the language of msgs.
+func (msgs Messages) GeneralTrayNone() string {
+	return Catalog.Format(msgs.locale, "generalTrayNone", nil)
+}
+
+// GeneralStartupScript says "Startup script"
+// in the language the app shows.
+func GeneralStartupScript() string { return In(i18n.Locale()).GeneralStartupScript() }
+
+// GeneralStartupScript says "Startup script"
+// in the language of msgs.
+func (msgs Messages) GeneralStartupScript() string {
+	return Catalog.Format(msgs.locale, "generalStartupScript", nil)
+}
+
+// GeneralStartupScriptPlaceholder says "Optional: absolute path to executable script"
+// in the language the app shows.
+func GeneralStartupScriptPlaceholder() string {
+	return In(i18n.Locale()).GeneralStartupScriptPlaceholder()
+}
+
+// GeneralStartupScriptPlaceholder says "Optional: absolute path to executable script"
+// in the language of msgs.
+func (msgs Messages) GeneralStartupScriptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "generalStartupScriptPlaceholder", nil)
+}
+
+// GeneralStartupScriptSave says "Save script"
+// in the language the app shows.
+func GeneralStartupScriptSave() string { return In(i18n.Locale()).GeneralStartupScriptSave() }
+
+// GeneralStartupScriptSave says "Save script"
+// in the language of msgs.
+func (msgs Messages) GeneralStartupScriptSave() string {
+	return Catalog.Format(msgs.locale, "generalStartupScriptSave", nil)
+}
+
+// GeneralHotkeysButton says "Global hotkeys…"
+// in the language the app shows.
+func GeneralHotkeysButton() string { return In(i18n.Locale()).GeneralHotkeysButton() }
+
+// GeneralHotkeysButton says "Global hotkeys…"
+// in the language of msgs.
+func (msgs Messages) GeneralHotkeysButton() string {
+	return Catalog.Format(msgs.locale, "generalHotkeysButton", nil)
+}
+
+// GeneralMiscButton says "Misc & log settings…"
+// in the language the app shows.
+func GeneralMiscButton() string { return In(i18n.Locale()).GeneralMiscButton() }
+
+// GeneralMiscButton says "Misc & log settings…"
+// in the language of msgs.
+func (msgs Messages) GeneralMiscButton() string {
+	return Catalog.Format(msgs.locale, "generalMiscButton", nil)
+}
+
+// HotkeysTitle says "Global hotkeys"
+// in the language the app shows.
+func HotkeysTitle() string { return In(i18n.Locale()).HotkeysTitle() }
+
+// HotkeysTitle says "Global hotkeys"
+// in the language of msgs.
+func (msgs Messages) HotkeysTitle() string {
+	return Catalog.Format(msgs.locale, "hotkeysTitle", nil)
+}
+
+// HotkeysEnable says "Enable global hotkeys"
+// in the language the app shows.
+func HotkeysEnable() string { return In(i18n.Locale()).HotkeysEnable() }
+
+// HotkeysEnable says "Enable global hotkeys"
+// in the language of msgs.
+func (msgs Messages) HotkeysEnable() string {
+	return Catalog.Format(msgs.locale, "hotkeysEnable", nil)
+}
+
+// HotkeysToggleWindow says "Show / hide window"
+// in the language the app shows.
+func HotkeysToggleWindow() string { return In(i18n.Locale()).HotkeysToggleWindow() }
+
+// HotkeysToggleWindow says "Show / hide window"
+// in the language of msgs.
+func (msgs Messages) HotkeysToggleWindow() string {
+	return Catalog.Format(msgs.locale, "hotkeysToggleWindow", nil)
+}
+
+// HotkeysModeRule says "Rule mode"
+// in the language the app shows.
+func HotkeysModeRule() string { return In(i18n.Locale()).HotkeysModeRule() }
+
+// HotkeysModeRule says "Rule mode"
+// in the language of msgs.
+func (msgs Messages) HotkeysModeRule() string {
+	return Catalog.Format(msgs.locale, "hotkeysModeRule", nil)
+}
+
+// HotkeysModeGlobal says "Global mode"
+// in the language the app shows.
+func HotkeysModeGlobal() string { return In(i18n.Locale()).HotkeysModeGlobal() }
+
+// HotkeysModeGlobal says "Global mode"
+// in the language of msgs.
+func (msgs Messages) HotkeysModeGlobal() string {
+	return Catalog.Format(msgs.locale, "hotkeysModeGlobal", nil)
+}
+
+// HotkeysModeDirect says "Direct mode"
+// in the language the app shows.
+func HotkeysModeDirect() string { return In(i18n.Locale()).HotkeysModeDirect() }
+
+// HotkeysModeDirect says "Direct mode"
+// in the language of msgs.
+func (msgs Messages) HotkeysModeDirect() string {
+	return Catalog.Format(msgs.locale, "hotkeysModeDirect", nil)
+}
+
+// HotkeysToggleSysproxy says "Toggle system proxy"
+// in the language the app shows.
+func HotkeysToggleSysproxy() string { return In(i18n.Locale()).HotkeysToggleSysproxy() }
+
+// HotkeysToggleSysproxy says "Toggle system proxy"
+// in the language of msgs.
+func (msgs Messages) HotkeysToggleSysproxy() string {
+	return Catalog.Format(msgs.locale, "hotkeysToggleSysproxy", nil)
+}
+
+// HotkeysToggleTun says "Toggle TUN mode"
+// in the language the app shows.
+func HotkeysToggleTun() string { return In(i18n.Locale()).HotkeysToggleTun() }
+
+// HotkeysToggleTun says "Toggle TUN mode"
+// in the language of msgs.
+func (msgs Messages) HotkeysToggleTun() string {
+	return Catalog.Format(msgs.locale, "hotkeysToggleTun", nil)
+}
+
+// HotkeysPlaceholder says "e.g. CmdOrCtrl+Shift+M"
+// in the language the app shows.
+func HotkeysPlaceholder() string { return In(i18n.Locale()).HotkeysPlaceholder() }
+
+// HotkeysPlaceholder says "e.g. CmdOrCtrl+Shift+M"
+// in the language of msgs.
+func (msgs Messages) HotkeysPlaceholder() string {
+	return Catalog.Format(msgs.locale, "hotkeysPlaceholder", nil)
+}
+
+// HotkeysClear says "Clear"
+// in the language the app shows.
+func HotkeysClear() string { return In(i18n.Locale()).HotkeysClear() }
+
+// HotkeysClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) HotkeysClear() string {
+	return Catalog.Format(msgs.locale, "hotkeysClear", nil)
+}
+
+// HotkeysSave says "Save hotkeys"
+// in the language the app shows.
+func HotkeysSave() string { return In(i18n.Locale()).HotkeysSave() }
+
+// HotkeysSave says "Save hotkeys"
+// in the language of msgs.
+func (msgs Messages) HotkeysSave() string {
+	return Catalog.Format(msgs.locale, "hotkeysSave", nil)
+}
+
+// MiscTitle says "Misc & log settings"
+// in the language the app shows.
+func MiscTitle() string { return In(i18n.Locale()).MiscTitle() }
+
+// MiscTitle says "Misc & log settings"
+// in the language of msgs.
+func (msgs Messages) MiscTitle() string {
+	return Catalog.Format(msgs.locale, "miscTitle", nil)
+}
+
+// MiscLogLevel says "App log level"
+// in the language the app shows.
+func MiscLogLevel() string { return In(i18n.Locale()).MiscLogLevel() }
+
+// MiscLogLevel says "App log level"
+// in the language of msgs.
+func (msgs Messages) MiscLogLevel() string {
+	return Catalog.Format(msgs.locale, "miscLogLevel", nil)
+}
+
+// MiscLogMaxSize says "Max log file size (MiB)"
+// in the language the app shows.
+func MiscLogMaxSize() string { return In(i18n.Locale()).MiscLogMaxSize() }
+
+// MiscLogMaxSize says "Max log file size (MiB)"
+// in the language of msgs.
+func (msgs Messages) MiscLogMaxSize() string {
+	return Catalog.Format(msgs.locale, "miscLogMaxSize", nil)
+}
+
+// MiscLogMaxFiles says "Log files retained"
+// in the language the app shows.
+func MiscLogMaxFiles() string { return In(i18n.Locale()).MiscLogMaxFiles() }
+
+// MiscLogMaxFiles says "Log files retained"
+// in the language of msgs.
+func (msgs Messages) MiscLogMaxFiles() string {
+	return Catalog.Format(msgs.locale, "miscLogMaxFiles", nil)
+}
+
+// MiscLogCleanDays says "Auto-clean old logs"
+// in the language the app shows.
+func MiscLogCleanDays() string { return In(i18n.Locale()).MiscLogCleanDays() }
+
+// MiscLogCleanDays says "Auto-clean old logs"
+// in the language of msgs.
+func (msgs Messages) MiscLogCleanDays() string {
+	return Catalog.Format(msgs.locale, "miscLogCleanDays", nil)
+}
+
+// MiscLogCleanNever says "Never"
+// in the language the app shows.
+func MiscLogCleanNever() string { return In(i18n.Locale()).MiscLogCleanNever() }
+
+// MiscLogCleanNever says "Never"
+// in the language of msgs.
+func (msgs Messages) MiscLogCleanNever() string {
+	return Catalog.Format(msgs.locale, "miscLogCleanNever", nil)
+}
+
+// MiscLogClean1d says "Older than 1 day"
+// in the language the app shows.
+func MiscLogClean1d() string { return In(i18n.Locale()).MiscLogClean1d() }
+
+// MiscLogClean1d says "Older than 1 day"
+// in the language of msgs.
+func (msgs Messages) MiscLogClean1d() string {
+	return Catalog.Format(msgs.locale, "miscLogClean1d", nil)
+}
+
+// MiscLogClean7d says "Older than 7 days"
+// in the language the app shows.
+func MiscLogClean7d() string { return In(i18n.Locale()).MiscLogClean7d() }
+
+// MiscLogClean7d says "Older than 7 days"
+// in the language of msgs.
+func (msgs Messages) MiscLogClean7d() string {
+	return Catalog.Format(msgs.locale, "miscLogClean7d", nil)
+}
+
+// MiscLogClean30d says "Older than 30 days"
+// in the language the app shows.
+func MiscLogClean30d() string { return In(i18n.Locale()).MiscLogClean30d() }
+
+// MiscLogClean30d says "Older than 30 days"
+// in the language of msgs.
+func (msgs Messages) MiscLogClean30d() string {
+	return Catalog.Format(msgs.locale, "miscLogClean30d", nil)
+}
+
+// MiscLogClean90d says "Older than 90 days"
+// in the language the app shows.
+func MiscLogClean90d() string { return In(i18n.Locale()).MiscLogClean90d() }
+
+// MiscLogClean90d says "Older than 90 days"
+// in the language of msgs.
+func (msgs Messages) MiscLogClean90d() string {
+	return Catalog.Format(msgs.locale, "miscLogClean90d", nil)
+}
+
+// MiscAutoCloseConn says "Auto-close active connections on switch"
+// in the language the app shows.
+func MiscAutoCloseConn() string { return In(i18n.Locale()).MiscAutoCloseConn() }
+
+// MiscAutoCloseConn says "Auto-close active connections on switch"
+// in the language of msgs.
+func (msgs Messages) MiscAutoCloseConn() string {
+	return Catalog.Format(msgs.locale, "miscAutoCloseConn", nil)
+}
+
+// MiscAutoCheckUpdate says "Automatically check for updates"
+// in the language the app shows.
+func MiscAutoCheckUpdate() string { return In(i18n.Locale()).MiscAutoCheckUpdate() }
+
+// MiscAutoCheckUpdate says "Automatically check for updates"
+// in the language of msgs.
+func (msgs Messages) MiscAutoCheckUpdate() string {
+	return Catalog.Format(msgs.locale, "miscAutoCheckUpdate", nil)
+}
+
+// MiscProxyColumn says "Proxy card columns"
+// in the language the app shows.
+func MiscProxyColumn() string { return In(i18n.Locale()).MiscProxyColumn() }
+
+// MiscProxyColumn says "Proxy card columns"
+// in the language of msgs.
+func (msgs Messages) MiscProxyColumn() string {
+	return Catalog.Format(msgs.locale, "miscProxyColumn", nil)
+}
+
+// MiscProxyColumnAuto says "Auto"
+// in the language the app shows.
+func MiscProxyColumnAuto() string { return In(i18n.Locale()).MiscProxyColumnAuto() }
+
+// MiscProxyColumnAuto says "Auto"
+// in the language of msgs.
+func (msgs Messages) MiscProxyColumnAuto() string {
+	return Catalog.Format(msgs.locale, "miscProxyColumnAuto", nil)
+}
+
+// MiscLatencyURL says "Default latency test URL"
+// in the language the app shows.
+func MiscLatencyURL() string { return In(i18n.Locale()).MiscLatencyURL() }
+
+// MiscLatencyURL says "Default latency test URL"
+// in the language of msgs.
+func (msgs Messages) MiscLatencyURL() string {
+	return Catalog.Format(msgs.locale, "miscLatencyURL", nil)
+}
+
+// MiscLatencyTimeout says "Default latency timeout (ms)"
+// in the language the app shows.
+func MiscLatencyTimeout() string { return In(i18n.Locale()).MiscLatencyTimeout() }
+
+// MiscLatencyTimeout says "Default latency timeout (ms)"
+// in the language of msgs.
+func (msgs Messages) MiscLatencyTimeout() string {
+	return Catalog.Format(msgs.locale, "miscLatencyTimeout", nil)
+}
+
+// MiscAutoDelay says "Enable scheduled latency tests"
+// in the language the app shows.
+func MiscAutoDelay() string { return In(i18n.Locale()).MiscAutoDelay() }
+
+// MiscAutoDelay says "Enable scheduled latency tests"
+// in the language of msgs.
+func (msgs Messages) MiscAutoDelay() string {
+	return Catalog.Format(msgs.locale, "miscAutoDelay", nil)
+}
+
+// MiscAutoDelayInterval says "Auto-test interval (minutes)"
+// in the language the app shows.
+func MiscAutoDelayInterval() string { return In(i18n.Locale()).MiscAutoDelayInterval() }
+
+// MiscAutoDelayInterval says "Auto-test interval (minutes)"
+// in the language of msgs.
+func (msgs Messages) MiscAutoDelayInterval() string {
+	return Catalog.Format(msgs.locale, "miscAutoDelayInterval", nil)
+}
+
+// MiscBuiltinEnhanced says "Enable built-in config enhancements"
+// in the language the app shows.
+func MiscBuiltinEnhanced() string { return In(i18n.Locale()).MiscBuiltinEnhanced() }
+
+// MiscBuiltinEnhanced says "Enable built-in config enhancements"
+// in the language of msgs.
+func (msgs Messages) MiscBuiltinEnhanced() string {
+	return Catalog.Format(msgs.locale, "miscBuiltinEnhanced", nil)
+}
+
+// MiscSave says "Save misc settings"
+// in the language the app shows.
+func MiscSave() string { return In(i18n.Locale()).MiscSave() }
+
+// MiscSave says "Save misc settings"
+// in the language of msgs.
+func (msgs Messages) MiscSave() string {
+	return Catalog.Format(msgs.locale, "miscSave", nil)
+}
+
+// AdvancedBody says "Copy terminal proxy env commands, configure lightweight mode, open folders, and export sanitized diagnostics."
+// in the language the app shows.
+func AdvancedBody() string { return In(i18n.Locale()).AdvancedBody() }
+
+// AdvancedBody says "Copy terminal proxy env commands, configure lightweight mode, open folders, and export sanitized diagnostics."
+// in the language of msgs.
+func (msgs Messages) AdvancedBody() string {
+	return Catalog.Format(msgs.locale, "advancedBody", nil)
+}
+
+// AdvancedEnvType says "Terminal shell"
+// in the language the app shows.
+func AdvancedEnvType() string { return In(i18n.Locale()).AdvancedEnvType() }
+
+// AdvancedEnvType says "Terminal shell"
+// in the language of msgs.
+func (msgs Messages) AdvancedEnvType() string {
+	return Catalog.Format(msgs.locale, "advancedEnvType", nil)
+}
+
+// AdvancedCopyEnv says "Copy proxy env"
+// in the language the app shows.
+func AdvancedCopyEnv() string { return In(i18n.Locale()).AdvancedCopyEnv() }
+
+// AdvancedCopyEnv says "Copy proxy env"
+// in the language of msgs.
+func (msgs Messages) AdvancedCopyEnv() string {
+	return Catalog.Format(msgs.locale, "advancedCopyEnv", nil)
+}
+
+// AdvancedLightweightButton says "Lightweight mode…"
+// in the language the app shows.
+func AdvancedLightweightButton() string { return In(i18n.Locale()).AdvancedLightweightButton() }
+
+// AdvancedLightweightButton says "Lightweight mode…"
+// in the language of msgs.
+func (msgs Messages) AdvancedLightweightButton() string {
+	return Catalog.Format(msgs.locale, "advancedLightweightButton", nil)
+}
+
+// AdvancedLightweightNow says "Enter lightweight now"
+// in the language the app shows.
+func AdvancedLightweightNow() string { return In(i18n.Locale()).AdvancedLightweightNow() }
+
+// AdvancedLightweightNow says "Enter lightweight now"
+// in the language of msgs.
+func (msgs Messages) AdvancedLightweightNow() string {
+	return Catalog.Format(msgs.locale, "advancedLightweightNow", nil)
+}
+
+// AdvancedOpenConfigDir says "Open config folder"
+// in the language the app shows.
+func AdvancedOpenConfigDir() string { return In(i18n.Locale()).AdvancedOpenConfigDir() }
+
+// AdvancedOpenConfigDir says "Open config folder"
+// in the language of msgs.
+func (msgs Messages) AdvancedOpenConfigDir() string {
+	return Catalog.Format(msgs.locale, "advancedOpenConfigDir", nil)
+}
+
+// AdvancedOpenCoreDir says "Open core folder"
+// in the language the app shows.
+func AdvancedOpenCoreDir() string { return In(i18n.Locale()).AdvancedOpenCoreDir() }
+
+// AdvancedOpenCoreDir says "Open core folder"
+// in the language of msgs.
+func (msgs Messages) AdvancedOpenCoreDir() string {
+	return Catalog.Format(msgs.locale, "advancedOpenCoreDir", nil)
+}
+
+// AdvancedOpenLogsDir says "Open log folder"
+// in the language the app shows.
+func AdvancedOpenLogsDir() string { return In(i18n.Locale()).AdvancedOpenLogsDir() }
+
+// AdvancedOpenLogsDir says "Open log folder"
+// in the language of msgs.
+func (msgs Messages) AdvancedOpenLogsDir() string {
+	return Catalog.Format(msgs.locale, "advancedOpenLogsDir", nil)
+}
+
+// AdvancedCopyDiag says "Copy sanitized diagnostics"
+// in the language the app shows.
+func AdvancedCopyDiag() string { return In(i18n.Locale()).AdvancedCopyDiag() }
+
+// AdvancedCopyDiag says "Copy sanitized diagnostics"
+// in the language of msgs.
+func (msgs Messages) AdvancedCopyDiag() string {
+	return Catalog.Format(msgs.locale, "advancedCopyDiag", nil)
+}
+
+// AdvancedRecoveryTitle says "Core & app recovery"
+// in the language the app shows.
+func AdvancedRecoveryTitle() string { return In(i18n.Locale()).AdvancedRecoveryTitle() }
+
+// AdvancedRecoveryTitle says "Core & app recovery"
+// in the language of msgs.
+func (msgs Messages) AdvancedRecoveryTitle() string {
+	return Catalog.Format(msgs.locale, "advancedRecoveryTitle", nil)
+}
+
+// AdvancedRestartCore says "Restart core"
+// in the language the app shows.
+func AdvancedRestartCore() string { return In(i18n.Locale()).AdvancedRestartCore() }
+
+// AdvancedRestartCore says "Restart core"
+// in the language of msgs.
+func (msgs Messages) AdvancedRestartCore() string {
+	return Catalog.Format(msgs.locale, "advancedRestartCore", nil)
+}
+
+// AdvancedRelaunchApp says "Relaunch app"
+// in the language the app shows.
+func AdvancedRelaunchApp() string { return In(i18n.Locale()).AdvancedRelaunchApp() }
+
+// AdvancedRelaunchApp says "Relaunch app"
+// in the language of msgs.
+func (msgs Messages) AdvancedRelaunchApp() string {
+	return Catalog.Format(msgs.locale, "advancedRelaunchApp", nil)
+}
+
+// LightweightTitle says "Lightweight mode"
+// in the language the app shows.
+func LightweightTitle() string { return In(i18n.Locale()).LightweightTitle() }
+
+// LightweightTitle says "Lightweight mode"
+// in the language of msgs.
+func (msgs Messages) LightweightTitle() string {
+	return Catalog.Format(msgs.locale, "lightweightTitle", nil)
+}
+
+// LightweightHint says "Destroys the UI window to free memory while keeping the core and tray running; click the tray icon to reopen."
+// in the language the app shows.
+func LightweightHint() string { return In(i18n.Locale()).LightweightHint() }
+
+// LightweightHint says "Destroys the UI window to free memory while keeping the core and tray running; click the tray icon to reopen."
+// in the language of msgs.
+func (msgs Messages) LightweightHint() string {
+	return Catalog.Format(msgs.locale, "lightweightHint", nil)
+}
+
+// LightweightAutoEnable says "Auto-enter lightweight mode after hiding to tray"
+// in the language the app shows.
+func LightweightAutoEnable() string { return In(i18n.Locale()).LightweightAutoEnable() }
+
+// LightweightAutoEnable says "Auto-enter lightweight mode after hiding to tray"
+// in the language of msgs.
+func (msgs Messages) LightweightAutoEnable() string {
+	return Catalog.Format(msgs.locale, "lightweightAutoEnable", nil)
+}
+
+// LightweightAutoMinutes says "Delay before entering (minutes, 1–1440)"
+// in the language the app shows.
+func LightweightAutoMinutes() string { return In(i18n.Locale()).LightweightAutoMinutes() }
+
+// LightweightAutoMinutes says "Delay before entering (minutes, 1–1440)"
+// in the language of msgs.
+func (msgs Messages) LightweightAutoMinutes() string {
+	return Catalog.Format(msgs.locale, "lightweightAutoMinutes", nil)
+}
+
+// LightweightSave says "Save lightweight mode"
+// in the language the app shows.
+func LightweightSave() string { return In(i18n.Locale()).LightweightSave() }
+
+// LightweightSave says "Save lightweight mode"
+// in the language of msgs.
+func (msgs Messages) LightweightSave() string {
+	return Catalog.Format(msgs.locale, "lightweightSave", nil)
+}
+
+// AboutBody says "MyClash is a native desktop proxy client built with Go and mygo."
+// in the language the app shows.
+func AboutBody() string { return In(i18n.Locale()).AboutBody() }
+
+// AboutBody says "MyClash is a native desktop proxy client built with Go and mygo."
+// in the language of msgs.
+func (msgs Messages) AboutBody() string {
+	return Catalog.Format(msgs.locale, "aboutBody", nil)
+}
+
+// AboutAppVersion says "App version"
+// in the language the app shows.
+func AboutAppVersion() string { return In(i18n.Locale()).AboutAppVersion() }
+
+// AboutAppVersion says "App version"
+// in the language of msgs.
+func (msgs Messages) AboutAppVersion() string {
+	return Catalog.Format(msgs.locale, "aboutAppVersion", nil)
+}
+
+// AboutCoreVersion says "Proxy core"
+// in the language the app shows.
+func AboutCoreVersion() string { return In(i18n.Locale()).AboutCoreVersion() }
+
+// AboutCoreVersion says "Proxy core"
+// in the language of msgs.
+func (msgs Messages) AboutCoreVersion() string {
+	return Catalog.Format(msgs.locale, "aboutCoreVersion", nil)
+}
+
+// AboutLicense says "License"
+// in the language the app shows.
+func AboutLicense() string { return In(i18n.Locale()).AboutLicense() }
+
+// AboutLicense says "License"
+// in the language of msgs.
+func (msgs Messages) AboutLicense() string {
+	return Catalog.Format(msgs.locale, "aboutLicense", nil)
+}
+
+// AboutCopyVersion says "Copy version"
+// in the language the app shows.
+func AboutCopyVersion() string { return In(i18n.Locale()).AboutCopyVersion() }
+
+// AboutCopyVersion says "Copy version"
+// in the language of msgs.
+func (msgs Messages) AboutCopyVersion() string {
+	return Catalog.Format(msgs.locale, "aboutCopyVersion", nil)
+}
+
+// AboutOpenGitHub says "GitHub repository"
+// in the language the app shows.
+func AboutOpenGitHub() string { return In(i18n.Locale()).AboutOpenGitHub() }
+
+// AboutOpenGitHub says "GitHub repository"
+// in the language of msgs.
+func (msgs Messages) AboutOpenGitHub() string {
+	return Catalog.Format(msgs.locale, "aboutOpenGitHub", nil)
+}
+
+// AboutOpenDocs says "Documentation"
+// in the language the app shows.
+func AboutOpenDocs() string { return In(i18n.Locale()).AboutOpenDocs() }
+
+// AboutOpenDocs says "Documentation"
+// in the language of msgs.
+func (msgs Messages) AboutOpenDocs() string {
+	return Catalog.Format(msgs.locale, "aboutOpenDocs", nil)
 }
