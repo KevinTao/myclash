@@ -115,6 +115,26 @@ type App struct {
 	autostart autostartManager
 	// pacServer 是仅监听 127.0.0.1 的内置 PAC HTTP 服务。
 	pacServer *pac.Server
+	// windowBlurred 记录主窗口是否处于失焦状态（供失焦暂停流量渲染使用，ST-23）。
+	windowBlurred atomic.Bool
+	// hotkeys 是全局热键注册器（生产为 mygo.GlobalShortcut，测试为替身）。
+	hotkeys hotkeyRegistrar
+	// toggleWindow 是全局热键触发的窗口显示/隐藏回调。
+	toggleWindow func()
+	// runScript 执行启动脚本；默认使用 os/exec，测试可替换。
+	runScript func(string) error
+	// relaunch 重启整个桌面应用（生产为 mygo.App.Relaunch，测试可替换）。
+	relaunch func()
+	// lwMu 保护轻量模式计时器与回调钩子。
+	lwMu sync.Mutex
+	// lwTimer 是自动进入轻量模式的延时定时器。
+	lwTimer *time.Timer
+	// lwActive 记录当前是否处于轻量模式（窗口已销毁、内核存活）。
+	lwActive atomic.Bool
+	// lwHooks 保存轻量模式的窗口销毁与重建工厂回调。
+	lwHooks LightweightHooks
+	// lwDelay 把分钟数换算成延时时长；默认 time.Minute，测试可注入毫秒级实现。
+	lwDelay func(minutes int) time.Duration
 
 	kernel         kernelEngine
 	kernelClient   kernelClient

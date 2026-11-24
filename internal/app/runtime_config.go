@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/myclash/myclash/internal/config/dns"
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/config/store"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -53,7 +54,8 @@ func (a *App) runPipeline(
 	ctx context.Context, body []byte, port int, item profiles.Item, in overrideInputs,
 ) (enhance.Output, error) {
 	dir := a.DataDir()
-	tunEnabled, tunSettings := a.tunPipelineInput()
+	tunEnabled, tunSettings, coreSettings := a.vergePipelineInput()
+	dnsEnabled, dnsSettings := a.dnsPipelineInput(item)
 	return enhance.Run(ctx, enhance.Input{
 		ProfileName:   item.Name,
 		Body:          body,
@@ -61,6 +63,9 @@ func (a *App) runPipeline(
 		HomeDir:       dir,
 		TUNEnabled:    tunEnabled,
 		Tun:           tunSettings,
+		Core:          coreSettings,
+		DNSEnabled:    dnsEnabled,
+		DNS:           dnsSettings,
 		GlobalMerge:   in.globalMerge,
 		GlobalScript:  in.globalScript,
 		ProfileMerge:  in.profileMerge,
@@ -68,20 +73,98 @@ func (a *App) runPipeline(
 	})
 }
 
-// tunPipelineInput 读取 TUN 偏好并转换成配置管道输入。
-//
-// 管道只写白名单键；偏好变更后下一次重建配置即生效（TUN 开关与「TUN 设置」
-// 保存都依赖这一点）。
-func (a *App) tunPipelineInput() (bool, enhance.TunSettings) {
+// vergePipelineInput 读取 verge.yaml 中的 TUN 与 Clash 内核设置并转换成管道输入。
+func (a *App) vergePipelineInput() (bool, enhance.TunSettings, enhance.CoreSettings) {
 	dir := a.DataDir()
 	if dir == "" {
-		return false, enhance.TunSettings{}
+		return false, enhance.TunSettings{}, enhance.CoreSettings{}
 	}
 	cfg, err := verge.Load(verge.Path(dir))
 	if err != nil {
-		return false, enhance.TunSettings{}
+		return false, enhance.TunSettings{}, enhance.CoreSettings{}
 	}
-	return cfg.EnableTunMode, enhanceTunSettings(cfg.Tun)
+	return cfg.EnableTunMode, enhanceTunSettings(cfg.Tun), enhanceCoreSettings(cfg)
+}
+
+// enhanceCoreSettings 把 verge.Config 的内核设置转换成 enhance.CoreSettings。
+func enhanceCoreSettings(cfg verge.Config) enhance.CoreSettings {
+	tunnels := make([]enhance.TunnelRule, 0, len(cfg.Tunnels))
+	for _, t := range cfg.Tunnels {
+		tunnels = append(tunnels, enhance.TunnelRule{
+			Network: t.Network, Address: t.Address, Target: t.Target, Proxy: t.Proxy,
+		})
+	}
+	allowLAN := cfg.AllowLAN
+	ipv6 := cfg.IPv6
+	unified := cfg.UnifiedDelayEnabled()
+	builtin := cfg.BuiltinEnhancedEnabled()
+	return enhance.CoreSettings{
+		AllowLAN:                 &allowLAN,
+		BindAddress:              cfg.BindAddress,
+		IPv6:                     &ipv6,
+		UnifiedDelay:             &unified,
+		LogLevel:                 cfg.ClashLogLevel,
+		SocksPort:                cfg.SocksPort,
+		HTTPPort:                 cfg.HTTPPort,
+		RedirPort:                cfg.RedirPort,
+		TProxyPort:               cfg.TProxyPort,
+		EnableExternalController: cfg.EnableExternalController,
+		ExternalController:       cfg.ExternalController,
+		ExternalSecret:           cfg.ExternalSecret,
+		ExternalCORS: enhance.CORSConfig{
+			AllowOrigins:        append([]string(nil), cfg.ExternalCORS.AllowOrigins...),
+			AllowPrivateNetwork: cfg.ExternalCORS.AllowPrivateNetwork,
+		},
+		Tunnels:         tunnels,
+		BuiltinEnhanced: &builtin,
+	}
+}
+
+// dnsPipelineInput 读取独立 dns_config.yaml 并结合当前配置开关决定是否注入管道。
+func (a *App) dnsPipelineInput(item profiles.Item) (bool, enhance.DNSSettings) {
+	dir := a.DataDir()
+	if dir == "" {
+		return false, enhance.DNSSettings{}
+	}
+	cfg, err := dns.Load(dns.Path(dir))
+	if err != nil {
+		return false, enhance.DNSSettings{}
+	}
+	enabled := cfg.Enable
+	if item.Option.UseDNSOverride != nil {
+		enabled = *item.Option.UseDNSOverride
+	}
+	if !enabled {
+		return false, enhance.DNSSettings{}
+	}
+	return true, enhanceDNSSettings(cfg)
+}
+
+// enhanceDNSSettings 把 dns.Config 转换成管道独立的 enhance.DNSSettings。
+func enhanceDNSSettings(cfg dns.Config) enhance.DNSSettings {
+	return enhance.DNSSettings{
+		Listen:                cfg.Listen,
+		IPv6:                  cfg.IPv6,
+		EnhancedMode:          cfg.EnhancedMode,
+		FakeIPRange:           cfg.FakeIPRange,
+		FakeIPFilter:          append([]string(nil), cfg.FakeIPFilter...),
+		PreferH3:              cfg.PreferH3,
+		RespectRules:          cfg.RespectRules,
+		UseHosts:              cfg.UseHosts,
+		UseSystemHosts:        cfg.UseSystemHosts,
+		Nameserver:            append([]string(nil), cfg.Nameserver...),
+		Fallback:              append([]string(nil), cfg.Fallback...),
+		ProxyServerNameserver: append([]string(nil), cfg.ProxyServerNameserver...),
+		DirectNameserver:      append([]string(nil), cfg.DirectNameserver...),
+		NameserverPolicy:      cfg.NameserverPolicy,
+		Hosts:                 cfg.Hosts,
+		FallbackFilter: enhance.DNSFallbackFilter{
+			GeoIP:     cfg.FallbackFilter.GeoIP,
+			GeoIPCode: cfg.FallbackFilter.GeoIPCode,
+			IPCIDR:    append([]string(nil), cfg.FallbackFilter.IPCIDR...),
+			Domain:    append([]string(nil), cfg.FallbackFilter.Domain...),
+		},
+	}
 }
 
 // enhanceTunSettings 把配置模型转换成管道输入。

@@ -90,6 +90,51 @@ func (a *App) SaveLastPage(route string) error {
 	return err
 }
 
+// SetLanguage 切换界面语言并持久化（ST-20）。
+func (a *App) SetLanguage(lang string) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.Language = strings.TrimSpace(lang)
+		return nil
+	})
+}
+
+// SetThemeMode 切换浅色/深色/跟随系统主题模式并持久化（ST-21）。
+func (a *App) SetThemeMode(mode string) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.ThemeMode = mode
+		return nil
+	})
+}
+
+// SaveThemeSetting 校验并保存主题预设与自定义令牌（ST-22）。
+func (a *App) SaveThemeSetting(ts verge.ThemeSetting) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.ThemeSetting = ts
+		return nil
+	})
+}
+
+// SaveLayoutSetting 保存界面与托盘布局开关（ST-23）。
+func (a *App) SaveLayoutSetting(ls verge.LayoutSetting) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.Layout = ls
+		return nil
+	})
+}
+
+// SetWindowFocused 更新主窗口聚焦状态，供「失焦暂停流量渲染」判断（ST-23）。
+func (a *App) SetWindowFocused(focused bool) {
+	a.windowBlurred.Store(!focused)
+}
+
+// IsTrafficRenderPaused 报告当前是否因窗口失焦而暂停流量图重绘。
+func (a *App) IsTrafficRenderPaused() bool {
+	if !a.windowBlurred.Load() {
+		return false
+	}
+	return a.Snapshot().Settings.Config.Layout.ShouldPauseTrafficOnBlur()
+}
+
 // publishSettingsConfig 把 verge.Config 与设置页状态同步到 Snapshot.Verge 与 Snapshot.Settings。
 func (a *App) publishSettingsConfig(cfg verge.Config, uiSt uistate.SettingsState) {
 	a.mu.RLock()

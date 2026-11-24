@@ -32,3 +32,8 @@ func (c *Client) Configs(ctx context.Context) (Configs, error) {
 	}
 	return out, nil
 }
+
+// UpdateGeo 触发内核更新 GeoIP/GeoSite/ASN 地理数据库（ST-15）。
+func (c *Client) UpdateGeo(ctx context.Context) error {
+	return c.do(ctx, http.MethodPost, "/configs/geo", nil, nil)
+}

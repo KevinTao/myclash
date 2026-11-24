@@ -48,10 +48,12 @@ func (a *App) shutdownCleanup() {
 	}
 }
 
-// cleanupStopCore 停止守卫、网络监视、PAC 服务与内核。
+// cleanupStopCore 停止守卫、网络监视、PAC 服务、全局热键与内核。
 func (a *App) cleanupStopCore(ctx context.Context) error {
 	a.StopProxyGuard("")
 	a.StopNetworkWatch()
+	a.UnregisterHotkeys()
+	a.CancelAutoLightweight()
 	_ = a.StopPACServer(ctx)
 	a.stopTraffic()
 	a.stopConnectionsSampler()

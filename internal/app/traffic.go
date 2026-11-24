@@ -102,6 +102,9 @@ func (a *App) sampleTraffic(ctx context.Context, src trafficSource) {
 		count = appendSamples(&downHist, &upHist, down, up, count)
 		minutes.add(time.Now(), down, up)
 
+		if a.IsTrafficRenderPaused() {
+			return
+		}
 		a.publishTraffic(got, down, up, downHist, upHist, count,
 			minutes.downHist, minutes.upHist, minutes.count)
 	}
