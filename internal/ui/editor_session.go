@@ -14,7 +14,9 @@ func (s *Shell) Navigate(path string) {
 	}
 	apply := func() {
 		s.router.Push(path)
-		s.app.SetConnectionsActive(routeFor(path).Path == "/connections")
+		resolved := routeFor(path).Path
+		s.app.SetConnectionsActive(resolved == "/connections")
+		_ = s.app.SaveLastPage(resolved)
 	}
 	if path != "/profiles" && s.editor.Open {
 		s.leaveEditor(apply)

@@ -198,6 +198,16 @@ func (s *Shell) renderSettingsGroup(c *mygoui.Context, snap app.Snapshot, p them
 	switch s.settings.group {
 	case settingsGroupSystem:
 		s.settingsSystemGroup(c, snap, p)
+	case settingsGroupClash:
+		s.settingsClashGroup(c, snap, p)
+	case settingsGroupAppearance:
+		s.settingsAppearanceGroup(c, snap, p)
+	case settingsGroupGeneral:
+		s.settingsGeneralGroup(c, snap, p)
+	case settingsGroupAdvanced:
+		s.settingsAdvancedGroup(c, snap, p)
+	case settingsGroupAbout:
+		s.settingsAboutGroup(c, snap, p)
 	case settingsGroupBackup:
 		widget.EmptyState(c, p, icons.Profiles,
 			locales.SettingsBackupPlaceholderTitle(),
@@ -231,6 +241,29 @@ func (s *Shell) jumpToSetting(c *mygoui.Context, item settingItemDef) {
 	s.settings.highlightID = item.id
 	s.settings.highlightUntil = c.Now().Add(settingsHighlightDuration)
 	c.After(settingsHighlightDuration)
+}
+
+// settingChoice 描述设置行内的单个选项按钮。
+type settingChoice struct {
+	value string
+	label string
+}
+
+// settingsChoiceRow 绘制「左侧标签 + 右侧选项按钮组」的通用设置行。
+func settingsChoiceRow(
+	c *mygoui.Context, p theme.Palette, title, current string,
+	opts []settingChoice, onSelect func(string),
+) {
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Wrap().Children(func() {
+		mygoui.Text(c, title).FontSize(theme.TextBody).TextColor(p.Text).SingleLine()
+		mygoui.Spacer(c)
+		for _, opt := range opts {
+			active := current == opt.value
+			if widget.SmallButton(c, p, nil, opt.label, active).Clicked() && !active {
+				onSelect(opt.value)
+			}
+		}
+	})
 }
 
 // isSettingHighlighted 报告 itemID 当前是否处于搜索跳转后的高亮窗口内。

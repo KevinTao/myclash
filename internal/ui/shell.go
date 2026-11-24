@@ -63,6 +63,15 @@ type Shell struct {
 	settings settingsViewState
 	// sysproxyDlg 是系统代理细节与 PAC 编辑对话框状态。
 	sysproxyDlg dialog.SysproxyDetail
+	// clashBasic 与 clashDlgs 是 Clash 内核设置表单与 6 个弹窗的状态。
+	clashBasic clashBasicDraft
+	clashDlgs  clashDialogs
+	// appearanceDlgs 是外观与布局分组的 2 个弹窗状态。
+	appearanceDlgs appearanceDialogs
+	// generalDlgs 是基础与热键分组的 2 个弹窗状态与脚本草稿。
+	generalDlgs generalDialogs
+	// lwDlg 是轻量模式设置弹窗的状态。
+	lwDlg dialog.Lightweight
 	// migration 是迁移/修复向导的界面状态。
 	migration dialog.ServiceMigration
 	// migrationFingerprint 是向导已同步的指纹，避免每帧重置草稿。
@@ -117,13 +126,30 @@ func (s *Shell) Attach(win *mygo.Window) { s.win = win }
 // SetLogo 设置顶栏显示的品牌标志。
 func (s *Shell) SetLogo(logo *mygoui.SVG) { s.logo = logo }
 
-// Show 把主窗口带到前台；窗口尚未创建时什么也不做。
+// Show 把主窗口带到前台；处于轻量模式时先通过窗口工厂重建窗口。
 func (s *Shell) Show() {
+	if s.app.IsLightweightMode() {
+		s.app.ExitLightweightMode()
+		return
+	}
+	s.app.CancelAutoLightweight()
 	if s.win == nil {
 		return
 	}
 	s.win.Show()
 	s.win.Focus()
+}
+
+// ToggleVisible 切换主窗口显示或隐藏，供全局热键调用（ST-28）。
+func (s *Shell) ToggleVisible() {
+	if s.win == nil {
+		return
+	}
+	if s.win.IsVisible() {
+		s.win.Hide()
+		return
+	}
+	s.Show()
 }
 
 // View 绘制整窗。它每帧被调用，因此只允许读取快照与调用控件。
@@ -303,6 +329,10 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.SysproxyDetailDialog(c, &s.sysproxyDlg, dialog.SysproxyDetailActions{
 		Save: s.app.SaveSysproxyDetail,
 	})
+	s.clashOverlay(c)
+	s.appearanceOverlay(c)
+	s.generalOverlay(c)
+	s.advancedOverlay(c)
 	s.migrationOverlay(c, snap)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },

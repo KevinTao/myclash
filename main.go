@@ -191,8 +191,8 @@ func helperSourcePath() string {
 	return filepath.Join(res, "bin", name)
 }
 
-// setupWindow 创建主窗口、托盘，并恢复上次的配置。
-func setupWindow(a *app.App, shell *appui.Shell) {
+// createMainWindow 按统一窗口参数创建主窗口并挂载焦/失焦与关闭拦截回调。
+func createMainWindow(a *app.App, shell *appui.Shell, hidden bool) *mygo.Window {
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:         "MyClash",
 		Width:         1180,
@@ -200,7 +200,7 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 		MinWidth:      900,
 		MinHeight:     600,
 		StateKey:      "main",
-		Hidden:        a.ShouldStartSilently(),
+		Hidden:        hidden,
 		Transparent:   true,
 		Vibrancy:      mygo.VibrancyGlass,
 		TitleBarStyle: mygo.TitleBarHiddenInset,
@@ -208,7 +208,54 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	})
 	shell.Attach(win)
 	a.Attach(win)
-	closeToTray(win, shell)
+	win.OnFocus(func() { a.SetWindowFocused(true) })
+	win.OnBlur(func() { a.SetWindowFocused(false) })
+	closeToTray(a, win, shell)
+	return win
+}
+
+// wireLightweightWindow 注册轻量模式的窗口销毁与重建回调（ST-38）。
+func wireLightweightWindow(a *app.App, shell *appui.Shell, current **mygo.Window) {
+	a.SetLightweightHooks(app.LightweightHooks{
+		DestroyWindow: func() {
+			mygo.RunOnMain(func() {
+				if *current == nil {
+					return
+				}
+				w := *current
+				*current = nil
+				shell.Attach(nil)
+				a.Attach(nil)
+				w.Destroy()
+			})
+		},
+		CreateWindow: func() {
+			mygo.RunOnMain(func() {
+				if *current != nil {
+					(*current).Show()
+					(*current).Focus()
+					return
+				}
+				*current = createMainWindow(a, shell, false)
+				(*current).Show()
+				(*current).Focus()
+			})
+		},
+	})
+}
+
+// setupWindow 创建主窗口、托盘，并恢复上次的配置。
+func setupWindow(a *app.App, shell *appui.Shell) {
+	currentWin := createMainWindow(a, shell, a.ShouldStartSilently())
+	a.SetRelaunch(func() { mygo.App.Relaunch() })
+	wireLightweightWindow(a, shell, &currentWin)
+
+	shell.Navigate(a.ResolveStartPage())
+	a.SetHotkeys(mygo.GlobalShortcut, shell.ToggleVisible)
+	if err := a.ApplyHotkeys(); err != nil {
+		slog.Warn("注册全局热键失败", "err", err)
+	}
+	a.RunStartupScript()
 
 	startTray(a, shell)
 	a.RefreshSysproxy()
@@ -228,15 +275,19 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	a.StartScheduler()
 }
 
-// closeToTray 让关闭窗口只隐藏，代理继续工作；编辑器有未保存修改时先询问。
-func closeToTray(win *mygo.Window, shell *appui.Shell) {
+// closeToTray 让关闭窗口只隐藏并按配置调度轻量模式；编辑器有未保存修改时先询问。
+func closeToTray(a *app.App, win *mygo.Window, shell *appui.Shell) {
+	hide := func() {
+		win.Hide()
+		a.ScheduleAutoLightweight()
+	}
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if quitting.Load() {
 			return
 		}
 		e.PreventDefault()
-		if shell.CanCloseWindow(win.Hide) {
-			win.Hide()
+		if shell.CanCloseWindow(hide) {
+			hide()
 		}
 	})
 }

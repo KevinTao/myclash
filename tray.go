@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/core/tray"
 	appui "github.com/myclash/myclash/internal/ui"
 )
@@ -48,7 +49,14 @@ func startTray(a *app.App, shell *appui.Shell) {
 		slog.Warn("托盘创建失败，应用继续运行", "err", err)
 		return
 	}
-	tr.OnClick(shell.Show)
+	tr.OnClick(func() {
+		switch a.Snapshot().Settings.Config.TrayClick {
+		case verge.TrayNone, verge.TrayMenu:
+			return
+		default:
+			shell.Show()
+		}
+	})
 
 	// 只在菜单内容真的变化时重建，避免测速时每次刷新都重建菜单。
 	last := ""
