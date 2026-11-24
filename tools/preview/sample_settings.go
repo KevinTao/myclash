@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/verge"
 )
 
 // sampleSettingsSnapshot 在通用样例上叠加「系统与权限」的真实状态，
@@ -36,5 +37,21 @@ func sampleSettingsSnapshot() app.Snapshot {
 		ID: "tun:verify", Kind: "tun", At: now.Add(-3 * time.Minute).Unix(),
 		Message: "网络变化后未核实到 TUN 接管", Action: "retryTun",
 	}}
+
+	cfg := verge.Default()
+	cfg.EnableAutoLaunch = true
+	cfg.MixedPort = 7897
+	cfg.EnableGlobalHotkey = true
+	cfg.Hotkeys = []string{app.HotkeyToggleWindow + ",CmdOrCtrl+Shift+M"}
+	snap.Settings = app.SettingsView{
+		Config:        cfg,
+		ActiveGroup:   "system",
+		AutoLaunch:    true,
+		PACURL:        "http://127.0.0.1:7898/proxy.pac",
+		EffectiveHost: "127.0.0.1",
+		EffectivePort: 7897,
+		AppVersion:    "0.5.0",
+		CoreVersion:   "mihomo 1.19",
+	}
 	return snap
 }

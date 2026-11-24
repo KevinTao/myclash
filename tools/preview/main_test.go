@@ -293,6 +293,36 @@ func TestPreviewSettingsDarkDiffers(t *testing.T) {
 	}
 }
 
+// TestPreviewSettingsAllGroups 断言 M5 全量 7 分组均可在预览管线下切换并渲染关键文本。
+func TestPreviewSettingsAllGroups(t *testing.T) {
+	tt := previewSettings(t, 1180, false)
+	checks := []struct {
+		group string
+		want  string
+	}{
+		{locales.SettingsGroupClash(), locales.ClashPortsButton()},
+		{locales.SettingsGroupAppearance(), locales.AppearanceCustomizeButton()},
+		{locales.SettingsGroupGeneral(), locales.GeneralHotkeysButton()},
+		{locales.SettingsGroupBackup(), locales.SettingsBackupPlaceholderTitle()},
+		{locales.SettingsGroupAdvanced(), locales.AdvancedCopyEnv()},
+		{locales.SettingsGroupAbout(), locales.AboutCopyVersion()},
+	}
+	for _, tc := range checks {
+		if err := tt.Click(tc.group); err != nil {
+			t.Fatalf("切换分组 %q: %v", tc.group, err)
+		}
+		tt.Frame()
+		if !tt.HasText(tc.want) {
+			t.Fatalf("分组 %q 缺少 %q；文本 %q", tc.group, tc.want, tt.Texts())
+		}
+	}
+	// 窄窗（900px）下分组栏自动折叠为顶部横向按钮行，同样可正常渲染。
+	narrow := previewSettings(t, 900, false)
+	if !narrow.HasText(locales.SettingsGroupSystem()) {
+		t.Fatalf("窄窗设置页缺少系统分组；文本 %q", narrow.Texts())
+	}
+}
+
 // encodePNG 把图像编码成 PNG 字节，用于比较深浅色截图。
 func encodePNG(img image.Image) ([]byte, error) {
 	var buf bytes.Buffer

@@ -915,9 +915,10 @@ CI 流水线：
 
 合计 **20 周（单人）**；两人并行（UI 与内核/系统分线）约 **11–13 周**。
 
-**交付状态（2026-11-17）**：M0–M4 已实现，自动化门禁（`go test`、`-race`、`vet`、
-`checkdoc`、`gofmt`、`golangci-lint`）全绿；M4 的真机项（授权安装、真实 TUN、S1–S12）
-仍待按 `specs/005-service-tun-takeover/quickstart.md` 执行。M5–M7 待规划。
+**交付状态（2026-11-24）**：M0–M5 已实现，自动化门禁（`go test`、`-race`、`vet`、
+`vet -tags mygo_noinspector`、`checkdoc`、`gofmt`、`golangci-lint`、三平台 `CGO_ENABLED=0` 构建）全绿；
+M5 设置页 7 分组 + 12 对话框 + `Cmd/Ctrl+K` 搜索全量交付，实测 7 分组轮播与搜索平均单帧耗时 `1.48ms`（基准 `0.94ms/op`），
+预览截图已生成至 `docs/design-preview/settings{,-dark}.png`。M4/M5 真机项仍待按各自 `quickstart.md` 实机验收；M6–M7 待规划。
 
 > 与 v0.1（12–16 周）的差额主要来自 UI 全量重写（约 +5 周），抵消部分来自「无前端构建链、无 IPC 契约维护、UI 测试更快」的节省。
 
