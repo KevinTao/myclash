@@ -303,7 +303,7 @@ func TestPreviewSettingsAllGroups(t *testing.T) {
 		{locales.SettingsGroupClash(), locales.ClashPortsButton()},
 		{locales.SettingsGroupAppearance(), locales.AppearanceCustomizeButton()},
 		{locales.SettingsGroupGeneral(), locales.GeneralHotkeysButton()},
-		{locales.SettingsGroupBackup(), locales.SettingsBackupPlaceholderTitle()},
+		{locales.SettingsGroupBackup(), locales.BackupCreateNow()},
 		{locales.SettingsGroupAdvanced(), locales.AdvancedCopyEnv()},
 		{locales.SettingsGroupAbout(), locales.AboutCopyVersion()},
 	}

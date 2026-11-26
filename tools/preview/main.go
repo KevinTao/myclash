@@ -141,6 +141,8 @@ func tabLabel(page string) string {
 		return locales.NavRules()
 	case "logs":
 		return locales.NavLogs()
+	case "unlock":
+		return locales.NavUnlock()
 	case "settings":
 		return locales.NavSettings()
 	default:
