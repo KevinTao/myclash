@@ -1,5 +1,7 @@
 package app
 
+import "github.com/myclash/myclash/internal/updater"
+
 // Phase 是内核的运行阶段。取值与界面展示一一对应。
 type Phase string
 
@@ -366,6 +368,12 @@ type Snapshot struct {
 	System SystemView
 	// Settings 是设置页全量分组与对话框共享的只读视图。
 	Settings SettingsView
+	// Backup 是备份与 WebDAV 同步视图（M6）。
+	Backup BackupView
+	// Unlock 是流媒体与 AI 解锁检测视图（M6）。
+	Unlock UnlockView
+	// Updater 是应用自动更新视图（M6）。
+	Updater updater.State
 	// Notices 是待展示的非阻塞通知。
 	Notices []Notice
 }
@@ -380,5 +388,8 @@ func DefaultSnapshot() Snapshot {
 		Logs:     defaultLogsVM(),
 		System:   defaultSystemView(),
 		Settings: defaultSettingsView(),
+		Backup:   defaultBackupView(),
+		Unlock:   defaultUnlockView(),
+		Updater:  defaultUpdaterState(),
 	}
 }

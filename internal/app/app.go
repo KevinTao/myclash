@@ -135,6 +135,8 @@ type App struct {
 	lwHooks LightweightHooks
 	// lwDelay 把分钟数换算成延时时长；默认 time.Minute，测试可注入毫秒级实现。
 	lwDelay func(minutes int) time.Duration
+	// m6 归组备份、解锁检测与应用更新运行态。
+	m6 m6State
 
 	kernel         kernelEngine
 	kernelClient   kernelClient
