@@ -29,6 +29,7 @@ import (
 	privilegeclient "github.com/myclash/myclash/internal/privilege/client"
 	"github.com/myclash/myclash/internal/privilege/install"
 	appui "github.com/myclash/myclash/internal/ui"
+	"github.com/myclash/myclash/internal/updater"
 
 	// 注册译文目录，使应用拥有 en 与 zh-Hans 两种语言。
 	_ "github.com/myclash/myclash/locales"
@@ -273,6 +274,10 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	// 迁移/修复向导：非阻塞，条件变化（指纹变化）后才会再次出现。
 	a.CheckMigration()
 	a.StartScheduler()
+	a.SetUpdater(updater.NewMygoBackend())
+	_ = a.RefreshLocalBackups()
+	a.StartBackupScheduler()
+	a.CheckUpdateOnStartup()
 }
 
 // closeToTray 让关闭窗口只隐藏并按配置调度轻量模式；编辑器有未保存修改时先询问。

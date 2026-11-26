@@ -41,8 +41,8 @@ func TestSettingsPage_SevenGroupsAndSearchJump(t *testing.T) {
 		t.Fatalf("点击备份分组失败: %v", err)
 	}
 	tt.Frame()
-	if !tt.HasText(locales.SettingsBackupPlaceholderTitle()) {
-		t.Fatal("切换到备份分组后未展示 M6 占位说明")
+	if !tt.HasText(locales.BackupCreateNow()) {
+		t.Fatal("切换到备份分组后未展示本地备份操作")
 	}
 
 	// 搜索「PAC」命中并跳转回系统分组且激活 2 秒高亮。

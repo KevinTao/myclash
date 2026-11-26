@@ -6819,3 +6819,583 @@ func AboutOpenDocs() string { return In(i18n.Locale()).AboutOpenDocs() }
 func (msgs Messages) AboutOpenDocs() string {
 	return Catalog.Format(msgs.locale, "aboutOpenDocs", nil)
 }
+
+// AboutCoreEmbeddedNote says "Embedded mihomo core (updated with app releases)"
+// in the language the app shows.
+func AboutCoreEmbeddedNote() string { return In(i18n.Locale()).AboutCoreEmbeddedNote() }
+
+// AboutCoreEmbeddedNote says "Embedded mihomo core (updated with app releases)"
+// in the language of msgs.
+func (msgs Messages) AboutCoreEmbeddedNote() string {
+	return Catalog.Format(msgs.locale, "aboutCoreEmbeddedNote", nil)
+}
+
+// AboutCheckUpdate says "Check for updates"
+// in the language the app shows.
+func AboutCheckUpdate() string { return In(i18n.Locale()).AboutCheckUpdate() }
+
+// AboutCheckUpdate says "Check for updates"
+// in the language of msgs.
+func (msgs Messages) AboutCheckUpdate() string {
+	return Catalog.Format(msgs.locale, "aboutCheckUpdate", nil)
+}
+
+// AboutPrerelease says "Receive pre-release (Beta) builds"
+// in the language the app shows.
+func AboutPrerelease() string { return In(i18n.Locale()).AboutPrerelease() }
+
+// AboutPrerelease says "Receive pre-release (Beta) builds"
+// in the language of msgs.
+func (msgs Messages) AboutPrerelease() string {
+	return Catalog.Format(msgs.locale, "aboutPrerelease", nil)
+}
+
+// BackupBody says "Create local ZIP snapshots of the 5 core config groups, enable auto-backups, or sync via WebDAV."
+// in the language the app shows.
+func BackupBody() string { return In(i18n.Locale()).BackupBody() }
+
+// BackupBody says "Create local ZIP snapshots of the 5 core config groups, enable auto-backups, or sync via WebDAV."
+// in the language of msgs.
+func (msgs Messages) BackupBody() string {
+	return Catalog.Format(msgs.locale, "backupBody", nil)
+}
+
+// BackupLocalTitle says "Local & auto backup"
+// in the language the app shows.
+func BackupLocalTitle() string { return In(i18n.Locale()).BackupLocalTitle() }
+
+// BackupLocalTitle says "Local & auto backup"
+// in the language of msgs.
+func (msgs Messages) BackupLocalTitle() string {
+	return Catalog.Format(msgs.locale, "backupLocalTitle", nil)
+}
+
+// BackupCreateNow says "Backup now"
+// in the language the app shows.
+func BackupCreateNow() string { return In(i18n.Locale()).BackupCreateNow() }
+
+// BackupCreateNow says "Backup now"
+// in the language of msgs.
+func (msgs Messages) BackupCreateNow() string {
+	return Catalog.Format(msgs.locale, "backupCreateNow", nil)
+}
+
+// BackupImport says "Import backup…"
+// in the language the app shows.
+func BackupImport() string { return In(i18n.Locale()).BackupImport() }
+
+// BackupImport says "Import backup…"
+// in the language of msgs.
+func (msgs Messages) BackupImport() string {
+	return Catalog.Format(msgs.locale, "backupImport", nil)
+}
+
+// BackupRefresh says "Refresh"
+// in the language the app shows.
+func BackupRefresh() string { return In(i18n.Locale()).BackupRefresh() }
+
+// BackupRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) BackupRefresh() string {
+	return Catalog.Format(msgs.locale, "backupRefresh", nil)
+}
+
+// BackupAutoSchedule says "Enable scheduled auto-backup"
+// in the language the app shows.
+func BackupAutoSchedule() string { return In(i18n.Locale()).BackupAutoSchedule() }
+
+// BackupAutoSchedule says "Enable scheduled auto-backup"
+// in the language of msgs.
+func (msgs Messages) BackupAutoSchedule() string {
+	return Catalog.Format(msgs.locale, "backupAutoSchedule", nil)
+}
+
+// BackupAutoInterval says "Interval (hours)"
+// in the language the app shows.
+func BackupAutoInterval() string { return In(i18n.Locale()).BackupAutoInterval() }
+
+// BackupAutoInterval says "Interval (hours)"
+// in the language of msgs.
+func (msgs Messages) BackupAutoInterval() string {
+	return Catalog.Format(msgs.locale, "backupAutoInterval", nil)
+}
+
+// BackupAutoOnChange says "Auto-backup on config or profile change"
+// in the language the app shows.
+func BackupAutoOnChange() string { return In(i18n.Locale()).BackupAutoOnChange() }
+
+// BackupAutoOnChange says "Auto-backup on config or profile change"
+// in the language of msgs.
+func (msgs Messages) BackupAutoOnChange() string {
+	return Catalog.Format(msgs.locale, "backupAutoOnChange", nil)
+}
+
+// BackupEmptyLocal says "No local backups yet. Click \"Backup now\" to create one."
+// in the language the app shows.
+func BackupEmptyLocal() string { return In(i18n.Locale()).BackupEmptyLocal() }
+
+// BackupEmptyLocal says "No local backups yet. Click \"Backup now\" to create one."
+// in the language of msgs.
+func (msgs Messages) BackupEmptyLocal() string {
+	return Catalog.Format(msgs.locale, "backupEmptyLocal", nil)
+}
+
+// BackupRestore says "Restore"
+// in the language the app shows.
+func BackupRestore() string { return In(i18n.Locale()).BackupRestore() }
+
+// BackupRestore says "Restore"
+// in the language of msgs.
+func (msgs Messages) BackupRestore() string {
+	return Catalog.Format(msgs.locale, "backupRestore", nil)
+}
+
+// BackupExport says "Export"
+// in the language the app shows.
+func BackupExport() string { return In(i18n.Locale()).BackupExport() }
+
+// BackupExport says "Export"
+// in the language of msgs.
+func (msgs Messages) BackupExport() string {
+	return Catalog.Format(msgs.locale, "backupExport", nil)
+}
+
+// BackupDelete says "Delete"
+// in the language the app shows.
+func BackupDelete() string { return In(i18n.Locale()).BackupDelete() }
+
+// BackupDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) BackupDelete() string {
+	return Catalog.Format(msgs.locale, "backupDelete", nil)
+}
+
+// BackupAutoBadge says "Auto"
+// in the language the app shows.
+func BackupAutoBadge() string { return In(i18n.Locale()).BackupAutoBadge() }
+
+// BackupAutoBadge says "Auto"
+// in the language of msgs.
+func (msgs Messages) BackupAutoBadge() string {
+	return Catalog.Format(msgs.locale, "backupAutoBadge", nil)
+}
+
+// BackupRestoreConfirmTitle says "Restore this backup?"
+// in the language the app shows.
+func BackupRestoreConfirmTitle() string { return In(i18n.Locale()).BackupRestoreConfirmTitle() }
+
+// BackupRestoreConfirmTitle says "Restore this backup?"
+// in the language of msgs.
+func (msgs Messages) BackupRestoreConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "backupRestoreConfirmTitle", nil)
+}
+
+// BackupRestoreConfirmBody says "A rollback snapshot will be taken automatically before overwriting your settings and reloading the core."
+// in the language the app shows.
+func BackupRestoreConfirmBody() string { return In(i18n.Locale()).BackupRestoreConfirmBody() }
+
+// BackupRestoreConfirmBody says "A rollback snapshot will be taken automatically before overwriting your settings and reloading the core."
+// in the language of msgs.
+func (msgs Messages) BackupRestoreConfirmBody() string {
+	return Catalog.Format(msgs.locale, "backupRestoreConfirmBody", nil)
+}
+
+// BackupWebDAVTitle says "WebDAV cloud sync"
+// in the language the app shows.
+func BackupWebDAVTitle() string { return In(i18n.Locale()).BackupWebDAVTitle() }
+
+// BackupWebDAVTitle says "WebDAV cloud sync"
+// in the language of msgs.
+func (msgs Messages) BackupWebDAVTitle() string {
+	return Catalog.Format(msgs.locale, "backupWebDAVTitle", nil)
+}
+
+// BackupWebDAVConfig says "Configure WebDAV…"
+// in the language the app shows.
+func BackupWebDAVConfig() string { return In(i18n.Locale()).BackupWebDAVConfig() }
+
+// BackupWebDAVConfig says "Configure WebDAV…"
+// in the language of msgs.
+func (msgs Messages) BackupWebDAVConfig() string {
+	return Catalog.Format(msgs.locale, "backupWebDAVConfig", nil)
+}
+
+// BackupWebDAVUpload says "Backup to WebDAV"
+// in the language the app shows.
+func BackupWebDAVUpload() string { return In(i18n.Locale()).BackupWebDAVUpload() }
+
+// BackupWebDAVUpload says "Backup to WebDAV"
+// in the language of msgs.
+func (msgs Messages) BackupWebDAVUpload() string {
+	return Catalog.Format(msgs.locale, "backupWebDAVUpload", nil)
+}
+
+// BackupWebDAVRefresh says "Refresh remote"
+// in the language the app shows.
+func BackupWebDAVRefresh() string { return In(i18n.Locale()).BackupWebDAVRefresh() }
+
+// BackupWebDAVRefresh says "Refresh remote"
+// in the language of msgs.
+func (msgs Messages) BackupWebDAVRefresh() string {
+	return Catalog.Format(msgs.locale, "backupWebDAVRefresh", nil)
+}
+
+// BackupWebDAVNotConfigured says "WebDAV server is not configured."
+// in the language the app shows.
+func BackupWebDAVNotConfigured() string { return In(i18n.Locale()).BackupWebDAVNotConfigured() }
+
+// BackupWebDAVNotConfigured says "WebDAV server is not configured."
+// in the language of msgs.
+func (msgs Messages) BackupWebDAVNotConfigured() string {
+	return Catalog.Format(msgs.locale, "backupWebDAVNotConfigured", nil)
+}
+
+// BackupWebDAVEmpty says "No remote backup files found."
+// in the language the app shows.
+func BackupWebDAVEmpty() string { return In(i18n.Locale()).BackupWebDAVEmpty() }
+
+// BackupWebDAVEmpty says "No remote backup files found."
+// in the language of msgs.
+func (msgs Messages) BackupWebDAVEmpty() string {
+	return Catalog.Format(msgs.locale, "backupWebDAVEmpty", nil)
+}
+
+// WebdavTitle says "WebDAV settings"
+// in the language the app shows.
+func WebdavTitle() string { return In(i18n.Locale()).WebdavTitle() }
+
+// WebdavTitle says "WebDAV settings"
+// in the language of msgs.
+func (msgs Messages) WebdavTitle() string {
+	return Catalog.Format(msgs.locale, "webdavTitle", nil)
+}
+
+// WebdavURL says "Server directory URL (https://...)"
+// in the language the app shows.
+func WebdavURL() string { return In(i18n.Locale()).WebdavURL() }
+
+// WebdavURL says "Server directory URL (https://...)"
+// in the language of msgs.
+func (msgs Messages) WebdavURL() string {
+	return Catalog.Format(msgs.locale, "webdavURL", nil)
+}
+
+// WebdavUser says "Username"
+// in the language the app shows.
+func WebdavUser() string { return In(i18n.Locale()).WebdavUser() }
+
+// WebdavUser says "Username"
+// in the language of msgs.
+func (msgs Messages) WebdavUser() string {
+	return Catalog.Format(msgs.locale, "webdavUser", nil)
+}
+
+// WebdavPass says "Password (leave blank to keep encrypted)"
+// in the language the app shows.
+func WebdavPass() string { return In(i18n.Locale()).WebdavPass() }
+
+// WebdavPass says "Password (leave blank to keep encrypted)"
+// in the language of msgs.
+func (msgs Messages) WebdavPass() string {
+	return Catalog.Format(msgs.locale, "webdavPass", nil)
+}
+
+// WebdavTest says "Test connection"
+// in the language the app shows.
+func WebdavTest() string { return In(i18n.Locale()).WebdavTest() }
+
+// WebdavTest says "Test connection"
+// in the language of msgs.
+func (msgs Messages) WebdavTest() string {
+	return Catalog.Format(msgs.locale, "webdavTest", nil)
+}
+
+// WebdavTestOK says "Connection succeeded"
+// in the language the app shows.
+func WebdavTestOK() string { return In(i18n.Locale()).WebdavTestOK() }
+
+// WebdavTestOK says "Connection succeeded"
+// in the language of msgs.
+func (msgs Messages) WebdavTestOK() string {
+	return Catalog.Format(msgs.locale, "webdavTestOK", nil)
+}
+
+// WebdavSave says "Save WebDAV"
+// in the language the app shows.
+func WebdavSave() string { return In(i18n.Locale()).WebdavSave() }
+
+// WebdavSave says "Save WebDAV"
+// in the language of msgs.
+func (msgs Messages) WebdavSave() string {
+	return Catalog.Format(msgs.locale, "webdavSave", nil)
+}
+
+// UnlockTitle says "Media & AI unlock check"
+// in the language the app shows.
+func UnlockTitle() string { return In(i18n.Locale()).UnlockTitle() }
+
+// UnlockTitle says "Media & AI unlock check"
+// in the language of msgs.
+func (msgs Messages) UnlockTitle() string {
+	return Catalog.Format(msgs.locale, "unlockTitle", nil)
+}
+
+// UnlockBody says "All probes run through your active local mixed proxy port and stream results per service."
+// in the language the app shows.
+func UnlockBody() string { return In(i18n.Locale()).UnlockBody() }
+
+// UnlockBody says "All probes run through your active local mixed proxy port and stream results per service."
+// in the language of msgs.
+func (msgs Messages) UnlockBody() string {
+	return Catalog.Format(msgs.locale, "unlockBody", nil)
+}
+
+// UnlockCheckAll says "Check all"
+// in the language the app shows.
+func UnlockCheckAll() string { return In(i18n.Locale()).UnlockCheckAll() }
+
+// UnlockCheckAll says "Check all"
+// in the language of msgs.
+func (msgs Messages) UnlockCheckAll() string {
+	return Catalog.Format(msgs.locale, "unlockCheckAll", nil)
+}
+
+// UnlockCancel says "Cancel"
+// in the language the app shows.
+func UnlockCancel() string { return In(i18n.Locale()).UnlockCancel() }
+
+// UnlockCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) UnlockCancel() string {
+	return Catalog.Format(msgs.locale, "unlockCancel", nil)
+}
+
+// UnlockCopyReport says "Copy report"
+// in the language the app shows.
+func UnlockCopyReport() string { return In(i18n.Locale()).UnlockCopyReport() }
+
+// UnlockCopyReport says "Copy report"
+// in the language of msgs.
+func (msgs Messages) UnlockCopyReport() string {
+	return Catalog.Format(msgs.locale, "unlockCopyReport", nil)
+}
+
+// UnlockCheckOne says "Check"
+// in the language the app shows.
+func UnlockCheckOne() string { return In(i18n.Locale()).UnlockCheckOne() }
+
+// UnlockCheckOne says "Check"
+// in the language of msgs.
+func (msgs Messages) UnlockCheckOne() string {
+	return Catalog.Format(msgs.locale, "unlockCheckOne", nil)
+}
+
+// UnlockStatusIdle says "Idle"
+// in the language the app shows.
+func UnlockStatusIdle() string { return In(i18n.Locale()).UnlockStatusIdle() }
+
+// UnlockStatusIdle says "Idle"
+// in the language of msgs.
+func (msgs Messages) UnlockStatusIdle() string {
+	return Catalog.Format(msgs.locale, "unlockStatusIdle", nil)
+}
+
+// UnlockStatusChecking says "Checking…"
+// in the language the app shows.
+func UnlockStatusChecking() string { return In(i18n.Locale()).UnlockStatusChecking() }
+
+// UnlockStatusChecking says "Checking…"
+// in the language of msgs.
+func (msgs Messages) UnlockStatusChecking() string {
+	return Catalog.Format(msgs.locale, "unlockStatusChecking", nil)
+}
+
+// UnlockStatusUnlocked says "Unlocked"
+// in the language the app shows.
+func UnlockStatusUnlocked() string { return In(i18n.Locale()).UnlockStatusUnlocked() }
+
+// UnlockStatusUnlocked says "Unlocked"
+// in the language of msgs.
+func (msgs Messages) UnlockStatusUnlocked() string {
+	return Catalog.Format(msgs.locale, "unlockStatusUnlocked", nil)
+}
+
+// UnlockStatusOriginals says "Originals only"
+// in the language the app shows.
+func UnlockStatusOriginals() string { return In(i18n.Locale()).UnlockStatusOriginals() }
+
+// UnlockStatusOriginals says "Originals only"
+// in the language of msgs.
+func (msgs Messages) UnlockStatusOriginals() string {
+	return Catalog.Format(msgs.locale, "unlockStatusOriginals", nil)
+}
+
+// UnlockStatusRestricted says "Restricted"
+// in the language the app shows.
+func UnlockStatusRestricted() string { return In(i18n.Locale()).UnlockStatusRestricted() }
+
+// UnlockStatusRestricted says "Restricted"
+// in the language of msgs.
+func (msgs Messages) UnlockStatusRestricted() string {
+	return Catalog.Format(msgs.locale, "unlockStatusRestricted", nil)
+}
+
+// UnlockStatusFailed says "Failed"
+// in the language the app shows.
+func UnlockStatusFailed() string { return In(i18n.Locale()).UnlockStatusFailed() }
+
+// UnlockStatusFailed says "Failed"
+// in the language of msgs.
+func (msgs Messages) UnlockStatusFailed() string {
+	return Catalog.Format(msgs.locale, "unlockStatusFailed", nil)
+}
+
+// UnlockCatMedia says "Streaming"
+// in the language the app shows.
+func UnlockCatMedia() string { return In(i18n.Locale()).UnlockCatMedia() }
+
+// UnlockCatMedia says "Streaming"
+// in the language of msgs.
+func (msgs Messages) UnlockCatMedia() string {
+	return Catalog.Format(msgs.locale, "unlockCatMedia", nil)
+}
+
+// UnlockCatAI says "AI"
+// in the language the app shows.
+func UnlockCatAI() string { return In(i18n.Locale()).UnlockCatAI() }
+
+// UnlockCatAI says "AI"
+// in the language of msgs.
+func (msgs Messages) UnlockCatAI() string {
+	return Catalog.Format(msgs.locale, "unlockCatAI", nil)
+}
+
+// UpdaterTitle says "Software update"
+// in the language the app shows.
+func UpdaterTitle() string { return In(i18n.Locale()).UpdaterTitle() }
+
+// UpdaterTitle says "Software update"
+// in the language of msgs.
+func (msgs Messages) UpdaterTitle() string {
+	return Catalog.Format(msgs.locale, "updaterTitle", nil)
+}
+
+// UpdaterChecking says "Checking for updates…"
+// in the language the app shows.
+func UpdaterChecking() string { return In(i18n.Locale()).UpdaterChecking() }
+
+// UpdaterChecking says "Checking for updates…"
+// in the language of msgs.
+func (msgs Messages) UpdaterChecking() string {
+	return Catalog.Format(msgs.locale, "updaterChecking", nil)
+}
+
+// UpdaterUpToDate says "You are running the latest version."
+// in the language the app shows.
+func UpdaterUpToDate() string { return In(i18n.Locale()).UpdaterUpToDate() }
+
+// UpdaterUpToDate says "You are running the latest version."
+// in the language of msgs.
+func (msgs Messages) UpdaterUpToDate() string {
+	return Catalog.Format(msgs.locale, "updaterUpToDate", nil)
+}
+
+// UpdaterDisabled says "In-app auto-update is disabled for this build (e.g. dev run or package-manager install)."
+// in the language the app shows.
+func UpdaterDisabled() string { return In(i18n.Locale()).UpdaterDisabled() }
+
+// UpdaterDisabled says "In-app auto-update is disabled for this build (e.g. dev run or package-manager install)."
+// in the language of msgs.
+func (msgs Messages) UpdaterDisabled() string {
+	return Catalog.Format(msgs.locale, "updaterDisabled", nil)
+}
+
+// UpdaterOpenReleases says "Open Releases page"
+// in the language the app shows.
+func UpdaterOpenReleases() string { return In(i18n.Locale()).UpdaterOpenReleases() }
+
+// UpdaterOpenReleases says "Open Releases page"
+// in the language of msgs.
+func (msgs Messages) UpdaterOpenReleases() string {
+	return Catalog.Format(msgs.locale, "updaterOpenReleases", nil)
+}
+
+// UpdaterNewVersion says "New version available"
+// in the language the app shows.
+func UpdaterNewVersion() string { return In(i18n.Locale()).UpdaterNewVersion() }
+
+// UpdaterNewVersion says "New version available"
+// in the language of msgs.
+func (msgs Messages) UpdaterNewVersion() string {
+	return Catalog.Format(msgs.locale, "updaterNewVersion", nil)
+}
+
+// UpdaterDownloadInstall says "Download & install"
+// in the language the app shows.
+func UpdaterDownloadInstall() string { return In(i18n.Locale()).UpdaterDownloadInstall() }
+
+// UpdaterDownloadInstall says "Download & install"
+// in the language of msgs.
+func (msgs Messages) UpdaterDownloadInstall() string {
+	return Catalog.Format(msgs.locale, "updaterDownloadInstall", nil)
+}
+
+// UpdaterCancelDownload says "Cancel download"
+// in the language the app shows.
+func UpdaterCancelDownload() string { return In(i18n.Locale()).UpdaterCancelDownload() }
+
+// UpdaterCancelDownload says "Cancel download"
+// in the language of msgs.
+func (msgs Messages) UpdaterCancelDownload() string {
+	return Catalog.Format(msgs.locale, "updaterCancelDownload", nil)
+}
+
+// UpdaterDownloading says "Downloading and verifying update…"
+// in the language the app shows.
+func UpdaterDownloading() string { return In(i18n.Locale()).UpdaterDownloading() }
+
+// UpdaterDownloading says "Downloading and verifying update…"
+// in the language of msgs.
+func (msgs Messages) UpdaterDownloading() string {
+	return Catalog.Format(msgs.locale, "updaterDownloading", nil)
+}
+
+// UpdaterReadyRelaunch says "Update installed and verified. Relaunch to apply."
+// in the language the app shows.
+func UpdaterReadyRelaunch() string { return In(i18n.Locale()).UpdaterReadyRelaunch() }
+
+// UpdaterReadyRelaunch says "Update installed and verified. Relaunch to apply."
+// in the language of msgs.
+func (msgs Messages) UpdaterReadyRelaunch() string {
+	return Catalog.Format(msgs.locale, "updaterReadyRelaunch", nil)
+}
+
+// UpdaterRelaunchNow says "Relaunch now"
+// in the language the app shows.
+func UpdaterRelaunchNow() string { return In(i18n.Locale()).UpdaterRelaunchNow() }
+
+// UpdaterRelaunchNow says "Relaunch now"
+// in the language of msgs.
+func (msgs Messages) UpdaterRelaunchNow() string {
+	return Catalog.Format(msgs.locale, "updaterRelaunchNow", nil)
+}
+
+// UpdaterRetry says "Retry check"
+// in the language the app shows.
+func UpdaterRetry() string { return In(i18n.Locale()).UpdaterRetry() }
+
+// UpdaterRetry says "Retry check"
+// in the language of msgs.
+func (msgs Messages) UpdaterRetry() string {
+	return Catalog.Format(msgs.locale, "updaterRetry", nil)
+}
+
+// UpdaterLater says "Later"
+// in the language the app shows.
+func UpdaterLater() string { return In(i18n.Locale()).UpdaterLater() }
+
+// UpdaterLater says "Later"
+// in the language of msgs.
+func (msgs Messages) UpdaterLater() string {
+	return Catalog.Format(msgs.locale, "updaterLater", nil)
+}

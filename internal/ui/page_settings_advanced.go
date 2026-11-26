@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
@@ -119,11 +121,20 @@ func (s *Shell) settingsAboutGroup(c *mygoui.Context, snap app.Snapshot, p theme
 		mygoui.Text(c, locales.AboutBody()).
 			FontSize(theme.TextSmall).TextColor(p.TextMuted).Lines(0, 2)
 		aboutMetaRow(c, p, locales.AboutAppVersion(), appVer)
-		aboutMetaRow(c, p, locales.AboutCoreVersion(), coreVer)
+		aboutMetaRow(c, p, locales.AboutCoreVersion(), coreVer+" · "+locales.AboutCoreEmbeddedNote())
 		aboutMetaRow(c, p, locales.AboutLicense(), "GPL-3.0")
+		pre := snap.Settings.Config.UpdaterPrerelease
+		mygoui.Checkbox(c, &pre, locales.AboutPrerelease())
+		if pre != snap.Settings.Config.UpdaterPrerelease {
+			logUIFailure("保存预发布更新开关失败", s.app.SetUpdaterPrerelease(pre))
+		}
 		widget.Divider(c, p)
 		mygoui.Row(c).Gap(theme.SpaceS).Wrap().Children(func() {
-			if widget.SmallButton(c, p, nil, locales.AboutCopyVersion(), true).Clicked() {
+			if widget.SmallButton(c, p, icons.Refresh, locales.AboutCheckUpdate(), true).Clicked() {
+				s.m6Dlgs.updater.Open = true
+				go func() { _ = s.app.CheckUpdate(context.Background()) }()
+			}
+			if widget.SmallButton(c, p, nil, locales.AboutCopyVersion(), false).Clicked() {
 				logUIFailure("复制版本号失败", s.app.CopyAppVersion())
 			}
 			if widget.SmallButton(c, p, nil, locales.AboutOpenGitHub(), false).Clicked() {

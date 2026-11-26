@@ -209,11 +209,7 @@ func (s *Shell) renderSettingsGroup(c *mygoui.Context, snap app.Snapshot, p them
 	case settingsGroupAbout:
 		s.settingsAboutGroup(c, snap, p)
 	case settingsGroupBackup:
-		widget.EmptyState(c, p, icons.Profiles,
-			locales.SettingsBackupPlaceholderTitle(),
-			locales.SettingsBackupPlaceholderBody(),
-			520, nil,
-		)
+		s.settingsBackupGroup(c, snap, p)
 	default:
 		widget.EmptyState(c, p, icons.Settings,
 			locales.SettingsGroupPendingTitle(),

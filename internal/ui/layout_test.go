@@ -51,8 +51,8 @@ func TestShell_LayoutFitsWindow(t *testing.T) {
 		{"proxies-empty", "/proxies", app.DefaultSnapshot(), []string{
 			locales.ProxiesEmptyTitle(), locales.ProxiesEmptyBody(), locales.HomeImportUrl(),
 		}, false},
-		{"placeholder", "/unlock", layoutSnapshot(), []string{
-			locales.PlaceholderTitle(), "v0.4", locales.NavUnlock(),
+		{"unlock", "/unlock", layoutSnapshot(), []string{
+			locales.UnlockTitle(), locales.UnlockCheckAll(), "Netflix",
 		}, false},
 	}
 	for _, tc := range cases {

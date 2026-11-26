@@ -102,17 +102,17 @@ func TestShell_CoreFailed_ShowsReasonAndRetry(t *testing.T) {
 	}
 }
 
-func TestShell_UnimplementedPage_ShowsPlaceholder(t *testing.T) {
+func TestShell_UnlockPage_RendersServices(t *testing.T) {
 	tt := newTester(t, app.DefaultSnapshot())
 
 	if err := tt.Click(locales.NavUnlock()); err != nil {
 		t.Fatalf("点击媒体解锁导航: %v", err)
 	}
-	if !tt.HasText(locales.PlaceholderTitle()) {
-		t.Fatalf("未显示占位标题；当前文本 %q", tt.Texts())
+	if !tt.HasText(locales.UnlockTitle()) {
+		t.Fatalf("未显示解锁页标题；当前文本 %q", tt.Texts())
 	}
-	if !tt.HasText("v0.4") {
-		t.Fatalf("占位页未说明预计版本；当前文本 %q", tt.Texts())
+	if !tt.HasText("Netflix") {
+		t.Fatalf("解锁页未展示服务列表；当前文本 %q", tt.Texts())
 	}
 }
 

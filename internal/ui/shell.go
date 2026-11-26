@@ -72,6 +72,8 @@ type Shell struct {
 	generalDlgs generalDialogs
 	// lwDlg 是轻量模式设置弹窗的状态。
 	lwDlg dialog.Lightweight
+	// m6Dlgs 是 M6 备份确认、WebDAV 与应用更新弹窗状态。
+	m6Dlgs m6Dialogs
 	// migration 是迁移/修复向导的界面状态。
 	migration dialog.ServiceMigration
 	// migrationFingerprint 是向导已同步的指纹，避免每帧重置草稿。
@@ -312,6 +314,8 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 		s.proxiesPage(c, snap, p)
 	case "/profiles":
 		s.profilesPage(c, snap, p)
+	case "/unlock":
+		s.unlockPage(c, snap, p)
 	case "/settings":
 		s.settingsPage(c, snap, p)
 	default:
@@ -333,6 +337,7 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	s.appearanceOverlay(c)
 	s.generalOverlay(c)
 	s.advancedOverlay(c)
+	s.m6Overlay(c, snap)
 	s.migrationOverlay(c, snap)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },
