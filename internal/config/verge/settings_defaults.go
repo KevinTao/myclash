@@ -84,6 +84,9 @@ const (
 	DefaultAutoLogCleanDays       = 7
 	DefaultAutoDelayMinutes       = 5
 	DefaultAutoLightWeightMinutes = 10
+	DefaultAutoBackupHours        = 24
+	MinAutoBackupHours            = 1
+	MaxAutoBackupHours            = 720
 
 	MinUserPort = 1024
 	MaxUserPort = 65535
@@ -310,6 +313,10 @@ func (c Config) normalizeMiscAndAdvanced() Config {
 	if !ValidEnvType(out.EnvType) {
 		out.EnvType = DefaultEnvType()
 	}
+	out.AutoBackupIntervalHours = clampRange(
+		out.AutoBackupIntervalHours, MinAutoBackupHours, MaxAutoBackupHours, DefaultAutoBackupHours)
+	out.WebDAVURL = strings.TrimSpace(out.WebDAVURL)
+	out.WebDAVUsername = strings.TrimSpace(out.WebDAVUsername)
 	return out
 }
 

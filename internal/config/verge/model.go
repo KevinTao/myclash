@@ -128,6 +128,21 @@ type Config struct {
 	AutoLightWeightMinutes int `yaml:"auto_light_weight_minutes,omitempty"`
 	// EnvType 是复制代理环境变量的默认 shell 格式（ST-27）。
 	EnvType string `yaml:"env_type,omitempty"`
+
+	// EnableAutoBackupSchedule 控制是否启用定时自动备份（ST-34）。
+	EnableAutoBackupSchedule bool `yaml:"enable_auto_backup_schedule"`
+	// AutoBackupIntervalHours 是定时自动备份间隔（小时），默认 24（ST-34）。
+	AutoBackupIntervalHours int `yaml:"auto_backup_interval_hours,omitempty"`
+	// EnableAutoBackupOnChange 控制配置/订阅变更时是否防抖自动备份（ST-34）。
+	EnableAutoBackupOnChange bool `yaml:"enable_auto_backup_on_change"`
+	// WebDAVURL 是 WebDAV 备份目录地址（ST-33）。
+	WebDAVURL string `yaml:"webdav_url"`
+	// WebDAVUsername 是 WebDAV 认证用户名（ST-33）。
+	WebDAVUsername string `yaml:"webdav_username"`
+	// WebDAVPassword 是本地加密存储的 WebDAV 密码密文（ST-33）。
+	WebDAVPassword string `yaml:"webdav_password"`
+	// UpdaterPrerelease 控制应用自动更新是否接收预发布版本（ST-37）。
+	UpdaterPrerelease bool `yaml:"updater_prerelease"`
 }
 
 // TunSettings 是 TUN 只允许写入内核的白名单字段（FR-018）。
@@ -217,6 +232,7 @@ func Default() Config {
 		AutoDelayDetectionInterval: DefaultAutoDelayMinutes,
 		AutoLightWeightMinutes:     DefaultAutoLightWeightMinutes,
 		EnvType:                    DefaultEnvType(),
+		AutoBackupIntervalHours:    DefaultAutoBackupHours,
 	}
 }
 

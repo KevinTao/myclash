@@ -113,7 +113,7 @@ func TestM5Settings_SaveAndLoadPreservesUnknownKeys(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "verge.yaml")
-	if err := os.WriteFile(path, []byte("webdav_url: https://dav.example.com\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("future_custom_flag: keep-me\n"), 0o600); err != nil {
 		t.Fatalf("预置文件失败: %v", err)
 	}
 
@@ -150,7 +150,50 @@ func TestM5Settings_SaveAndLoadPreservesUnknownKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读回原始文件: %v", err)
 	}
-	if !strings.Contains(string(raw), "webdav_url: https://dav.example.com") {
+	if !strings.Contains(string(raw), "future_custom_flag: keep-me") {
 		t.Fatalf("未知键被丢失：\n%s", raw)
+	}
+}
+
+func TestM6Settings_BackupAndUpdaterRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "verge.yaml")
+	cfg := verge.Default()
+	cfg.EnableAutoBackupSchedule = true
+	cfg.AutoBackupIntervalHours = 9999 // 应钳制到 MaxAutoBackupHours (720)
+	cfg.EnableAutoBackupOnChange = true
+	cfg.WebDAVURL = "  https://dav.example.com/myclash  "
+	cfg.WebDAVUsername = " alice "
+	cfg.WebDAVPassword = "enc:v1:ciphertext"
+	cfg.UpdaterPrerelease = true
+
+	if err := verge.Save(path, cfg); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	got, err := verge.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !got.EnableAutoBackupSchedule || got.AutoBackupIntervalHours != verge.MaxAutoBackupHours ||
+		!got.EnableAutoBackupOnChange || got.WebDAVURL != "https://dav.example.com/myclash" ||
+		got.WebDAVUsername != "alice" || got.WebDAVPassword != "enc:v1:ciphertext" ||
+		!got.UpdaterPrerelease {
+		t.Fatalf("M6 字段往返不一致：%+v", got)
+	}
+
+	// 关闭布尔开关应能正确落盘覆盖。
+	got.EnableAutoBackupSchedule = false
+	got.EnableAutoBackupOnChange = false
+	got.UpdaterPrerelease = false
+	if err := verge.Save(path, got); err != nil {
+		t.Fatalf("Save disable: %v", err)
+	}
+	got2, err := verge.Load(path)
+	if err != nil {
+		t.Fatalf("Load disable: %v", err)
+	}
+	if got2.EnableAutoBackupSchedule || got2.EnableAutoBackupOnChange || got2.UpdaterPrerelease {
+		t.Fatalf("关闭开关未持久化：%+v", got2)
 	}
 }
