@@ -26,7 +26,7 @@
 
 ### 0.2 方案要点
 
-1. **UI 全部用 Go 写**：8 个页面、约 40 个对话框/面板，用 `ui` 的行列/网格布局 + 原生控件实现；`ui.Router` 管路由与历史，顶部标签栏做页面导航。
+1. **UI 全部用 Go 写**：8 个页面、约 40 个对话框/面板，用 `ui` 的行列/网格布局 + 原生控件实现；`ui.Router` 管路由与历史，goglass Lens 模块标签栏做页面导航。
 2. **状态即视图**：`ui.View(fn)` 每帧由 Go 状态重建，画布只在 `Invalidate`/`Update`/输入/动画时重绘（`docs/ui/performance.md:24-30`）；后台 goroutine 通过 `Window.Update` / `RunOnMain` + `Invalidate` 推状态，**没有事件总线、没有序列化、没有跨桥开销**。
 3. **壳层用 mygo**：窗口、托盘（含速度标题与动态菜单）、全局热键、单实例、深链、自启、通知、轻量模式、自动更新。
 4. **内核默认进程内嵌入**：实测 `CGO_ENABLED=0` 可编译，49MB 产物，`executor.ParseWithBytes` + `route.ReCreateServer` 可跑通 REST；TUN 需 root，故保留「服务 + sidecar」路径。
@@ -120,7 +120,7 @@
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ 表现层 package ui（Go，GPU 绘制）                                     │
-│  Router(8 页) · 标签栏 · 对话框 · Toast · Toolbar · 主题 · i18n          │
+│  Router(8 页) · goglass tabs · 对话框 · Toast · Toolbar · 主题 · i18n │
 │  每个页面 = 一个 Go 函数：func (a *App) viewProxies(c *ui.Context)     │
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │ 同进程直接调用（无 IPC / 无序列化）
@@ -185,7 +185,7 @@
 | 应用外壳 | Tauri 2.12（Rust） | **mygo v0.8.3（Go）** | MIT、纯 Go、无 cgo |
 | UI 技术 | React 19 + MUI 9 + emotion | **`ui` 原生控件 + 布局** | 无 HTML/CSS/JS |
 | 路由 | react-router 8 | `ui.Router`（页面 + 历史 + `{param}` 匹配） | `docs/ui/navigation.md:1-40` |
-| 顶部导航 | MUI Tabs | 自绘标签（图标 + 文字 + 选中胶囊） | 选中态与页面标题联动 |
+| 顶部导航 | MUI Tabs | goglass `tabs`（Lens 托盘 + 滑动滑块，图标 + 文字） | 选中档由路由派生，与页面标题联动 |
 | 状态管理 | Zustand/Context + SWR | **App 结构体 + Snapshot** | 单进程，无需缓存层 |
 | 数据获取 | SWR（重验证/去重） | 用例方法 + 主动 push | 无网络往返 |
 | 图表 | 自研 canvas/echarts 类 | `ui.Chart`（线/面积/柱/堆叠/环 + 实时数据） | `docs/ui/chart.md:185-222` |
@@ -220,7 +220,7 @@
 |---|---|---|
 | 主容器 | `Box` | `ui.Row/Column/Grid` |
 | 窗口材质 | Tauri 透明窗口 + CSS 模糊 | `mygo.VibrancyUnderWindow` + 低透明度叠色 | macOS / Windows 11 磨砂玻璃；其他平台回退不透明 |
-| 顶部标签栏 | `Tabs` | 自绘 `ButtonBase` 标签 |
+| 顶部标签栏 | `Tabs` | goglass `tabs`（Lens 面色，行为来自 `ui.TabsBase`） |
 | 顶部工具栏 | `AppBar` + `Toolbar` | `ui.Toolbar` / `ui.Row` |
 | 标签页 | `Tabs` | `ui.Tabs` |
 | 按钮 | `Button` / `IconButton` | `ui.Button` / `ui.PrimaryButton` / 图标按钮 |
@@ -284,7 +284,7 @@ myclash/
 │   │   ├── scheduler.go         # 自动更新 ticker、single-flight、启动补更新
 │   │   └── lifecycle.go         # 启动顺序、退出清理、单实例、深链分发
 │   ├── ui/                      # ★ 表现层
-│   │   ├── shell.go             # 窗口骨架：顶栏 + 标签栏 + 内容区 + 覆盖层
+│   │   ├── shell.go             # 窗口骨架：顶栏 + goglass 模块标签栏 + 内容区 + 覆盖层
 │   │   ├── shell_observability.go # 观测三页路由分发、跨页定位与列弹窗挂载
 │   │   ├── router.go            # 路由表、页面标题、返回栈
 │   │   ├── theme/               # 设计令牌：浅/深色板、玻璃半透明变体、尺寸
@@ -411,7 +411,7 @@ func (a *App) View(c *ui.Context) {
     a.applyTheme(c)                        // 跟随系统亮暗 + 用户主题
     ui.Column(c).Fill().Children(func() {
         a.topbar(c)                        // 应用标识 + 系统代理开关
-        a.tabbar(c)                        // 顶部标签导航
+        a.navTabs(c)                       // goglass Lens 模块标签栏
         ui.Column(c).Grow(1).Children(func() {
             a.toolbar(c)                   // 页面标题 + 右侧动作
             a.router.View(c, func(r *ui.Route) {
@@ -434,7 +434,7 @@ func (a *App) View(c *ui.Context) {
 
 - 路由：`ui.NewRouter("/")`，`r.Match` 支持 `{name}` 与 `{name...}`（`docs/ui/navigation.md:1-40`）。
 - 导航顺序可定制（`menu_order`）：因为导航是 Go 数据驱动的，直接重排切片即可。
-- 标签栏：导航项来自 `Routes`，选中项用胶囊背景与强调色图标表示。
+- 模块标签栏：`ggtabs.New(..., ggtabs.Lens(true))`，导航项来自 `Routes`，选中档每帧从路由校正；点击只走 `Shell.Navigate`，保留未保存编辑器的拦截。
 
 #### 5.1.3 刷新模型
 

@@ -5,7 +5,7 @@
 #
 # 首次使用：
 #   mise install          # 安装下面列出的全部工具
-#   go version            # 应显示 go1.27.3
+#   go version            # 应显示 go1.27.4
 #   golangci-lint version # 应显示 2.15.0
 #
 # 版本必须与 CI 一致（.github/workflows/ci.yml 的 GO_VERSION 与
@@ -13,7 +13,7 @@
 # lint 规则随版本变化，Go 小版本差异也会影响 vet 与编译结果。
 
 [tools]
-go = "1.27.3"
+go = "1.27.4"
 golangci-lint = "2.15.0"
 
 # Go 的默认构建缓存（~/Library/Caches/go-build）在受限环境 / 沙箱里可能不可写，

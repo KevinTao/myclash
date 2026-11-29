@@ -19,14 +19,14 @@
 
 ## 环境要求
 
-**Go ≥ 1.27.3**（mygo 的硬性要求）。仓库用 `.mise.toml` 固定版本：
+**Go ≥ 1.27.4**（mygo v0.10.0 与 goglass 的硬性要求）。仓库用 `.mise.toml` 固定版本：
 
 ```bash
-mise install          # 装了 mise 的话，进目录即为 1.27.3
-go version            # 应显示 go1.27.3
+mise install          # 装了 mise 的话，进目录即为 1.27.4
+go version            # 应显示 go1.27.4
 ```
 
-未使用 mise 时，`go.mod` 的 `go 1.27.3` 会让 Go 自动切换到该工具链（`GOTOOLCHAIN=auto`），
+未使用 mise 时，`go.mod` 的 `go 1.27.4` 会让 Go 自动切换到该工具链（`GOTOOLCHAIN=auto`），
 首次构建需联网下载。详见 [quickstart](specs/001-core-shell-proxy/quickstart.md#安装-go-1273三选一)。
 
 > **受限环境注意**：若 `go run` / `go build` 报 `open .../go-build/...: operation not permitted`，

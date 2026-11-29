@@ -613,6 +613,12 @@ func (a *App) viewProxies(c *ui.Context) {
 | 创建大量临时对象 | 复用 ViewModel 切片 |
 | 启动 goroutine | 用 `c.After` / 由 app 层管理 |
 
+**列表状态的所有权**：`ui.ListState` 必须是 `Shell` 或页面结构体的字段（如
+`profileList`、`logsList`、`rulesList`、`connsList`），**不要放进 `ui.Local`**。
+`mygo dev` 的热重载会把 `Local` 序列化成 JSON，而 `ListState.heights.blocks`
+是框架私有的指针切片、留不下来，`ids` 却会恢复；恢复后的首帧在
+`listHeights.height` 越界崩溃。`Local` 只放可整体重建的标量（查询词、排序键）。
+
 ### 8.2 状态更新
 
 - 视图外改状态：必须 `Window.Update(func(){...})` 或 `mygo.RunOnMain(func(){...})` + `Invalidate`。

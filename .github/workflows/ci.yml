@@ -11,7 +11,7 @@ permissions:
 
 # 版本必须与 .mise.toml 一致，否则会出现「本地过、CI 挂」。
 env:
-  GO_VERSION: "1.27.3"
+  GO_VERSION: "1.27.4"
   GOLANGCI_LINT_VERSION: "v2.15.0"
 
 jobs:
