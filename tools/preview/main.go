@@ -31,6 +31,8 @@ type previewOptions struct {
 	page string
 	// dark 表示渲染深色方案。
 	dark bool
+	// disconnected 表示渲染未开启代理的待机态。
+	disconnected bool
 	// width 与 height 是窗口尺寸。
 	width, height int
 	// name 是输出文件名（不含 .png）。
@@ -45,13 +47,14 @@ func parseFlags() previewOptions {
 		"页面：home / proxies / profiles / connections / rules / logs / settings / tables",
 	)
 	dark := flag.Bool("dark", false, "渲染深色方案")
+	disconnected := flag.Bool("disconnected", false, "渲染未开启代理的待机态")
 	width := flag.Int("width", 1180, "窗口宽度")
 	height := flag.Int("height", 760, "窗口高度")
 	name := flag.String(
 		"name", "", "输出文件名（不含 .png）；留空按页面与主题生成，如 proxies-dark")
 	flag.Parse()
 	return previewOptions{
-		out: *out, page: *page, dark: *dark,
+		out: *out, page: *page, dark: *dark, disconnected: *disconnected,
 		width: *width, height: *height, name: *name,
 	}
 }
@@ -84,6 +87,11 @@ func previewTester(opts previewOptions) *mygoui.Tester {
 	snap.Verge.ThemeMode = "light"
 	if opts.dark {
 		snap.Verge.ThemeMode = "dark"
+	}
+	if opts.disconnected {
+		snap.Sysproxy.Enabled = false
+		snap.System.Tun.Enabled = false
+		snap.System.Tun.Active = false
 	}
 
 	shell := appui.New(app.NewWithState(snap))
@@ -155,6 +163,10 @@ func sampleSnapshot() app.Snapshot {
 	snap := app.DefaultSnapshot()
 	snap.Home.Profile = app.ProfileView{
 		HasProfile: true, Name: "xb1821.com", UpdatedAt: "2026-11-11 12:09", Usable: true,
+		Usage: app.ProfileUsage{
+			Used: "42.5 GiB", Total: "200.0 GiB", Remaining: "157.5 GiB",
+			Expire: "2026-12-13", Fraction: 0.2125, HasQuota: true, Has: true, ResetDays: 16,
+		},
 	}
 	snap.Run.Phase = app.PhaseReady
 	snap.Run.Mode = "rule"
@@ -185,6 +197,24 @@ func sampleTraffic(snap *app.Snapshot) {
 	snap.Traffic.TotalDown, snap.Traffic.TotalUp = 1230*1024*1024, 340*1024*1024
 	snap.Traffic.TotalDownText, snap.Traffic.TotalUpText = "1.20 GB", "340 MB"
 	snap.Traffic.TotalDownValue, snap.Traffic.TotalDownUnit = "1.20", "GB"
+	snap.SysInfo = app.SystemInfoView{
+		MemoryBytes: 64 * 1024 * 1024,
+		MemoryText:  "64.2 MB",
+		CPUPercent:  1.4,
+		CPUText:     "1.4%",
+		OSVersion:   "macOS 15.2 (arm64)",
+		CoreVersion: "Mihomo v1.19.33",
+	}
+	snap.NetDiag.LocalIP = "116.228.89.12"
+	snap.NetDiag.LocalLocation = "上海"
+	snap.NetDiag.HasLocalGeo = true
+	snap.NetDiag.LocalLat = 31.23
+	snap.NetDiag.LocalLon = 121.47
+	snap.NetDiag.PublicIP = "203.0.113.42"
+	snap.NetDiag.Location = "中国香港"
+	snap.NetDiag.HasGeo = true
+	snap.NetDiag.Lat = 22.32
+	snap.NetDiag.Lon = 114.17
 	snap.Traffic.TotalUpValue, snap.Traffic.TotalUpUnit = "340", "MB"
 	snap.Traffic.PeakDownText, snap.Traffic.PeakUpText = "8.61 MB/s", "1.24 MB/s"
 	snap.Traffic.AvgDownText, snap.Traffic.AvgUpText = "6.90 MB/s", "1.12 MB/s"

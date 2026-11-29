@@ -204,7 +204,15 @@ func (uiFakeKernelClient) Configs(context.Context) (client.Configs, error) {
 // newTunApp 组装一个可开启 TUN 的应用（服务可用、核实成功）。
 func newTunApp(t *testing.T) (*app.App, *mygoui.Tester) {
 	t.Helper()
+	a, _, tt := newTunShell(t)
+	return a, tt
+}
+
+// newTunShell 同 newTunApp，另外返回外壳以断言标签栏的选中档。
+func newTunShell(t *testing.T) (*app.App, *Shell, *mygoui.Tester) {
+	t.Helper()
 	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
 	snap.System.Service = app.ServiceView{
 		Installed: true, Running: true, Version: "0.1.0",
 		ExpectedVersion: "0.1.0", VersionMatch: true,
@@ -219,11 +227,12 @@ func newTunApp(t *testing.T) (*app.App, *mygoui.Tester) {
 	})
 	a.SetIfaceLister(func() ([]string, error) { return []string{"utun3"}, nil })
 	shell := New(a)
-	return a, mygoui.NewTester(shell.View, 1180, 760)
+	return a, shell, mygoui.NewTester(shell.View, 1180, 760)
 }
 
 func TestTopbar_TunWithoutService_ShowsGuideWithoutChangingSettings(t *testing.T) {
 	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
 	a, tt := topbarTester(t, snap)
 	if err := tt.Click(locales.SysproxyModeTun()); err != nil {
 		t.Fatalf("点击 TUN: %v", err)
@@ -237,7 +246,9 @@ func TestTopbar_TunWithoutService_ShowsGuideWithoutChangingSettings(t *testing.T
 }
 
 func TestTopbar_TunGuide_WhyExpandsAndInstallNavigates(t *testing.T) {
-	_, tt := topbarTester(t, app.DefaultSnapshot())
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
+	_, tt := topbarTester(t, snap)
 	if err := tt.Click(locales.SysproxyModeTun()); err != nil {
 		t.Fatalf("点击 TUN: %v", err)
 	}
@@ -255,8 +266,8 @@ func TestTopbar_TunGuide_WhyExpandsAndInstallNavigates(t *testing.T) {
 	}
 }
 
-func TestTopbar_TunEnable_SucceedsAndSelectsSegment(t *testing.T) {
-	a, tt := newTunApp(t)
+func TestTopbar_TunEnable_SucceedsAndSelectsTab(t *testing.T) {
+	a, shell, tt := newTunShell(t)
 	if err := tt.Click(locales.SysproxyModeTun()); err != nil {
 		t.Fatalf("点击 TUN: %v", err)
 	}
@@ -273,10 +284,47 @@ func TestTopbar_TunEnable_SucceedsAndSelectsSegment(t *testing.T) {
 	if a.Snapshot().System.Tun.Interface != "utun3" {
 		t.Fatalf("网卡 = %q", a.Snapshot().System.Tun.Interface)
 	}
+	tt.Frame()
+	if shell.homeTakeoverTab != homeTakeoverTun {
+		t.Fatalf("接管方式选中档 = %d，期望 TUN（%d）", shell.homeTakeoverTab, homeTakeoverTun)
+	}
+}
+
+// TestTopbar_ProxyModeTabFollowsTunPreference 验证接管方式选中档来自 TUN 偏好。
+func TestTopbar_ProxyModeTabFollowsTunPreference(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
+	snap.System.Tun = app.TunView{Enabled: true, Active: true}
+	shell := New(app.NewWithState(snap))
+	_ = mygoui.NewTester(shell.View, 1180, 760)
+	if shell.homeTakeoverTab != homeTakeoverTun {
+		t.Fatalf("TUN 偏好为开时选中档 = %d", shell.homeTakeoverTab)
+	}
+}
+
+// TestTopbar_TunGuideKeepsTabOnSystem 验证服务不可用时点 TUN 只弹引导，
+// 接管方式不留下一次假选中。
+func TestTopbar_TunGuideKeepsTabOnSystem(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
+	snap.Sysproxy.Enabled = true
+	shell := New(app.NewWithState(snap))
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+	if err := tt.Click(locales.SysproxyModeTun()); err != nil {
+		t.Fatalf("点击 TUN: %v", err)
+	}
+	if !tt.HasText(locales.TunGuideTitle()) {
+		t.Fatalf("服务不可用时应出现引导卡片；文本 %q", tt.Texts())
+	}
+	tt.Frame()
+	if shell.homeTakeoverTab != homeTakeoverSystem {
+		t.Fatalf("引导后选中档 = %d，期望系统代理", shell.homeTakeoverTab)
+	}
 }
 
 func TestTopbar_TunEnableFailure_RecordsFailureItem(t *testing.T) {
 	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
 	snap.System.Service = app.ServiceView{
 		Installed: true, Running: true, Version: "0.1.0",
 		ExpectedVersion: "0.1.0", VersionMatch: true,

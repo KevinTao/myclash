@@ -129,20 +129,23 @@ func TestShell_HomeWithoutProfile_ShowsImportGuidance(t *testing.T) {
 
 func TestShell_ProxyCard_ShowsSystemState(t *testing.T) {
 	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
 	snap.Sysproxy = app.SysproxyView{Enabled: true, Host: "127.0.0.1", Port: 7897}
 
-	tt := newTester(t, snap)
+	shell := New(app.NewWithState(snap))
+	tt := mygoui.NewTester(shell.View, 1180, 760)
 
-	if !tt.HasText(locales.SysproxyLabel()) {
-		t.Fatalf("首页缺少系统代理开关；文本 %q", tt.Texts())
+	if !tt.HasText("接管方式") {
+		t.Fatalf("首页缺少接管方式控件；文本 %q", tt.Texts())
 	}
-	if !tt.HasText(locales.SysproxyOn()) {
-		t.Fatalf("未显示已开启状态；文本 %q", tt.Texts())
+	if shell.homeTakeoverTab != homeTakeoverSystem {
+		t.Fatalf("系统代理开启时接管方式 = %d，期望 %d", shell.homeTakeoverTab, homeTakeoverSystem)
 	}
 }
 
 func TestShell_ProxyCard_NoPrivilege_ShowsHint(t *testing.T) {
 	snap := app.DefaultSnapshot()
+	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "测试订阅", Usable: true}
 	snap.Sysproxy = app.SysproxyView{Kind: "noPrivilege"}
 
 	tt := newTester(t, snap)
@@ -279,5 +282,30 @@ func TestShell_CrossPageLocateAndManualActionCancelsHighlight(t *testing.T) {
 	}
 	if sh.locate.group != "" {
 		t.Fatalf("手动选择节点后应立即取消跨页高亮：got %q", sh.locate.group)
+	}
+}
+
+func TestIsProxyConnected(t *testing.T) {
+	base := app.DefaultSnapshot()
+	if isProxyConnected(base) {
+		t.Fatal("默认未开启接管时应返回 false")
+	}
+
+	sys := base
+	sys.Sysproxy.Enabled = true
+	if !isProxyConnected(sys) {
+		t.Fatal("开启系统代理时应返回 true")
+	}
+
+	tunEnabled := base
+	tunEnabled.System.Tun.Enabled = true
+	if !isProxyConnected(tunEnabled) {
+		t.Fatal("开启 TUN 时应返回 true")
+	}
+
+	tunActive := base
+	tunActive.System.Tun.Active = true
+	if !isProxyConnected(tunActive) {
+		t.Fatal("TUN 生效时应返回 true")
 	}
 }

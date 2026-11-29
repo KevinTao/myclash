@@ -35,12 +35,11 @@ func TestShell_LayoutFitsWindow(t *testing.T) {
 			locales.HomeEmptyTitle(), locales.HomeEmptyBody(), locales.HomeImportUrl(), locales.HomeImportFile(),
 		}, false},
 		{"home-ready", "/", layoutSnapshot(), []string{
-			locales.HeroEyebrow(), "🇭🇰 香港 01 · IPLC",
-			locales.HomeSubscription("Airport · 主订阅"),
-			locales.HomeQuickMode(), locales.HomeQuickGroup(), locales.HomeQuickNode(),
-			locales.TrafficTitle(), locales.HomeVolumeTitle(),
-			locales.HomePeakDown(), "9.6 MB/s",
-			locales.HomeSessionDown(), locales.HomeActiveConnectionsSuffix(),
+			"代理控制", "接管方式", "分流模式", "🇭🇰 香港 01 · IPLC",
+			"当前订阅", "Airport · 主订阅",
+			locales.TrafficDown(), "8.61 MB/s", "1.24 MB/s",
+			"网络诊断", "公网出口 IP", "站点连通性", "GitHub",
+			"混合端口 7890",
 		}, false},
 		{"proxies-ready", "/proxies", layoutSnapshot(), []string{
 			"🚀 节点选择", "🇭🇰 香港 01 · IPLC", "42 ms", locales.ProxiesTestAll(),
@@ -194,8 +193,8 @@ func TestShell_NarrowLayoutFitsWindow(t *testing.T) {
 			if tc.route == "/proxies" {
 				labels = append(labels, "🚀 节点选择", locales.ProxiesTestAll())
 			} else {
-				labels = append(labels, locales.TrafficTitle(), locales.TrafficDown(),
-					locales.TrafficUp(), locales.HomeVolumeTitle())
+				labels = append(labels, "代理控制", "当前订阅",
+					locales.TrafficDown(), locales.TrafficUp(), "网络诊断")
 			}
 			checkLayout(t, tt, 900, 600, labels)
 		})
