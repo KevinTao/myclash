@@ -2,6 +2,8 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
+	ggsegmented "github.com/kevintao/goglass/segmented"
+	ggtoggle "github.com/kevintao/goglass/toggle"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/dialog"
@@ -53,8 +55,12 @@ func (s *Shell) settingsTunSection(c *mygoui.Context, snap app.Snapshot, p theme
 
 	mygoui.Column(c).Gap(theme.SpaceXS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			sw := mygoui.Switch(c, &s.tunOn).Label(locales.TunLabel())
-			sw.Disabled(busy || !usable)
+			ggtoggle.New(c, &s.tunOn,
+				ggtoggle.SM,
+				ggtoggle.Liquid(true),
+				ggtoggle.Label(locales.TunLabel()),
+				ggtoggle.Disabled(busy || !usable),
+			)
 			if s.tunOn != want && !busy && usable {
 				if s.tunOn {
 					s.app.EnableTun()
@@ -135,32 +141,44 @@ func (s *Shell) settingsModeSection(c *mygoui.Context, snap app.Snapshot, p them
 	})
 }
 
-// settingsModeSegments 绘制「进程内 / 服务模式」分段控件。
+// settingsModeSegments 使用 goglass/segmented 绘制「进程内 / 服务模式」分段控件。
 func (s *Shell) settingsModeSegments(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	mode := snap.System.Mode
 	switching := mode.Actual == app.ModeStarting
 	usable := snap.System.Service.Usable()
 
-	track := widget.SegmentTrack(c, p)
-	track.Children(func() {
-		inproc := widget.Segment(c, p, locales.ModeEmbedded(),
-			mode.Preference == app.ModeEmbedded && !switching)
-		inproc.Disabled(switching)
-		if inproc.Clicked() && !switching {
-			s.app.SwitchRuntimeMode(app.ModeEmbedded)
-		}
-		serviceBlocked := switching || (!usable && mode.Preference != app.ModeService)
-		service := widget.Segment(c, p, locales.ModeService(),
-			mode.Preference == app.ModeService && !switching)
-		service.Disabled(serviceBlocked)
-		if !usable && mode.Preference != app.ModeService {
-			service.Tooltip(locales.ModeServiceUnavailable())
-		}
-		if service.Clicked() && !serviceBlocked {
-			s.app.SwitchRuntimeMode(app.ModeService)
-		}
-	})
-	track.Label(locales.ModeLabel())
+	current := 0
+	if mode.Preference == app.ModeService {
+		current = 1
+	}
+	pendingIdx := -1
+	if switching {
+		pendingIdx = current
+	}
+	serviceBlocked := switching || (!usable && mode.Preference != app.ModeService)
+
+	seg := ggsegmented.New(c, current, []ggsegmented.Item{
+		{Label: locales.ModeEmbedded(), Disabled: switching},
+		{Label: locales.ModeService(), Tint: p.Accent, Disabled: serviceBlocked},
+	},
+		ggsegmented.SM,
+		ggsegmented.Pending(pendingIdx),
+		segmentedSkin(p),
+		ggsegmented.Name(locales.ModeLabel()),
+		ggsegmented.OnSelect(func(i int) {
+			if switching {
+				return
+			}
+			if i == 0 {
+				s.app.SwitchRuntimeMode(app.ModeEmbedded)
+			} else if !serviceBlocked {
+				s.app.SwitchRuntimeMode(app.ModeService)
+			}
+		}),
+	)
+	if !usable && mode.Preference != app.ModeService {
+		seg.Tooltip(locales.ModeServiceUnavailable())
+	}
 }
 
 // modeReasonText 把降级原因分类翻译成可读文案。

@@ -4,6 +4,8 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/button"
+	gginput "github.com/kevintao/goglass/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
@@ -26,12 +28,15 @@ func (s *Shell) rulesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette)
 // rulesToolbarLeft 渲染规则检索框与生效规则总数胶囊。
 func (s *Shell) rulesToolbarLeft(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	query := mygoui.Local(c.Root(), "rules.query", func() string { return snap.Rules.Query })
-	field := mygoui.SearchField(c, query).
-		Placeholder(locales.RulesSearchPlaceholder()).
-		Height(theme.ControlHeight).
-		Width(220).
-		Radius(theme.RadiusRow)
-	if field.Changed() {
+	before := *query
+	gginput.New(c, query,
+		gginput.SM,
+		inputSkin(p),
+		gginput.Leading(icons.Search),
+		gginput.Placeholder(locales.RulesSearchPlaceholder()),
+		gginput.Name(locales.RulesSearchPlaceholder()),
+	).Width(220)
+	if *query != before {
 		s.app.SetRulesSearch(*query)
 	}
 	widget.Pill(
@@ -173,9 +178,8 @@ func (s *Shell) ruleProviderCardMeta(
 
 // rulesTableWrap 渲染保留 1-based 原始序号的虚拟化万级规则列表。
 func (s *Shell) rulesTableWrap(c *mygoui.Context, vm app.RulesVM, p theme.Palette) {
-	listState := mygoui.Local(c.Root(), "rules.list", func() mygoui.ListState {
-		return mygoui.ListState{KeepOffset: true}
-	})
+	listState := &s.rulesList
+	listState.KeepOffset = true
 	emptyTitle, emptyBody := locales.RulesEmptyTitle(), locales.RulesEmptyBody()
 	if vm.Query != "" {
 		emptyTitle, emptyBody = locales.RulesEmptyMatchTitle(), locales.RulesEmptyMatchBody()
@@ -240,19 +244,7 @@ func (s *Shell) rulePolicyCell(c *mygoui.Context, p theme.Palette, item app.Rule
 		widget.TableMuted(c, p, firstOrDash(item.Proxy))
 		return
 	}
-	btn := mygoui.ButtonBase(c).
-		Padding(2, 6).
-		Radius(theme.RadiusButton).
-		Label(item.Proxy).
-		AlignItems(mygoui.Center)
-	btn.Children(func() {
-		mygoui.Text(c, item.Proxy).
-			FontSize(theme.TextSmall).
-			FontWeight(500).
-			TextColor(p.Accent).
-			SingleLine()
-	})
-	if btn.Clicked() {
+	if ggbutton.New(c, item.Proxy, ggbutton.Link, ggbutton.XS, buttonSkin(p)).Clicked() {
 		s.app.LocateProxyGroup(item.Proxy)
 		s.Navigate("/proxies")
 	}

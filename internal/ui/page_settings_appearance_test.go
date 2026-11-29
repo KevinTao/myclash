@@ -22,13 +22,48 @@ func TestSettingsPage_AppearanceGroupAndDialogs(t *testing.T) {
 	for _, want := range []string{
 		locales.AppearanceLanguage(),
 		locales.AppearanceThemeMode(),
+		"组件风格",
+		"Solid 烟熏玻璃",
+		"Liquid 液态玻璃",
+		"Lens 光学折射",
 		locales.AppearanceThemePreset(),
+		"流光壁纸",
+		"赛博霓虹",
+		"极地极光",
+		"落日琥珀",
+		"液态石墨",
 		locales.AppearanceCustomizeButton(),
 		locales.AppearanceLayoutButton(),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("外观分组缺少控件：%q", want)
 		}
+	}
+
+	if err := tt.Click("赛博霓虹"); err != nil {
+		t.Fatalf("点击赛博霓虹预设失败: %v", err)
+	}
+	a.FlushForTest()
+	tt.Frame()
+	if got := a.Snapshot().Settings.Config.ThemeSetting.Preset; got != "neon" {
+		t.Fatalf("切换主题预设后 Preset = %q, want neon", got)
+	}
+
+	if err := tt.Click("Lens 光学折射"); err != nil {
+		t.Fatalf("点击 Lens 组件风格失败: %v", err)
+	}
+	a.FlushForTest()
+	tt.Frame()
+	if got := a.Snapshot().Verge.GlassStyle; got != "lens" {
+		t.Fatalf("切换组件风格后 Verge.GlassStyle = %q, want lens", got)
+	}
+	if err := tt.Click("Solid 烟熏玻璃"); err != nil {
+		t.Fatalf("点击 Solid 组件风格失败: %v", err)
+	}
+	a.FlushForTest()
+	tt.Frame()
+	if got := a.Snapshot().Verge.GlassStyle; got != "solid" {
+		t.Fatalf("切换组件风格后 Verge.GlassStyle = %q, want solid", got)
 	}
 
 	if err := tt.Click(locales.AppearanceCustomizeButton()); err != nil {

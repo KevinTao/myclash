@@ -88,43 +88,43 @@ func profileFormHeader(c *mygoui.Context, p theme.Palette) {
 // profileFormFields 绘制文本字段。
 func profileFormFields(c *mygoui.Context, st *ProfileForm) {
 	formLabel(c, locales.ProfileFormName(), func() {
-		mygoui.TextInput(c, &st.Name).FillWidth().AutoFocus()
+		glassInput(c, &st.Name, locales.ProfileFormName(), "").AutoFocus()
 	})
 	formLabel(c, locales.ProfileFormDesc(), func() {
-		mygoui.TextInput(c, &st.Desc).FillWidth()
+		glassInput(c, &st.Desc, locales.ProfileFormDesc(), "")
 	})
 	if !st.Local {
 		formLabel(c, locales.ProfileFormURL(), func() {
-			mygoui.TextInput(c, &st.URL).FillWidth()
+			glassInput(c, &st.URL, locales.ProfileFormURL(), "")
 		})
 		formLabel(c, locales.ProfileFormUserAgent(), func() {
-			mygoui.TextInput(c, &st.UserAgent).FillWidth()
+			glassInput(c, &st.UserAgent, locales.ProfileFormUserAgent(), "")
 		})
 		mygoui.Row(c).Gap(10).Children(func() {
 			mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 				mygoui.Text(c, locales.ProfileFormTimeout()).
 					FontSize(11).TextColor(theme.PaletteFor(c).TextMuted)
-				mygoui.TextInput(c, &st.Timeout).FillWidth()
+				glassInput(c, &st.Timeout, locales.ProfileFormTimeout(), "")
 			})
 			mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 				mygoui.Text(c, locales.ProfileFormInterval()).
 					FontSize(11).TextColor(theme.PaletteFor(c).TextMuted)
-				mygoui.TextInput(c, &st.Interval).FillWidth()
+				glassInput(c, &st.Interval, locales.ProfileFormInterval(), "")
 			})
 		})
 	}
 	formLabel(c, locales.ProfileFormIcon(), func() {
-		mygoui.TextInput(c, &st.Icon).FillWidth()
+		glassInput(c, &st.Icon, locales.ProfileFormIcon(), "")
 	})
 }
 
 // profileFormSwitches 绘制代理、证书与自动更新开关。
 func profileFormSwitches(c *mygoui.Context, st *ProfileForm) {
 	mygoui.Column(c).Gap(6).Children(func() {
-		mygoui.Checkbox(c, &st.WithProxy, locales.ProfileFormWithProxy())
-		mygoui.Checkbox(c, &st.SelfProxy, locales.ProfileFormSelfProxy())
-		mygoui.Checkbox(c, &st.IgnoreCert, locales.ProfileFormIgnoreCert())
-		mygoui.Checkbox(c, &st.AutoUpdate, locales.ProfileFormAutoUpdate())
+		glassCheckbox(c, &st.WithProxy, locales.ProfileFormWithProxy())
+		glassCheckbox(c, &st.SelfProxy, locales.ProfileFormSelfProxy())
+		glassCheckbox(c, &st.IgnoreCert, locales.ProfileFormIgnoreCert())
+		glassCheckbox(c, &st.AutoUpdate, locales.ProfileFormAutoUpdate())
 	})
 }
 

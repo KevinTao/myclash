@@ -88,33 +88,32 @@ func miscLogFields(c *mygoui.Context, d *MiscSettings) {
 	levelOpts := []string{"debug", "info", "warning", "error"}
 	cleanOpts := []string{"0", "1", "7", "30", "90"}
 	mygoui.Row(c).Gap(theme.SpaceS).Children(func() {
-		mygoui.Select(c, &d.AppLogLevel, levelOpts).Label(locales.MiscLogLevel())
-		mygoui.Select(c, &d.AutoLogCleanDays, cleanOpts).Label(locales.MiscLogCleanDays())
+		mygoui.Box(c).Grow(1).Children(func() { glassSelect(c, &d.AppLogLevel, levelOpts, locales.MiscLogLevel()) })
+		mygoui.Box(c).Grow(1).Children(func() { glassSelect(c, &d.AutoLogCleanDays, cleanOpts, locales.MiscLogCleanDays()) })
 	})
 	mygoui.Row(c).Gap(theme.SpaceS).Children(func() {
-		mygoui.TextInput(c, &d.AppLogMaxSizeMB).FillWidth().Label(locales.MiscLogMaxSize())
-		mygoui.TextInput(c, &d.AppLogMaxFiles).FillWidth().Label(locales.MiscLogMaxFiles())
+		glassInput(c, &d.AppLogMaxSizeMB, locales.MiscLogMaxSize(), "").Grow(1)
+		glassInput(c, &d.AppLogMaxFiles, locales.MiscLogMaxFiles(), "").Grow(1)
 	})
 }
 
 // miscBehaviorFields 绘制自动关连接、自动检查更新、策略组列数与内置增强开关。
 func miscBehaviorFields(c *mygoui.Context, d *MiscSettings) {
 	colOpts := []string{"0", "1", "2", "3", "4"}
-	mygoui.Checkbox(c, &d.AutoCloseConnection, locales.MiscAutoCloseConn())
-	mygoui.Checkbox(c, &d.AutoCheckUpdate, locales.MiscAutoCheckUpdate())
-	mygoui.Checkbox(c, &d.BuiltinEnhanced, locales.MiscBuiltinEnhanced())
-	mygoui.Select(c, &d.ProxyLayoutColumn, colOpts).Label(locales.MiscProxyColumn())
+	glassCheckbox(c, &d.AutoCloseConnection, locales.MiscAutoCloseConn())
+	glassCheckbox(c, &d.AutoCheckUpdate, locales.MiscAutoCheckUpdate())
+	glassCheckbox(c, &d.BuiltinEnhanced, locales.MiscBuiltinEnhanced())
+	glassSelect(c, &d.ProxyLayoutColumn, colOpts, locales.MiscProxyColumn())
 }
 
 // miscLatencyFields 绘制默认测速 URL、超时与定时自动测速选项。
 func miscLatencyFields(c *mygoui.Context, d *MiscSettings) {
-	mygoui.TextInput(c, &d.DefaultLatencyTest).FillWidth().Label(locales.MiscLatencyURL())
+	glassInput(c, &d.DefaultLatencyTest, locales.MiscLatencyURL(), "")
 	mygoui.Row(c).Gap(theme.SpaceS).Children(func() {
-		mygoui.TextInput(c, &d.DefaultLatencyTO).FillWidth().Label(locales.MiscLatencyTimeout())
-		mygoui.TextInput(c, &d.AutoDelayIntervalMin).FillWidth().
-			Label(locales.MiscAutoDelayInterval())
+		glassInput(c, &d.DefaultLatencyTO, locales.MiscLatencyTimeout(), "").Grow(1)
+		glassInput(c, &d.AutoDelayIntervalMin, locales.MiscAutoDelayInterval(), "").Grow(1)
 	})
-	mygoui.Checkbox(c, &d.EnableAutoDelay, locales.MiscAutoDelay())
+	glassCheckbox(c, &d.EnableAutoDelay, locales.MiscAutoDelay())
 }
 
 // miscFooter 绘制杂项弹窗底部取消与保存按钮。

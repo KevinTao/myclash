@@ -4,6 +4,9 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/button"
+	gginput "github.com/kevintao/goglass/input"
+	ggsidebar "github.com/kevintao/goglass/sidebar"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
@@ -21,6 +24,7 @@ const settingsHighlightDuration = 2 * time.Second
 // settingsViewState 保存设置页纯视图状态（不持久化）。
 type settingsViewState struct {
 	group          string
+	railIdx        int
 	query          string
 	searchFocus    mygoui.Handle
 	highlightID    string
@@ -60,13 +64,12 @@ func (s *Shell) syncSettingsGroup(snap app.Snapshot) {
 	s.settings.group = settingsGroupSystem
 }
 
-// settingsSearchBar 绘制顶部设置搜索框。
+// settingsSearchBar 绘制顶部 Solid Glass 设置搜索框。
 func (s *Shell) settingsSearchBar(c *mygoui.Context) {
-	mygoui.SearchField(c, &s.settings.query).
-		Bind(&s.settings.searchFocus).
-		Label(locales.SettingsSearchLabel()).
-		Placeholder(locales.SettingsSearchPlaceholder()).
-		Width(240)
+	gginput.New(c, &s.settings.query,
+		gginput.Name(locales.SettingsSearchLabel()),
+		gginput.Placeholder(locales.SettingsSearchPlaceholder()),
+	).Bind(&s.settings.searchFocus).Width(240)
 }
 
 // settingsNarrowBody 在窄窗下把左侧分组栏折叠为顶部横向分组行。
@@ -88,47 +91,33 @@ func (s *Shell) settingsNarrowBody(c *mygoui.Context, snap app.Snapshot, p theme
 	})
 }
 
-// settingsRail 绘制左侧 7 分组导航栏。
+// settingsRail 使用 goglass Sidebar 绘制左侧 7 分组玻璃导航栏。
 func (s *Shell) settingsRail(c *mygoui.Context, p theme.Palette) {
-	mygoui.Column(c).
-		Width(settingsRailWidth).
-		Padding(theme.PagePaddingY, theme.SpaceL, theme.SpaceL, theme.SpaceS).
-		Gap(theme.SpaceXS).
-		Children(func() {
-			widget.SectionTitle(c, p, locales.SettingsGroupsTitle())
-			for _, g := range settingsGroups {
-				active := s.settings.group == g.id && s.settings.query == ""
-				s.settingsRailItem(c, p, g, active)
-			}
-			mygoui.Spacer(c)
-		})
-}
+	items := make([]ggsidebar.Item, len(settingsGroups))
+	cur := 0
+	for i, g := range settingsGroups {
+		if g.id == s.settings.group {
+			cur = i
+		}
+		items[i] = ggsidebar.Item{Label: g.label()}
+	}
+	s.settings.railIdx = cur
 
-// settingsRailItem 绘制一个可点击的分组项；active 时用浮块样式。
-func (s *Shell) settingsRailItem(
-	c *mygoui.Context, p theme.Palette, g settingsGroupDef, active bool,
-) {
-	btn := mygoui.ButtonBase(c).
-		Label(g.label()).
-		Height(theme.TabHeight).
-		Padding(0, 12).
-		Radius(theme.RadiusRow).
-		AlignItems(mygoui.Center)
-	fg := p.TextMuted
-	if active {
-		btn.Background(p.Fill).Border(1, p.CardBorder)
-		fg = p.Text
-	}
-	btn.Children(func() {
-		mygoui.Text(c, g.label()).
-			FontSize(theme.TextBody).
-			FontWeight(weight(active)).
-			TextColor(fg).
-			SingleLine()
-	})
-	if btn.Clicked() {
-		s.selectSettingsGroup(g.id)
-	}
+	mygoui.Column(c).
+		Padding(theme.PagePaddingY, theme.SpaceS, theme.SpaceL, theme.SpaceL).
+		Children(func() {
+			ggsidebar.NewSections(c, &s.settings.railIdx, []ggsidebar.Section{
+				{Title: locales.SettingsGroupsTitle(), Items: items},
+			},
+				ggsidebar.MD,
+				sidebarSkin(p),
+				ggsidebar.OnChange(func(i int) {
+					if i >= 0 && i < len(settingsGroups) {
+						s.selectSettingsGroup(settingsGroups[i].id)
+					}
+				}),
+			).Width(settingsRailWidth)
+		})
 }
 
 // settingsContentScroll 绘制右侧滚动内容区（搜索结果或当前分组）。
@@ -169,25 +158,24 @@ func (s *Shell) settingsSearchResults(c *mygoui.Context, p theme.Palette) {
 	})
 }
 
-// settingsSearchHitRow 绘制一条可点击跳转的搜索命中行。
+// settingsSearchHitRow 使用 goglass/button 绘制一条可点击跳转的搜索命中行。
 func (s *Shell) settingsSearchHitRow(
 	c *mygoui.Context, p theme.Palette, hit settingSearchHit,
 ) {
-	btn := mygoui.ButtonBase(c).
-		Label(hit.title+" · "+hit.groupLabel).
-		Padding(theme.SpaceS, theme.SpaceM).
-		Radius(theme.RadiusRow).
-		Background(p.Fill)
-	btn.Children(func() {
-		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Text(c, hit.title).
-				FontSize(theme.TextBody).
-				TextColor(p.Text).
-				SingleLine()
-			mygoui.Spacer(c)
-			widget.Pill(c, p, hit.groupLabel, p.AccentInk, p.AccentSoft, mygoui.Transparent)
-		})
-	})
+	btn := ggbutton.New(c, "", ggbutton.Ghost, ggbutton.LG,
+		buttonSkin(p),
+		ggbutton.Name(hit.title+" · "+hit.groupLabel),
+		ggbutton.Content(func() {
+			mygoui.Row(c).FillWidth().Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+				mygoui.Text(c, hit.title).
+					FontSize(theme.TextBody).
+					TextColor(p.Text).
+					SingleLine()
+				mygoui.Spacer(c)
+				widget.Pill(c, p, hit.groupLabel, p.AccentInk, p.AccentSoft, mygoui.Transparent)
+			})
+		}),
+	).FillWidth()
 	if btn.Clicked() {
 		s.jumpToSetting(c, hit.item)
 	}

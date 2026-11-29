@@ -1,0 +1,228 @@
+package ui
+
+import (
+	ggalert "github.com/kevintao/goglass/alert"
+	ggbadge "github.com/kevintao/goglass/badge"
+	ggbarchart "github.com/kevintao/goglass/barchart"
+	ggbutton "github.com/kevintao/goglass/button"
+	ggcard "github.com/kevintao/goglass/card"
+	ggcheckbox "github.com/kevintao/goglass/checkbox"
+	ggdropdown "github.com/kevintao/goglass/dropdown"
+	ggempty "github.com/kevintao/goglass/empty"
+	gginput "github.com/kevintao/goglass/input"
+	ggpopover "github.com/kevintao/goglass/popover"
+	ggprogress "github.com/kevintao/goglass/progress"
+	ggsegmented "github.com/kevintao/goglass/segmented"
+	ggsidebar "github.com/kevintao/goglass/sidebar"
+	ggtabs "github.com/kevintao/goglass/tabs"
+	ggtextarea "github.com/kevintao/goglass/textarea"
+	ggtoggle "github.com/kevintao/goglass/toggle"
+
+	"github.com/myclash/myclash/internal/config/verge"
+	"github.com/myclash/myclash/internal/ui/theme"
+)
+
+// effectiveGlassStyle 返回当前生效的 goglass 皮肤；开启「减少透明度」时自动回退 Solid。
+func effectiveGlassStyle(p theme.Palette) string {
+	if p.Card == p.CardSolid {
+		return verge.GlassStyleSolid
+	}
+	switch p.GlassStyle {
+	case verge.GlassStyleSolid, verge.GlassStyleLiquid, verge.GlassStyleLens:
+		return p.GlassStyle
+	default:
+		return verge.GlassStyleLiquid
+	}
+}
+
+// cardSkin 返回匹配当前材质风格的卡片选项。
+func cardSkin(p theme.Palette) ggcard.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggcard.Solid(true)
+	case verge.GlassStyleLens:
+		return ggcard.Lens(true)
+	default:
+		return ggcard.Liquid(true)
+	}
+}
+
+// buttonSkin 返回匹配当前材质风格的按钮选项。
+func buttonSkin(p theme.Palette) ggbutton.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggbutton.Solid(true)
+	case verge.GlassStyleLens:
+		return ggbutton.Lens(true)
+	default:
+		return ggbutton.Liquid(true)
+	}
+}
+
+// tabsSkin 返回匹配当前材质风格的标签栏选项。
+func tabsSkin(p theme.Palette) ggtabs.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggtabs.Solid(true)
+	case verge.GlassStyleLens:
+		return ggtabs.Lens(true)
+	default:
+		return ggtabs.Liquid(true)
+	}
+}
+
+// badgeSkin 返回匹配当前材质风格的徽标选项。
+func badgeSkin(p theme.Palette) ggbadge.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggbadge.Solid(true)
+	case verge.GlassStyleLens:
+		return ggbadge.Lens(true)
+	default:
+		return ggbadge.Liquid(true)
+	}
+}
+
+// progressSkin 返回匹配当前材质风格的进度条选项。
+func progressSkin(p theme.Palette) ggprogress.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggprogress.Solid(true)
+	case verge.GlassStyleLens:
+		return ggprogress.Lens(true)
+	default:
+		return ggprogress.Liquid(true)
+	}
+}
+
+// popoverSkin 返回匹配当前材质风格的浮层选项。
+func popoverSkin(p theme.Palette) ggpopover.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggpopover.Solid(true)
+	case verge.GlassStyleLens:
+		return ggpopover.Lens(true)
+	default:
+		return ggpopover.Liquid(true)
+	}
+}
+
+// inputSkin 返回匹配当前材质风格的单行输入框选项。
+func inputSkin(p theme.Palette) gginput.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return gginput.Solid(true)
+	case verge.GlassStyleLens:
+		return gginput.Lens(true)
+	default:
+		return gginput.Liquid(true)
+	}
+}
+
+// emptySkin 返回匹配当前材质风格的空态视图选项。
+func emptySkin(p theme.Palette) ggempty.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggempty.Solid(true)
+	case verge.GlassStyleLens:
+		return ggempty.Lens(true)
+	default:
+		return ggempty.Liquid(true)
+	}
+}
+
+// alertSkin 返回匹配当前材质风格的提示条选项。
+func alertSkin(p theme.Palette) ggalert.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggalert.Solid(true)
+	case verge.GlassStyleLens:
+		return ggalert.Lens(true)
+	default:
+		return ggalert.Liquid(true)
+	}
+}
+
+// sidebarSkin 返回匹配当前材质风格的侧边栏选项。
+func sidebarSkin(p theme.Palette) ggsidebar.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggsidebar.Solid(true)
+	case verge.GlassStyleLens:
+		return ggsidebar.Lens(true)
+	default:
+		return ggsidebar.Liquid(true)
+	}
+}
+
+// barchartSkin 返回匹配当前材质风格的柱状图选项。
+func barchartSkin(p theme.Palette) ggbarchart.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggbarchart.Solid(true)
+	case verge.GlassStyleLens:
+		return ggbarchart.Lens(true)
+	default:
+		return ggbarchart.Liquid(true)
+	}
+}
+
+// segmentedSkin 返回匹配当前材质风格的分段控件选项。
+func segmentedSkin(p theme.Palette) ggsegmented.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggsegmented.Solid(true)
+	case verge.GlassStyleLens:
+		return ggsegmented.Lens(true)
+	default:
+		return ggsegmented.Liquid(true)
+	}
+}
+
+// checkboxSkin 返回匹配当前材质风格的复选框选项。
+func checkboxSkin(p theme.Palette) ggcheckbox.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggcheckbox.Solid(true)
+	case verge.GlassStyleLens:
+		return ggcheckbox.Lens(true)
+	default:
+		return ggcheckbox.Liquid(true)
+	}
+}
+
+// dropdownSkin 返回匹配当前材质风格的下拉选择器选项。
+func dropdownSkin(p theme.Palette) ggdropdown.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggdropdown.Solid(true)
+	case verge.GlassStyleLens:
+		return ggdropdown.Lens(true)
+	default:
+		return ggdropdown.Liquid(true)
+	}
+}
+
+// textareaSkin 返回匹配当前材质风格的多行文本域选项。
+func textareaSkin(p theme.Palette) ggtextarea.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggtextarea.Solid(true)
+	case verge.GlassStyleLens:
+		return ggtextarea.Lens(true)
+	default:
+		return ggtextarea.Liquid(true)
+	}
+}
+
+// toggleSkin 返回匹配当前材质风格的开关选项。
+func toggleSkin(p theme.Palette) ggtoggle.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggtoggle.Solid(true)
+	case verge.GlassStyleLens:
+		return ggtoggle.Lens(true)
+	default:
+		return ggtoggle.Liquid(true)
+	}
+}

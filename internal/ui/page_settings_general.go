@@ -2,6 +2,7 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
+	gginput "github.com/kevintao/goglass/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -75,10 +76,12 @@ func (s *Shell) generalStartPageRow(c *mygoui.Context, cfg verge.Config, p theme
 // generalStartupScriptRow 绘制启动脚本路径输入框与保存按钮（ST-26）。
 func (s *Shell) generalStartupScriptRow(c *mygoui.Context, p theme.Palette) {
 	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-		mygoui.TextInput(c, &s.generalDlgs.scriptDraft).
-			FillWidth().
-			Label(locales.GeneralStartupScript()).
-			Placeholder(locales.GeneralStartupScriptPlaceholder())
+		gginput.New(c, &s.generalDlgs.scriptDraft,
+			gginput.SM,
+			inputSkin(p),
+			gginput.Name(locales.GeneralStartupScript()),
+			gginput.Placeholder(locales.GeneralStartupScriptPlaceholder()),
+		).Grow(1)
 		if widget.SmallButton(c, p, nil, locales.GeneralStartupScriptSave(), false).Clicked() {
 			logUIFailure("保存启动脚本失败", s.app.SetStartupScript(s.generalDlgs.scriptDraft))
 		}

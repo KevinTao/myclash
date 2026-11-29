@@ -70,7 +70,7 @@ func (d *Hotkeys) OpenFrom(cfg verge.Config) {
 func HotkeysDialog(c *mygoui.Context, d *Hotkeys, act HotkeysActions) {
 	renderSettingsModal(c, &d.Open, 540, locales.HotkeysTitle(), d.Err,
 		func(p theme.Palette) {
-			mygoui.Checkbox(c, &d.Enabled, locales.HotkeysEnable())
+			glassCheckbox(c, &d.Enabled, locales.HotkeysEnable())
 			for i, item := range hotkeyActionItems {
 				idx := i
 				hotkeyBindingRow(c, p, item.label(), &d.Bindings[idx])
@@ -85,10 +85,7 @@ func HotkeysDialog(c *mygoui.Context, d *Hotkeys, act HotkeysActions) {
 // hotkeyBindingRow 绘制单条热键输入行与一键清除按钮。
 func hotkeyBindingRow(c *mygoui.Context, p theme.Palette, label string, value *string) {
 	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-		mygoui.TextInput(c, value).
-			FillWidth().
-			Label(label).
-			Placeholder(locales.HotkeysPlaceholder())
+		glassInput(c, value, label, locales.HotkeysPlaceholder())
 		if widget.SmallButton(c, p, nil, locales.HotkeysClear(), false).Clicked() {
 			*value = ""
 		}

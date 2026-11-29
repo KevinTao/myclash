@@ -247,7 +247,7 @@ func TunSettingsDialog(c *mygoui.Context, st *TunSettings, act TunSettingsAction
 func tunFormStack(c *mygoui.Context, p theme.Palette, st *TunSettings) {
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.TunStack()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.Select(c, &st.Stack, TunStackOptions).Label(locales.TunStack())
+		glassSelect(c, &st.Stack, TunStackOptions, locales.TunStack())
 		if msg := st.Errors["stack"]; msg != "" {
 			mygoui.Text(c, msg).FontSize(theme.TextMicro).TextColor(p.RedText)
 		}
@@ -258,7 +258,7 @@ func tunFormStack(c *mygoui.Context, p theme.Palette, st *TunSettings) {
 func tunFormMTU(c *mygoui.Context, p theme.Palette, st *TunSettings) {
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.TunMTU()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.TextInput(c, &st.MTU).FillWidth().Label(locales.TunMTU())
+		glassInput(c, &st.MTU, locales.TunMTU(), "")
 		if msg := st.Errors["mtu"]; msg != "" {
 			mygoui.Text(c, msg).FontSize(theme.TextMicro).TextColor(p.RedText)
 		}
@@ -268,11 +268,11 @@ func tunFormMTU(c *mygoui.Context, p theme.Palette, st *TunSettings) {
 // tunFormSwitches 绘制开关组。
 func tunFormSwitches(c *mygoui.Context, st *TunSettings) {
 	mygoui.Column(c).Gap(6).Children(func() {
-		mygoui.Checkbox(c, &st.AutoRoute, locales.TunAutoRoute())
-		mygoui.Checkbox(c, &st.StrictRoute, locales.TunStrictRoute())
-		mygoui.Checkbox(c, &st.AutoDetectInterface, locales.TunAutoDetectInterface())
+		glassCheckbox(c, &st.AutoRoute, locales.TunAutoRoute())
+		glassCheckbox(c, &st.StrictRoute, locales.TunStrictRoute())
+		glassCheckbox(c, &st.AutoDetectInterface, locales.TunAutoDetectInterface())
 		if runtime.GOOS == "linux" {
-			mygoui.Checkbox(c, &st.AutoRedirect, locales.TunAutoRedirect())
+			glassCheckbox(c, &st.AutoRedirect, locales.TunAutoRedirect())
 		}
 	})
 }
@@ -281,14 +281,14 @@ func tunFormSwitches(c *mygoui.Context, st *TunSettings) {
 func tunFormLists(c *mygoui.Context, p theme.Palette, st *TunSettings) {
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.TunDNSHijack()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.TextArea(c, &st.DNSHijack).Height(56).Label(locales.TunDNSHijack())
+		glassTextArea(c, &st.DNSHijack, locales.TunDNSHijack(), 56)
 		if msg := st.Errors["dns"]; msg != "" {
 			mygoui.Text(c, msg).FontSize(theme.TextMicro).TextColor(p.RedText)
 		}
 	})
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.TunRouteExclude()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.TextArea(c, &st.RouteExclude).Height(56).Label(locales.TunRouteExclude())
+		glassTextArea(c, &st.RouteExclude, locales.TunRouteExclude(), 56)
 		if msg := st.Errors["cidr"]; msg != "" {
 			mygoui.Text(c, msg).FontSize(theme.TextMicro).TextColor(p.RedText)
 		}

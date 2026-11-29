@@ -52,7 +52,7 @@ func TunnelsDialog(c *mygoui.Context, d *Tunnels, act TunnelsActions) {
 				FontSize(theme.TextTitle).FontWeight(600).TextColor(p.Text)
 			mygoui.Text(c, locales.ClashTunnelsHint()).
 				FontSize(theme.TextMicro).TextColor(p.TextMuted).Lines(0, 2)
-			mygoui.TextArea(c, &d.Text).Height(130).Label(locales.ClashTunnelsTitle())
+			glassTextArea(c, &d.Text, locales.ClashTunnelsTitle(), 130)
 			if d.Error != "" {
 				mygoui.Text(c, d.Error).FontSize(theme.TextSmall).TextColor(p.RedText).Lines(0, 3)
 			}

@@ -8,6 +8,12 @@ import (
 type Palette struct {
 	// Dark 表示这是深色方案。
 	Dark bool
+	// Preset 记录当前生效的主题预设标识，供背景构图与光影强度区分风格。
+	Preset string
+	// GlassStyle 控制 goglass 组件材质风格：solid、liquid 或 lens。
+	GlassStyle string
+	// RimAlpha 控制首页卡片顶部语义微光描边的透明度强度。
+	RimAlpha float32
 
 	// Window 是窗口底色，材质半透明时透出桌面。
 	Window mygoui.Color
@@ -117,10 +123,21 @@ type Palette struct {
 	// ShadowDeep 是卡片铺开的第二层外阴影。
 	ShadowDeep mygoui.Color
 
-	// GlowBlue 是内容区右上角的冷色光晕。
+	// BgFrom 是窗口底布对角渐变的起点色。
+	BgFrom mygoui.Color
+	// BgMid 是窗口底布对角渐变的中段过渡色。
+	BgMid mygoui.Color
+	// BgTo 是窗口底布对角渐变的终点色。
+	BgTo mygoui.Color
+
+	// GlowBlue 是内容区右上角的冷蓝光晕。
 	GlowBlue mygoui.Color
-	// GlowPurple 是内容区左下角的紫色光晕。
+	// GlowPurple 是内容区左上角的紫罗兰光晕。
 	GlowPurple mygoui.Color
+	// GlowTeal 是内容区右下角的青绿光晕。
+	GlowTeal mygoui.Color
+	// GlowWarm 是内容区左下角的靛蓝/暖粉氛围光晕。
+	GlowWarm mygoui.Color
 
 	// HeroInsetTop 是首屏卡片顶部的内高光。
 	HeroInsetTop mygoui.Color
@@ -172,6 +189,9 @@ func glass(p Palette) Palette {
 	}
 
 	p.Window = blend(p.Window, 0.55)
+	p.BgFrom = blend(p.BgFrom, 0.62)
+	p.BgMid = blend(p.BgMid, 0.56)
+	p.BgTo = blend(p.BgTo, 0.62)
 	p.Topbar = blend(p.Topbar, 0.42)
 	p.Tabbar = blend(p.Tabbar, 0.30)
 	p.Content = blend(p.Content, 0.42)

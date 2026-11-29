@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggtoggle "github.com/kevintao/goglass/toggle"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/core/logger"
@@ -25,8 +26,12 @@ func (s *Shell) settingsGuardSection(c *mygoui.Context, snap app.Snapshot, p the
 
 	mygoui.Column(c).Gap(theme.SpaceXS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			sw := mygoui.Switch(c, &s.guardOn).Label(locales.GuardLabel())
-			sw.Disabled(gd.Stopped)
+			ggtoggle.New(c, &s.guardOn,
+				ggtoggle.SM,
+				toggleSkin(p),
+				ggtoggle.Label(locales.GuardLabel()),
+				ggtoggle.Disabled(gd.Stopped),
+			)
 			if s.guardOn != want && !gd.Stopped {
 				if err := s.app.SetProxyGuardEnabled(s.guardOn); err != nil {
 					logUIFailure("切换代理守卫失败", err)
@@ -91,7 +96,11 @@ func (s *Shell) settingsStartupSection(c *mygoui.Context, snap app.Snapshot, p t
 	}
 	box.Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Switch(c, &s.autoLaunchOn).Label(locales.SettingsAutoLaunchLabel())
+			ggtoggle.New(c, &s.autoLaunchOn,
+				ggtoggle.SM,
+				toggleSkin(p),
+				ggtoggle.Label(locales.SettingsAutoLaunchLabel()),
+			)
 			if s.autoLaunchOn != wantAuto {
 				if err := s.app.SetAutoLaunch(s.autoLaunchOn); err != nil {
 					logUIFailure("设置开机自启失败", err)
@@ -105,7 +114,11 @@ func (s *Shell) settingsStartupSection(c *mygoui.Context, snap app.Snapshot, p t
 			})
 		})
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Switch(c, &s.silentStartOn).Label(locales.SettingsSilentStartLabel())
+			ggtoggle.New(c, &s.silentStartOn,
+				ggtoggle.SM,
+				toggleSkin(p),
+				ggtoggle.Label(locales.SettingsSilentStartLabel()),
+			)
 			if s.silentStartOn != wantSilent {
 				if err := s.app.SetSilentStart(s.silentStartOn); err != nil {
 					logUIFailure("设置静默启动失败", err)

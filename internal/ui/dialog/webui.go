@@ -48,7 +48,7 @@ func WebUIDialog(c *mygoui.Context, d *WebUI, act WebUIActions) {
 				FontSize(theme.TextTitle).FontWeight(600).TextColor(p.Text)
 			mygoui.Text(c, locales.ClashWebUIHint()).
 				FontSize(theme.TextMicro).TextColor(p.TextMuted).Lines(0, 2)
-			mygoui.TextArea(c, &d.Text).Height(110).Label(locales.ClashWebUITitle())
+			glassTextArea(c, &d.Text, locales.ClashWebUITitle(), 110)
 			webUIQuickOpenList(c, p, d, act)
 			if d.Error != "" {
 				mygoui.Text(c, d.Error).FontSize(theme.TextSmall).TextColor(p.RedText).Lines(0, 2)

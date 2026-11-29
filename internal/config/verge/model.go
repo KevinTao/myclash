@@ -19,6 +19,8 @@ import (
 type Config struct {
 	// ThemeMode 取 light、dark 或 system；空表示跟随系统。
 	ThemeMode string `yaml:"theme_mode"`
+	// GlassStyle 控制 goglass 组件材质风格：solid、liquid 或 lens。
+	GlassStyle string `yaml:"glass_style,omitempty"`
 	// Language 是 BCP 47 标签；空表示跟随系统。
 	Language string `yaml:"language"`
 	// StartPage 是启动时显示的页面路径。
@@ -178,6 +180,10 @@ const (
 	ThemeLight  = "light"
 	ThemeDark   = "dark"
 
+	GlassStyleSolid  = "solid"
+	GlassStyleLiquid = "liquid"
+	GlassStyleLens   = "lens"
+
 	TrayShowWindow = "showWindow"
 	TrayMenu       = "menu"
 	TrayNone       = "none"
@@ -210,6 +216,7 @@ const (
 func Default() Config {
 	return Config{
 		ThemeMode:                  ThemeSystem,
+		GlassStyle:                 GlassStyleLiquid,
 		StartPage:                  DefaultStartPage,
 		TrayClick:                  TrayShowWindow,
 		Tun:                        DefaultTun(),
@@ -398,6 +405,11 @@ func (c Config) Normalize() Config {
 	out := c
 	if out.ThemeMode != ThemeLight && out.ThemeMode != ThemeDark {
 		out.ThemeMode = ThemeSystem
+	}
+	switch out.GlassStyle {
+	case GlassStyleSolid, GlassStyleLiquid, GlassStyleLens:
+	default:
+		out.GlassStyle = GlassStyleLiquid
 	}
 	switch out.TrayClick {
 	case TrayShowWindow, TrayMenu, TrayNone:

@@ -113,7 +113,7 @@ func OverridesDialog(c *mygoui.Context, st *Overrides, act OverridesActions) {
 	mygoui.Modal(c, &open, func() {
 		mygoui.Column(c).Width(980).Height(680).Gap(10).Children(func() {
 			overridesHeader(c, p, st)
-			mygoui.Tabs(c, &st.Tab, locales.OverridesGlobal(), locales.OverridesProfile())
+			glassTabs(c, &st.Tab, locales.OverridesGlobal(), locales.OverridesProfile())
 			if st.Tab == overrideTabProfile && st.UID == "" {
 				mygoui.Text(c, locales.OverridesNoProfile()).
 					FontSize(11.5).TextColor(p.TextMuted).Lines(0, 2)
@@ -199,7 +199,7 @@ func overridesEditorLabel(
 	mygoui.Row(c).Gap(10).AlignItems(mygoui.Center).Children(func() {
 		mygoui.Text(c, label).FontSize(theme.TextBody).FontWeight(600).TextColor(p.Text)
 		mygoui.Spacer(c)
-		mygoui.Checkbox(c, on, toggle)
+		glassCheckbox(c, on, toggle)
 	})
 }
 

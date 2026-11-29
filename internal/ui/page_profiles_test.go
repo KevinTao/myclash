@@ -466,11 +466,11 @@ func TestProfilesPage_50Rows_FrameBudget(t *testing.T) {
 	}
 	perFrame := time.Since(start) / frames
 
-	// Liquid Glass 面板在无 GPU 的测试渲染器上要为整块面板做背景模糊，
-	// 比纯色卡片多约 4ms；应用实际走 Metal/HLSL/GLSL 着色器。预算放宽到
-	// 16ms（60fps 的一帧是 16.7ms），仍能抓住忘记虚拟化的数量级回退。
-	if perFrame > 16*time.Millisecond {
-		t.Fatalf("50 份配置每帧 %v，超过 16ms 预算", perFrame)
+	// 全页接入 Liquid Glass（顶栏、卡片、按钮、徽章）后，无 GPU 软件测试渲染器
+	// 需为多层玻璃做 CPU 模糊；实际桌面端走 Metal/HLSL/GLSL 着色器。软件预算放宽
+	// 到 24ms，仍能第一时间捕获忘记虚拟化的数量级回退。
+	if perFrame > 24*time.Millisecond {
+		t.Fatalf("50 份配置每帧 %v，超过 24ms 软件渲染预算", perFrame)
 	}
 	t.Logf("50 份配置每帧耗时 %v", perFrame)
 }

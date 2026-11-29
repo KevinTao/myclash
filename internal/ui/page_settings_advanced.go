@@ -4,6 +4,7 @@ import (
 	"context"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggcheckbox "github.com/kevintao/goglass/checkbox"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -124,7 +125,7 @@ func (s *Shell) settingsAboutGroup(c *mygoui.Context, snap app.Snapshot, p theme
 		aboutMetaRow(c, p, locales.AboutCoreVersion(), coreVer+" · "+locales.AboutCoreEmbeddedNote())
 		aboutMetaRow(c, p, locales.AboutLicense(), "GPL-3.0")
 		pre := snap.Settings.Config.UpdaterPrerelease
-		mygoui.Checkbox(c, &pre, locales.AboutPrerelease())
+		ggcheckbox.New(c, &pre, ggcheckbox.Label(locales.AboutPrerelease()), checkboxSkin(p))
 		if pre != snap.Settings.Config.UpdaterPrerelease {
 			logUIFailure("保存预发布更新开关失败", s.app.SetUpdaterPrerelease(pre))
 		}

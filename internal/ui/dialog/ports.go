@@ -6,6 +6,9 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggcheckbox "github.com/kevintao/goglass/checkbox"
+	ggdialog "github.com/kevintao/goglass/dialog"
+	gginput "github.com/kevintao/goglass/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -53,35 +56,28 @@ func NewPorts(cfg verge.Config) Ports {
 	}
 }
 
-// PortsDialog 绘制端口配置对话框。
+// PortsDialog 绘制 Solid Glass 风格端口配置对话框。
 func PortsDialog(c *mygoui.Context, d *Ports, act PortsActions) {
-	if !d.Open {
-		return
-	}
-	p := theme.PaletteFor(c)
-	mygoui.Modal(c, &d.Open, func() {
-		mygoui.Column(c).Width(460).Gap(theme.SpaceM).Children(func() {
-			mygoui.Text(c, locales.ClashPortsTitle()).
-				FontSize(theme.TextTitle).FontWeight(600).TextColor(p.Text)
+	renderSettingsModal(c, &d.Open, 460, locales.ClashPortsTitle(), d.Error,
+		func(p theme.Palette) {
 			portInputRow(c, p, locales.ClashMixedPort(), &d.Mixed)
 			portInputRow(c, p, locales.ClashSocksPort(), &d.Socks)
 			portInputRow(c, p, locales.ClashHTTPPort(), &d.HTTP)
 			portInputRow(c, p, locales.ClashRedirPort(), &d.Redir)
 			portInputRow(c, p, locales.ClashTProxyPort(), &d.TProxy)
-			mygoui.Checkbox(c, &d.Random, locales.ClashRandomPort())
-			if d.Error != "" {
-				mygoui.Text(c, d.Error).FontSize(theme.TextSmall).TextColor(p.RedText).Lines(0, 3)
-			}
+			ggcheckbox.New(c, &d.Random, ggcheckbox.Label(locales.ClashRandomPort()))
+		},
+		func(p theme.Palette) {
 			portsFooter(c, p, d, act)
-		})
-	})
+		},
+	)
 }
 
-// portInputRow 绘制单个端口输入项。
+// portInputRow 绘制单个 Solid Glass 端口输入项。
 func portInputRow(c *mygoui.Context, p theme.Palette, label string, value *string) {
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, label).FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-		mygoui.TextInput(c, value).FillWidth().Label(label)
+		gginput.New(c, value, gginput.Name(label)).FillWidth()
 	})
 }
 
@@ -142,7 +138,7 @@ func parsePortsDraft(d Ports) (app.PortsInput, error) {
 	}, nil
 }
 
-// renderSettingsModal 绘制通用设置表单模态框壳层（标题 + 内容 + 行内错误 + 底部按钮）。
+// renderSettingsModal 使用 Solid Glass dialog 绘制通用设置表单模态框壳层（标题 + 内容 + 行内错误 + 底部按钮）。
 func renderSettingsModal(
 	c *mygoui.Context, open *bool, width float32,
 	title, errText string, body, footer func(theme.Palette),
@@ -151,22 +147,25 @@ func renderSettingsModal(
 		return
 	}
 	p := theme.PaletteFor(c)
-	mygoui.Modal(c, open, func() {
-		mygoui.Column(c).Width(width).Gap(theme.SpaceM).Children(func() {
-			mygoui.Text(c, title).
-				FontSize(theme.TextTitle).FontWeight(600).TextColor(p.Text)
-			if body != nil {
-				body(p)
-			}
-			if errText != "" {
-				mygoui.Text(c, errText).
-					FontSize(theme.TextSmall).TextColor(p.RedText).Lines(0, 3)
-			}
-			if footer != nil {
-				footer(p)
-			}
-		})
-	})
+	opts := []ggdialog.Option{
+		ggdialog.Title(title),
+		ggdialog.Width(width),
+		ggdialog.Content(func() {
+			mygoui.Column(c).Gap(theme.SpaceM).Children(func() {
+				if body != nil {
+					body(p)
+				}
+				if errText != "" {
+					mygoui.Text(c, errText).
+						FontSize(theme.TextSmall).TextColor(p.RedText).Lines(0, 3)
+				}
+			})
+		}),
+	}
+	if footer != nil {
+		opts = append(opts, ggdialog.Footer(func() { footer(p) }))
+	}
+	ggdialog.New(c, open, opts...)
 }
 
 // parsePortString 解析单个端口字符串；allowZero 为真时允许空串或 0。

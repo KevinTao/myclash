@@ -7,27 +7,26 @@ package widget
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
+	ggbadge "github.com/kevintao/goglass/badge"
+	ggcard "github.com/kevintao/goglass/card"
+	ggseparator "github.com/kevintao/goglass/separator"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 )
 
-// Card 返回设计稿里的玻璃卡片：圆角、细边、内侧顶光，外加两层外阴影。
-//
-// 阴影分两层——贴边的一层勾出轮廓，铺开的一层给浮起感；只有一层的卡片
-// 在浅色底上会显得发灰。
+// Card 返回按当前组件风格渲染的玻璃卡片；开启「减少透明度」时回退不透明卡片底色。
 func Card(c *mygoui.Context, p theme.Palette) mygoui.Element {
-	return mygoui.Column(c).
+	if p.Card == p.CardSolid {
+		return mygoui.Column(c).
+			Padding(theme.SpaceL).Gap(theme.SpaceM).
+			Radius(theme.RadiusCard).Background(p.Card).Border(1, p.CardBorder)
+	}
+	return ggcard.New(c, cardSkin(p)).
 		Padding(theme.SpaceL).
-		Gap(theme.SpaceM).
-		Radius(theme.RadiusCard).
-		Background(p.Card).
-		Border(1, p.CardBorder).
-		InsetShadow(0, 1, 0, 0, p.CardHighlight).
-		Shadow(0, 1, 2, 0, p.ShadowSoft).
-		Shadow(0, 10, 28, 0, p.ShadowDeep)
+		Gap(theme.SpaceM)
 }
 
-// CardTitled 返回带小标题的卡片。
+// CardTitled 返回带小标题的玻璃卡片。
 func CardTitled(c *mygoui.Context, p theme.Palette, title string, fn func()) mygoui.Element {
 	return Card(c, p).Children(func() {
 		if title != "" {
@@ -37,18 +36,40 @@ func CardTitled(c *mygoui.Context, p theme.Palette, title string, fn func()) myg
 	})
 }
 
-// Boxed 返回分区容器：订阅列表、设置组这类「一张卡装多行」的容器。
-//
-// 行与行之间靠分隔线断开，容器本身不再留内边距，行的左右内边距由行自己给，
-// 悬停底色才能铺满整行。
+// Boxed 返回无内边距的玻璃分区容器；开启「减少透明度」时回退不透明卡片底色。
 func Boxed(c *mygoui.Context, p theme.Palette) mygoui.Element {
-	return mygoui.Column(c).
-		Radius(theme.RadiusBox).
-		Background(p.Card).
-		Border(1, p.CardBorder).
-		InsetShadow(0, 1, 0, 0, p.CardHighlight).
-		Shadow(0, 1, 2, 0, p.ShadowSoft).
-		Shadow(0, 10, 28, 0, p.ShadowDeep)
+	if p.Card == p.CardSolid {
+		return mygoui.Column(c).
+			Radius(theme.RadiusBox).Background(p.Card).Border(1, p.CardBorder)
+	}
+	return ggcard.New(c, cardSkin(p)).Element
+}
+
+// cardSkin 返回匹配当前材质风格的卡片选项。
+func cardSkin(p theme.Palette) ggcard.Option {
+	switch p.GlassStyle {
+	case "solid":
+		return ggcard.Solid(true)
+	case "lens":
+		return ggcard.Lens(true)
+	default:
+		return ggcard.Liquid(true)
+	}
+}
+
+// badgeSkin 返回匹配当前材质风格的徽标选项。
+func badgeSkin(p theme.Palette) ggbadge.Option {
+	if p.Card == p.CardSolid {
+		return ggbadge.Solid(true)
+	}
+	switch p.GlassStyle {
+	case "solid":
+		return ggbadge.Solid(true)
+	case "lens":
+		return ggbadge.Lens(true)
+	default:
+		return ggbadge.Liquid(true)
+	}
 }
 
 // SectionTitle 返回分区标题：小号、加大字距、弱化颜色。
@@ -62,26 +83,14 @@ func SectionTitle(c *mygoui.Context, p theme.Palette, text string) mygoui.Elemen
 		Padding(0, 3, theme.SpaceS, 3)
 }
 
-// Badge 返回计数徽标，用在策略组头与分区标题旁。
+// Badge 返回按当前组件风格渲染的计数徽标，用在策略组头与分区标题旁。
 func Badge(c *mygoui.Context, p theme.Palette, text string) mygoui.Element {
-	return mygoui.Row(c).
-		Height(19).
-		Padding(0, 7).
-		Radius(theme.RadiusBadge).
-		Center().
-		Background(p.Fill).
-		Children(func() {
-			mygoui.Text(c, text).
-				FontSize(theme.TextMicro).
-				FontWeight(600).
-				TextColor(p.TextMuted).
-				SingleLine()
-		})
+	return ggbadge.New(c, text, ggbadge.Secondary, ggbadge.SM, badgeSkin(p)).Element
 }
 
-// Divider 返回一条 1 DIP 的分隔线，用作行与行之间、工具条与内容之间的界线。
-func Divider(c *mygoui.Context, p theme.Palette) mygoui.Element {
-	return mygoui.Box(c).Height(1).Background(p.Separator)
+// Divider 返回一条 goglass 玻璃发丝分隔线，用作行与行之间、工具条与内容之间的界线。
+func Divider(c *mygoui.Context, _ theme.Palette) mygoui.Element {
+	return ggseparator.New(c).Element
 }
 
 // ActiveDot 返回「当前项」圆点：实心点外带一圈同色光圈。

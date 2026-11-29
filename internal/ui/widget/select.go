@@ -2,6 +2,8 @@ package widget
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
+	ggbadge "github.com/kevintao/goglass/badge"
+	ggbutton "github.com/kevintao/goglass/button"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 )
@@ -63,44 +65,17 @@ func SelectFoot(c *mygoui.Context, p theme.Palette, text string) mygoui.Element 
 		Padding(7, 8, 5, 8)
 }
 
-// MenuAction 返回浮层底部的一行动作按钮，如「查看全部节点」「测速本组」。
+// MenuAction 使用 goglass/button 返回浮层底部的一行动作按钮。
 func MenuAction(c *mygoui.Context, p theme.Palette, label string) mygoui.Element {
-	b := mygoui.ButtonBase(c).
-		Height(theme.ControlHeight).
-		Radius(theme.RadiusButton).
-		Center().
-		Margin(theme.SpaceTiny, 0, 0, 0).
-		Transition(mygoui.ElementTransition{Duration: ColorFade, Colors: true})
-	bg := p.Fill
-	if b.Hovered() {
-		bg = p.FillStrong
-	}
-	b.Background(bg)
-	b.Children(func() {
-		mygoui.Text(c, label).
-			FontSize(theme.TextSmall).
-			FontWeight(500).
-			TextColor(p.AccentInk).
-			SingleLine()
-	})
-	return b
+	return ggbutton.New(c, label, ggbutton.Secondary, ggbutton.SM, buttonSkin(p)).
+		FillWidth().
+		Margin(theme.SpaceTiny, 0, 0, 0)
 }
 
-// TypeBadge 返回策略组类型的彩色徽标，如「手动」「自动」。
+// TypeBadge 使用 goglass/badge 返回策略组类型的彩色徽标，如「手动」「自动」。
 func TypeBadge(
-	c *mygoui.Context, p theme.Palette, text string, fg, bg mygoui.Color,
+	c *mygoui.Context, p theme.Palette, text string, fg, _ mygoui.Color,
 ) mygoui.Element {
-	return mygoui.Row(c).
-		Height(theme.TypeBadgeHeight).
-		Padding(0, 6).
-		Radius(theme.RadiusTag).
-		Center().
-		Background(bg).
-		Children(func() {
-			mygoui.Text(c, text).
-				FontSize(theme.TextEyebrow).
-				FontWeight(600).
-				TextColor(fg).
-				SingleLine()
-		})
+	return ggbadge.New(c, text, pillVariant(p, fg), ggbadge.SM,
+		ggbadge.Pill(false), badgeSkin(p)).Element
 }

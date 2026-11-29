@@ -74,12 +74,9 @@ func importHeader(c *mygoui.Context, p theme.Palette) {
 
 // importForm 绘制地址输入与进行中、失败提示。
 func importForm(c *mygoui.Context, st *Import, status app.ImportState, p theme.Palette) {
-	mygoui.TextInput(c, &st.URL).
-		Placeholder(locales.ImportUrlPlaceholder()).
-		FillWidth().
-		AutoFocus()
+	glassInput(c, &st.URL, locales.ImportDialogTitle(), locales.ImportUrlPlaceholder()).AutoFocus()
 
-	mygoui.Checkbox(c, &st.AddOnly, locales.ImportAddOnly())
+	glassCheckbox(c, &st.AddOnly, locales.ImportAddOnly())
 	if st.URLMissing {
 		mygoui.Text(c, locales.ImportUrlRequired()).FontSize(theme.TextBody).TextColor(p.RedText)
 	}

@@ -55,7 +55,7 @@ func ServiceMigrationDialog(c *mygoui.Context, st *ServiceMigration, act Service
 				TextColor(p.TextMuted).
 				Lines(0, 4)
 			migrationStatus(c, p, st)
-			mygoui.Checkbox(c, &st.DontShow, locales.MigrationDontShow())
+			glassCheckbox(c, &st.DontShow, locales.MigrationDontShow())
 			migrationButtons(c, p, st, act)
 		})
 	})

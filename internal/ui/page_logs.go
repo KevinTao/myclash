@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
+	gginput "github.com/kevintao/goglass/input"
+	ggsegmented "github.com/kevintao/goglass/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
@@ -38,43 +40,62 @@ func (s *Shell) logsPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) 
 	})
 }
 
-// logsToolbarLeft 渲染日志来源（内核/应用）与五档级别筛选分段控件。
+// logsToolbarLeft 使用 goglass/segmented 渲染日志来源（内核/应用）与五档级别筛选分段控件。
 func (s *Shell) logsToolbarLeft(c *mygoui.Context, vm app.LogsVM, p theme.Palette) {
-	isApp := vm.Source == app.LogSourceApp
-	widget.SegmentTrack(c, p).Children(func() {
-		kern := widget.Segment(c, p, locales.LogsSourceKernel(), !isApp)
-		if kern.Clicked() && isApp {
-			s.app.SetLogsSource(app.LogSourceKernel)
-		}
-		appSeg := widget.Segment(c, p, locales.LogsSourceApp(), isApp)
-		if appSeg.Clicked() && !isApp {
-			s.app.SetLogsSource(app.LogSourceApp)
-		}
-	})
+	sourceIdx := 0
+	if vm.Source == app.LogSourceApp {
+		sourceIdx = 1
+	}
+	ggsegmented.New(c, sourceIdx, []ggsegmented.Item{
+		{Label: locales.LogsSourceKernel()},
+		{Label: locales.LogsSourceApp()},
+	},
+		ggsegmented.SM,
+		segmentedSkin(p),
+		ggsegmented.Name(locales.NavLogs()),
+		ggsegmented.OnSelect(func(i int) {
+			if i == 0 && sourceIdx != 0 {
+				s.app.SetLogsSource(app.LogSourceKernel)
+			} else if i == 1 && sourceIdx != 1 {
+				s.app.SetLogsSource(app.LogSourceApp)
+			}
+		}),
+	)
 
 	activeLevel := vm.Level
 	if activeLevel == "" {
 		activeLevel = app.LogLevelInfo
 	}
-	widget.SegmentTrack(c, p).Children(func() {
-		for _, opt := range logLevelOptions {
-			active := activeLevel == opt.level
-			seg := widget.Segment(c, p, opt.label(), active)
-			if seg.Clicked() && !active {
-				s.app.SetLogsLevel(opt.level)
-			}
+	levelIdx := 0
+	levelItems := make([]ggsegmented.Item, len(logLevelOptions))
+	for i, opt := range logLevelOptions {
+		levelItems[i] = ggsegmented.Item{Label: opt.label()}
+		if activeLevel == opt.level {
+			levelIdx = i
 		}
-	})
+	}
+	ggsegmented.New(c, levelIdx, levelItems,
+		ggsegmented.SM,
+		segmentedSkin(p),
+		ggsegmented.Name(locales.LogsTitle()),
+		ggsegmented.OnSelect(func(i int) {
+			if i >= 0 && i < len(logLevelOptions) && i != levelIdx {
+				s.app.SetLogsLevel(logLevelOptions[i].level)
+			}
+		}),
+	)
 }
 
 // logsToolbarRight 渲染日志搜索框、暂停/继续、正倒序切换、清空与打开日志目录按钮。
 func (s *Shell) logsToolbarRight(c *mygoui.Context, vm app.LogsVM, p theme.Palette) {
 	query := mygoui.Local(c.Root(), "logs.query", func() string { return vm.Query })
-	field := mygoui.SearchField(c, query).
-		Placeholder(locales.LogsSearchPlaceholder()).
-		Height(theme.ControlHeight).
-		Width(168).
-		Radius(theme.RadiusRow)
+	field := gginput.New(c, query,
+		gginput.SM,
+		inputSkin(p),
+		gginput.Leading(icons.Search),
+		gginput.Placeholder(locales.LogsSearchPlaceholder()),
+		gginput.Clearable(true),
+	).Width(168)
 	if field.Changed() {
 		s.app.SetLogsSearch(*query)
 	}
@@ -189,9 +210,7 @@ func (s *Shell) logsListWrap(c *mygoui.Context, vm app.LogsVM, p theme.Palette) 
 		return
 	}
 
-	listState := mygoui.Local(c.Root(), "logs.list", func() mygoui.ListState {
-		return mygoui.ListState{FollowEnd: true}
-	})
+	listState := &s.logsList
 	listState.FollowEnd = !vm.Paused && !vm.Descending
 	listState.KeepOffset = vm.Paused || vm.Descending
 

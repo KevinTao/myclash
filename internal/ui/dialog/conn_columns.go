@@ -177,7 +177,7 @@ func connColsRow(c *mygoui.Context, p theme.Palette, st *ConnColumns, idx, visCo
 		Gap(theme.SpaceS).
 		AlignItems(mygoui.Center).
 		Children(func() {
-			chk := mygoui.Checkbox(c, &col.Visible, col.Label)
+			chk := glassCheckbox(c, &col.Visible, col.Label)
 			if visCount <= 1 && col.Visible {
 				chk.Disabled(true)
 			}

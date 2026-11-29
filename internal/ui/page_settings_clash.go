@@ -5,6 +5,9 @@ import (
 	"runtime"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggcheckbox "github.com/kevintao/goglass/checkbox"
+	ggdropdown "github.com/kevintao/goglass/dropdown"
+	gginput "github.com/kevintao/goglass/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/dialog"
@@ -74,20 +77,33 @@ func (s *Shell) clashBasicSection(c *mygoui.Context, p theme.Palette) {
 	d := &s.clashBasic
 	mygoui.Column(c).Gap(theme.SpaceS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceL).Wrap().Children(func() {
-			mygoui.Checkbox(c, &d.allowLAN, locales.ClashAllowLAN())
-			mygoui.Checkbox(c, &d.ipv6, locales.ClashIPv6())
-			mygoui.Checkbox(c, &d.unifiedDelay, locales.ClashUnifiedDelay())
+			ggcheckbox.New(c, &d.allowLAN, ggcheckbox.Label(locales.ClashAllowLAN()), checkboxSkin(p))
+			ggcheckbox.New(c, &d.ipv6, ggcheckbox.Label(locales.ClashIPv6()), checkboxSkin(p))
+			ggcheckbox.New(c, &d.unifiedDelay, ggcheckbox.Label(locales.ClashUnifiedDelay()), checkboxSkin(p))
 		})
 		mygoui.Row(c).Gap(theme.SpaceM).AlignItems(mygoui.End).Children(func() {
 			mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 				mygoui.Text(c, locales.ClashBindAddress()).
 					FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-				mygoui.TextInput(c, &d.bindAddress).FillWidth().Label(locales.ClashBindAddress())
+				gginput.New(c, &d.bindAddress, gginput.SM, inputSkin(p), gginput.Name(locales.ClashBindAddress())).FillWidth()
 			})
 			mygoui.Column(c).Width(160).Gap(4).Children(func() {
 				mygoui.Text(c, locales.ClashLogLevel()).
 					FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-				mygoui.Select(c, &d.logLevel, clashLogLevels).Label(locales.ClashLogLevel())
+				idx := 0
+				for i, lv := range clashLogLevels {
+					if lv == d.logLevel {
+						idx = i
+						break
+					}
+				}
+				dd := ggdropdown.New(c, &idx, ggdropdown.Labels(clashLogLevels...),
+					ggdropdown.SM, dropdownSkin(p), ggdropdown.Name(locales.ClashLogLevel()),
+				)
+				dd.FillWidth()
+				if idx >= 0 && idx < len(clashLogLevels) {
+					d.logLevel = clashLogLevels[idx]
+				}
 			})
 			if widget.SmallButton(c, p, nil, locales.ClashApplyBasic(), true).Clicked() {
 				err := s.app.UpdateClashBasic(

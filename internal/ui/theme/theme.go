@@ -249,8 +249,15 @@ func lightEffects(p *Palette) {
 	p.Shadow = mygoui.RGBA(0, 0, 0, 0.10)
 	p.ShadowSoft = mygoui.RGBA(0, 0, 0, 0.03)
 	p.ShadowDeep = mygoui.RGBA(0, 0, 0, 0.05)
-	p.GlowBlue = mygoui.RGBA(0, 122, 255, 0.07)
-	p.GlowPurple = mygoui.RGBA(175, 82, 222, 0.07)
+	p.Preset = PresetDefault
+	p.RimAlpha = 0.24
+	p.BgFrom = mygoui.Hex("#e2e7f2")
+	p.BgMid = mygoui.Hex("#e8ecf4")
+	p.BgTo = mygoui.Hex("#e0eaef")
+	p.GlowBlue = mygoui.RGBA(56, 142, 240, 0.13)
+	p.GlowPurple = mygoui.RGBA(147, 90, 230, 0.11)
+	p.GlowTeal = mygoui.RGBA(20, 168, 156, 0.09)
+	p.GlowWarm = mygoui.RGBA(220, 88, 152, 0.07)
 
 	p.HeroInsetTop = mygoui.RGBA(255, 255, 255, 0.65)
 	p.HeroInsetEdge = mygoui.RGBA(255, 255, 255, 0.20)
@@ -352,8 +359,15 @@ func darkEffects(p *Palette) {
 	p.Shadow = mygoui.RGBA(0, 0, 0, 0.55)
 	p.ShadowSoft = mygoui.RGBA(0, 0, 0, 0.15)
 	p.ShadowDeep = mygoui.RGBA(0, 0, 0, 0.30)
-	p.GlowBlue = mygoui.RGBA(10, 132, 255, 0.09)
-	p.GlowPurple = mygoui.RGBA(191, 90, 242, 0.07)
+	p.Preset = PresetDefault
+	p.RimAlpha = 0.40
+	p.BgFrom = mygoui.Hex("#151428")
+	p.BgMid = mygoui.Hex("#14192b")
+	p.BgTo = mygoui.Hex("#101d26")
+	p.GlowBlue = mygoui.RGBA(42, 157, 255, 0.26)
+	p.GlowPurple = mygoui.RGBA(168, 85, 247, 0.24)
+	p.GlowTeal = mygoui.RGBA(20, 184, 166, 0.18)
+	p.GlowWarm = mygoui.RGBA(99, 102, 241, 0.20)
 
 	p.HeroInsetTop = mygoui.RGBA(255, 255, 255, 0.10)
 	p.HeroInsetEdge = mygoui.RGBA(255, 255, 255, 0.04)

@@ -50,9 +50,9 @@ func (d *WebDAV) OpenFrom(cfg verge.Config) {
 func WebDAVDialog(c *mygoui.Context, d *WebDAV, act WebDAVActions) {
 	renderSettingsModal(c, &d.Open, 500, locales.WebdavTitle(), d.Err,
 		func(p theme.Palette) {
-			mygoui.TextInput(c, &d.URL).FillWidth().Label(locales.WebdavURL())
-			mygoui.TextInput(c, &d.Username).FillWidth().Label(locales.WebdavUser())
-			mygoui.TextInput(c, &d.Password).FillWidth().Label(locales.WebdavPass())
+			glassInput(c, &d.URL, locales.WebdavURL(), "")
+			glassInput(c, &d.Username, locales.WebdavUser(), "")
+			glassInput(c, &d.Password, locales.WebdavPass(), "")
 			if d.Status != "" {
 				mygoui.Text(c, d.Status).FontSize(theme.TextSmall).TextColor(p.GreenText)
 			}

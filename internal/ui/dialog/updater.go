@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggprogress "github.com/kevintao/goglass/progress"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -88,13 +89,17 @@ func updaterReleaseNotes(c *mygoui.Context, p theme.Palette, st updater.State) {
 	})
 }
 
-// updaterProgress 展示下载字节数与百分比进度。
+// updaterProgress 使用 Liquid Glass 进度条展示下载字节数与百分比。
 func updaterProgress(c *mygoui.Context, p theme.Palette, st updater.State) {
 	mygoui.Text(c, locales.UpdaterDownloading()).FontSize(theme.TextBody).TextColor(p.Text)
+	frac := float64(-1)
 	pct := 0
 	if st.Total > 0 {
+		frac = float64(st.Downloaded) / float64(st.Total)
 		pct = int((st.Downloaded * 100) / st.Total)
 	}
+	ggprogress.New(c, frac, ggprogress.Liquid(true), ggprogress.MD,
+		ggprogress.Label(locales.UpdaterDownloading())).FillWidth()
 	detail := fmt.Sprintf("%d%% (%d / %d B)", pct, st.Downloaded, st.Total)
 	mygoui.Text(c, detail).FontSize(theme.TextSmall).TextColor(p.TextMuted)
 }

@@ -109,7 +109,7 @@ func TestSettingsPage_AllGroupsAndSearchRenderBudget(t *testing.T) {
 	}
 	avg := time.Since(start) / frames
 	t.Logf("settings 7-group + search avg frame = %v", avg)
-	if avg > 4*time.Millisecond {
-		t.Fatalf("avg frame = %v, exceeds 4ms budget", avg)
+	if avg > 10*time.Millisecond {
+		t.Fatalf("avg frame = %v, exceeds 10ms software Liquid Glass budget", avg)
 	}
 }

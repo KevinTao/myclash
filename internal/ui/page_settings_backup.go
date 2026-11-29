@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
+	ggcheckbox "github.com/kevintao/goglass/checkbox"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/backup"
@@ -85,8 +86,8 @@ func (s *Shell) backupLocalActions(c *mygoui.Context, p theme.Palette) {
 // backupAutoControls 绘制定时自动备份开关、周期与变更触发开关。
 func (s *Shell) backupAutoControls(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
 	prevSched, prevChange := s.m6Dlgs.autoSchedule, s.m6Dlgs.autoOnChange
-	mygoui.Checkbox(c, &s.m6Dlgs.autoSchedule, locales.BackupAutoSchedule())
-	mygoui.Checkbox(c, &s.m6Dlgs.autoOnChange, locales.BackupAutoOnChange())
+	ggcheckbox.New(c, &s.m6Dlgs.autoSchedule, ggcheckbox.Label(locales.BackupAutoSchedule()), checkboxSkin(p))
+	ggcheckbox.New(c, &s.m6Dlgs.autoOnChange, ggcheckbox.Label(locales.BackupAutoOnChange()), checkboxSkin(p))
 	if s.m6Dlgs.autoSchedule != prevSched || s.m6Dlgs.autoOnChange != prevChange {
 		logUIFailure("保存自动备份设置失败", s.app.SaveAutoBackupSettings(
 			s.m6Dlgs.autoSchedule, cfg.AutoBackupIntervalHours, s.m6Dlgs.autoOnChange,

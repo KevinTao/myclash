@@ -4,6 +4,9 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/button"
+	ggdropdown "github.com/kevintao/goglass/dropdown"
+	ggsegmented "github.com/kevintao/goglass/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -79,48 +82,25 @@ type proxySelect struct {
 	pick func(string)
 }
 
-// proxySelectField 绘制一枚工作台下拉控件：触发器显示当前值，浮层列出候选
-// 并给当前值打勾。
+// proxySelectField 使用 goglass/dropdown 绘制一枚工作台下拉控件。
 func (s *Shell) proxySelectField(c *mygoui.Context, p theme.Palette, o proxySelect) {
-	current := mygoui.Local(c.Root(), o.key, func() string { return o.current })
-	*current = o.current
-	mygoui.Box(c).Width(o.width).Children(func() {
-		sel := widget.FieldSelect(c, p, current)
-		sel.Trigger.Label(o.label)
-		sel.Trigger.Children(func() {
-			mygoui.Text(c, o.text(o.current)).
-				FontSize(theme.TextBody).TextColor(p.Text).SingleLine().Grow(1)
-			mygoui.Icon(c, icons.Chevron).FontSize(10).TextColor(p.TextFaint)
-		})
-		sel.Popup(func(panel mygoui.Element) {
-			widget.SelectPanel(panel, p, o.panel)
-			for _, opt := range o.options {
-				s.proxySelectItem(c, p, sel, o, opt)
-			}
-		})
-	})
-}
-
-// proxySelectItem 绘制下拉里的一个候选项，并在点击后回调 pick。
-func (s *Shell) proxySelectItem(
-	c *mygoui.Context, p theme.Palette, sel mygoui.SelectParts[string], o proxySelect, opt string,
-) {
-	item := sel.Item(opt).
-		Padding(7, 8).Radius(theme.RadiusButton).
-		Gap(theme.SpaceS).AlignItems(mygoui.Center)
-	if item.Highlighted() {
-		item.Background(p.Fill)
-	}
-	item.Children(func() {
-		mygoui.Text(c, o.text(opt)).
-			FontSize(theme.TextBody).TextColor(p.Text).Grow(1).SingleLine()
+	items := make([]ggdropdown.Item, len(o.options))
+	idx := 0
+	for i, opt := range o.options {
+		items[i] = ggdropdown.Item{Label: o.text(opt)}
 		if opt == o.current {
-			mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
+			idx = i
 		}
-	})
-	if item.Clicked() {
+	}
+	dd := ggdropdown.New(c, &idx, items,
+		ggdropdown.SM,
+		dropdownSkin(p),
+		ggdropdown.Name(o.label),
+	)
+	dd.Width(o.width)
+	if idx >= 0 && idx < len(o.options) && o.options[idx] != o.current {
 		s.cancelLocate()
-		o.pick(opt)
+		o.pick(o.options[idx])
 	}
 }
 
@@ -144,20 +124,31 @@ func (s *Shell) proxiesFilterField(c *mygoui.Context, prefs app.ProxiesPrefs, p 
 	})
 }
 
-// proxiesDensitySegment 绘制详细/紧凑密度切换。
+// proxiesDensitySegment 使用 goglass/segmented 绘制详细/紧凑密度切换。
 func (s *Shell) proxiesDensitySegment(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	current := snap.Proxies.Prefs.Density
-	track := widget.SegmentTrack(c, p)
-	track.Label(locales.ProxiesDensityLabel())
-	track.Children(func() {
-		for _, opt := range []string{uistate.ProxyDensityDetailed, uistate.ProxyDensityCompact} {
-			seg := widget.Segment(c, p, proxiesDensityLabel(opt), opt == current)
-			if seg.Clicked() && opt != current {
+	idx := 0
+	if current == uistate.ProxyDensityCompact {
+		idx = 1
+	}
+	ggsegmented.New(c, idx, []ggsegmented.Item{
+		{Label: proxiesDensityLabel(uistate.ProxyDensityDetailed)},
+		{Label: proxiesDensityLabel(uistate.ProxyDensityCompact)},
+	},
+		ggsegmented.SM,
+		segmentedSkin(p),
+		ggsegmented.Name(locales.ProxiesDensityLabel()),
+		ggsegmented.OnSelect(func(i int) {
+			opt := uistate.ProxyDensityDetailed
+			if i == 1 {
+				opt = uistate.ProxyDensityCompact
+			}
+			if opt != current {
 				s.cancelLocate()
 				s.app.SetProxyDensity(opt)
 			}
-		}
-	})
+		}),
+	)
 }
 
 // proxiesRegionChips 是地区条平铺的组数上限，其余进入「其他 N」下拉。
@@ -211,8 +202,7 @@ func (s *Shell) pickRegion(label string) {
 	s.app.SetProxyRegion(label)
 }
 
-// proxyRegionChip 绘制一枚地区筛选 chip。选中态用品红浅底与描边，
-// 颜色之外还有边框与文字权重，颜色不是唯一信息载体。
+// proxyRegionChip 使用 goglass/button 绘制一枚地区筛选 chip。
 func (s *Shell) proxyRegionChip(
 	c *mygoui.Context, p theme.Palette, label, flag string, active bool, onClick func(),
 ) {
@@ -220,119 +210,42 @@ func (s *Shell) proxyRegionChip(
 	if flag != "" {
 		text = flag + " " + label
 	}
-	chip := mygoui.ButtonBase(c).
-		Height(22).
-		Padding(0, 8).
-		Radius(6).
-		AlignItems(mygoui.Center).
-		Label(text).
-		OnClick(onClick)
-	fg := p.TextMuted
-	switch {
-	case active:
-		chip.Background(p.AccentSoft).Border(1, p.AccentBorder)
-		fg = p.AccentInk
-	case chip.Hovered():
-		chip.Background(p.FillStrong)
-	default:
-		chip.Background(p.Fill)
+	variant := ggbutton.Ghost
+	if active {
+		variant = ggbutton.Primary
 	}
-	chip.Children(func() {
-		mygoui.Text(c, text).
-			FontSize(theme.TextMicro).
-			FontWeight(b2i(active, 600, 500)).
-			TextColor(fg).
-			SingleLine()
-	})
+	ggbutton.New(c, text, variant, ggbutton.XS,
+		buttonSkin(p),
+		ggbutton.Name(text),
+		ggbutton.OnClick(onClick),
+	)
 }
 
-// proxyRegionMore 绘制「其他 N」下拉：列出前 6 个之外的地区，每项带计数。
+// proxyRegionMore 使用 goglass/dropdown 绘制「其他 N」下拉：列出前 6 个之外的地区，每项带计数。
 func (s *Shell) proxyRegionMore(
 	c *mygoui.Context, snap app.Snapshot, p theme.Palette, rest []app.RegionFacet,
 ) {
 	prefs := snap.Proxies.Prefs
-	current := mygoui.Local(c.Root(), "proxies.regionMore", func() string { return prefs.Region })
-	*current = prefs.Region
-	selected, selectedInRest := regionInRest(rest, prefs.Region)
-	sel := mygoui.SelectBase(c, current)
-	regionMoreTrigger(c, p, sel.Trigger, rest, selected, selectedInRest)
-	sel.Popup(func(panel mygoui.Element) {
-		widget.SelectPanel(panel, p, 188)
-		widget.SelectHead(c, p, locales.ProxiesRegionMenuTitle())
-		for _, f := range rest {
-			s.regionMenuItem(c, p, sel, f)
-		}
-	})
-}
-
-// regionInRest 在「其他」地区里查找当前选中项；返回找到的 facet 与是否存在。
-func regionInRest(rest []app.RegionFacet, label string) (app.RegionFacet, bool) {
-	if label == "" {
-		return app.RegionFacet{}, false
-	}
-	for _, f := range rest {
-		if f.Label == label {
-			return f, true
+	selIdx := -1
+	labels := make([]string, len(rest))
+	for i, f := range rest {
+		labels[i] = regionFacetA11y(f)
+		if f.Label == prefs.Region {
+			selIdx = i
 		}
 	}
-	return app.RegionFacet{}, false
-}
-
-// regionMoreTrigger 绘制「其他 N」触发器：未选中时显示剩余地区数，
-// 选中了其中某个地区时改为显示该地区，便于再次点击取消。
-func regionMoreTrigger(
-	c *mygoui.Context, p theme.Palette, trigger mygoui.Element,
-	rest []app.RegionFacet, selected app.RegionFacet, active bool,
-) {
-	trigger.
-		Height(22).
-		Padding(0, 8).
-		Radius(6).
-		AlignItems(mygoui.Center).
-		Label(locales.ProxiesRegionMenuTitle())
-	fg := p.TextMuted
-	switch {
-	case active:
-		trigger.Background(p.AccentSoft).Border(1, p.AccentBorder)
-		fg = p.AccentInk
-	case trigger.Hovered():
-		trigger.Background(p.FillStrong)
-	default:
-		trigger.Background(p.Fill)
-	}
-	label := locales.ProxiesRegionMore(len(rest))
-	if active {
-		label = regionFacetText(selected)
-	}
-	trigger.Children(func() {
-		mygoui.Text(c, label).
-			FontSize(theme.TextMicro).
-			FontWeight(b2i(active, 600, 500)).
-			TextColor(fg).
-			SingleLine()
-		mygoui.Icon(c, icons.Chevron).FontSize(9).TextColor(p.TextFaint)
-	})
-}
-
-// regionMenuItem 绘制「其他」下拉里的一行：地区名与节点数。
-func (s *Shell) regionMenuItem(
-	c *mygoui.Context, p theme.Palette, sel mygoui.SelectParts[string], f app.RegionFacet,
-) {
-	item := sel.Item(f.Label).
-		Padding(6, 8).Radius(theme.RadiusButton).
-		Gap(theme.SpaceS).AlignItems(mygoui.Center).
-		Label(regionFacetA11y(f))
-	if item.Highlighted() {
-		item.Background(p.Fill)
-	}
-	item.Children(func() {
-		mygoui.Text(c, regionFacetText(f)).
-			FontSize(theme.TextBody).TextColor(p.Text).Grow(1).SingleLine()
-		widget.Badge(c, p, strconv.Itoa(f.Count))
-	})
-	if item.Clicked() {
-		s.pickRegion(f.Label)
-	}
+	ggdropdown.New(c, &selIdx,
+		ggdropdown.Labels(labels...),
+		ggdropdown.SM,
+		dropdownSkin(p),
+		ggdropdown.Placeholder(locales.ProxiesRegionMore(len(rest))),
+		ggdropdown.Name(locales.ProxiesRegionMenuTitle()),
+		ggdropdown.OnChange(func(i int) {
+			if i >= 0 && i < len(rest) {
+				s.pickRegion(rest[i].Label)
+			}
+		}),
+	)
 }
 
 // regionFacetText 把地区 facet 拼成「旗帜 名称」；未标注地区没有旗帜。

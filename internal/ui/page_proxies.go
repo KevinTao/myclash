@@ -5,6 +5,8 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
+	gginput "github.com/kevintao/goglass/input"
+	ggsegmented "github.com/kevintao/goglass/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -206,73 +208,92 @@ func (s *Shell) leaveNestedGroup() {
 // 层重算命中。清空由搜索框自带的清除按钮、空态入口与工具条的清除筛选承担。
 // 搜索框非空时 Esc 清空；已经为空时 Esc 把焦点交给组栏或窄窗组下拉。
 func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	field := mygoui.SearchField(c, &s.filter).
-		Placeholder(locales.ProxiesFilterPlaceholder()).
-		Label(locales.ProxiesSearchLabel()).
-		Height(theme.ControlHeight).
-		Width(200).
-		Radius(theme.RadiusRow).
-		Bind(&s.proxies.searchFocus)
+	before := s.filter
+	field := gginput.New(c, &s.filter,
+		gginput.SM,
+		inputSkin(p),
+		gginput.Placeholder(locales.ProxiesFilterPlaceholder()),
+		gginput.Name(locales.ProxiesSearchLabel()),
+	)
+	field.Width(200).Bind(&s.proxies.searchFocus)
 	s.proxies.searchFocused = field.Focused()
 	// 空态（启动中/失败/无订阅）没有组栏也没有头部下拉，Esc 不注册退出焦点，
 	// 免得把焦点请求挂到一个永远不出现的控件上。
 	if s.proxies.searchFocused && len(snap.Proxies.Groups) > 0 {
 		c.OnWindowShortcut(0, mygoui.KeyEscape, func() { s.leaveProxySearch(c) })
 	}
-	if field.Changed() {
+	if s.filter != before {
 		s.cancelLocate()
 		s.app.SetProxyQuery(s.filter)
 	}
 	prefs := snap.Proxies.Prefs
-	track := widget.SegmentTrack(c, p)
-	track.Label(locales.ProxiesScopeLabel())
-	track.Children(func() {
-		for _, opt := range []string{uistate.ProxyScopeGroup, uistate.ProxyScopeAll} {
-			label := locales.ProxiesScopeGroup()
-			if opt == uistate.ProxyScopeAll {
-				label = locales.ProxiesScopeAll()
+	scopeIdx := 0
+	if prefs.Scope == uistate.ProxyScopeAll {
+		scopeIdx = 1
+	}
+	ggsegmented.New(c, scopeIdx, []ggsegmented.Item{
+		{Label: locales.ProxiesScopeGroup()},
+		{Label: locales.ProxiesScopeAll()},
+	},
+		ggsegmented.SM,
+		segmentedSkin(p),
+		ggsegmented.Name(locales.ProxiesScopeLabel()),
+		ggsegmented.OnSelect(func(i int) {
+			opt := uistate.ProxyScopeGroup
+			if i == 1 {
+				opt = uistate.ProxyScopeAll
 			}
-			seg := widget.Segment(c, p, label, prefs.Scope == opt)
-			if seg.Clicked() && prefs.Scope != opt {
+			if prefs.Scope != opt {
 				s.cancelLocate()
 				s.app.SetProxyScope(opt)
 			}
-		}
-	})
+		}),
+	)
 }
 
 // proxiesActions 绘制模式切换、错误提示与全部测速。
 func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	if snap.Run.ModeRejectSeq != s.modeRejectSeen {
+		s.modeRejectSeen = snap.Run.ModeRejectSeq
+		s.pendingMode = ""
+	}
 	if s.pendingMode != "" && s.pendingMode == snap.Run.Mode {
 		s.pendingMode = ""
 	}
-	if s.pendingMode == "" {
-		s.modeIndex = modeIndex(snap.Run.Mode)
+	current := modeIndex(snap.Run.Mode)
+	s.modeIndex = current
+	pendingIdx := -1
+	if s.pendingMode != "" {
+		pendingIdx = modeIndex(s.pendingMode)
 	}
 
-	if snap.Run.Failure != "" && snap.Run.Phase == app.PhaseReady {
+	if (snap.Run.Failure != "" || snap.Run.ModeError != "") && snap.Run.Phase == app.PhaseReady {
 		mygoui.Text(c, locales.ProxiesModeFailed()).
 			FontSize(theme.TextSmall).
 			TextColor(p.RedText).
 			SingleLine()
 	}
 
-	// 模式切换用与设计稿一致的分段控件：外槽浅底内阴影，选中段是白色浮块。
-	track := widget.SegmentTrack(c, p)
-	track.Label(locales.TrayMode())
-	track.Children(func() {
-		for i, label := range []string{
-			locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
-		} {
-			seg := widget.Segment(c, p, label, i == s.modeIndex)
-			if seg.Clicked() && i != s.modeIndex {
-				s.cancelLocate()
-				s.modeIndex = i
-				s.pendingMode = modeAt(i)
-				s.app.SetMode(s.pendingMode)
+	ggsegmented.New(c, current, []ggsegmented.Item{
+		{Label: locales.TrayModeRule(), Tint: p.Accent},
+		{Label: locales.TrayModeGlobal(), Tint: p.Purple},
+		{Label: locales.TrayModeDirect(), Tint: p.Green},
+	},
+		ggsegmented.SM,
+		ggsegmented.Pending(pendingIdx),
+		ggsegmented.Rejected(snap.Run.ModeRejectSeq),
+		segmentedSkin(p),
+		ggsegmented.Name(locales.TrayMode()),
+		ggsegmented.OnSelect(func(i int) {
+			next := modeAt(i)
+			if next == snap.Run.Mode && s.pendingMode == "" {
+				return
 			}
-		}
-	})
+			s.cancelLocate()
+			s.pendingMode = next
+			s.app.SetMode(next)
+		}),
+	)
 
 	if len(snap.Proxies.Groups) > 0 {
 		s.proxiesTestAllButton(c, snap, p)
@@ -359,6 +380,12 @@ func (s *Shell) portFallbackNotice(c *mygoui.Context, snap app.Snapshot, p theme
 // leaveProxySearch 把键盘焦点移出搜索框：宽窗交给组栏，窄窗交给头部的组
 // 下拉，让 Esc 之后可以继续用方向键切组。两者都不存在时什么也不做。
 func (s *Shell) leaveProxySearch(c *mygoui.Context) {
+	if s.filter != "" {
+		s.filter = ""
+		s.cancelLocate()
+		s.app.SetProxyQuery("")
+		return
+	}
 	if s.proxies.narrow {
 		s.proxies.headGroupFocus.Focus(c)
 		return

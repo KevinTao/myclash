@@ -4,6 +4,9 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggdropdown "github.com/kevintao/goglass/dropdown"
+	gginput "github.com/kevintao/goglass/input"
+	ggsegmented "github.com/kevintao/goglass/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -118,70 +121,58 @@ func (s *Shell) connectionsPage(c *mygoui.Context, snap app.Snapshot, p theme.Pa
 // connsToolbarLeft 渲染搜索框与排序选择器，输入变更即防抖刷新过滤行。
 func (s *Shell) connsToolbarLeft(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	query := mygoui.Local(c.Root(), "conns.query", func() string { return snap.Conns.Query })
-	field := mygoui.SearchField(c, query).
-		Placeholder(locales.ConnsSearchPlaceholder()).
-		Height(theme.ControlHeight).
-		Width(180).
-		Radius(theme.RadiusRow)
+	field := gginput.New(c, query,
+		gginput.SM,
+		inputSkin(p),
+		gginput.Leading(icons.Search),
+		gginput.Placeholder(locales.ConnsSearchPlaceholder()),
+		gginput.Clearable(true),
+	).Width(180)
 	if field.Changed() {
 		s.app.SetConnectionsSearch(*query)
 	}
 
-	sortSel := mygoui.Local(c.Root(), "conns.sort", func() string { return snap.Conns.Sort })
-	*sortSel = snap.Conns.Sort
-	mygoui.Box(c).Width(138).Children(func() {
-		sel := widget.FieldSelect(c, p, sortSel)
-		sel.Trigger.Label(connSortLabel(snap.Conns.Sort))
-		sel.Trigger.Children(func() {
-			mygoui.Text(c, connSortLabel(snap.Conns.Sort)).
-				FontSize(theme.TextBody).TextColor(p.Text).SingleLine().Grow(1)
-			mygoui.Icon(c, icons.Chevron).FontSize(10).TextColor(p.TextFaint)
-		})
-		sel.Popup(func(panel mygoui.Element) {
-			s.connsSortMenu(c, snap.Conns.Sort, p, sel, panel)
-		})
-	})
-}
-
-// connsSortMenu 填充排序模式下拉选项并在选择后持久化至应用状态。
-func (s *Shell) connsSortMenu(
-	c *mygoui.Context, current string, p theme.Palette,
-	sel mygoui.SelectParts[string], panel mygoui.Element,
-) {
-	widget.SelectPanel(panel, p, 160)
 	opts := []string{app.ConnSortDefault, app.ConnSortDlSpeed, app.ConnSortUlSpeed}
-	for _, opt := range opts {
-		item := sel.Item(opt).
-			Padding(7, 8).Radius(theme.RadiusButton).Gap(theme.SpaceS).AlignItems(mygoui.Center)
-		if item.Highlighted() {
-			item.Background(p.Fill)
+	items := make([]ggdropdown.Item, len(opts))
+	idx := 0
+	for i, opt := range opts {
+		items[i] = ggdropdown.Item{Label: connSortLabel(opt)}
+		if opt == snap.Conns.Sort {
+			idx = i
 		}
-		if item.Clicked() {
-			s.app.SetConnectionsSort(opt)
-		}
-		item.Children(func() {
-			mygoui.Text(c, connSortLabel(opt)).
-				FontSize(theme.TextBody).TextColor(p.Text).Grow(1)
-			if opt == current {
-				mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
-			}
-		})
+	}
+	dd := ggdropdown.New(c, &idx, items,
+		ggdropdown.SM,
+		dropdownSkin(p),
+		ggdropdown.Name(connSortLabel(snap.Conns.Sort)),
+	)
+	dd.Width(138)
+	if idx >= 0 && idx < len(opts) && opts[idx] != snap.Conns.Sort {
+		s.app.SetConnectionsSort(opts[idx])
 	}
 }
 
 // connsToolbarRight 渲染活动/已关闭视图分段、关闭全部/清空已关闭及列设置入口。
 func (s *Shell) connsToolbarRight(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	widget.SegmentTrack(c, p).Children(func() {
-		active := snap.Conns.View != app.ConnViewClosed
-		actSeg := widget.Segment(c, p, locales.ConnsTabActive(snap.Conns.ActiveTotal), active)
-		if actSeg.Clicked() && !active {
-			s.app.SetConnectionsView(app.ConnViewActive)
-		}
-		clsSeg := widget.Segment(c, p, locales.ConnsTabClosed(snap.Conns.ClosedTotal), !active)
-		if clsSeg.Clicked() && active {
-			s.app.SetConnectionsView(app.ConnViewClosed)
-		}
-	})
+	viewIdx := 0
+	if snap.Conns.View == app.ConnViewClosed {
+		viewIdx = 1
+	}
+	ggsegmented.New(c, viewIdx, []ggsegmented.Item{
+		{Label: locales.ConnsTabActive(snap.Conns.ActiveTotal)},
+		{Label: locales.ConnsTabClosed(snap.Conns.ClosedTotal)},
+	},
+		ggsegmented.SM,
+		segmentedSkin(p),
+		ggsegmented.Name(locales.ConnsTitle()),
+		ggsegmented.OnSelect(func(i int) {
+			if i == 0 && viewIdx != 0 {
+				s.app.SetConnectionsView(app.ConnViewActive)
+			} else if i == 1 && viewIdx != 1 {
+				s.app.SetConnectionsView(app.ConnViewClosed)
+			}
+		}),
+	)
 
 	if snap.Conns.View == app.ConnViewClosed {
 		btn := widget.SmallButton(c, p, icons.Trash, locales.ConnsClearClosed(), false)
@@ -284,9 +275,8 @@ func (s *Shell) connsTableWrap(c *mygoui.Context, vm app.ConnectionsVM, p theme.
 	}
 	emptyTitle, emptyBody := connsEmptyCopy(vm)
 
-	listState := mygoui.Local(c.Root(), "conns.list", func() mygoui.ListState {
-		return mygoui.ListState{KeepOffset: true}
-	})
+	listState := &s.connsList
+	listState.KeepOffset = true
 
 	mygoui.Column(c).Grow(1).Children(func() {
 		widget.Table(c, p, listState, widget.TableOptions{

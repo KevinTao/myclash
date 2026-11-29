@@ -67,7 +67,7 @@ func NewDNSOverride(cfg dns.Config) DNSOverride {
 func DNSOverrideDialog(c *mygoui.Context, d *DNSOverride, act DNSOverrideActions) {
 	renderSettingsModal(c, &d.Open, 500, locales.ClashDNSTitle(), d.Error,
 		func(p theme.Palette) {
-			mygoui.Checkbox(c, &d.Enable, locales.ClashDNSEnable())
+			glassCheckbox(c, &d.Enable, locales.ClashDNSEnable())
 			dnsBasicFields(c, p, d)
 			dnsServerFields(c, p, d)
 		},
@@ -82,20 +82,20 @@ func dnsBasicFields(c *mygoui.Context, p theme.Palette, d *DNSOverride) {
 	mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.ClashDNSMode()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.Select(c, &d.EnhancedMode, DNSModeOptions).Label(locales.ClashDNSMode())
+			glassSelect(c, &d.EnhancedMode, DNSModeOptions, locales.ClashDNSMode())
 		})
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.ClashDNSListen()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.TextInput(c, &d.Listen).FillWidth().Label(locales.ClashDNSListen())
+			glassInput(c, &d.Listen, locales.ClashDNSListen(), "")
 		})
 	})
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.ClashDNSFakeIPRange()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.TextInput(c, &d.FakeIPRange).FillWidth().Label(locales.ClashDNSFakeIPRange())
+		glassInput(c, &d.FakeIPRange, locales.ClashDNSFakeIPRange(), "")
 	})
 	mygoui.Row(c).Gap(theme.SpaceL).Children(func() {
-		mygoui.Checkbox(c, &d.UseHosts, locales.ClashDNSUseHosts())
-		mygoui.Checkbox(c, &d.UseSystemHosts, locales.ClashDNSUseSystemHosts())
+		glassCheckbox(c, &d.UseHosts, locales.ClashDNSUseHosts())
+		glassCheckbox(c, &d.UseSystemHosts, locales.ClashDNSUseSystemHosts())
 	})
 }
 
@@ -103,11 +103,11 @@ func dnsBasicFields(c *mygoui.Context, p theme.Palette, d *DNSOverride) {
 func dnsServerFields(c *mygoui.Context, p theme.Palette, d *DNSOverride) {
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.ClashDNSNameserver()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.TextArea(c, &d.Nameserver).Height(64).Label(locales.ClashDNSNameserver())
+		glassTextArea(c, &d.Nameserver, locales.ClashDNSNameserver(), 64)
 	})
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.ClashDNSFallback()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-		mygoui.TextArea(c, &d.Fallback).Height(64).Label(locales.ClashDNSFallback())
+		glassTextArea(c, &d.Fallback, locales.ClashDNSFallback(), 64)
 	})
 }
 

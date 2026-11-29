@@ -90,10 +90,7 @@ func sysproxyHostRow(c *mygoui.Context, d *SysproxyDetail, p theme.Palette) {
 			FontSize(theme.TextSmall).
 			TextColor(p.TextMuted).
 			SingleLine()
-		mygoui.TextInput(c, &d.ProxyHost).
-			FillWidth().
-			Label(locales.SysproxyDetailHost()).
-			Placeholder(verge.DefaultProxyHost)
+		glassInput(c, &d.ProxyHost, locales.SysproxyDetailHost(), verge.DefaultProxyHost)
 	})
 }
 
@@ -111,9 +108,7 @@ func sysproxyBypassSection(c *mygoui.Context, d *SysproxyDetail, p theme.Palette
 				d.Error = ""
 			}
 		})
-		mygoui.TextArea(c, &d.Bypass).
-			Height(72).
-			Label(locales.SysproxyDetailBypass())
+		glassTextArea(c, &d.Bypass, locales.SysproxyDetailBypass(), 72)
 	})
 }
 
@@ -121,7 +116,7 @@ func sysproxyBypassSection(c *mygoui.Context, d *SysproxyDetail, p theme.Palette
 func sysproxyPACSection(c *mygoui.Context, d *SysproxyDetail, p theme.Palette) {
 	mygoui.Column(c).Gap(theme.SpaceXS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Switch(c, &d.EnablePAC).Label(locales.SysproxyDetailEnablePAC())
+			glassToggle(c, &d.EnablePAC, locales.SysproxyDetailEnablePAC())
 			mygoui.Text(c, locales.SysproxyDetailEnablePAC()).
 				FontSize(theme.TextBody).
 				TextColor(p.Text).
@@ -138,9 +133,7 @@ func sysproxyPACSection(c *mygoui.Context, d *SysproxyDetail, p theme.Palette) {
 				TextColor(p.TextFaint).
 				SingleLine()
 		}
-		mygoui.TextArea(c, &d.PACContent).
-			Height(88).
-			Label(locales.SysproxyDetailPACScript())
+		glassTextArea(c, &d.PACContent, locales.SysproxyDetailPACScript(), 88)
 	})
 }
 

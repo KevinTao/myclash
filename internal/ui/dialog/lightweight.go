@@ -46,10 +46,8 @@ func LightweightDialog(c *mygoui.Context, d *Lightweight, act LightweightActions
 		func(p theme.Palette) {
 			mygoui.Text(c, locales.LightweightHint()).
 				FontSize(theme.TextSmall).TextColor(p.TextMuted).Lines(0, 3)
-			mygoui.Checkbox(c, &d.AutoEnable, locales.LightweightAutoEnable())
-			mygoui.TextInput(c, &d.AutoMinutes).
-				FillWidth().
-				Label(locales.LightweightAutoMinutes())
+			glassCheckbox(c, &d.AutoEnable, locales.LightweightAutoEnable())
+			glassInput(c, &d.AutoMinutes, locales.LightweightAutoMinutes(), "")
 		},
 		func(p theme.Palette) {
 			lightweightFooter(c, p, d, act)

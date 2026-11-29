@@ -25,11 +25,25 @@ func TestApplyCustom_PresetAndOverridesAndReset(t *testing.T) {
 		t.Fatal("default 预设不应改动基础主色")
 	}
 
-	// 内置预设会更新主色与辅色。
-	aurora := ApplyCustom(base, CustomTokens{Preset: PresetAurora})
-	wantPrimary, _ := ParseHex("#0EA5E9")
-	if aurora.Accent != wantPrimary {
-		t.Fatalf("Aurora 预设主色未生效：%v != %v", aurora.Accent, wantPrimary)
+	// 内置预设会按深浅模式分别更新主色、辅色与氛围底布。
+	auroraLight := ApplyCustom(base, CustomTokens{Preset: PresetAurora})
+	wantAuroraLight, _ := ParseHex("#0284C7")
+	if auroraLight.Accent != wantAuroraLight {
+		t.Fatalf("Aurora 浅色预设主色未生效：%v != %v", auroraLight.Accent, wantAuroraLight)
+	}
+	if auroraLight.BgFrom == base.BgFrom {
+		t.Fatal("Aurora 预设背景渐变未生效")
+	}
+	auroraDark := ApplyCustom(DarkPalette(), CustomTokens{Preset: PresetAurora})
+	if auroraDark.Accent == auroraLight.Accent {
+		t.Fatal("Aurora 深浅模式应区分发光色与深墨色")
+	}
+	neon := ApplyCustom(DarkPalette(), CustomTokens{Preset: PresetNeon})
+	if neon.BgFrom == DarkPalette().BgFrom || neon.GlowPurple == DarkPalette().GlowPurple {
+		t.Fatal("Neon 预设深色氛围光效未生效")
+	}
+	if neon.Preset != PresetNeon || neon.RimAlpha <= DarkPalette().RimAlpha {
+		t.Fatalf("Neon 预设应提升高光描边强度：%v", neon.RimAlpha)
 	}
 
 	// 自定义颜色优先于预设，且覆盖语义色。

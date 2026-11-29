@@ -52,7 +52,7 @@ func NewController(cfg verge.Config) Controller {
 func ControllerDialog(c *mygoui.Context, d *Controller, act ControllerActions) {
 	renderSettingsModal(c, &d.Open, 480, locales.ClashControllerTitle(), d.Error,
 		func(p theme.Palette) {
-			mygoui.Checkbox(c, &d.Enable, locales.ClashControllerEnable())
+			glassCheckbox(c, &d.Enable, locales.ClashControllerEnable())
 			controllerAddrAndSecret(c, p, d)
 			controllerCORSSection(c, p, d)
 		},
@@ -67,7 +67,7 @@ func controllerAddrAndSecret(c *mygoui.Context, p theme.Palette, d *Controller) 
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.ClashControllerAddr()).
 			FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-		mygoui.TextInput(c, &d.Addr).FillWidth().Label(locales.ClashControllerAddr())
+		glassInput(c, &d.Addr, locales.ClashControllerAddr(), "")
 	})
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Row(c).AlignItems(mygoui.Center).Children(func() {
@@ -80,7 +80,7 @@ func controllerAddrAndSecret(c *mygoui.Context, p theme.Palette, d *Controller) 
 				}
 			}
 		})
-		mygoui.TextInput(c, &d.Secret).FillWidth().Label(locales.ClashControllerSecret())
+		glassInput(c, &d.Secret, locales.ClashControllerSecret(), "")
 	})
 }
 
@@ -89,8 +89,8 @@ func controllerCORSSection(c *mygoui.Context, p theme.Palette, d *Controller) {
 	mygoui.Column(c).Gap(4).Children(func() {
 		mygoui.Text(c, locales.ClashControllerCORSOrigins()).
 			FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-		mygoui.TextArea(c, &d.AllowOrigins).Height(64).Label(locales.ClashControllerCORSOrigins())
-		mygoui.Checkbox(c, &d.AllowPrivateNetwork, locales.ClashControllerCORSPrivate())
+		glassTextArea(c, &d.AllowOrigins, locales.ClashControllerCORSOrigins(), 64)
+		glassCheckbox(c, &d.AllowPrivateNetwork, locales.ClashControllerCORSPrivate())
 	})
 }
 

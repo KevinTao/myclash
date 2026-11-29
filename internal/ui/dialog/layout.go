@@ -83,13 +83,13 @@ func LayoutSettingsDialog(c *mygoui.Context, d *LayoutSettings, act LayoutSettin
 // layoutCheckboxes 绘制全部布局与托盘布尔选项。
 func layoutCheckboxes(c *mygoui.Context, d *LayoutSettings) {
 	mygoui.Column(c).Gap(6).Children(func() {
-		mygoui.Checkbox(c, &d.TrafficGraph, locales.LayoutTrafficGraph())
-		mygoui.Checkbox(c, &d.MemoryUsage, locales.LayoutMemoryUsage())
-		mygoui.Checkbox(c, &d.ProxyGroupIcon, locales.LayoutProxyGroupIcon())
-		mygoui.Checkbox(c, &d.CollapseNav, locales.LayoutCollapseNav())
-		mygoui.Checkbox(c, &d.SystemTitleBar, locales.LayoutSystemTitleBar())
-		mygoui.Checkbox(c, &d.PauseTrafficOnBlur, locales.LayoutPauseTrafficOnBlur())
-		mygoui.Checkbox(c, &d.TrayShowSpeed, locales.LayoutTrayShowSpeed())
+		glassCheckbox(c, &d.TrafficGraph, locales.LayoutTrafficGraph())
+		glassCheckbox(c, &d.MemoryUsage, locales.LayoutMemoryUsage())
+		glassCheckbox(c, &d.ProxyGroupIcon, locales.LayoutProxyGroupIcon())
+		glassCheckbox(c, &d.CollapseNav, locales.LayoutCollapseNav())
+		glassCheckbox(c, &d.SystemTitleBar, locales.LayoutSystemTitleBar())
+		glassCheckbox(c, &d.PauseTrafficOnBlur, locales.LayoutPauseTrafficOnBlur())
+		glassCheckbox(c, &d.TrayShowSpeed, locales.LayoutTrayShowSpeed())
 	})
 }
 
@@ -98,11 +98,11 @@ func layoutSelects(c *mygoui.Context, p theme.Palette, d *LayoutSettings) {
 	mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.LayoutTrayStyle()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.Select(c, &d.TrayIconStyle, trayStyleOptions).Label(locales.LayoutTrayStyle())
+			glassSelect(c, &d.TrayIconStyle, trayStyleOptions, locales.LayoutTrayStyle())
 		})
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.LayoutNotifyPosition()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.Select(c, &d.NotificationPosition, notifyPosOptions).Label(locales.LayoutNotifyPosition())
+			glassSelect(c, &d.NotificationPosition, notifyPosOptions, locales.LayoutNotifyPosition())
 		})
 	})
 }

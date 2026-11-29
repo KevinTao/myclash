@@ -84,15 +84,15 @@ func themePresetAndScale(c *mygoui.Context, p theme.Palette, d *ThemeCustom) {
 	mygoui.Row(c).Gap(theme.SpaceS).Children(func() {
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.ThemeCustomPreset()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.Select(c, &d.Preset, theme.PresetNames()).Label(locales.ThemeCustomPreset())
+			glassSelect(c, &d.Preset, theme.PresetNames(), locales.ThemeCustomPreset())
 		})
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.ThemeCustomRadius()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.Select(c, &d.RadiusScale, themeRadiusOptions).Label(locales.ThemeCustomRadius())
+			glassSelect(c, &d.RadiusScale, themeRadiusOptions, locales.ThemeCustomRadius())
 		})
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, locales.ThemeCustomDensity()).FontSize(theme.TextMicro).TextColor(p.TextMuted)
-			mygoui.Select(c, &d.Density, themeDensityOptions).Label(locales.ThemeCustomDensity())
+			glassSelect(c, &d.Density, themeDensityOptions, locales.ThemeCustomDensity())
 		})
 	})
 }
@@ -114,11 +114,11 @@ func colorPairRow(
 	mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, l1).FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-			mygoui.TextInput(c, v1).FillWidth().Label(l1).Placeholder("#0EA5E9")
+			glassInput(c, v1, l1, "#0EA5E9")
 		})
 		mygoui.Column(c).Grow(1).Gap(4).Children(func() {
 			mygoui.Text(c, l2).FontSize(theme.TextMicro).TextColor(p.TextMuted).SingleLine()
-			mygoui.TextInput(c, v2).FillWidth().Label(l2).Placeholder("#14B8A6")
+			glassInput(c, v2, l2, "#14B8A6")
 		})
 	})
 }

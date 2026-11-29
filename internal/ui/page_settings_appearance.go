@@ -2,6 +2,7 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/button"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -27,6 +28,8 @@ func (s *Shell) settingsAppearanceGroup(c *mygoui.Context, snap app.Snapshot, p 
 		s.appearanceLanguageRow(c, cfg, p)
 		widget.Divider(c, p)
 		s.appearanceThemeModeRow(c, cfg, p)
+		widget.Divider(c, p)
+		s.appearanceGlassStyleRow(c, cfg, p)
 		widget.Divider(c, p)
 		s.appearancePresetAndDialogs(c, cfg, p)
 	})
@@ -54,6 +57,17 @@ func (s *Shell) appearanceThemeModeRow(c *mygoui.Context, cfg verge.Config, p th
 	})
 }
 
+// appearanceGlassStyleRow 绘制 goglass 组件风格切换行（Solid / Liquid / Lens）。
+func (s *Shell) appearanceGlassStyleRow(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
+	settingsChoiceRow(c, p, "组件风格", cfg.GlassStyle, []settingChoice{
+		{verge.GlassStyleSolid, "Solid 烟熏玻璃"},
+		{verge.GlassStyleLiquid, "Liquid 液态玻璃"},
+		{verge.GlassStyleLens, "Lens 光学折射"},
+	}, func(style string) {
+		logUIFailure("切换组件风格失败", s.app.SetGlassStyle(style))
+	})
+}
+
 // appearancePresetAndDialogs 绘制主题预设快捷按钮与定制/布局弹窗入口（ST-22、ST-23）。
 func (s *Shell) appearancePresetAndDialogs(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
 	mygoui.Column(c).Gap(theme.SpaceS).Children(func() {
@@ -63,7 +77,22 @@ func (s *Shell) appearancePresetAndDialogs(c *mygoui.Context, cfg verge.Config, 
 			mygoui.Spacer(c)
 			for _, preset := range theme.PresetNames() {
 				active := cfg.ThemeSetting.Preset == preset
-				if widget.SmallButton(c, p, nil, preset, active).Clicked() && !active {
+				variant := ggbutton.Outline
+				if active {
+					variant = ggbutton.Primary
+				}
+				swatch := theme.PresetSwatch(preset)
+				label := theme.PresetLabel(preset)
+				btn := ggbutton.New(c, label, variant, ggbutton.SM,
+					buttonSkin(p),
+					ggbutton.Name(label),
+					ggbutton.Content(func() {
+						mygoui.Box(c).Size(8, 8).Radius(4).Background(swatch).
+							Shadow(0, 0, 6, 0, swatch.Alpha(0.55))
+						mygoui.Text(c, label).FontSize(12.8).FontWeight(500).SingleLine()
+					}),
+				)
+				if btn.Clicked() && !active {
 					ts := cfg.ThemeSetting
 					ts.Preset = preset
 					logUIFailure("切换主题预设失败", s.app.SaveThemeSetting(ts))
