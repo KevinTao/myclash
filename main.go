@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
@@ -271,6 +272,7 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	// 守卫与网络监视在窗口就绪后启动；退出时由 Shutdown 停止。
 	a.StartProxyGuard(context.Background())
 	a.StartNetworkWatch(context.Background())
+	a.StartSysInfoWatch(context.Background())
 	// 迁移/修复向导：非阻塞，条件变化（指纹变化）后才会再次出现。
 	a.CheckMigration()
 	a.StartScheduler()
@@ -278,6 +280,17 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	_ = a.RefreshLocalBackups()
 	a.StartBackupScheduler()
 	a.CheckUpdateOnStartup()
+	// 每次打开应用时自动执行一次网络连通性检测；若内核正在启动则先等待就绪（最多 5 秒）。
+	go func() {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if a.Snapshot().Run.Phase == app.PhaseReady {
+				break
+			}
+			time.Sleep(150 * time.Millisecond)
+		}
+		a.StartNetDiag()
+	}()
 }
 
 // closeToTray 让关闭窗口只隐藏并按配置调度轻量模式；编辑器有未保存修改时先询问。

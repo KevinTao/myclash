@@ -59,6 +59,8 @@ func (a *App) DisableTun() {
 		defer cancel()
 		if err := a.disableTunBlocking(ctx); err != nil {
 			logWarn("关闭 TUN 失败", err)
+		} else {
+			a.triggerAutoNetDiag()
 		}
 	}()
 }
@@ -242,6 +244,7 @@ func (a *App) finishTunOn(iface string, settings TunSettingsView) {
 	})
 	a.ResolveFailure(failureTunEnable)
 	a.notify("success", "TUN 已开启", "全部流量将由内核接管。", "")
+	a.triggerAutoNetDiag()
 }
 
 // rollbackTun 回滚到开启/关闭前的偏好与模式，并记录失败项。

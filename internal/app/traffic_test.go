@@ -199,3 +199,26 @@ func TestMinuteBuckets_KeepsLatestWindow(t *testing.T) {
 		t.Fatalf("最旧桶 = %v, want 2", b.downHist[0])
 	}
 }
+
+func TestMinuteBuckets_SnapshotIncludesActiveMinute(t *testing.T) {
+	t.Parallel()
+	var b minuteBuckets
+	start := time.Unix(600, 0)
+	b.key = start.Unix() / 60
+
+	if _, _, cnt := b.snapshot(); cnt != 0 {
+		t.Fatalf("无流量时快照桶数 = %d, want 0", cnt)
+	}
+
+	b.add(start.Add(5*time.Second), 1024, 256)
+	down, up, cnt := b.snapshot()
+	if cnt != 1 || down[0] != 1024 || up[0] != 256 {
+		t.Fatalf("首分钟快照 = count:%d down:%v up:%v", cnt, down[0], up[0])
+	}
+
+	b.add(start.Add(65*time.Second), 512, 128)
+	down, up, cnt = b.snapshot()
+	if cnt != 2 || down[0] != 1024 || down[1] != 512 || up[1] != 128 {
+		t.Fatalf("跨分钟快照 = count:%d down:%v/%v up:%v", cnt, down[0], down[1], up[1])
+	}
+}

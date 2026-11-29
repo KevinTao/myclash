@@ -74,6 +74,8 @@ type App struct {
 	kernelMu sync.Mutex
 	// noticeSeq 在 mu 保护下生成单调递增的通知 ID。
 	noticeSeq uint64
+	// modeSeq 递增标记每次异步切换分流模式的请求序号，丢弃乱序返回。
+	modeSeq atomic.Uint64
 
 	dir      string
 	importer importRunner

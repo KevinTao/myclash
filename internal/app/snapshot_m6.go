@@ -51,6 +51,10 @@ type m6State struct {
 	unlockCancel context.CancelFunc
 	unlockClient *http.Client
 
+	netDiagMu     sync.Mutex
+	netDiagCancel context.CancelFunc
+	netDiagClient *http.Client
+
 	updaterMu      sync.Mutex
 	updaterBackend updater.Backend
 	updaterRelease *updater.Release

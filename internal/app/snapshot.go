@@ -19,6 +19,10 @@ type RunState struct {
 	Phase Phase
 	// Mode 是代理模式（rule/global/direct）；未知值原样展示。
 	Mode string
+	// ModeError 是最近一次切换分流模式失败的可读原因；切换成功时清空。
+	ModeError string
+	// ModeRejectSeq 每次切换分流模式失败时递增，供界面触发回弹抖动反馈。
+	ModeRejectSeq int
 	// Nodes 是当前配置的节点数量，用于空态判断。
 	Nodes int
 	// Failure 是失败类别，仅 PhaseFailed 时非空。
@@ -37,6 +41,8 @@ type RunState struct {
 type Settings struct {
 	// ThemeMode 取 light、dark 或 system。
 	ThemeMode string
+	// GlassStyle 取 solid、liquid 或 lens。
+	GlassStyle string
 	// Language 是 BCP 47 标签；空表示跟随系统。
 	Language string
 	// StartPage 是启动时显示的页面路径。
@@ -59,6 +65,8 @@ type ProfileView struct {
 	Usable bool
 	// Reason 是不可用的原因。
 	Reason string
+	// Usage 是当前订阅的流量额度与到期信息。
+	Usage ProfileUsage
 }
 
 // RegionRef 是从节点名派生出的地区引用。解析失败时 Label 为「未标注」，
@@ -372,6 +380,10 @@ type Snapshot struct {
 	Backup BackupView
 	// Unlock 是流媒体与 AI 解锁检测视图（M6）。
 	Unlock UnlockView
+	// NetDiag 是首页网络诊断（出口 IP 与站点连通性）视图。
+	NetDiag NetDiagView
+	// SysInfo 是首页系统信息（程序内存/CPU 占用、系统版本、内核版本）视图。
+	SysInfo SystemInfoView
 	// Updater 是应用自动更新视图（M6）。
 	Updater updater.State
 	// Notices 是待展示的非阻塞通知。
@@ -382,7 +394,7 @@ type Snapshot struct {
 func DefaultSnapshot() Snapshot {
 	return Snapshot{
 		Run:      RunState{Phase: PhaseNotRunning, Mode: "rule"},
-		Verge:    Settings{ThemeMode: "system", StartPage: "/", AutoCloseConnection: true},
+		Verge:    Settings{ThemeMode: "system", GlassStyle: "liquid", StartPage: "/", AutoCloseConnection: true},
 		Proxies:  ProxiesView{Prefs: defaultProxiesPrefs()},
 		Conns:    defaultConnectionsVM(),
 		Logs:     defaultLogsVM(),
@@ -390,6 +402,8 @@ func DefaultSnapshot() Snapshot {
 		Settings: defaultSettingsView(),
 		Backup:   defaultBackupView(),
 		Unlock:   defaultUnlockView(),
+		NetDiag:  defaultNetDiagView(),
+		SysInfo:  defaultSystemInfoView(),
 		Updater:  defaultUpdaterState(),
 	}
 }

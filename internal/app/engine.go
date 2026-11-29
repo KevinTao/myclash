@@ -354,26 +354,42 @@ func replaySelectedMap(cli kernelClient, selected map[string]string) {
 // 进程内内核关闭了 REST 的 PATCH /configs，所以这里走内核自身的接口，
 // 而不是发 HTTP 请求。
 
-// SetMode 切换代理模式并刷新快照。
+// SetMode 异步切换代理模式并刷新快照，不阻塞 UI 主线程。
 //
-// 进程内内核关闭了 REST 的 PATCH /configs，所以这里走内核自身的接口，
-// 而不是发 HTTP 请求。
+// 进程内内核关闭了 REST 的 PATCH /configs，所以这里走内核自身的接口；
+// 失败时仅记录错误并通知界面回弹，不误把运行中的内核标记为 PhaseFailed。
 func (a *App) SetMode(mode string) {
 	eng, _ := a.kernelDeps()
 	if eng == nil {
 		return
 	}
-	if err := eng.SetMode(mode); err != nil {
-		a.failRun(errs.KindOf(err), err.Error())
-		return
-	}
-	actual := eng.Mode()
-	a.publish(func(s *Snapshot) {
-		s.Run.Mode = actual
-		s.Run.Failure = ""
-		s.Run.FailureDetail = ""
-	})
-	a.maybeAutoCloseConnections("mode:" + actual)
+	seq := a.modeSeq.Add(1)
+	go func() {
+		if err := eng.SetMode(mode); err != nil {
+			if a.modeSeq.Load() != seq {
+				return
+			}
+			detail := logger.Sanitize(err.Error())
+			slog.Warn("切换分流模式失败", "mode", mode, "err", detail)
+			a.publish(func(s *Snapshot) {
+				s.Run.ModeError = detail
+				s.Run.ModeRejectSeq++
+			})
+			a.notify("error", "切换分流模式失败", detail, "")
+			return
+		}
+		if a.modeSeq.Load() != seq {
+			return
+		}
+		actual := eng.Mode()
+		a.publish(func(s *Snapshot) {
+			s.Run.Mode = actual
+			s.Run.ModeError = ""
+			s.Run.Failure = ""
+			s.Run.FailureDetail = ""
+		})
+		a.maybeAutoCloseConnections("mode:" + actual)
+	}()
 }
 
 // syncMode 把内核当前模式同步进快照，供启动时使用。

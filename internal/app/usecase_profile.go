@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"path/filepath"
-	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/errs"
@@ -102,13 +101,9 @@ func (a *App) Restore() {
 	}
 
 	vm := a.loadProfiles()
+	card := profileViewOf(dir, item, a.nowTime())
 	a.publish(func(s *Snapshot) {
-		s.Home.Profile = ProfileView{
-			HasProfile: true,
-			Name:       item.Name,
-			UpdatedAt:  time.Unix(item.Updated, 0).Format("2006-01-02 15:04"),
-			Usable:     item.Status == profiles.StatusActive,
-		}
+		s.Home.Profile = card
 		s.Profiles = vm
 	})
 	a.startKernelFor(item)
@@ -126,14 +121,10 @@ func (a *App) finishImport(item profiles.Item, err error, addOnly bool) {
 	}
 
 	vm := a.loadProfiles()
+	card := profileViewOf(a.DataDir(), item, a.nowTime())
 	a.publish(func(s *Snapshot) {
 		if !addOnly {
-			s.Home.Profile = ProfileView{
-				HasProfile: true,
-				Name:       item.Name,
-				UpdatedAt:  time.Unix(item.Updated, 0).Format("2006-01-02 15:04"),
-				Usable:     item.Status == profiles.StatusActive,
-			}
+			s.Home.Profile = card
 		}
 		s.Home.Import = ImportState{Done: true}
 		s.Profiles = vm

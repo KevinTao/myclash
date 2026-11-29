@@ -254,6 +254,7 @@ func (a *App) finishSysproxyApply(enabled bool, err error) {
 		s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
 	})
 	a.maybeAutoCloseConnections("sysproxy")
+	a.triggerAutoNetDiag()
 }
 
 // applySysproxyOnce 用本进程权限写入一次系统代理。

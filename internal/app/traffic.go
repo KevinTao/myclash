@@ -41,6 +41,16 @@ func (b *minuteBuckets) add(now time.Time, down, up float64) {
 	b.up += up
 }
 
+// snapshot 返回用于图表展示的分钟桶切片，包含当前尚未结束的这一分钟，
+// 避免启动首分钟内流量统计图一直显示为空。
+func (b *minuteBuckets) snapshot() (down, up [TrafficMinutes]float64, count int) {
+	down, up, count = b.downHist, b.upHist, b.count
+	if b.key != 0 && (b.down > 0 || b.up > 0 || count > 0) {
+		count = appendSamples(&down, &up, b.down, b.up, count)
+	}
+	return down, up, count
+}
+
 // startTraffic 启动内核流量的每秒采样。
 func (a *App) startTraffic(cli kernelClient) {
 	src, ok := cli.(trafficSource)
@@ -105,8 +115,9 @@ func (a *App) sampleTraffic(ctx context.Context, src trafficSource) {
 		if a.IsTrafficRenderPaused() {
 			return
 		}
+		minDown, minUp, minCount := minutes.snapshot()
 		a.publishTraffic(got, down, up, downHist, upHist, count,
-			minutes.downHist, minutes.upHist, minutes.count)
+			minDown, minUp, minCount)
 	}
 
 	sample()

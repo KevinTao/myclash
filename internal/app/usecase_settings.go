@@ -106,6 +106,14 @@ func (a *App) SetThemeMode(mode string) error {
 	})
 }
 
+// SetGlassStyle 切换 goglass 组件风格（solid/liquid/lens）并持久化。
+func (a *App) SetGlassStyle(style string) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.GlassStyle = style
+		return nil
+	})
+}
+
 // SaveThemeSetting 校验并保存主题预设与自定义令牌（ST-22）。
 func (a *App) SaveThemeSetting(ts verge.ThemeSetting) error {
 	return a.UpdateSettings(func(cfg *verge.Config) error {
@@ -150,6 +158,7 @@ func (a *App) publishSettingsConfig(cfg verge.Config, uiSt uistate.SettingsState
 	a.publish(func(s *Snapshot) {
 		s.Verge = Settings{
 			ThemeMode:           cfg.ThemeMode,
+			GlassStyle:          cfg.GlassStyle,
 			Language:            cfg.Language,
 			StartPage:           cfg.StartPage,
 			TrayClick:           cfg.TrayClick,

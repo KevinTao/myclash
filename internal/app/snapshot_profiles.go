@@ -61,14 +61,24 @@ type ProfileRow struct {
 type ProfileUsage struct {
 	// Used 与 Total 是已用/总量；缺失时为占位符。
 	Used, Total string
+	// Remaining 是剩余流量文本；缺失时为空。
+	Remaining string
 	// Expire 是到期时间；缺失时为占位符。
 	Expire string
+	// Fraction 是已用流量占总额度的比例（0..1）；无总额度时为 0。
+	Fraction float64
+	// HasQuota 表示是否同时具备已用与总额度，可用于绘制进度条。
+	HasQuota bool
 	// Has 表示至少有一项可用。
 	Has bool
+	// Expired 表示订阅已超过到期时间。
+	Expired bool
 	// ExpiringSoon 表示将在 3 天内到期。
 	ExpiringSoon bool
 	// DaysLeft 是距到期的天数（向上取整）。
 	DaysLeft int
+	// ResetDays 是距下次流量重置的天数；0 表示未知。
+	ResetDays int
 }
 
 // ProfilesVM 是配置页的展示数据。
@@ -184,25 +194,32 @@ func (a *App) loadProfilesAndCard() (ProfilesVM, ProfileView) {
 	if len(vm.Rows) == 0 {
 		vm.EmptyKind = "none"
 	}
-	return vm, profileCardOf(idx)
+	return vm, profileCardOf(dir, idx, now)
 }
 
 // profileCardOf 根据索引的 CurrentItem 构造首页当前配置卡片。
-func profileCardOf(idx profiles.Index) ProfileView {
+func profileCardOf(dir string, idx profiles.Index, now time.Time) ProfileView {
 	cur, ok := idx.CurrentItem()
 	if !ok {
 		return ProfileView{}
 	}
+	return profileViewOf(dir, cur, now)
+}
+
+// profileViewOf 把单个配置项转成首页当前配置卡片，附带流量与到期信息。
+func profileViewOf(dir string, cur profiles.Item, now time.Time) ProfileView {
 	updatedAt := ""
 	if cur.Updated > 0 {
 		updatedAt = time.Unix(cur.Updated, 0).Format("2006-01-02 15:04")
 	}
+	usage := mergeUsageFallback(dir, cur, usageOf(cur, now), now)
 	return ProfileView{
 		HasProfile: true,
 		Name:       cur.Name,
 		UpdatedAt:  updatedAt,
 		Usable:     cur.Status == profiles.StatusActive,
 		Reason:     cur.LastError,
+		Usage:      usage,
 	}
 }
 
@@ -259,26 +276,44 @@ func usageOf(it profiles.Item, now time.Time) ProfileUsage {
 	}
 	up, hasUp := it.Extra["upload"]
 	down, hasDown := it.Extra["download"]
+	var usedBytes int64
 	if hasUp && hasDown {
-		u.Used = humanBytes(parseInt(up) + parseInt(down))
+		usedBytes = max(parseInt(up)+parseInt(down), 0)
+		u.Used = humanBytes(usedBytes)
 		u.Has = true
 	}
 	if total, ok := it.Extra["total"]; ok && total != "0" {
-		u.Total = humanBytes(parseInt(total))
-		u.Has = true
-	}
-	if exp, ok := it.Extra["expire"]; ok {
-		if ts := parseInt(exp); ts > 0 {
-			expireAt := time.Unix(ts, 0)
-			u.Expire = expireAt.Format("2006-01-02")
+		if totalBytes := parseInt(total); totalBytes > 0 {
+			u.Total = humanBytes(totalBytes)
 			u.Has = true
-			if remaining := expireAt.Sub(now); remaining > 0 && remaining <= expireWarnWindow {
-				u.ExpiringSoon = true
-				u.DaysLeft = int((remaining + 24*time.Hour - 1) / (24 * time.Hour))
+			if hasUp && hasDown {
+				u.Remaining = humanBytes(max(totalBytes-usedBytes, 0))
+				u.Fraction = max(0, min(1, float64(usedBytes)/float64(totalBytes)))
+				u.HasQuota = true
 			}
 		}
 	}
+	if exp, ok := it.Extra["expire"]; ok {
+		if ts := parseInt(exp); ts > 0 {
+			applyExpireTime(&u, time.Unix(ts, 0), now)
+		}
+	}
 	return u
+}
+
+// applyExpireTime 把到期时间写入 ProfileUsage，并计算是否过期或即将到期。
+func applyExpireTime(u *ProfileUsage, expireAt, now time.Time) {
+	u.Expire = expireAt.Format("2006-01-02")
+	u.Has = true
+	remaining := expireAt.Sub(now)
+	if remaining <= 0 {
+		u.Expired = true
+		return
+	}
+	if remaining <= expireWarnWindow {
+		u.ExpiringSoon = true
+		u.DaysLeft = int((remaining + 24*time.Hour - 1) / (24 * time.Hour))
+	}
 }
 
 // notifyExpiring 在订阅到期前 3 天提示一次，同一到期时间一天内不重复。
