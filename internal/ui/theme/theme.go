@@ -8,13 +8,6 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 )
 
-// 主题模式。与设置中的 theme_mode 取值一致。
-const (
-	ModeSystem = "system"
-	ModeLight  = "light"
-	ModeDark   = "dark"
-)
-
 // 尺寸令牌，单位 DIP。数值取自设计稿 docs/desgin/index.html 的样式表；
 // 同名组件在页面与对话框里必须用同一档。
 const (
@@ -172,122 +165,9 @@ func Shade(c mygoui.Color, t float32) mygoui.Color {
 	return c.Mix(mygoui.RGBA(0, 0, 0, 1), t)
 }
 
-// LightPalette 返回浅色方案的不透明色板。
-//
-// 分三段构造：容器与文字、强调色与语义色、光效与装饰；装成一份色板返回，
-// 避免一个函数塞进整张色表。
-func LightPalette() Palette {
-	p := Palette{Dark: false}
-	lightChrome(&p)
-	lightAccents(&p)
-	lightEffects(&p)
-	return p
-}
-
-// lightChrome 填充浅色的容器、卡片与文字颜色。
-func lightChrome(p *Palette) {
-	p.Window = mygoui.Hex("#f5f5f7")
-	p.Topbar = mygoui.Hex("#ffffff")
-	p.Tabbar = mygoui.Hex("#fbfbfd")
-	p.Content = mygoui.Hex("#fafafc")
-	p.Toolbar = mygoui.RGBA(255, 255, 255, 0.16)
-
-	p.Card = mygoui.Hex("#ffffff")
-	p.CardSubtle = mygoui.RGBA(120, 120, 128, 0.07)
-	p.CardHover = mygoui.Hex("#ffffff")
-	p.CardSolid = mygoui.Hex("#ffffff")
-	p.CardHighlight = mygoui.RGBA(255, 255, 255, 0.90)
-	p.CardBorder = mygoui.RGBA(60, 60, 67, 0.10)
-	p.Separator = mygoui.RGBA(60, 60, 67, 0.10)
-	p.Fill = mygoui.RGBA(120, 120, 128, 0.11)
-	p.FillStrong = mygoui.RGBA(120, 120, 128, 0.20)
-
-	p.Text = mygoui.Hex("#1d1d1f")
-	p.TextMuted = mygoui.RGBA(60, 60, 67, 0.74)
-	p.TextFaint = mygoui.RGBA(60, 60, 67, 0.50)
-}
-
-// lightAccents 填充浅色的强调色、语义色与首屏渐变。
-func lightAccents(p *Palette) {
-	p.Accent = mygoui.Hex("#007aff")
-	p.AccentSoft = mygoui.RGBA(0, 122, 255, 0.12)
-	p.AccentBorder = mygoui.RGBA(0, 122, 255, 0.35)
-	p.AccentPressed = mygoui.Hex("#0062cc")
-	p.AccentInk = mygoui.Hex("#0058c4")
-	p.AccentText = mygoui.Hex("#ffffff")
-	p.PrimaryFrom = mygoui.Hex("#1a8cff")
-	p.PrimaryTo = mygoui.Hex("#0077ed")
-
-	p.Blue = mygoui.Hex("#007aff")
-	p.Purple = mygoui.Hex("#af52de")
-	p.PurpleSoft = mygoui.RGBA(175, 82, 222, 0.12)
-	p.PurpleText = mygoui.Hex("#8e3fc2")
-
-	p.Green = mygoui.Hex("#34c759")
-	p.GreenSoft = mygoui.RGBA(52, 199, 89, 0.14)
-	p.GreenText = mygoui.Hex("#167f33")
-	p.Orange = mygoui.Hex("#ff9500")
-	p.OrangeSoft = mygoui.RGBA(255, 149, 0, 0.14)
-	p.OrangeText = mygoui.Hex("#8f5500")
-	p.Red = mygoui.Hex("#ff3b30")
-	p.RedSoft = mygoui.RGBA(255, 59, 48, 0.14)
-	p.RedText = mygoui.Hex("#c0271e")
-
-	p.HeroFrom = mygoui.RGBA(0, 122, 255, 0.10)
-	p.HeroMid = mygoui.RGBA(175, 82, 222, 0.08)
-	p.HeroTo = mygoui.RGBA(255, 149, 0, 0.06)
-
-	p.ChartDown = mygoui.Hex("#0a84ff")
-	p.ChartDownTop = mygoui.RGBA(10, 132, 255, 0.28)
-	p.ChartUp = mygoui.Hex("#af52de")
-	p.ChartUpTop = mygoui.RGBA(175, 82, 222, 0.26)
-}
-
-// lightEffects 填充浅色的阴影、光效、分段与文档图标渐变。
-func lightEffects(p *Palette) {
-	p.RingTrack = mygoui.RGBA(120, 120, 128, 0.18)
-	p.Shadow = mygoui.RGBA(0, 0, 0, 0.10)
-	p.ShadowSoft = mygoui.RGBA(0, 0, 0, 0.03)
-	p.ShadowDeep = mygoui.RGBA(0, 0, 0, 0.05)
-	p.Preset = PresetDefault
-	p.RimAlpha = 0.24
-	p.BgFrom = mygoui.Hex("#e2e7f2")
-	p.BgMid = mygoui.Hex("#e8ecf4")
-	p.BgTo = mygoui.Hex("#e0eaef")
-	p.GlowBlue = mygoui.RGBA(56, 142, 240, 0.13)
-	p.GlowPurple = mygoui.RGBA(147, 90, 230, 0.11)
-	p.GlowTeal = mygoui.RGBA(20, 168, 156, 0.09)
-	p.GlowWarm = mygoui.RGBA(220, 88, 152, 0.07)
-
-	p.HeroInsetTop = mygoui.RGBA(255, 255, 255, 0.65)
-	p.HeroInsetEdge = mygoui.RGBA(255, 255, 255, 0.20)
-	p.HeroShadow = mygoui.RGBA(0, 122, 255, 0.10)
-
-	p.TabFrom = mygoui.RGBA(255, 255, 255, 0.95)
-	p.TabTo = mygoui.RGBA(255, 255, 255, 0.82)
-	p.SegmentFrom = mygoui.RGBA(255, 255, 255, 1)
-	p.SegmentTo = mygoui.RGBA(255, 255, 255, 0.88)
-
-	p.GroupHeadFrom = mygoui.RGBA(255, 255, 255, 0.30)
-	p.RowFrom = mygoui.RGBA(0, 122, 255, 0.10)
-	p.RowTo = mygoui.RGBA(0, 122, 255, 0.04)
-	p.DotRing = mygoui.RGBA(0, 122, 255, 0.18)
-
-	p.DocBlueFrom = mygoui.Hex("#5e9eff")
-	p.DocBlueTo = mygoui.Hex("#007aff")
-	p.DocPurpleFrom = mygoui.Hex("#c77af5")
-	p.DocPurpleTo = mygoui.Hex("#9b4dd6")
-	p.DocGrayFrom = mygoui.Hex("#a3a3ab")
-	p.DocGrayTo = mygoui.Hex("#7a7a82")
-	p.DocOrangeFrom = mygoui.Hex("#ffc04d")
-	p.DocOrangeTo = mygoui.Hex("#f28b00")
-}
-
-// DarkPalette 返回深色方案的不透明色板。
-//
-// 与 LightPalette 结构一致、仅取值不同；合并两者会牺牲可读性。
+// DarkPalette 返回不透明的深色色板。
 func DarkPalette() Palette {
-	p := Palette{Dark: true}
+	var p Palette
 	darkChrome(&p)
 	darkAccents(&p)
 	darkEffects(&p)
@@ -359,7 +239,6 @@ func darkEffects(p *Palette) {
 	p.Shadow = mygoui.RGBA(0, 0, 0, 0.55)
 	p.ShadowSoft = mygoui.RGBA(0, 0, 0, 0.15)
 	p.ShadowDeep = mygoui.RGBA(0, 0, 0, 0.30)
-	p.Preset = PresetDefault
 	p.RimAlpha = 0.40
 	p.BgFrom = mygoui.Hex("#151428")
 	p.BgMid = mygoui.Hex("#14192b")
@@ -398,10 +277,7 @@ func darkEffects(p *Palette) {
 //
 // 只在列表启用 Selected/Selection 时使用；其余控件仍跟着窗口主题。
 func ListTheme(p Palette) *mygoui.Theme {
-	t := Light()
-	if p.Dark {
-		t = Dark()
-	}
+	t := Dark()
 	t.Background = mygoui.Transparent
 	t.Accent = p.AccentSoft
 	t.InactiveAccent = p.AccentSoft
@@ -412,10 +288,6 @@ func ListTheme(p Palette) *mygoui.Theme {
 }
 
 // style 把色板写进框架主题。
-//
-// 三处主题（浅色、深色、跟随系统）都走这一条路径：跟随系统时框架主题由桌面
-// 外观决定，但控件外观必须与其他两种模式完全一致，否则会出现只在某一模式
-// 下才有的描边、圆角或次要文字色。
 func style(t *mygoui.Theme, p Palette) {
 	t.Background = p.Content
 	t.Surface = p.Card
@@ -438,13 +310,6 @@ func style(t *mygoui.Theme, p Palette) {
 	t.Spacing = 4
 }
 
-// Light 返回浅色方案的 UI 主题。
-func Light() *mygoui.Theme {
-	t := *mygoui.LightTheme()
-	style(&t, LightPalette())
-	return &t
-}
-
 // Dark 返回深色方案的 UI 主题。
 func Dark() *mygoui.Theme {
 	t := *mygoui.DarkTheme()
@@ -452,21 +317,7 @@ func Dark() *mygoui.Theme {
 	return &t
 }
 
-// Apply 按 mode 设置窗口主题。system 表示跟随桌面外观。
-func Apply(c *mygoui.Context, mode string) {
-	switch mode {
-	case ModeLight:
-		c.SetTheme(Light())
-	case ModeDark:
-		c.SetTheme(Dark())
-	default:
-		// 跟随系统：框架已经按桌面外观构造了主题，只覆盖设计令牌。
-		t := *c.Theme()
-		p := LightPalette()
-		if t.Dark {
-			p = DarkPalette()
-		}
-		style(&t, p)
-		c.SetTheme(&t)
-	}
+// Apply 为当前界面应用深色主题。
+func Apply(c *mygoui.Context) {
+	c.SetTheme(Dark())
 }

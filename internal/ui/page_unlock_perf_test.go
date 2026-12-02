@@ -27,7 +27,7 @@ func TestUnlockPage_RenderBudget(t *testing.T) {
 
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		s := sh.app.Snapshot()
-		theme.Apply(c, s.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.unlockPage(c, s, p)

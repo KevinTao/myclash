@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggprogress "github.com/kevintao/goglass/progress"
+	ggprogress "github.com/kevintao/goglass/components/progress"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"

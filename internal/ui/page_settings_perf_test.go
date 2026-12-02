@@ -30,7 +30,7 @@ func BenchmarkSettingsPage_1180(b *testing.B) {
 	sh := New(app.NewWithState(snap))
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		s := sh.app.Snapshot()
-		theme.Apply(c, s.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.settingsPage(c, s, p)
@@ -55,7 +55,7 @@ func BenchmarkSettingsPage_AllGroupsAndSearch_1180(b *testing.B) {
 	}
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		s := sh.app.Snapshot()
-		theme.Apply(c, s.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.settingsPage(c, s, p)
@@ -87,7 +87,7 @@ func TestSettingsPage_AllGroupsAndSearchRenderBudget(t *testing.T) {
 	}
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		s := sh.app.Snapshot()
-		theme.Apply(c, s.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.settingsPage(c, s, p)

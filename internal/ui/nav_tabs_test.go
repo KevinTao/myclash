@@ -114,3 +114,76 @@ func TestNavTabs_FitsNarrowWindow(t *testing.T) {
 		t.Fatalf("设置按钮缺失或超出窗口: %+v (ok=%v)", r, ok)
 	}
 }
+
+// TestNavTabs_ReturnFromSettingsByClickingOriginalTab 验证从任意模块进入「设置」后，
+// 直接点击原模块标签即可返回，无需先切换到其他模块。
+func TestNavTabs_ReturnFromSettingsByClickingOriginalTab(t *testing.T) {
+	shell := New(app.NewWithState(app.DefaultSnapshot()))
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+
+	// 先切到「代理」，再点「设置」。
+	proxies := navTab(t, tt, locales.NavProxies())
+	tt.ClickAt(proxies.Bounds.X+proxies.Bounds.W/2, proxies.Bounds.Y+proxies.Bounds.H/2)
+	tt.Frame()
+	if got := shell.router.Path(); got != "/proxies" {
+		t.Fatalf("初始切换路由 = %q，想 /proxies", got)
+	}
+
+	if err := tt.Click(locales.NavSettings()); err != nil {
+		t.Fatalf("点击设置按钮: %v", err)
+	}
+	tt.Frame()
+	if got := shell.router.Path(); got != "/settings" {
+		t.Fatalf("点击设置后路由 = %q，想 /settings", got)
+	}
+
+	// 直接点回原模块「代理」，应立即返回 /proxies。
+	proxies = navTab(t, tt, locales.NavProxies())
+	tt.ClickAt(proxies.Bounds.X+proxies.Bounds.W/2, proxies.Bounds.Y+proxies.Bounds.H/2)
+	tt.Frame()
+	if got := shell.router.Path(); got != "/proxies" {
+		t.Fatalf("从设置点回原模块后路由 = %q，想 /proxies", got)
+	}
+
+	// 再验证首档「首页」（索引 0）：进设置后直接点回「首页」。
+	home := navTab(t, tt, locales.NavHome())
+	tt.ClickAt(home.Bounds.X+home.Bounds.W/2, home.Bounds.Y+home.Bounds.H/2)
+	tt.Frame()
+	if err := tt.Click(locales.NavSettings()); err != nil {
+		t.Fatalf("再次点击设置按钮: %v", err)
+	}
+	tt.Frame()
+	home = navTab(t, tt, locales.NavHome())
+	tt.ClickAt(home.Bounds.X+home.Bounds.W/2, home.Bounds.Y+home.Bounds.H/2)
+	tt.Frame()
+	if got := shell.router.Path(); got != "/" {
+		t.Fatalf("从设置点回首页后路由 = %q，想 /", got)
+	}
+
+	// 验证在设置页再次点击「设置」按钮也能返回原模块，且点击其他模块正常跳转。
+	proxies = navTab(t, tt, locales.NavProxies())
+	tt.ClickAt(proxies.Bounds.X+proxies.Bounds.W/2, proxies.Bounds.Y+proxies.Bounds.H/2)
+	tt.Frame()
+	if err := tt.Click(locales.NavSettings()); err != nil {
+		t.Fatalf("进入设置: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click(locales.NavSettings()); err != nil {
+		t.Fatalf("再次点击设置返回: %v", err)
+	}
+	tt.Frame()
+	if got := shell.router.Path(); got != "/proxies" {
+		t.Fatalf("再次点击设置后路由 = %q，想 /proxies", got)
+	}
+
+	if err := tt.Click(locales.NavSettings()); err != nil {
+		t.Fatalf("再次进入设置: %v", err)
+	}
+	tt.Frame()
+	rules := navTab(t, tt, locales.NavRules())
+	tt.ClickAt(rules.Bounds.X+rules.Bounds.W/2, rules.Bounds.Y+rules.Bounds.H/2)
+	tt.Frame()
+	if got := shell.router.Path(); got != "/rules" {
+		t.Fatalf("从设置切到规则后路由 = %q，想 /rules", got)
+	}
+}

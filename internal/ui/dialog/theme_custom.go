@@ -22,7 +22,7 @@ var (
 type ThemeCustom struct {
 	// Open 控制对话框显隐。
 	Open bool
-	// Preset 是内置主题预设名。
+	// Preset 是地球光照预设名。
 	Preset string
 	// Primary 是主强调色输入值（#RRGGBB）。
 	Primary string

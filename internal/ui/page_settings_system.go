@@ -2,8 +2,8 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggsegmented "github.com/kevintao/goglass/segmented"
-	ggtoggle "github.com/kevintao/goglass/toggle"
+	ggsegmented "github.com/kevintao/goglass/components/segmented"
+	ggtoggle "github.com/kevintao/goglass/components/toggle"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/dialog"

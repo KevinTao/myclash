@@ -176,18 +176,14 @@ func TestShell_NarrowLayoutFitsWindow(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		route string
-		dark  bool
 	}{
-		{"home", "/", false},
-		{"home-dark", "/", true},
-		{"proxies", "/proxies", false},
-		{"proxies-dark", "/proxies", true},
+		{"home", "/"},
+		{"proxies", "/proxies"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			shell := New(app.NewWithState(snap))
 			shell.router.Push(tc.route)
 			tt := mygoui.NewTester(shell.View, 900, 600)
-			tt.SetDark(tc.dark)
 			tt.SetSize(900, 600)
 			labels := []string{locales.NavHome(), locales.NavProxies(), locales.NavSettings()}
 			if tc.route == "/proxies" {

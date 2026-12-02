@@ -26,20 +26,14 @@ type tablesDemo struct {
 	rules       mygoui.ListState
 }
 
-// renderTables 渲染连接表与规则表的浅色或深色走查图。
-func renderTables(out string, dark bool, width, height int) {
-	name := "tables.png"
-	mode := theme.ModeLight
-	if dark {
-		name, mode = "tables-dark.png", theme.ModeDark
-	}
+// renderTables 渲染连接表与规则表的深色走查图。
+func renderTables(out string, width, height int) {
 	demo := &tablesDemo{}
-	tt := mygoui.NewTester(demo.view(mode), width, height)
-	tt.SetDark(dark)
+	tt := mygoui.NewTesterWith(demo.view, width, height, mygoui.TesterOptions{Dark: true})
 	// 真实窗口用系统材质透出桌面；预览用壁纸模拟这一层，玻璃才有可折射的内容。
 	tt.SetVibrancy(true)
 
-	path := filepath.Join(out, name)
+	path := filepath.Join(out, "tables-dark.png")
 	if err := writePNG(path, tt.Image()); err != nil {
 		log.Fatalf("写出 %s: %v", path, err)
 	}
@@ -47,40 +41,35 @@ func renderTables(out string, dark bool, width, height int) {
 }
 
 // view 把连接表与规则表上下排布，作为表格组件的设计走查页。
-func (d *tablesDemo) view(mode string) func(c *mygoui.Context) {
-	return func(c *mygoui.Context) {
-		theme.Apply(c, mode)
-		p := theme.PaletteFor(c)
+func (d *tablesDemo) view(c *mygoui.Context) {
+	theme.Apply(c)
+	p := theme.PaletteFor(c)
 
-		root := mygoui.Column(c).Fill()
-		root.Draw(previewWallpaper(p))
-		root.Children(func() {
-			tablesToolbar(c, p)
-			mygoui.Box(c).Height(1).Background(p.Separator)
-			mygoui.Column(c).
-				Grow(1).
-				Background(p.Content).
-				Padding(theme.PagePaddingY, theme.PagePaddingX, theme.PagePaddingBottom).
-				Children(func() {
-					widget.SectionTitle(c, p, "连接 · 活动 8 条")
-					mygoui.Column(c).Height(286).Children(func() {
-						d.connectionTable(c, p)
-					})
-					mygoui.Box(c).Height(theme.SpaceM)
-					widget.SectionTitle(c, p, "规则 · 生效 12 条")
-					d.ruleTable(c, p)
+	root := mygoui.Column(c).Fill()
+	root.Draw(previewWallpaper(p))
+	root.Children(func() {
+		tablesToolbar(c, p)
+		mygoui.Box(c).Height(1).Background(p.Separator)
+		mygoui.Column(c).
+			Grow(1).
+			Background(p.Content).
+			Padding(theme.PagePaddingY, theme.PagePaddingX, theme.PagePaddingBottom).
+			Children(func() {
+				widget.SectionTitle(c, p, "连接 · 活动 8 条")
+				mygoui.Column(c).Height(286).Children(func() {
+					d.connectionTable(c, p)
 				})
-		})
-	}
+				mygoui.Box(c).Height(theme.SpaceM)
+				widget.SectionTitle(c, p, "规则 · 生效 12 条")
+				d.ruleTable(c, p)
+			})
+	})
 }
 
 // previewWallpaper 复刻设计稿的彩色壁纸，只在预览里用：真实窗口由系统
 // 材质透出桌面，玻璃才有可模糊、折射的内容。颜色全部取自色板。
 func previewWallpaper(p theme.Palette) func(*mygoui.Painter, mygoui.Rect) {
-	base := theme.LightPalette().Window
-	if p.Dark {
-		base = theme.DarkPalette().Window
-	}
+	base := theme.DarkPalette().Window
 	return func(pt *mygoui.Painter, r mygoui.Rect) {
 		pt.Fill(r, base, 0)
 		glows := []struct {

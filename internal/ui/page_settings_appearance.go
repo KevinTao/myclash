@@ -2,7 +2,7 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggbutton "github.com/kevintao/goglass/button"
+	ggbutton "github.com/kevintao/goglass/components/button"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -27,8 +27,6 @@ func (s *Shell) settingsAppearanceGroup(c *mygoui.Context, snap app.Snapshot, p 
 			FontSize(theme.TextSmall).TextColor(p.TextMuted).Lines(0, 2)
 		s.appearanceLanguageRow(c, cfg, p)
 		widget.Divider(c, p)
-		s.appearanceThemeModeRow(c, cfg, p)
-		widget.Divider(c, p)
 		s.appearanceGlassStyleRow(c, cfg, p)
 		widget.Divider(c, p)
 		s.appearancePresetAndDialogs(c, cfg, p)
@@ -46,17 +44,6 @@ func (s *Shell) appearanceLanguageRow(c *mygoui.Context, cfg verge.Config, p the
 	})
 }
 
-// appearanceThemeModeRow 绘制浅色/深色/跟随系统主题切换行（ST-21）。
-func (s *Shell) appearanceThemeModeRow(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
-	settingsChoiceRow(c, p, locales.AppearanceThemeMode(), cfg.ThemeMode, []settingChoice{
-		{verge.ThemeSystem, locales.AppearanceThemeSystem()},
-		{verge.ThemeLight, locales.AppearanceThemeLight()},
-		{verge.ThemeDark, locales.AppearanceThemeDark()},
-	}, func(mode string) {
-		logUIFailure("切换主题模式失败", s.app.SetThemeMode(mode))
-	})
-}
-
 // appearanceGlassStyleRow 绘制 goglass 组件风格切换行（Solid / Liquid / Lens）。
 func (s *Shell) appearanceGlassStyleRow(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
 	settingsChoiceRow(c, p, "组件风格", cfg.GlassStyle, []settingChoice{
@@ -68,7 +55,7 @@ func (s *Shell) appearanceGlassStyleRow(c *mygoui.Context, cfg verge.Config, p t
 	})
 }
 
-// appearancePresetAndDialogs 绘制主题预设快捷按钮与定制/布局弹窗入口（ST-22、ST-23）。
+// appearancePresetAndDialogs 绘制地球光照预设与定制/布局弹窗入口（ST-22、ST-23）。
 func (s *Shell) appearancePresetAndDialogs(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
 	mygoui.Column(c).Gap(theme.SpaceS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Wrap().Children(func() {
@@ -81,7 +68,7 @@ func (s *Shell) appearancePresetAndDialogs(c *mygoui.Context, cfg verge.Config, 
 				if active {
 					variant = ggbutton.Primary
 				}
-				swatch := theme.PresetSwatch(preset)
+				swatch := theme.PresetLightColor(preset)
 				label := theme.PresetLabel(preset)
 				btn := ggbutton.New(c, label, variant, ggbutton.SM,
 					buttonSkin(p),
@@ -95,7 +82,7 @@ func (s *Shell) appearancePresetAndDialogs(c *mygoui.Context, cfg verge.Config, 
 				if btn.Clicked() && !active {
 					ts := cfg.ThemeSetting
 					ts.Preset = preset
-					logUIFailure("切换主题预设失败", s.app.SaveThemeSetting(ts))
+					logUIFailure("切换地球光照失败", s.app.SaveThemeSetting(ts))
 				}
 			}
 		})

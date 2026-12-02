@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
-	gginput "github.com/kevintao/goglass/input"
-	ggsegmented "github.com/kevintao/goglass/segmented"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggsegmented "github.com/kevintao/goglass/components/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"

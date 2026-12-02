@@ -2,7 +2,7 @@ package dialog
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggdialog "github.com/kevintao/goglass/dialog"
+	ggdialog "github.com/kevintao/goglass/components/dialog"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"

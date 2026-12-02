@@ -13,7 +13,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 	mygoui "github.com/egoist/mygo/ui"
 
-	ggtabs "github.com/kevintao/goglass/tabs"
+	ggtabs "github.com/kevintao/goglass/components/tabs"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/profiles"
@@ -95,10 +95,9 @@ type Shell struct {
 	profileForm dialog.ProfileForm
 	// profileFormOption 保存表单打开时的完整订阅字段，避免覆盖未展示的开关。
 	profileFormOption profiles.Option
-	// earth 负责绘制默认主题的 3D 地球 GPU 着色器背景与旋转计时。
+	// earth 负责绘制 3D 地球 GPU 着色器背景与旋转计时。
 	earth earthGlobeRenderer
-	// homeConnectProgress 是本帧首页连接过渡动画进度（0=待机，1=已连接），
-	// 与 3D 地球姿态共享同一条缓动曲线。
+	// homeConnectProgress 同步连接动画中的地球背景与流量组件。
 	homeConnectProgress float32
 	// editor 是 YAML 编辑器会话；正文缓冲只在这里持有。
 	editor dialog.ProfileEditor
@@ -118,6 +117,10 @@ type Shell struct {
 	connColsDlg dialog.ConnColumns
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
+	// 只在对应的主窗口页面可见时启用采样。
+	connectionsWatching bool
+	sysInfoWatching     bool
+	earthGeo            earthGeoCache
 	// logo 是顶栏显示的品牌标志；未设置时退回内置闪电图标。
 	logo *mygoui.SVG
 	// modeIndex 是模式分段控件的编辑值。
@@ -143,6 +146,8 @@ type Shell struct {
 	homeNodePopoverOpen bool
 	// homeNodeSearch 是首页「切换节点」弹出层内的搜索词。
 	homeNodeSearch string
+	// popover 是托盘快捷面板的纯视图状态，只在弹层窗口的主线程读写。
+	popover popoverViewState
 }
 
 // New 创建外壳。
@@ -155,7 +160,31 @@ func New(a *app.App) *Shell {
 }
 
 // Attach 绑定主窗口，供「显示窗口」等动作使用。
-func (s *Shell) Attach(win *mygo.Window) { s.win = win }
+func (s *Shell) Attach(win *mygo.Window) {
+	s.win = win
+	if win == nil {
+		s.setVisibleSamplers(false, false)
+		s.earthGeo = earthGeoCache{}
+		s.profileIcons = profileIconCache{}
+		s.proxies.cards = nil
+		for _, state := range s.proxies.grids {
+			state.Key, state.Label = nil, nil
+		}
+		s.proxies.groups = nil
+	}
+}
+
+// setVisibleSamplers 按当前可见页面同步开关连接明细与系统信息后台采样。
+func (s *Shell) setVisibleSamplers(connections, sysInfo bool) {
+	if s.connectionsWatching != connections {
+		s.connectionsWatching = connections
+		s.app.SetConnectionsActive(connections)
+	}
+	if s.sysInfoWatching != sysInfo {
+		s.sysInfoWatching = sysInfo
+		s.app.SetSysInfoActive(sysInfo)
+	}
+}
 
 // SetLogo 设置顶栏显示的品牌标志。
 func (s *Shell) SetLogo(logo *mygoui.SVG) { s.logo = logo }
@@ -189,11 +218,11 @@ func (s *Shell) ToggleVisible() {
 // View 绘制整窗。它每帧被调用，因此只允许读取快照与调用控件。
 func (s *Shell) View(c *mygoui.Context) {
 	snap := s.app.Snapshot()
-	theme.Apply(c, snap.Verge.ThemeMode)
+	s.proxies.prune(snap.Proxies.Groups)
+	theme.Apply(c)
 	p := theme.PaletteFor(c)
 	ts := snap.Settings.Config.ThemeSetting
 	p = theme.ApplyCustom(p, theme.CustomTokens{
-		Preset:         ts.Preset,
 		PrimaryColor:   ts.PrimaryColor,
 		SecondaryColor: ts.SecondaryColor,
 		InfoColor:      ts.InfoColor,
@@ -213,18 +242,30 @@ func (s *Shell) View(c *mygoui.Context) {
 	root := mygoui.Column(c).Fill()
 	connectProgress := root.AnimateWith("earth-connect", targetConnect, 850*time.Millisecond, mygoui.EaseInOut)
 	s.homeConnectProgress = connectProgress
-	animateEarth := s.router.Path() == "/"
+	visible := !c.WindowHidden()
+	path := routeFor(s.router.Path()).Path
+	s.setVisibleSamplers(
+		visible && path == "/connections",
+		visible && s.win != nil && path == "/" && snap.Home.Profile.HasProfile,
+	)
 	if c.Vibrancy() {
 		// 让系统材质透出来，再覆盖一层统一氛围光底色。
 		c.Root().Background(mygoui.Transparent)
 	}
-	geoScene := collectEarthGeoScene(snap, s.homeGroup, s.homePendingNode)
+	pendingNode := ""
+	if s.homePendingGroup == s.homeGroup {
+		pendingNode = s.homePendingNode
+	}
+	geoScene := s.earthGeo.collectEarthGeoScene(snap, s.homeGroup, pendingNode)
+	sunColor := animateEarthSunColor(root, theme.PresetLightColor(ts.Preset))
+	onHome := path == "/"
+	homeDashboard := connected && onHome && snap.Home.Profile.HasProfile
 	root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		s.paintWindowBackdrop(pt, r, p, connected, connectProgress, animateEarth, geoScene)
+		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, visible, geoScene)
 	})
 	root.Children(func() {
 		s.topbar(c, snap, p)
-		if s.tunGuideOpen {
+		if s.tunGuideOpen && !homeDashboard {
 			s.tunGuide(c, p)
 		}
 		s.content(c, snap, p)
@@ -235,111 +276,36 @@ func (s *Shell) View(c *mygoui.Context) {
 
 // isProxyConnected 判断当前是否已开启代理接管（系统代理或 TUN 任一生效）。
 func isProxyConnected(snap app.Snapshot) bool {
-	return snap.Sysproxy.Enabled || snap.System.Tun.Enabled || snap.System.Tun.Active
+	return snap.ProxyTakeoverEnabled()
 }
 
-// paintWindowBackdrop 按当前主题预设绘制差异化的底图或光影构图：
-// - default（3D 地球）：GPU 着色器实时渲染自转 3D 地球，连接开启时前滚放大至赛博地平线
-// - neon（赛博霓虹）：强对角双极霓虹光束（左上洋红紫 + 右下电光青）
-// - aurora（极地极光）：窗口顶部横向天幕光向下漫射，底部沉静
-// - amber（落日琥珀）：右上大面积暖阳暮光 + 左下柔和暖霞
-// - graphite（液态石墨）：无彩光，仅顶部单束冷白漫射顶光
-func (s *Shell) paintWindowBackdrop(pt *mygoui.Painter, r mygoui.Rect, p theme.Palette, connected bool, connectProgress float32, animateEarth bool, geo earthGeoScene) {
-	if p.Preset == "" || p.Preset == theme.PresetDefault {
-		if !testing.Testing() && s.earth.draw(pt, r, p.Dark, connectProgress, animateEarth, geo) {
-			return
-		}
-		if img := assets.Backdrop(p.Dark, connected); img != nil {
-			pt.Image(img, r, mygoui.Cover)
-			// 叠加极轻薄纱以稳定文字与玻璃卡片的对比度。
-			switch {
-			case p.Dark && connected:
-				pt.Fill(r, mygoui.RGBA(8, 12, 28, 0.24), 0)
-			case p.Dark:
-				pt.Fill(r, mygoui.RGBA(10, 12, 24, 0.22), 0)
-			case connected:
-				pt.Fill(r, mygoui.RGBA(232, 240, 250, 0.20), 0)
-			default:
-				pt.Fill(r, mygoui.RGBA(230, 236, 246, 0.22), 0)
-			}
-			return
-		}
+// paintWindowBackdrop 绘制带预设光色的 3D 地球，着色器或贴图不可用时回退到静态底图。
+func (s *Shell) paintWindowBackdrop(
+	pt *mygoui.Painter, r mygoui.Rect, p theme.Palette, sunColor mygoui.Color,
+	connected bool, connectProgress float32, animateEarth bool, geo earthGeoScene,
+) {
+	if !testing.Testing() && s.earth.draw(pt, r, sunColor, connectProgress, animateEarth, geo) {
+		return
 	}
-
-	angle := float32(135)
-	switch p.Preset {
-	case theme.PresetAurora, theme.PresetGraphite:
-		angle = 180
-	case theme.PresetAmber:
-		angle = 120
-	case theme.PresetNeon:
-		angle = 130
+	if img := assets.Backdrop(connected); img != nil {
+		pt.Image(img, r, mygoui.Cover)
+		// 叠加极轻薄纱以稳定文字与玻璃卡片的对比度。
+		scrim := mygoui.RGBA(10, 12, 24, 0.22)
+		if connected {
+			scrim = mygoui.RGBA(8, 12, 28, 0.24)
+		}
+		pt.Fill(r, scrim, 0)
+		return
 	}
 
 	pt.FillGradient(r, mygoui.LinearGradient{
-		Angle: angle,
+		Angle: 135,
 		Stops: []mygoui.GradientStop{
 			{Color: p.BgFrom, At: 0},
 			{Color: p.BgMid, At: 0.52},
 			{Color: p.BgTo, At: 1},
 		},
 	}, 0)
-
-	span := max(r.W, r.H)
-	if span <= 0 {
-		span = 1000
-	}
-
-	type lightOrb struct {
-		center mygoui.Point
-		radius float32
-		color  mygoui.Color
-	}
-
-	var orbs []lightOrb
-	switch p.Preset {
-	case theme.PresetNeon:
-		// 强烈对角双极光束：左上紫红 + 右下电光青 + 右上冷蓝点缀。
-		orbs = []lightOrb{
-			{mygoui.Point{X: 0.04, Y: 0.08}, span * 0.68, p.GlowPurple},
-			{mygoui.Point{X: 0.96, Y: 0.88}, span * 0.66, p.GlowBlue},
-			{mygoui.Point{X: 0.82, Y: 0.04}, span * 0.42, p.GlowTeal},
-		}
-	case theme.PresetAurora:
-		// 极地天幕光：光源集中在窗口顶部横向倾泻，底部保持清澈沉静。
-		orbs = []lightOrb{
-			{mygoui.Point{X: 0.28, Y: -0.06}, span * 0.62, p.GlowPurple},
-			{mygoui.Point{X: 0.72, Y: -0.04}, span * 0.60, p.GlowBlue},
-		}
-	case theme.PresetAmber:
-		// 落日暮光：右上大暖阳光晕 + 左下柔和暖霞。
-		orbs = []lightOrb{
-			{mygoui.Point{X: 0.90, Y: 0.14}, span * 0.72, p.GlowBlue},
-			{mygoui.Point{X: 0.12, Y: 0.90}, span * 0.56, p.GlowPurple},
-		}
-	case theme.PresetGraphite:
-		// 极简工作室：仅顶部单束冷白漫射顶光，零彩色干扰。
-		orbs = []lightOrb{
-			{mygoui.Point{X: 0.50, Y: -0.08}, span * 0.58, p.GlowPurple},
-		}
-	default:
-		orbs = []lightOrb{
-			{mygoui.Point{X: 0.08, Y: 0.06}, span * 0.60, p.GlowPurple},
-			{mygoui.Point{X: 0.92, Y: 0.10}, span * 0.62, p.GlowBlue},
-			{mygoui.Point{X: 0.84, Y: 0.92}, span * 0.54, p.GlowTeal},
-		}
-	}
-
-	for _, orb := range orbs {
-		pt.FillRadialGradient(r, mygoui.RadialGradient{
-			Center: orb.center,
-			Radius: orb.radius,
-			Stops: []mygoui.GradientStop{
-				{Color: orb.color, At: 0},
-				{Color: mygoui.Transparent, At: 1},
-			},
-		}, 0)
-	}
 }
 
 // navRoutes 返回居中导航栏展示的路由（不含右侧独立的「设置」按钮）。
@@ -362,16 +328,18 @@ func (s *Shell) navTabs(c *mygoui.Context, p theme.Palette) {
 		current = 0
 	}
 	path := routeFor(s.router.Path()).Path
+	inTabRoute := false
 	items := make([]ggtabs.Item, len(routes))
 	for i, r := range routes {
 		if r.Path == path {
 			current = i
+			inTabRoute = true
 		}
 		items[i] = ggtabs.Item{Label: r.Label(), Leading: r.Icon}
 	}
 	s.navTab = current
 
-	ggtabs.New(c, &s.navTab, items,
+	tabBar := ggtabs.New(c, &s.navTab, items,
 		ggtabs.LG,
 		ggtabs.Top,
 		tabsSkin(p),
@@ -383,6 +351,21 @@ func (s *Shell) navTabs(c *mygoui.Context, p theme.Palette) {
 			s.Navigate(routes[i].Path)
 		}),
 	)
+	// 处于「设置」等非标签栏路由时，再次点击原模块标签不会改变选中索引，
+	// OnChange 不会触发；检测到标签栏按下且未发生切档时直接回到该模块。
+	if !inTabRoute && !tabBar.Changed() && tabBar.PressedInside() {
+		s.returnFromSettings()
+	}
+}
+
+// returnFromSettings 从「设置」等非标签栏路由返回之前所在的模块页面。
+func (s *Shell) returnFromSettings() {
+	routes := navRoutes()
+	if s.navTab >= 0 && s.navTab < len(routes) {
+		s.Navigate(routes[s.navTab].Path)
+		return
+	}
+	s.Navigate("/")
 }
 
 // content 绘制与顶栏、导航栏共享同一玻璃底布的页面区域。

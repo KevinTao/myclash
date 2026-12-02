@@ -4,11 +4,14 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggbutton "github.com/kevintao/goglass/button"
-	gginput "github.com/kevintao/goglass/input"
-	ggsidebar "github.com/kevintao/goglass/sidebar"
+	ggbutton "github.com/kevintao/goglass/components/button"
+	ggcard "github.com/kevintao/goglass/components/card"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggsidebar "github.com/kevintao/goglass/components/sidebar"
+	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -38,7 +41,7 @@ func (s *Shell) settingsPage(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 	narrow := w-2*theme.PagePaddingX < theme.ProxiesNarrowWidth
 
 	s.pageShell(c, p, locales.NavSettings(), nil, func() {
-		s.settingsSearchBar(c)
+		s.settingsSearchBar(c, p)
 	}, func() {
 		c.OnWindowShortcut(mygoui.Cmd, mygoui.KeyK, func() { s.settings.searchFocus.Focus(c) })
 		if narrow {
@@ -64,9 +67,10 @@ func (s *Shell) syncSettingsGroup(snap app.Snapshot) {
 	s.settings.group = settingsGroupSystem
 }
 
-// settingsSearchBar 绘制顶部 Solid Glass 设置搜索框。
-func (s *Shell) settingsSearchBar(c *mygoui.Context) {
+// settingsSearchBar 绘制顶部玻璃设置搜索框。
+func (s *Shell) settingsSearchBar(c *mygoui.Context, p theme.Palette) {
 	gginput.New(c, &s.settings.query,
+		inputSkin(p),
 		gginput.Name(locales.SettingsSearchLabel()),
 		gginput.Placeholder(locales.SettingsSearchPlaceholder()),
 	).Bind(&s.settings.searchFocus).Width(240)
@@ -106,7 +110,7 @@ func (s *Shell) settingsRail(c *mygoui.Context, p theme.Palette) {
 	mygoui.Column(c).
 		Padding(theme.PagePaddingY, theme.SpaceS, theme.SpaceL, theme.SpaceL).
 		Children(func() {
-			ggsidebar.NewSections(c, &s.settings.railIdx, []ggsidebar.Section{
+			rail := ggsidebar.NewSections(c, &s.settings.railIdx, []ggsidebar.Section{
 				{Title: locales.SettingsGroupsTitle(), Items: items},
 			},
 				ggsidebar.MD,
@@ -117,6 +121,18 @@ func (s *Shell) settingsRail(c *mygoui.Context, p theme.Palette) {
 					}
 				}),
 			).Width(settingsRailWidth)
+			if p.Card == p.CardSolid {
+				rail.Radius(theme.RadiusCard).Border(1, p.CardBorder)
+			} else {
+				t := ggtheme.Resolve(c)
+				radius := t.Radius * 1.4
+				rail.Radius(radius).
+					Shadow(0, 1, 2, 0, t.Contact).
+					Shadow(0, 12, 32, -14, t.Shade)
+				if effectiveGlassStyle(p) == verge.GlassStyleSolid {
+					rail.DrawOver(ggcard.Edge(t, radius))
+				}
+			}
 		})
 }
 

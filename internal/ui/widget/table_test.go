@@ -15,7 +15,7 @@ func tableFixture(t *testing.T, clicks *[]int) *mygoui.Tester {
 	st := &mygoui.ListState{}
 	names := []string{"alpha", "beta", "gamma"}
 	return mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeLight)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Padding(20).Children(func() {
 			Table(c, p, st, TableOptions{
@@ -80,7 +80,7 @@ func TestTable_ClickActivatesRow(t *testing.T) {
 func TestTable_EmptyShowsHeaderAndHint(t *testing.T) {
 	st := &mygoui.ListState{}
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeDark)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			Table(c, p, st, TableOptions{
@@ -107,7 +107,7 @@ func TestTable_BuildsOnlyVisibleRows(t *testing.T) {
 	const rows = 10000
 	st := &mygoui.ListState{}
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeLight)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			Table(c, p, st, TableOptions{
@@ -174,7 +174,7 @@ func TestTable_ActivePaintsAccentBar(t *testing.T) {
 	st := &mygoui.ListState{}
 	names := []string{"alpha", "beta", "gamma"}
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeLight)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Padding(20).Children(func() {
 			Table(c, p, st, TableOptions{
@@ -204,7 +204,7 @@ func TestTable_ActivePaintsAccentBar(t *testing.T) {
 func TestTable_NilStateUsesElementLocalScroll(t *testing.T) {
 	const rows = 1000
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeLight)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			Table(c, p, nil, TableOptions{
@@ -240,9 +240,9 @@ func TestTable_ReduceTransparencyFallsBackToCard(t *testing.T) {
 	y := info.Bounds.Y + info.Bounds.H/2
 
 	tt.SetPreferences(mygoui.Preferences{ReduceTransparency: true})
-	pixel := tt.Image().At(int(x), int(y))
-	r, g, b, _ := pixel.RGBA()
-	if r>>8 != 255 || g>>8 != 255 || b>>8 != 255 {
+	pixel := tt.Image().RGBAAt(int(x), int(y))
+	want := theme.DarkPalette().CardSolid
+	if pixel.R != want.R || pixel.G != want.G || pixel.B != want.B || pixel.A != want.A {
 		t.Fatalf("减少透明度后表格不是不透明卡片：%v", pixel)
 	}
 }
@@ -253,7 +253,7 @@ func TestTable_RightClickOpensContextMenuCallback(t *testing.T) {
 	var chosenRow = -1
 	var chosenAction string
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeLight)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Padding(20).Children(func() {
 			Table(c, p, st, TableOptions{

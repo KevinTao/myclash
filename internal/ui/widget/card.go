@@ -7,9 +7,9 @@ package widget
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggbadge "github.com/kevintao/goglass/badge"
-	ggcard "github.com/kevintao/goglass/card"
-	ggseparator "github.com/kevintao/goglass/separator"
+	ggbadge "github.com/kevintao/goglass/components/badge"
+	ggcard "github.com/kevintao/goglass/components/card"
+	ggseparator "github.com/kevintao/goglass/components/separator"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 )

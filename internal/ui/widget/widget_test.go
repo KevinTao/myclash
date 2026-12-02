@@ -11,7 +11,7 @@ import (
 
 func TestWidgets_Render(t *testing.T) {
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		p := theme.LightPalette()
+		p := theme.DarkPalette()
 		mygoui.Column(c).Padding(20).Gap(12).Children(func() {
 			CardTitled(c, p, "Section", func() {
 				mygoui.Text(c, "Card body")

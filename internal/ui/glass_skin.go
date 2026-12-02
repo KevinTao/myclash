@@ -1,22 +1,26 @@
 package ui
 
 import (
-	ggalert "github.com/kevintao/goglass/alert"
-	ggbadge "github.com/kevintao/goglass/badge"
-	ggbarchart "github.com/kevintao/goglass/barchart"
-	ggbutton "github.com/kevintao/goglass/button"
-	ggcard "github.com/kevintao/goglass/card"
-	ggcheckbox "github.com/kevintao/goglass/checkbox"
-	ggdropdown "github.com/kevintao/goglass/dropdown"
-	ggempty "github.com/kevintao/goglass/empty"
-	gginput "github.com/kevintao/goglass/input"
-	ggpopover "github.com/kevintao/goglass/popover"
-	ggprogress "github.com/kevintao/goglass/progress"
-	ggsegmented "github.com/kevintao/goglass/segmented"
-	ggsidebar "github.com/kevintao/goglass/sidebar"
-	ggtabs "github.com/kevintao/goglass/tabs"
-	ggtextarea "github.com/kevintao/goglass/textarea"
-	ggtoggle "github.com/kevintao/goglass/toggle"
+	"github.com/egoist/mygo/plugins/glass"
+	mygoui "github.com/egoist/mygo/ui"
+	ggalert "github.com/kevintao/goglass/components/alert"
+	ggbadge "github.com/kevintao/goglass/components/badge"
+	ggbarchart "github.com/kevintao/goglass/components/barchart"
+	ggbutton "github.com/kevintao/goglass/components/button"
+	ggcard "github.com/kevintao/goglass/components/card"
+	ggcheckbox "github.com/kevintao/goglass/components/checkbox"
+	ggdropdown "github.com/kevintao/goglass/components/dropdown"
+	ggempty "github.com/kevintao/goglass/components/empty"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggpopover "github.com/kevintao/goglass/components/popover"
+	ggprogress "github.com/kevintao/goglass/components/progress"
+	ggsegmented "github.com/kevintao/goglass/components/segmented"
+	ggsidebar "github.com/kevintao/goglass/components/sidebar"
+	ggtabs "github.com/kevintao/goglass/components/tabs"
+	ggtextarea "github.com/kevintao/goglass/components/textarea"
+	ggtoggle "github.com/kevintao/goglass/components/toggle"
+	ggliquid "github.com/kevintao/goglass/liquid"
+	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/ui/theme"
@@ -143,15 +147,50 @@ func alertSkin(p theme.Palette) ggalert.Option {
 	}
 }
 
-// sidebarSkin 返回匹配当前材质风格的侧边栏选项。
+// solidFillMaterial 用纯色填充圆角区域，用于「减少透明度」或无模糊回退时替代默认凹槽底色。
+type solidFillMaterial struct{ color mygoui.Color }
+
+// PaintMaterial 以纯色圆角矩形实现 mygoui.Material 绘制接口。
+func (m solidFillMaterial) PaintMaterial(pt *mygoui.Painter, r mygoui.Rect, radii [4]float32) {
+	pt.FillRadii(r, radii, m.color)
+}
+
+// sidebarSkin 返回与 widget.Card 玻璃材质一致的侧边栏选项：
+// - liquid：与 ggcard 相同的常规液态玻璃（glass.Glass{}）+ Clear 选中滑块
+// - lens：与 ggcard 相同的折射与倒角参数（Refraction=44, Bezel=20）+ Clear 透镜滑块
+// - solid：复用 ggcard.Pane(t) 毛玻璃卡片底板；开启「减少透明度」时回退不透明 p.Card
 func sidebarSkin(p theme.Palette) ggsidebar.Option {
+	if p.Card == p.CardSolid {
+		return ggsidebar.LiquidWith(func(t ggtheme.Theme) (mygoui.Material, mygoui.Material) {
+			return solidFillMaterial{color: p.Card}, solidFillMaterial{color: t.Control}
+		})
+	}
 	switch effectiveGlassStyle(p) {
 	case verge.GlassStyleSolid:
-		return ggsidebar.Solid(true)
+		return ggsidebar.LiquidWith(func(t ggtheme.Theme) (mygoui.Material, mygoui.Material) {
+			rail := ggcard.Pane(t)
+			if rail == nil {
+				rail = solidFillMaterial{color: t.Card}
+			}
+			pane := glass.Glass{
+				Style:       glass.Clear,
+				Tint:        mygoui.RGB(255, 255, 255).Alpha(0.24),
+				Interactive: true,
+			}
+			return rail, pane
+		})
 	case verge.GlassStyleLens:
-		return ggsidebar.Lens(true)
+		return ggsidebar.LiquidWith(func(_ ggtheme.Theme) (mygoui.Material, mygoui.Material) {
+			return ggliquid.Material{
+				Style: ggliquid.Regular, Refraction: 44, Bezel: 20, Specular: true,
+			}, ggliquid.Material{
+				Style: ggliquid.Clear, Refraction: 24, Bezel: 14, Specular: true,
+			}
+		})
 	default:
-		return ggsidebar.Liquid(true)
+		return ggsidebar.LiquidWith(func(_ ggtheme.Theme) (mygoui.Material, mygoui.Material) {
+			return glass.Glass{}, glass.Glass{Style: glass.Clear}
+		})
 	}
 }
 

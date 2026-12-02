@@ -2,7 +2,7 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	gginput "github.com/kevintao/goglass/input"
+	gginput "github.com/kevintao/goglass/components/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -51,6 +51,7 @@ func (s *Shell) syncStartupScriptDraft(saved string) {
 // generalTrayClickRow 绘制托盘左键点击行为切换行（ST-24）。
 func (s *Shell) generalTrayClickRow(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
 	settingsChoiceRow(c, p, locales.GeneralTrayClick(), cfg.TrayClick, []settingChoice{
+		{verge.TrayPopover, locales.GeneralTrayPopover()},
 		{verge.TrayShowWindow, locales.GeneralTrayShowWindow()},
 		{verge.TrayMenu, locales.GeneralTrayMenu()},
 		{verge.TrayNone, locales.GeneralTrayNone()},

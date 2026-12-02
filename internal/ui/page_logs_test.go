@@ -19,7 +19,7 @@ func newLogsPageTester(t *testing.T, a *app.App) *mygoui.Tester {
 	sh := New(a)
 	return mygoui.NewTester(func(c *mygoui.Context) {
 		snap := sh.app.Snapshot()
-		theme.Apply(c, snap.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.logsPage(c, snap, p)
@@ -232,7 +232,7 @@ func BenchmarkLogsPage_5000Rows(b *testing.B) {
 	sh := New(app.NewWithState(make5000LogsSnapshot()))
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		snap := sh.app.Snapshot()
-		theme.Apply(c, snap.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.logsPage(c, snap, p)

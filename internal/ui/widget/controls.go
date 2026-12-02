@@ -4,7 +4,7 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggbutton "github.com/kevintao/goglass/button"
+	ggbutton "github.com/kevintao/goglass/components/button"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 )

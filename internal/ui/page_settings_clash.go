@@ -5,9 +5,9 @@ import (
 	"runtime"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggcheckbox "github.com/kevintao/goglass/checkbox"
-	ggdropdown "github.com/kevintao/goglass/dropdown"
-	gginput "github.com/kevintao/goglass/input"
+	ggcheckbox "github.com/kevintao/goglass/components/checkbox"
+	ggdropdown "github.com/kevintao/goglass/components/dropdown"
+	gginput "github.com/kevintao/goglass/components/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/dialog"

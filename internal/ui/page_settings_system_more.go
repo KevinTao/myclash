@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggtoggle "github.com/kevintao/goglass/toggle"
+	ggtoggle "github.com/kevintao/goglass/components/toggle"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/core/logger"

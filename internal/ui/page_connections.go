@@ -4,9 +4,9 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggdropdown "github.com/kevintao/goglass/dropdown"
-	gginput "github.com/kevintao/goglass/input"
-	ggsegmented "github.com/kevintao/goglass/segmented"
+	ggdropdown "github.com/kevintao/goglass/components/dropdown"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggsegmented "github.com/kevintao/goglass/components/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"

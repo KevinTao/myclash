@@ -17,7 +17,7 @@ func newRulesPageTester(t *testing.T, a *app.App) (*Shell, *mygoui.Tester) {
 	sh := New(a)
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		snap := sh.app.Snapshot()
-		theme.Apply(c, snap.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.rulesPage(c, snap, p)
@@ -155,7 +155,7 @@ func BenchmarkRulesPage_10000Rows(b *testing.B) {
 	sh := New(app.NewWithState(make10000RulesSnapshot()))
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		snap := sh.app.Snapshot()
-		theme.Apply(c, snap.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.rulesPage(c, snap, p)

@@ -4,8 +4,8 @@ import (
 	"strconv"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggbutton "github.com/kevintao/goglass/button"
-	gginput "github.com/kevintao/goglass/input"
+	ggbutton "github.com/kevintao/goglass/components/button"
+	gginput "github.com/kevintao/goglass/components/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"

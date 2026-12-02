@@ -29,8 +29,6 @@ type previewOptions struct {
 	out string
 	// page 是页面名。
 	page string
-	// dark 表示渲染深色方案。
-	dark bool
 	// disconnected 表示渲染未开启代理的待机态。
 	disconnected bool
 	// width 与 height 是窗口尺寸。
@@ -46,15 +44,14 @@ func parseFlags() previewOptions {
 		"page", "proxies",
 		"页面：home / proxies / profiles / connections / rules / logs / settings / tables",
 	)
-	dark := flag.Bool("dark", false, "渲染深色方案")
 	disconnected := flag.Bool("disconnected", false, "渲染未开启代理的待机态")
 	width := flag.Int("width", 1180, "窗口宽度")
 	height := flag.Int("height", 760, "窗口高度")
 	name := flag.String(
-		"name", "", "输出文件名（不含 .png）；留空按页面与主题生成，如 proxies-dark")
+		"name", "", "输出文件名（不含 .png）；留空按页面生成，如 proxies-dark")
 	flag.Parse()
 	return previewOptions{
-		out: *out, page: *page, dark: *dark, disconnected: *disconnected,
+		out: *out, page: *page, disconnected: *disconnected,
 		width: *width, height: *height, name: *name,
 	}
 }
@@ -63,7 +60,7 @@ func parseFlags() previewOptions {
 func main() {
 	opts := parseFlags()
 	if opts.page == "tables" {
-		renderTables(opts.out, opts.dark, opts.width, opts.height)
+		renderTables(opts.out, opts.width, opts.height)
 		return
 	}
 
@@ -71,7 +68,7 @@ func main() {
 	if err := tt.Click(tabLabel(opts.page)); err != nil {
 		log.Fatalf("切换到 %s: %v", opts.page, err)
 	}
-	path := filepath.Join(opts.out, outputName(opts.page, opts.name, opts.dark)+".png")
+	path := filepath.Join(opts.out, outputName(opts.page, opts.name)+".png")
 	if err := writePNG(path, tt.Image()); err != nil {
 		log.Fatalf("写出 %s: %v", path, err)
 	}
@@ -83,10 +80,6 @@ func previewTester(opts previewOptions) *mygoui.Tester {
 	snap := sampleSnapshot()
 	if opts.page == "settings" {
 		snap = sampleSettingsSnapshot()
-	}
-	snap.Verge.ThemeMode = "light"
-	if opts.dark {
-		snap.Verge.ThemeMode = "dark"
 	}
 	if opts.disconnected {
 		snap.Sysproxy.Enabled = false
@@ -104,22 +97,18 @@ func previewTester(opts previewOptions) *mygoui.Tester {
 		})
 		root.Children(func() { shell.View(c) })
 	}
-	tt := mygoui.NewTester(view, opts.width, opts.height)
-	tt.SetDark(opts.dark)
+	tt := mygoui.NewTesterWith(view, opts.width, opts.height, mygoui.TesterOptions{Dark: true})
 	tt.SetVibrancy(true)
 	return tt
 }
 
-// outputName 返回输出文件名（不含 .png）：优先用 -name，否则按页面与主题
+// outputName 返回输出文件名（不含 .png）：优先用 -name，否则按页面
 // 生成，例如 proxies 与 proxies-dark。
-func outputName(page, name string, dark bool) string {
+func outputName(page, name string) string {
 	if name != "" {
 		return name
 	}
-	if dark {
-		return page + "-dark"
-	}
-	return page
+	return page + "-dark"
 }
 
 // writePNG 把渲染结果写到 path。
@@ -202,6 +191,8 @@ func sampleTraffic(snap *app.Snapshot) {
 		MemoryText:  "64.2 MB",
 		CPUPercent:  1.4,
 		CPUText:     "1.4%",
+		GPUPercent:  2.8,
+		GPUText:     "2.8%",
 		OSVersion:   "macOS 15.2 (arm64)",
 		CoreVersion: "Mihomo v1.19.33",
 	}

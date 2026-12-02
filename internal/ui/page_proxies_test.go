@@ -21,6 +21,29 @@ const (
 	proxiesHeight = 760
 )
 
+func TestProxiesView_PrunesRemovedNodesAndGroups(t *testing.T) {
+	s := New(app.New())
+	s.proxies.prune([]app.GroupView{
+		{Name: "保留组", Nodes: []app.NodeView{{Name: "保留节点"}, {Name: "旧节点"}}},
+		{Name: "旧组"},
+	})
+	keep := s.proxyCardHandle("保留组", "保留节点")
+	s.proxyCardHandle("保留组", "旧节点")
+	s.proxyCardHandle("旧组", "旧节点")
+	s.gridState("旧组")
+	grid := s.gridState("保留组")
+	grid.Key = func(row int) any { return row }
+
+	s.proxies.prune([]app.GroupView{{Name: "保留组", Nodes: []app.NodeView{{Name: "保留节点"}}}})
+
+	if len(s.proxies.cards) != 1 || s.proxyCardHandle("保留组", "保留节点") != keep {
+		t.Fatal("应释放旧节点的焦点句柄，并保留有效节点的句柄")
+	}
+	if len(s.proxies.grids) != 1 || s.gridState("保留组") != grid || grid.Key != nil {
+		t.Fatal("应释放旧组和旧成员回调，并保留有效组的滚动状态")
+	}
+}
+
 // proxiesSnapshot 构造 11 个组、74 个节点的快照：首个组 7 个成员，
 // 其余组 6 或 7 个，总数与现网夹具口径一致。
 func proxiesSnapshot() app.Snapshot { return proxiesScaleSnapshot(11, 74) }

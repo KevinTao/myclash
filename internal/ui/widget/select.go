@@ -2,8 +2,8 @@ package widget
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggbadge "github.com/kevintao/goglass/badge"
-	ggbutton "github.com/kevintao/goglass/button"
+	ggbadge "github.com/kevintao/goglass/components/badge"
+	ggbutton "github.com/kevintao/goglass/components/button"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 )

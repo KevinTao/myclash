@@ -5,8 +5,8 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
-	gginput "github.com/kevintao/goglass/input"
-	ggsegmented "github.com/kevintao/goglass/segmented"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggsegmented "github.com/kevintao/goglass/components/segmented"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -58,9 +58,40 @@ type proxiesViewState struct {
 	headGroupFocus mygoui.Handle
 	// searchFocused 记录搜索框是否持有键盘焦点：Esc 只在搜索框内接管焦点。
 	searchFocused bool
-	// cards 按「组名 + 节点名」缓存卡片焦点句柄，方向键据此在网格内移动
-	// 焦点；句柄按需创建，切组后同一节点的焦点仍可复用。
-	cards map[string]*mygoui.Handle
+	// cards 按组名和节点名缓存卡片焦点句柄，供方向键跨行定位。
+	cards  map[proxyCardKey]*mygoui.Handle
+	groups []app.GroupView
+}
+
+// proxyCardKey 以策略组与节点名唯一标识一张代理节点卡片句柄。
+type proxyCardKey struct{ group, node string }
+
+// prune 缓存随策略组投影更新，释放旧节点句柄及引用旧成员切片的回调。
+func (s *proxiesViewState) prune(groups []app.GroupView) {
+	if len(s.groups) == len(groups) && (len(groups) == 0 || &s.groups[0] == &groups[0]) {
+		return
+	}
+	s.groups = groups
+	for name, state := range s.grids {
+		if groupIndex(groups, name) < 0 {
+			delete(s.grids, name)
+		} else {
+			state.Key, state.Label = nil, nil
+		}
+	}
+	if len(s.cards) == 0 {
+		return
+	}
+	keep := make(map[proxyCardKey]*mygoui.Handle)
+	for _, group := range groups {
+		for _, node := range group.Nodes {
+			key := proxyCardKey{group.Name, node.Name}
+			if h := s.cards[key]; h != nil {
+				keep[key] = h
+			}
+		}
+	}
+	s.cards = keep
 }
 
 // proxiesBreadcrumbSep 是面包屑分隔符。
@@ -399,9 +430,9 @@ func (s *Shell) leaveProxySearch(c *mygoui.Context) {
 // 不同组里各有一张卡片，因此键要带上组名。
 func (s *Shell) proxyCardHandle(group, node string) *mygoui.Handle {
 	if s.proxies.cards == nil {
-		s.proxies.cards = map[string]*mygoui.Handle{}
+		s.proxies.cards = map[proxyCardKey]*mygoui.Handle{}
 	}
-	key := group + "\x00" + node
+	key := proxyCardKey{group, node}
 	h := s.proxies.cards[key]
 	if h == nil {
 		h = &mygoui.Handle{}

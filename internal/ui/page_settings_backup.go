@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	mygoui "github.com/egoist/mygo/ui"
-	ggcheckbox "github.com/kevintao/goglass/checkbox"
+	ggcheckbox "github.com/kevintao/goglass/components/checkbox"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/backup"

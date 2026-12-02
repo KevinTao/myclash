@@ -2,8 +2,8 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggalert "github.com/kevintao/goglass/alert"
-	ggbutton "github.com/kevintao/goglass/button"
+	ggalert "github.com/kevintao/goglass/components/alert"
+	ggbutton "github.com/kevintao/goglass/components/button"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/dialog"
@@ -61,7 +61,11 @@ func (s *Shell) topbar(c *mygoui.Context, _ app.Snapshot, p theme.Palette) {
 					buttonSkin(p),
 					ggbutton.Name(locales.NavSettings()),
 				).Clicked() {
-					s.Navigate("/settings")
+					if inSettings {
+						s.returnFromSettings()
+					} else {
+						s.Navigate("/settings")
+					}
 				}
 			})
 	})

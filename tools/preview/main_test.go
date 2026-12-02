@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"image"
-	"image/png"
 	"strings"
 	"testing"
 
@@ -99,17 +96,11 @@ func TestSampleProxiesIsSanitized(t *testing.T) {
 }
 
 // renderProxies 用与命令相同的渲染管线画一帧代理页，返回测试器。
-func renderProxies(t *testing.T, width int, dark bool) *mygoui.Tester {
+func renderProxies(t *testing.T, width int) *mygoui.Tester {
 	t.Helper()
 	snap := sampleSnapshot()
-	if dark {
-		snap.Verge.ThemeMode = "dark"
-	} else {
-		snap.Verge.ThemeMode = "light"
-	}
 	shell := appui.New(app.NewWithState(snap))
 	tt := mygoui.NewTester(shell.View, width, 760)
-	tt.SetDark(dark)
 	if err := tt.Click(locales.NavProxies()); err != nil {
 		t.Fatalf("切换到代理页: %v", err)
 	}
@@ -120,7 +111,7 @@ func renderProxies(t *testing.T, width int, dark bool) *mygoui.Tester {
 func TestPreviewProxies1180(t *testing.T) {
 	var snap app.Snapshot
 	sampleProxies(&snap)
-	tt := renderProxies(t, 1180, false)
+	tt := renderProxies(t, 1180)
 
 	for _, g := range snap.Proxies.Groups {
 		if !tt.HasText(g.Name) {
@@ -154,7 +145,7 @@ func TestPreviewProxies1180(t *testing.T) {
 func TestPreviewProxies900KeepsRailAndThreeColumns(t *testing.T) {
 	var snap app.Snapshot
 	sampleProxies(&snap)
-	tt := renderProxies(t, 900, false)
+	tt := renderProxies(t, 900)
 	if _, ok := tt.Access(locales.TrayGroups()); !ok {
 		t.Fatal("900 宽组栏被折叠")
 	}
@@ -170,7 +161,7 @@ func TestPreviewProxies900KeepsRailAndThreeColumns(t *testing.T) {
 // TestPreviewProxies760CollapsesRail 断言窄窗截图确实折叠了组栏，改用头部
 // 组下拉；否则这张图会与默认图重复。
 func TestPreviewProxies760CollapsesRail(t *testing.T) {
-	tt := renderProxies(t, 760, false)
+	tt := renderProxies(t, 760)
 	if _, ok := tt.Access(locales.TrayGroups()); ok {
 		t.Fatal("760 宽仍显示组栏，窄窗截图没有体现降级")
 	}
@@ -193,44 +184,12 @@ func TestPreviewProxies760CollapsesRail(t *testing.T) {
 	}
 }
 
-// TestPreviewDarkThemeDiffers 断言深色截图不是浅色截图的副本：两者的平均
-// 亮度应有明显差距。
-func TestPreviewDarkThemeDiffers(t *testing.T) {
-	light := meanLuma(renderProxies(t, 1180, false).Image())
-	dark := meanLuma(renderProxies(t, 1180, true).Image())
-	if light-dark < 40 {
-		t.Fatalf("浅色/深色平均亮度差 = %.1f，截图可能没有套用深色主题", light-dark)
-	}
-}
-
-// meanLuma 返回整张图的平均亮度，用来粗检主题是否生效。
-func meanLuma(img *image.RGBA) float64 {
-	b := img.Bounds()
-	var sum float64
-	n := 0
-	for y := b.Min.Y; y < b.Max.Y; y += 4 {
-		for x := b.Min.X; x < b.Max.X; x += 4 {
-			r, g, bl, _ := img.At(x, y).RGBA()
-			sum += 0.299*float64(r>>8) + 0.587*float64(g>>8) + 0.114*float64(bl>>8)
-			n++
-		}
-	}
-	if n == 0 {
-		return 0
-	}
-	return sum / float64(n)
-}
-
 // previewSettings 渲染设置页截图。
-func previewSettings(t *testing.T, width int, dark bool) *mygoui.Tester {
+func previewSettings(t *testing.T, width int) *mygoui.Tester {
 	t.Helper()
 	snap := sampleSettingsSnapshot()
-	if dark {
-		snap.Verge.ThemeMode = "dark"
-	}
 	shell := appui.New(app.NewWithState(snap))
 	tt := mygoui.NewTester(shell.View, width, 760)
-	tt.SetDark(dark)
 	if err := tt.Click(locales.NavSettings()); err != nil {
 		t.Fatalf("切换到设置页: %v", err)
 	}
@@ -257,7 +216,7 @@ func TestSampleSettings_HasRealisticState(t *testing.T) {
 
 // TestPreviewSettings 断言设置页截图渲染出四个分组。
 func TestPreviewSettings(t *testing.T) {
-	tt := previewSettings(t, 1180, false)
+	tt := previewSettings(t, 1180)
 	for _, want := range []string{
 		locales.SettingsGroupSystem(),
 		locales.ServiceLabel(),
@@ -276,26 +235,9 @@ func TestPreviewSettings(t *testing.T) {
 	}
 }
 
-// TestPreviewSettingsDarkDiffers 断言深浅色截图不同，便于设计走查。
-func TestPreviewSettingsDarkDiffers(t *testing.T) {
-	light := previewSettings(t, 1180, false)
-	dark := previewSettings(t, 1180, true)
-	lightPNG, err := encodePNG(light.Image())
-	if err != nil {
-		t.Fatalf("编码浅色: %v", err)
-	}
-	darkPNG, err := encodePNG(dark.Image())
-	if err != nil {
-		t.Fatalf("编码深色: %v", err)
-	}
-	if string(lightPNG) == string(darkPNG) {
-		t.Fatal("深色与浅色截图完全相同")
-	}
-}
-
 // TestPreviewSettingsAllGroups 断言 M5 全量 7 分组均可在预览管线下切换并渲染关键文本。
 func TestPreviewSettingsAllGroups(t *testing.T) {
-	tt := previewSettings(t, 1180, false)
+	tt := previewSettings(t, 1180)
 	checks := []struct {
 		group string
 		want  string
@@ -317,17 +259,8 @@ func TestPreviewSettingsAllGroups(t *testing.T) {
 		}
 	}
 	// 窄窗（900px）下分组栏自动折叠为顶部横向按钮行，同样可正常渲染。
-	narrow := previewSettings(t, 900, false)
+	narrow := previewSettings(t, 900)
 	if !narrow.HasText(locales.SettingsGroupSystem()) {
 		t.Fatalf("窄窗设置页缺少系统分组；文本 %q", narrow.Texts())
 	}
-}
-
-// encodePNG 把图像编码成 PNG 字节，用于比较深浅色截图。
-func encodePNG(img image.Image) ([]byte, error) {
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
 }

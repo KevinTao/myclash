@@ -10,6 +10,41 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
+func TestSettingsGeneralGroup_TrayClickIncludesQuickPanel(t *testing.T) {
+	a := app.New()
+	dir := t.TempDir()
+	a.SetDataDir(dir)
+
+	s := New(a)
+	s.Navigate("/settings")
+	s.settings.group = settingsGroupGeneral
+
+	tt := mygoui.NewTester(s.View, 1180, 760)
+	tt.Frame()
+
+	for _, tc := range []struct {
+		label string
+		want  string
+	}{
+		{locales.GeneralTrayShowWindow(), verge.TrayShowWindow},
+		{locales.GeneralTrayMenu(), verge.TrayMenu},
+		{locales.GeneralTrayNone(), verge.TrayNone},
+		{locales.GeneralTrayPopover(), verge.TrayPopover},
+	} {
+		if err := tt.Click(tc.label); err != nil {
+			t.Fatalf("点击 %q: %v", tc.label, err)
+		}
+		tt.Frame()
+		cfg, err := verge.Load(verge.Path(dir))
+		if err != nil {
+			t.Fatalf("读取 verge.yaml: %v", err)
+		}
+		if cfg.TrayClick != tc.want {
+			t.Fatalf("点击 %q 后 TrayClick = %q, want %q", tc.label, cfg.TrayClick, tc.want)
+		}
+	}
+}
+
 func TestSettingsGeneralGroup_TrayStartPageAndDialogs(t *testing.T) {
 	a := app.New()
 	dir := t.TempDir()

@@ -2,7 +2,7 @@ package widget
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggbadge "github.com/kevintao/goglass/badge"
+	ggbadge "github.com/kevintao/goglass/components/badge"
 
 	"github.com/myclash/myclash/internal/ui/theme"
 )

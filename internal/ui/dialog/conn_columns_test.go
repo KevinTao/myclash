@@ -14,7 +14,7 @@ import (
 
 func renderColsDialog(st *dialog.ConnColumns, act dialog.ConnColumnsActions) *mygoui.Tester {
 	return mygoui.NewTester(func(c *mygoui.Context) {
-		theme.Apply(c, theme.ModeLight)
+		theme.Apply(c)
 		dialog.ConnColumnsDialog(c, st, act)
 	}, 640, 560)
 }

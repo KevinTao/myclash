@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggcheckbox "github.com/kevintao/goglass/checkbox"
-	ggdialog "github.com/kevintao/goglass/dialog"
-	gginput "github.com/kevintao/goglass/input"
+	ggcheckbox "github.com/kevintao/goglass/components/checkbox"
+	ggdialog "github.com/kevintao/goglass/components/dialog"
+	gginput "github.com/kevintao/goglass/components/input"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"

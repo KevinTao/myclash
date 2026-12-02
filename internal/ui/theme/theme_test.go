@@ -7,75 +7,39 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 )
 
-func TestThemes_HaveContrastingTextAndBackground(t *testing.T) {
-	for name, th := range map[string]*mygoui.Theme{"light": Light(), "dark": Dark()} {
-		if th.Text == th.Background {
-			t.Errorf("%s 的主题文字与背景同色", name)
-		}
-		if th.Accent == mygoui.Transparent {
-			t.Errorf("%s 的主题缺少强调色", name)
-		}
+func TestDarkTheme_HasContrastingTextAndBackground(t *testing.T) {
+	th := Dark()
+	if th.Text == th.Background || th.Accent == mygoui.Transparent {
+		t.Fatal("深色主题应有可区分的文字与强调色")
 	}
 }
 
-func TestPalettes_DifferByAppearance(t *testing.T) {
-	light, dark := LightPalette(), DarkPalette()
-	if light.Dark || !dark.Dark {
-		t.Fatal("色板的 Dark 标记不正确")
-	}
-	if light.Card == dark.Card || light.Text == dark.Text {
-		t.Fatal("浅色与深色色板没有区分")
-	}
-}
-
-func TestApply_UsesRequestedAppearance(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		mode string
-		dark bool
-	}{
-		{"light", ModeLight, false},
-		{"dark", ModeDark, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var gotDark bool
-			var gotPalette bool
-			mygoui.NewTester(func(c *mygoui.Context) {
-				Apply(c, tc.mode)
-				gotDark = c.Theme().Dark
-				gotPalette = PaletteFor(c).Dark
-			}, 80, 40)
-			if gotDark != tc.dark || gotPalette != tc.dark {
-				t.Fatalf("模式 %q：主题深色=%v，色板深色=%v", tc.mode, gotDark, gotPalette)
-			}
-		})
-	}
-}
-
-func TestApply_SystemFollowsDesktop(t *testing.T) {
-	var gotDark bool
+func TestApply_UsesDarkThemeWithEitherDesktopAppearance(t *testing.T) {
+	var got *mygoui.Theme
+	var palette Palette
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		Apply(c, ModeSystem)
-		gotDark = c.Theme().Dark
+		Apply(c)
+		got, palette = c.Theme(), PaletteFor(c)
 	}, 80, 40)
-	tt.SetDark(true)
-	tt.Frame()
-	if !gotDark {
-		t.Fatal("系统深色时没有使用深色主题")
+	for _, desktopDark := range []bool{false, true, false} {
+		tt.SetDark(desktopDark)
+		if !got.Dark || palette != DarkPalette() {
+			t.Fatalf("系统深色=%v 时应使用应用的深色主题和色板", desktopDark)
+		}
 	}
 }
 
 func TestPaletteFor_GlassIsSemiTransparent(t *testing.T) {
 	var glass, opaque Palette
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		Apply(c, ModeLight)
+		Apply(c)
 		glass = PaletteFor(c)
 	}, 80, 40)
 	tt.SetVibrancy(true)
 	tt.Frame()
 
 	plain := mygoui.NewTester(func(c *mygoui.Context) {
-		Apply(c, ModeLight)
+		Apply(c)
 		opaque = PaletteFor(c)
 	}, 80, 40)
 	plain.Frame()
@@ -120,35 +84,32 @@ func over(fg, bg mygoui.Color) mygoui.Color {
 // TestPalettes_TextIsReadable 断言正文、次要文字与状态徽标在三种底色上都达到
 // WCAG AA 的 4.5:1。色板一旦被调浅，这里会先失败，而不是等界面上的小字看不清。
 func TestPalettes_TextIsReadable(t *testing.T) {
-	for name, p := range map[string]Palette{"light": LightPalette(), "dark": DarkPalette()} {
-		t.Run(name, func(t *testing.T) {
-			for _, bg := range []struct {
-				name  string
-				color mygoui.Color
-			}{
-				{"card", over(p.Card, p.Content)},
-				{"content", p.Content},
-				{"fill", over(p.Fill, p.Card)},
-			} {
-				if got := contrast(over(p.TextMuted, bg.color), bg.color); got < 4.5 {
-					t.Errorf("次要文字在 %s 上对比度 %.2f < 4.5", bg.name, got)
-				}
-			}
-			for _, chip := range []struct {
-				name string
-				fg   mygoui.Color
-				bg   mygoui.Color
-			}{
-				{"green", p.GreenText, over(p.GreenSoft, p.Card)},
-				{"orange", p.OrangeText, over(p.OrangeSoft, p.Card)},
-				{"red", p.RedText, over(p.RedSoft, p.Card)},
-				{"accent", p.AccentInk, over(p.AccentSoft, p.Card)},
-				{"purple", p.PurpleText, over(p.PurpleSoft, p.Card)},
-			} {
-				if got := contrast(chip.fg, chip.bg); got < 4.5 {
-					t.Errorf("%s 徽标文字对比度 %.2f < 4.5", chip.name, got)
-				}
-			}
-		})
+	p := DarkPalette()
+	for _, bg := range []struct {
+		name  string
+		color mygoui.Color
+	}{
+		{"card", over(p.Card, p.Content)},
+		{"content", p.Content},
+		{"fill", over(p.Fill, p.Card)},
+	} {
+		if got := contrast(over(p.TextMuted, bg.color), bg.color); got < 4.5 {
+			t.Errorf("次要文字在 %s 上对比度 %.2f < 4.5", bg.name, got)
+		}
+	}
+	for _, chip := range []struct {
+		name string
+		fg   mygoui.Color
+		bg   mygoui.Color
+	}{
+		{"green", p.GreenText, over(p.GreenSoft, p.Card)},
+		{"orange", p.OrangeText, over(p.OrangeSoft, p.Card)},
+		{"red", p.RedText, over(p.RedSoft, p.Card)},
+		{"accent", p.AccentInk, over(p.AccentSoft, p.Card)},
+		{"purple", p.PurpleText, over(p.PurpleSoft, p.Card)},
+	} {
+		if got := contrast(chip.fg, chip.bg); got < 4.5 {
+			t.Errorf("%s 徽标文字对比度 %.2f < 4.5", chip.name, got)
+		}
 	}
 }

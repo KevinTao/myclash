@@ -230,6 +230,14 @@ func TestShell_ObservabilityRoutes_RenderAndToggleConnectionsPolling(t *testing.
 	if !a.ConnectionsPollingActiveForTest() {
 		t.Fatal("进入 /connections 后应激活连接后台采样")
 	}
+	tt.SetWindowHidden(true)
+	if a.ConnectionsPollingActiveForTest() {
+		t.Fatal("隐藏窗口后应停止连接后台采样")
+	}
+	tt.SetWindowHidden(false)
+	if !a.ConnectionsPollingActiveForTest() {
+		t.Fatal("恢复窗口后应重新启动连接后台采样")
+	}
 
 	if err := tt.Click(locales.NavRules()); err != nil {
 		t.Fatalf("点击规则导航: %v", err)

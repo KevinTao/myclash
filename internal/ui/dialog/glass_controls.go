@@ -2,12 +2,12 @@ package dialog
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
-	ggcheckbox "github.com/kevintao/goglass/checkbox"
-	ggdropdown "github.com/kevintao/goglass/dropdown"
-	gginput "github.com/kevintao/goglass/input"
-	ggtabs "github.com/kevintao/goglass/tabs"
-	ggtextarea "github.com/kevintao/goglass/textarea"
-	ggtoggle "github.com/kevintao/goglass/toggle"
+	ggcheckbox "github.com/kevintao/goglass/components/checkbox"
+	ggdropdown "github.com/kevintao/goglass/components/dropdown"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggtabs "github.com/kevintao/goglass/components/tabs"
+	ggtextarea "github.com/kevintao/goglass/components/textarea"
+	ggtoggle "github.com/kevintao/goglass/components/toggle"
 )
 
 // glassInput 构造弹窗内使用的铺满宽度单行输入框。

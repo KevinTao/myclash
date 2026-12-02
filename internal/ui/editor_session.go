@@ -7,7 +7,7 @@ import (
 	"github.com/myclash/myclash/internal/ui/dialog"
 )
 
-// Navigate 切换到 path，联动连接页后台轮询开关；离开配置页且编辑器有未保存修改时先询问。
+// Navigate 切换到 path；离开配置页且编辑器有未保存修改时先询问。
 func (s *Shell) Navigate(path string) {
 	if path == s.router.Path() {
 		return
@@ -15,7 +15,6 @@ func (s *Shell) Navigate(path string) {
 	apply := func() {
 		s.router.Push(path)
 		resolved := routeFor(path).Path
-		s.app.SetConnectionsActive(resolved == "/connections")
 		_ = s.app.SaveLastPage(resolved)
 	}
 	if path != "/profiles" && s.editor.Open {

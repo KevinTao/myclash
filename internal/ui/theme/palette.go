@@ -4,12 +4,8 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 )
 
-// Palette 是一套浅色或深色的设计令牌。
+// Palette 保存深色界面的设计令牌。
 type Palette struct {
-	// Dark 表示这是深色方案。
-	Dark bool
-	// Preset 记录当前生效的主题预设标识，供背景构图与光影强度区分风格。
-	Preset string
 	// GlassStyle 控制 goglass 组件材质风格：solid、liquid 或 lens。
 	GlassStyle string
 	// RimAlpha 控制首页卡片顶部语义微光描边的透明度强度。
@@ -200,15 +196,19 @@ func glass(p Palette) Palette {
 	return p
 }
 
+// GlassPalette 返回在系统材质之上使用的半透明色板。
+//
+// 窗口内容叠在系统材质上时调用它：容器与卡片底色转为半透明，让材质透出，
+// 同时保持 Card 与 CardSolid 不同，使 goglass 的 solid/liquid/lens 材质选择
+// 继续生效；不透明窗口应直接使用原始色板。
+func GlassPalette(p Palette) Palette { return glass(p) }
+
 // PaletteFor 返回当前上下文应使用的色板。
 //
 // 窗口使用系统材质时返回半透明版本，否则保持不透明——后者在 Linux 与
 // Windows 上更可靠，也避免了「透出桌面」导致的文字对比度问题。
 func PaletteFor(c *mygoui.Context) Palette {
-	p := LightPalette()
-	if c.Theme().Dark {
-		p = DarkPalette()
-	}
+	p := DarkPalette()
 	if c.Vibrancy() {
 		p = glass(p)
 	}

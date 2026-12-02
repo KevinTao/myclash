@@ -16,7 +16,7 @@ func newConnsActionsTester(t *testing.T, a *app.App) (*Shell, *mygoui.Tester) {
 	sh := New(a)
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		snap := sh.app.Snapshot()
-		theme.Apply(c, snap.Verge.ThemeMode)
+		theme.Apply(c)
 		p := theme.PaletteFor(c)
 		mygoui.Column(c).Fill().Children(func() {
 			sh.connectionsPage(c, snap, p)

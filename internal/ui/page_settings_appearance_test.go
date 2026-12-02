@@ -16,12 +16,24 @@ func TestSettingsPage_AppearanceGroupAndDialogs(t *testing.T) {
 	sh := New(a)
 	sh.Navigate("/settings")
 
-	tt := mygoui.NewTester(sh.View, 1180, 760)
+	var dark bool
+	tt := mygoui.NewTester(func(c *mygoui.Context) {
+		sh.View(c)
+		dark = c.Theme().Dark
+	}, 1180, 760)
+	tt.SetDark(false)
 	tt.Frame()
+	if !dark {
+		t.Fatal("系统使用浅色外观时，主窗口仍应使用深色")
+	}
+	for _, removed := range []string{"Theme mode", "主题模式", "Light", "浅色"} {
+		if tt.HasText(removed) {
+			t.Fatalf("外观分组仍存在主题模式控件：%q", removed)
+		}
+	}
 
 	for _, want := range []string{
 		locales.AppearanceLanguage(),
-		locales.AppearanceThemeMode(),
 		"组件风格",
 		"Solid 烟熏玻璃",
 		"Liquid 液态玻璃",
