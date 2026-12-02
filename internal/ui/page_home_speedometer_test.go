@@ -42,7 +42,7 @@ func TestSpeedToRatio_MonotonicLogScale(t *testing.T) {
 	}
 }
 
-func TestHomeSpeedometerCard_RendersDarkAndLight(t *testing.T) {
+func TestHomeSpeedometerCard_RendersDark(t *testing.T) {
 	snap := app.DefaultSnapshot()
 	snap.Traffic = app.TrafficView{
 		Ready:     true,
@@ -54,38 +54,26 @@ func TestHomeSpeedometerCard_RendersDarkAndLight(t *testing.T) {
 		UpUnit:    "MB/s",
 	}
 
-	render := func(dark bool) *mygoui.Tester {
+	render := func() *mygoui.Tester {
 		sh := New(app.NewWithState(snap))
-		mode := "light"
-		if dark {
-			mode = "dark"
-		}
 		view := func(c *mygoui.Context) {
-			theme.Apply(c, mode)
+			theme.Apply(c)
 			p := theme.PaletteFor(c)
 			mygoui.Column(c).Fill().Padding(20).Background(p.BgFrom).Children(func() {
 				sh.homeSpeedometerCard(c, snap, p).Width(320)
 			})
 		}
-		tt := mygoui.NewTester(view, 360, 210)
-		tt.SetDark(dark)
-		return tt
+		return mygoui.NewTester(view, 360, 210)
 	}
 
-	darkTT := render(true)
+	darkTT := render()
 	if !darkTT.HasText("8.61") || !darkTT.HasText("1.24 MB/s") {
 		t.Fatalf("深色码表缺少预期速率文本：%q", darkTT.Texts())
 	}
 
-	lightTT := render(false)
-	if !lightTT.HasText("8.61") || !lightTT.HasText("1.24 MB/s") {
-		t.Fatalf("浅色码表缺少预期速率文本：%q", lightTT.Texts())
-	}
-
 	if outDir := os.Getenv("MYCLASH_DUMP_GAUGE_DIR"); outDir != "" {
 		for name, tt := range map[string]*mygoui.Tester{
-			"gauge-dark.png":  darkTT,
-			"gauge-light.png": lightTT,
+			"gauge-dark.png": darkTT,
 		} {
 			f, err := os.Create(filepath.Join(outDir, name))
 			if err != nil {

@@ -24,6 +24,7 @@ func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
 		"代理控制",
 		"系统信息",
 		"CPU 占用",
+		"GPU 占用",
 		"内存占用",
 		"系统版本",
 		"内核版本",
@@ -139,6 +140,49 @@ func TestHomePage_LongProfileNameFits(t *testing.T) {
 	}
 	if r.X < 0 || r.X+r.W > 900 {
 		t.Fatalf("订阅名超出窗口：%+v", r)
+	}
+}
+
+func TestHomePage_ConnectedDashboardKeepsChartDocked(t *testing.T) {
+	snap := layoutSnapshot()
+	snap.NetDiag.HasLocalGeo = true
+	snap.NetDiag.LocalLat, snap.NetDiag.LocalLon = 31.23, 121.47
+	snap.NetDiag.PublicIP = "2001:db8:ab12:3412:1234:5678:9abc:def0"
+	snap.NetDiag.Location = "日本东京都千代田区"
+	snap.Home.Profile.Usage = app.ProfileUsage{
+		HasQuota: true, Used: "42.5 GiB", Total: "200 GiB", Remaining: "157.5 GiB",
+		Fraction: 0.213, Expire: "2026-12-13", ExpiringSoon: true, DaysLeft: 1,
+	}
+	chartLabel := locales.HomeVolumeChartSummary()
+	titles := []string{"系统信息", "当前订阅", "网络诊断"}
+	statusLabel := locales.CoreReady() + " · Mihomo"
+	for _, size := range [][2]int{{1180, 760}, {900, 600}, {760, 640}} {
+		width, height := size[0], size[1]
+		shell := New(app.NewWithState(snap))
+		tt := newTesterFor(t, shell, width, height)
+		checkLayout(t, tt, float32(width), float32(height), []string{
+			"代理控制", "分流模式", "切换节点", "内核版本", "21%", "复制公网 IP", "Netflix",
+			locales.HomeVolumeTitle(), chartLabel, statusLabel,
+		})
+		plot, _ := tt.Find(chartLabel)
+		status, _ := tt.Find(statusLabel)
+		if gutter := status.Y - plot.Y - plot.H; plot.H <= 0 || gutter < 0 || gutter > 45 {
+			t.Fatalf("%v 图表未贴靠状态栏上方，图表 %+v，状态栏 %+v", size, plot, status)
+		}
+		first, _ := tt.Find(titles[0])
+		for _, title := range titles[1:] {
+			box, ok := tt.Find(title)
+			if !ok || box.Y != first.Y {
+				t.Errorf("%v %q 与系统信息标题未对齐：%+v / %+v", size, title, first, box)
+			}
+		}
+		tt.Scroll(float32(width)/2, first.Y+40, 0, 450)
+		if now, _ := tt.Find(chartLabel); now != plot {
+			t.Errorf("%v 滚轮移动了图表：%+v -> %+v", size, plot, now)
+		}
+		if now, _ := tt.Find(titles[0]); now != first {
+			t.Errorf("%v 滚轮移动了首页卡片：%+v -> %+v", size, first, now)
+		}
 	}
 }
 

@@ -6,10 +6,9 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggbutton "github.com/kevintao/goglass/button"
-	ggcard "github.com/kevintao/goglass/card"
-	ggprogress "github.com/kevintao/goglass/progress"
-	ggseparator "github.com/kevintao/goglass/separator"
+	ggbutton "github.com/kevintao/goglass/components/button"
+	ggcard "github.com/kevintao/goglass/components/card"
+	ggprogress "github.com/kevintao/goglass/components/progress"
 	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
@@ -18,119 +17,92 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// homeSubscriptionCard 绘制右上「当前订阅」卡片：订阅名、上次更新、手动更新、流量进度与到期信息。
+// homeSubscriptionCard 展示订阅名、更新操作、配额和到期时间。
 func (s *Shell) homeSubscriptionCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) ggcard.Card {
 	gt := ggtheme.Resolve(c)
 	prof := snap.Home.Profile
-	u := prof.Usage
-	curUID, updating := currentProfileMeta(snap)
-
-	return homeCard(c, p, p.Purple,
-		ggcard.Title("当前订阅"),
-		ggcard.Action(func() {
-			if ggbutton.New(c, locales.HomeImportAction(), ggbutton.Outline, ggbutton.SM,
-				buttonSkin(p),
-				ggbutton.Leading(icons.Plus),
-			).Clicked() {
-				s.importDlg.Open = true
-			}
-		}),
-		ggcard.Content(func() {
-			mygoui.Column(c).Gap(14).Children(func() {
-				// 订阅名称与更新按钮行。
-				mygoui.Row(c).Gap(12).AlignItems(mygoui.Center).Children(func() {
-					mygoui.Column(c).Grow(1).Shrink(1).Gap(3).Children(func() {
-						name := prof.Name
-						if name == "" {
-							name = "—"
-						}
-						mygoui.Text(c, name).
-							FontSize(16).
-							FontWeight(600).
-							TextColor(gt.Foreground).
-							SingleLine()
-						mygoui.Text(c, subscriptionUpdatedText(prof.UpdatedAt)).
-							FontSize(theme.TextMicro).
-							TextColor(gt.MutedText).
-							SingleLine()
-					})
-					if ggbutton.New(c, "更新", ggbutton.Outline, ggbutton.SM,
-						buttonSkin(p),
-						ggbutton.Leading(icons.Refresh),
-						ggbutton.Loading(updating),
-						ggbutton.Disabled(curUID == ""),
-					).Clicked() && curUID != "" {
-						uid := curUID
-						go func() {
-							logUIFailure("更新订阅失败", s.app.UpdateProfile(uid))
-						}()
-					}
-				})
-
-				// 流量进度区。
-				if u.HasQuota {
-					pct := int(math.Round(u.Fraction * 100))
-					mygoui.Column(c).Gap(8).Children(func() {
-						mygoui.Row(c).AlignItems(mygoui.Baseline).Gap(8).Children(func() {
-							mygoui.Text(c, fmt.Sprintf("%s / %s", u.Used, u.Total)).
-								FontSize(theme.TextBody).
-								FontWeight(500).
-								TextColor(gt.MutedText).
-								SingleLine()
-							mygoui.Spacer(c)
-							mygoui.Text(c, fmt.Sprintf("%d%%", pct)).
-								FontSize(theme.TextBody).
-								FontWeight(600).
-								TextColor(quotaTextColor(u.Fraction, p)).
-								SingleLine()
-						})
-						ggprogress.New(c, u.Fraction,
-							ggprogress.MD,
-							progressSkin(p),
-							ggprogress.Tint(quotaTint(u.Fraction, p)),
-							ggprogress.Label(fmt.Sprintf("订阅流量已使用 %d%%", pct)),
-						).FillWidth()
-					})
-				} else if u.Remaining != "" {
-					mygoui.Row(c).AlignItems(mygoui.Baseline).Gap(8).Children(func() {
-						mygoui.Text(c, "剩余流量").
-							FontSize(theme.TextSmall).
-							TextColor(gt.MutedText).
-							SingleLine()
-						mygoui.Spacer(c)
-						mygoui.Text(c, u.Remaining).
-							FontSize(theme.TextBody).
-							FontWeight(600).
-							TextColor(gt.Foreground).
-							SingleLine()
-					})
+	return homeCard(c, p, p.Purple, ggcard.Small(true), ggcard.Content(func() {
+		mygoui.Column(c).Gap(7).Children(func() {
+			homeInfoHeading(c, "当前订阅", gt, func() {
+				if ggbutton.New(c, locales.HomeImportAction(), ggbutton.Outline, ggbutton.XS,
+					buttonSkin(p), ggbutton.Leading(icons.Plus),
+				).Clicked() {
+					s.importDlg.Open = true
 				}
-
-				ggseparator.New(c)
-
-				// 底部剩余流量与到期时间行。
-				mygoui.Row(c).AlignItems(mygoui.Center).Gap(10).Children(func() {
-					remText := "剩余 —"
-					if u.Remaining != "" {
-						remText = "剩余 " + u.Remaining
-					}
-					mygoui.Text(c, remText).
-						FontSize(theme.TextSmall).
-						TextColor(gt.MutedText).
-						SingleLine()
-					mygoui.Spacer(c)
-					ggseparator.New(c, ggseparator.Vertical(true), ggseparator.Length(14))
-					mygoui.Spacer(c)
-					expText, expColor := subscriptionExpiryText(u, p, gt)
-					mygoui.Text(c, expText).
-						FontSize(theme.TextSmall).
-						FontWeight(500).
-						TextColor(expColor).
-						SingleLine()
-				})
 			})
-		}),
-	)
+			s.homeSubscriptionName(c, snap, p, gt)
+			if prof.Usage.HasQuota {
+				homeSubscriptionQuota(c, prof.Usage, p, gt)
+			}
+			homeSubscriptionFooter(c, prof.Usage, p, gt)
+		})
+	}))
+}
+
+// homeSubscriptionName 显示当前订阅名、最近更新与手动更新按钮。
+func (s *Shell) homeSubscriptionName(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette, gt ggtheme.Theme,
+) {
+	prof := snap.Home.Profile
+	name := prof.Name
+	if name == "" {
+		name = "—"
+	}
+	uid, updating := currentProfileMeta(snap)
+	mygoui.Row(c).Gap(6).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Column(c).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+			mygoui.Text(c, name).FontSize(theme.TextRow).FontWeight(600).
+				TextColor(gt.Foreground).SingleLine().Tooltip(name)
+			mygoui.Text(c, subscriptionUpdatedText(prof.UpdatedAt)).FontSize(theme.TextMicro).
+				TextColor(gt.MutedText).SingleLine()
+		})
+		if ggbutton.New(c, "更新", ggbutton.Outline, ggbutton.XS,
+			buttonSkin(p), ggbutton.Leading(icons.Refresh),
+			ggbutton.Loading(updating), ggbutton.Disabled(uid == ""),
+		).Clicked() && uid != "" {
+			go func() {
+				logUIFailure("更新订阅失败", s.app.UpdateProfile(uid))
+			}()
+		}
+	})
+}
+
+// homeSubscriptionQuota 显示已使用流量与占比，数据缺失时由底栏展示剩余量。
+func homeSubscriptionQuota(
+	c *mygoui.Context, u app.ProfileUsage, p theme.Palette, gt ggtheme.Theme,
+) {
+	pct := int(math.Round(u.Fraction * 100))
+	mygoui.Column(c).Gap(3).Children(func() {
+		mygoui.Row(c).AlignItems(mygoui.Baseline).Gap(6).Children(func() {
+			mygoui.Text(c, fmt.Sprintf("%s / %s", u.Used, u.Total)).
+				FontSize(theme.TextSmall).FontWeight(500).TextColor(gt.MutedText).SingleLine()
+			mygoui.Spacer(c)
+			mygoui.Text(c, fmt.Sprintf("%d%%", pct)).FontSize(theme.TextSmall).
+				FontWeight(600).TextColor(quotaTextColor(u.Fraction, p)).SingleLine()
+		})
+		ggprogress.New(c, u.Fraction, ggprogress.SM, progressSkin(p),
+			ggprogress.Tint(quotaTint(u.Fraction, p)),
+			ggprogress.Label(fmt.Sprintf("订阅流量已使用 %d%%", pct)),
+		).FillWidth()
+	})
+}
+
+// homeSubscriptionFooter 显示剩余流量和到期信息。
+func homeSubscriptionFooter(
+	c *mygoui.Context, u app.ProfileUsage, p theme.Palette, gt ggtheme.Theme,
+) {
+	remaining := u.Remaining
+	if remaining == "" {
+		remaining = "—"
+	}
+	expiry, color := subscriptionExpiryText(u, p, gt)
+	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Text(c, "剩余 "+remaining).FontSize(theme.TextMicro).
+			TextColor(gt.MutedText).SingleLine().Shrink(0)
+		mygoui.Text(c, expiry).FontSize(theme.TextMicro).FontWeight(500).
+			TextColor(color).SingleLine().Grow(1).Shrink(1).MinWidth(0).
+			TextAlign(mygoui.End).Tooltip(expiry)
+	})
 }
 
 // currentProfileMeta 返回当前生效订阅的 UID 以及是否正在更新。

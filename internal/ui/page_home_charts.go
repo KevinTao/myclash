@@ -8,12 +8,9 @@ import (
 	"unicode/utf8"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggbadge "github.com/kevintao/goglass/badge"
-	ggbarchart "github.com/kevintao/goglass/barchart"
-	ggbutton "github.com/kevintao/goglass/button"
-	ggcard "github.com/kevintao/goglass/card"
-	gglinechart "github.com/kevintao/goglass/linechart"
-	ggseparator "github.com/kevintao/goglass/separator"
+	ggbarchart "github.com/kevintao/goglass/components/barchart"
+	ggcard "github.com/kevintao/goglass/components/card"
+	gglinechart "github.com/kevintao/goglass/components/linechart"
 	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
@@ -135,30 +132,9 @@ func formatTrafficRateAxis(v float64) string {
 	}
 }
 
-// homeVolumeCard 绘制「流量统计」卡片：本次下载/上传总量、60 分钟堆叠柱状图（goglass/barchart）
-// 以及活动连接数与单分钟峰值摘要。
+// homeVolumeCard 绘制停靠在窗口底部的 60 分钟流量柱状图。
 func (s *Shell) homeVolumeCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) ggcard.Card {
-	gt := ggtheme.Resolve(c)
 	tv := snap.Traffic
-	downValue, downUnit := tv.TotalDownValue, tv.TotalDownUnit
-	upValue, upUnit := tv.TotalUpValue, tv.TotalUpUnit
-	switch {
-	case !tv.Ready:
-		downValue, downUnit = "—", ""
-		upValue, upUnit = "—", ""
-	case downValue == "":
-		downValue = tv.TotalDownText
-		upValue = tv.TotalUpText
-	}
-	activeText := "—"
-	if tv.Ready {
-		activeText = strconv.Itoa(tv.Active)
-	}
-	peakText := "—"
-	if tv.MinutePeakText != "" && tv.MinutePeakText != "—" {
-		peakText = tv.MinutePeakText + " " + locales.HomePerMinute()
-	}
-
 	var series []ggbarchart.Series
 	var categories []string
 	if tv.Ready && tv.MinuteCount > 0 {
@@ -170,82 +146,93 @@ func (s *Shell) homeVolumeCard(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 		categories = volumeChartCategories(n)
 	}
 
-	return homeCard(c, p, p.Purple,
-		ggcard.Title(locales.HomeVolumeTitle()),
-		ggcard.Description(locales.HomeVolumeSubtitle()),
-		ggcard.Action(func() {
-			mygoui.Row(c).Gap(20).AlignItems(mygoui.Center).Wrap().Children(func() {
-				homeVolumeMetric(c, locales.HomeSessionDown(),
-					trafficRateText(downValue, downUnit), p.ChartDown, gt)
-				homeVolumeMetric(c, locales.HomeSessionUp(),
-					trafficRateText(upValue, upUnit), p.ChartUp, gt)
-			})
-		}),
-		ggcard.Content(func() {
-			mygoui.Column(c).Gap(10).Children(func() {
-				ggbarchart.New(c, series,
-					ggbarchart.Frameless(true),
-					barchartSkin(p),
-					ggbarchart.BarMode(ggbarchart.Stacked),
-					ggbarchart.Height(150),
-					ggbarchart.Small(true),
-					ggbarchart.BarRadius(3),
-					ggbarchart.CategoryGap(0.24),
-					ggbarchart.ShowLegend(false),
-					ggbarchart.Ticks(4),
-					ggbarchart.ValueMin(0),
-					ggbarchart.ValueFormatter(formatTrafficVolumeAxis),
-					ggbarchart.Categories(categories),
-					ggbarchart.Animated(false),
-					ggbarchart.EmptyText(locales.HomeVolumeWaiting()),
-					ggbarchart.Name(locales.HomeVolumeChartSummary()),
-				)
-				ggseparator.New(c)
-				mygoui.Row(c).Gap(18).AlignItems(mygoui.Center).Wrap().Children(func() {
-					mygoui.Row(c).Gap(6).AlignItems(mygoui.Baseline).Children(func() {
-						mygoui.Text(c, activeText).
-							FontSize(theme.TextBody).
-							FontWeight(600).
-							TextColor(gt.Foreground).
-							SingleLine()
-						mygoui.Text(c, locales.HomeActiveConnectionsSuffix()).
-							FontSize(theme.TextSmall).
-							TextColor(gt.MutedText).
-							SingleLine()
-					})
-					mygoui.Row(c).Gap(6).AlignItems(mygoui.Baseline).Children(func() {
-						mygoui.Text(c, locales.HomeVolumePeak()).
-							FontSize(theme.TextSmall).
-							TextColor(gt.MutedText).
-							SingleLine()
-						mygoui.Text(c, peakText).
-							FontSize(theme.TextBody).
-							FontWeight(600).
-							TextColor(gt.Foreground).
-							SingleLine()
-					})
-				})
-			})
-		}),
-	)
+	return homeCard(c, p, p.Purple, ggcard.Small(true), ggcard.Content(func() {
+		mygoui.Column(c).Gap(6).Children(func() {
+			homeVolumeHeading(c, tv, p)
+			ggbarchart.New(c, series,
+				ggbarchart.Frameless(true),
+				barchartSkin(p),
+				ggbarchart.BarMode(ggbarchart.Stacked),
+				ggbarchart.Height(72),
+				ggbarchart.Small(true),
+				ggbarchart.BarRadius(2),
+				ggbarchart.CategoryGap(0.24),
+				ggbarchart.ShowLegend(false),
+				ggbarchart.Ticks(3),
+				ggbarchart.ValueMin(0),
+				ggbarchart.ValueFormatter(formatTrafficVolumeAxis),
+				ggbarchart.Categories(categories),
+				ggbarchart.CategoryFormatter(func(index int, text string) string {
+					return volumeChartTick(index, len(categories), text)
+				}),
+				ggbarchart.TooltipFormatter(func(_ int, text string, _ []ggbarchart.TooltipItem) string {
+					return text
+				}),
+				ggbarchart.Animated(false),
+				ggbarchart.EmptyText(locales.HomeVolumeWaiting()),
+				ggbarchart.Name(locales.HomeVolumeChartSummary()),
+			)
+		})
+	}))
 }
 
-// homeVolumeMetric 绘制流量统计卡片右上角的本次下载/上传总量指标。
+// volumeChartTick 只标注当前时刻、每 15 分钟的刻度及间隔足够的起始刻度。
+func volumeChartTick(index, count int, text string) string {
+	if age := count - 1 - index; age%15 == 0 || index == 0 && age%15 >= 5 {
+		return text
+	}
+	return ""
+}
+
+// homeVolumeHeading 在图表标题旁集中显示本次总量、活动连接和单分钟峰值。
+func homeVolumeHeading(c *mygoui.Context, tv app.TrafficView, p theme.Palette) {
+	gt := ggtheme.Resolve(c)
+	down, up, active, peak := "—", "—", "—", "—"
+	if tv.Ready {
+		down = trafficRateText(tv.TotalDownValue, tv.TotalDownUnit)
+		up = trafficRateText(tv.TotalUpValue, tv.TotalUpUnit)
+		if tv.TotalDownValue == "" {
+			down, up = tv.TotalDownText, tv.TotalUpText
+		}
+		active = strconv.Itoa(tv.Active)
+		if tv.MinutePeakText != "" && tv.MinutePeakText != "—" {
+			peak = tv.MinutePeakText + " " + locales.HomePerMinute()
+		}
+	}
+
+	w, _ := c.Size()
+	mygoui.Row(c).Gap(10).AlignItems(mygoui.Center).Children(func() {
+		mygoui.Text(c, locales.HomeVolumeTitle()).FontSize(theme.TextRow).
+			FontWeight(600).TextColor(gt.Foreground).SingleLine().
+			Tooltip(locales.HomeVolumeSubtitle())
+		if w >= 900 {
+			mygoui.Text(c, locales.HomeVolumeSubtitle()).FontSize(theme.TextMicro).
+				TextColor(gt.MutedText).SingleLine()
+		}
+		mygoui.Spacer(c)
+		homeVolumeMetric(c, locales.HomeSessionDown(), down, p.ChartDown, gt)
+		homeVolumeMetric(c, locales.HomeSessionUp(), up, p.ChartUp, gt)
+		mygoui.Row(c).Gap(4).AlignItems(mygoui.Baseline).Children(func() {
+			mygoui.Text(c, active).FontSize(theme.TextSmall).
+				FontWeight(600).TextColor(gt.Foreground).SingleLine()
+			mygoui.Text(c, locales.HomeActiveConnectionsSuffix()).FontSize(theme.TextMicro).
+				TextColor(gt.MutedText).SingleLine()
+		})
+		homeVolumeMetric(c, locales.HomeVolumePeak(), peak, mygoui.Transparent, gt)
+	})
+}
+
+// homeVolumeMetric 绘制单项流量总量或峰值。
 func homeVolumeMetric(
 	c *mygoui.Context, label, total string, accent mygoui.Color, gt ggtheme.Theme,
 ) {
-	mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Box(c).Size(8, 8).Radius(4).Background(accent).
-			Shadow(0, 0, 6, 0, accent.Alpha(0.55))
-		mygoui.Text(c, label).
-			FontSize(theme.TextMicro).
-			TextColor(gt.MutedText).
-			SingleLine()
-		mygoui.Text(c, total).
-			FontSize(theme.TextRow).
-			FontWeight(600).
-			TextColor(gt.Foreground).
-			SingleLine()
+	mygoui.Row(c).Gap(5).AlignItems(mygoui.Center).Children(func() {
+		if accent.A != 0 {
+			mygoui.Box(c).Size(6, 6).Radius(3).Background(accent)
+		}
+		mygoui.Text(c, label).FontSize(theme.TextMicro).TextColor(gt.MutedText).SingleLine()
+		mygoui.Text(c, total).FontSize(theme.TextSmall).
+			FontWeight(600).TextColor(gt.Foreground).SingleLine()
 	})
 }
 
@@ -278,135 +265,6 @@ func formatTrafficVolumeAxis(v float64) string {
 	default:
 		return fmt.Sprintf("%.0f B", v)
 	}
-}
-
-// homeNetDiagCard 绘制右下「网络诊断」卡片：公网出口 IP、归属地与站点连通性列表。
-func (s *Shell) homeNetDiagCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) ggcard.Card {
-	gt := ggtheme.Resolve(c)
-	diag := snap.NetDiag
-
-	return homeCard(c, p, p.Green,
-		ggcard.Title("网络诊断"),
-		ggcard.Action(func() {
-			if ggbutton.New(c, "重新检测", ggbutton.Outline, ggbutton.SM,
-				buttonSkin(p),
-				ggbutton.Leading(icons.Refresh),
-				ggbutton.Loading(diag.Running),
-			).Clicked() {
-				s.app.StartNetDiag()
-			}
-		}),
-		ggcard.Content(func() {
-			mygoui.Column(c).Gap(12).Children(func() {
-				// 公网出口 IP 与归属地。
-				mygoui.Row(c).Gap(16).AlignItems(mygoui.Start).Children(func() {
-					mygoui.Column(c).Grow(1).Gap(3).Children(func() {
-						mygoui.Text(c, "公网出口 IP").
-							FontSize(theme.TextMicro).
-							TextColor(gt.MutedText).
-							SingleLine()
-						mygoui.Row(c).Gap(6).AlignItems(mygoui.Center).Children(func() {
-							ipText := diag.PublicIP
-							if ipText == "" {
-								ipText = "—"
-							}
-							mygoui.Text(c, ipText).
-								FontSize(15).
-								FontWeight(600).
-								TextColor(gt.Foreground).
-								SingleLine()
-							if diag.PublicIP != "" {
-								if ggbutton.New(c, "", ggbutton.Ghost, ggbutton.IconXS,
-									ggbutton.Leading(icons.Clipboard),
-									ggbutton.Name("复制公网 IP"),
-									ggbutton.Tooltip("复制公网 IP"),
-								).Clicked() {
-									logUIFailure("复制公网 IP 失败", s.app.CopyText(diag.PublicIP))
-								}
-							}
-						})
-					})
-					mygoui.Column(c).Gap(3).AlignItems(mygoui.Start).Children(func() {
-						mygoui.Text(c, "归属地").
-							FontSize(theme.TextMicro).
-							TextColor(gt.MutedText).
-							SingleLine()
-						locText := diag.Location
-						if locText == "" {
-							locText = "—"
-						}
-						mygoui.Text(c, locText).
-							FontSize(15).
-							FontWeight(600).
-							TextColor(gt.Foreground).
-							SingleLine()
-					})
-				})
-
-				ggseparator.New(c)
-
-				// 站点连通性标题与列表。
-				mygoui.Column(c).Gap(6).Children(func() {
-					mygoui.Row(c).AlignItems(mygoui.Center).Gap(8).Children(func() {
-						mygoui.Text(c, "站点连通性").
-							FontSize(theme.TextSmall).
-							FontWeight(500).
-							TextColor(gt.MutedText).
-							SingleLine()
-						mygoui.Spacer(c)
-						checked := "未检测"
-						if diag.Running {
-							checked = "检测中…"
-						} else if diag.CheckedAt != "" {
-							checked = diag.CheckedAt + " 检测"
-						}
-						mygoui.Text(c, checked).
-							FontSize(theme.TextMicro).
-							TextColor(gt.MutedText).
-							SingleLine()
-					})
-					for _, site := range diag.Sites {
-						homeNetDiagSiteRow(c, site, p, gt)
-					}
-				})
-			})
-		}),
-	)
-}
-
-// homeNetDiagSiteRow 绘制单个站点的名称、状态徽标与延迟。
-func homeNetDiagSiteRow(c *mygoui.Context, site app.NetDiagSite, p theme.Palette, gt ggtheme.Theme) {
-	mygoui.Row(c).AlignItems(mygoui.Center).Gap(8).Padding(2, 0).Children(func() {
-		mygoui.Text(c, site.Name).
-			FontSize(theme.TextBody).
-			FontWeight(500).
-			TextColor(gt.Foreground).
-			SingleLine().
-			Grow(1)
-
-		switch site.Status {
-		case app.NetDiagReachable:
-			ggbadge.New(c, "可达", ggbadge.Success, ggbadge.SM, badgeSkin(p), ggbadge.Leading(icons.Check))
-		case app.NetDiagTimeout:
-			ggbadge.New(c, "超时", ggbadge.Warning, ggbadge.SM, badgeSkin(p), ggbadge.Leading(icons.Warning))
-		case app.NetDiagChecking:
-			ggbadge.New(c, "检测中", ggbadge.Secondary, ggbadge.SM, badgeSkin(p))
-		default:
-			ggbadge.New(c, "未检测", ggbadge.Outline, ggbadge.SM, badgeSkin(p))
-		}
-
-		delayText := "—"
-		if site.Status == app.NetDiagReachable && site.DelayMs > 0 {
-			delayText = fmt.Sprintf("%d ms", site.DelayMs)
-		}
-		mygoui.Text(c, delayText).
-			FontSize(theme.TextSmall).
-			FontWeight(500).
-			TextColor(gt.MutedText).
-			SingleLine().
-			Width(56).
-			TextAlign(mygoui.End)
-	})
 }
 
 // homeNodeChoose 把节点下拉里的新选择提交给内核；自动组由内核选节点，不提交。

@@ -5,15 +5,15 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggalert "github.com/kevintao/goglass/alert"
-	ggbadge "github.com/kevintao/goglass/badge"
-	ggbutton "github.com/kevintao/goglass/button"
-	ggcard "github.com/kevintao/goglass/card"
-	ggempty "github.com/kevintao/goglass/empty"
-	gginput "github.com/kevintao/goglass/input"
-	ggpopover "github.com/kevintao/goglass/popover"
-	ggsegmented "github.com/kevintao/goglass/segmented"
-	ggseparator "github.com/kevintao/goglass/separator"
+	ggalert "github.com/kevintao/goglass/components/alert"
+	ggbadge "github.com/kevintao/goglass/components/badge"
+	ggbutton "github.com/kevintao/goglass/components/button"
+	ggcard "github.com/kevintao/goglass/components/card"
+	ggempty "github.com/kevintao/goglass/components/empty"
+	gginput "github.com/kevintao/goglass/components/input"
+	ggpopover "github.com/kevintao/goglass/components/popover"
+	ggsegmented "github.com/kevintao/goglass/components/segmented"
+	ggseparator "github.com/kevintao/goglass/components/separator"
 	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
@@ -29,146 +29,11 @@ const (
 	homeTakeoverTun
 )
 
-// 首页版面常量。
+// 首页代理控制使用的分段控件与节点浮层宽度。
 const (
-	homeNarrowWidth      float32 = 820
 	homeControlTabsWidth float32 = 228
 	homeNodePopoverWidth float32 = 300
 )
-
-// homePage 绘制新版首页：围绕 3D 地球的双态动画布局。
-//   - 未连接（t=0）：左上角代理控制，顶部中央留空展示自转 3D 地球，窗口靠下显示当前订阅与网络诊断；
-//   - 已连接（t=1）：3D 地球前滚放大为赛博地平线，右上角滑入汽车码表网速仪表盘，
-//     当前订阅与网络诊断平滑上移一排，底部最下方展开流量统计图表。
-func (s *Shell) homePage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	w, h := c.Size()
-	narrow := w > 0 && w < homeNarrowWidth
-	t := clamp01(s.homeConnectProgress)
-
-	scroll := mygoui.Scroll(c).Grow(1)
-	if narrow || !snap.Home.Profile.HasProfile {
-		scroll = scroll.Padding(theme.PagePaddingY, theme.PagePaddingX, theme.SpaceM).Gap(theme.SpaceM)
-	}
-	scroll.Children(func() {
-		if snap.Run.Phase == app.PhaseFailed {
-			if !narrow && snap.Home.Profile.HasProfile {
-				mygoui.Column(c).Padding(theme.PagePaddingY, theme.PagePaddingX, 0, theme.PagePaddingX).Children(func() {
-					s.coreBanner(c, snap, p)
-				})
-			} else {
-				s.coreBanner(c, snap, p)
-			}
-		}
-		if !snap.Home.Profile.HasProfile {
-			s.homeEmpty(c, snap, p)
-			return
-		}
-		if narrow {
-			s.homeProxyControlCard(c, snap, p)
-			if t > 0.01 {
-				s.homeSpeedometerCard(c, snap, p).
-					Opacity(t).
-					Translate(0, (1-t)*14)
-			}
-			s.homeSystemInfoCard(c, snap, p)
-			s.homeSubscriptionCard(c, snap, p)
-			s.homeNetDiagCard(c, snap, p)
-			if t > 0.01 {
-				s.homeVolumeCard(c, snap, p).
-					Opacity(t).
-					Translate(0, (1-t)*24)
-			}
-			return
-		}
-
-		availW := max(float32(600), w-2*theme.PagePaddingX)
-		contentH := max(float32(500), h-theme.TopbarHeight-32)
-		padX := theme.PagePaddingX
-		padY := theme.PagePaddingY
-		gap := theme.SpaceM
-
-		// 1. 代理控制（始终锚定左上角，连接时平滑微扩；374 DIP 恰好完整展示标签且不遮挡地球）。
-		proxyStandbyW := min(float32(374), max(float32(336), availW*0.33))
-		proxyConnW := min(float32(426), max(float32(374), availW*0.38))
-		proxyW := lerp32(proxyStandbyW, proxyConnW, t)
-
-		// 2. 汽车码表（连接后从右上角外侧滑入淡入）。
-		speedW := float32(316)
-		speedX := (w - padX - speedW) + (1-t)*36
-		speedY := padY - (1-t)*8
-
-		// 3. 中排三卡尺寸：待机态左右双列对称（左：代理控制+系统信息，右：当前订阅+网络诊断），
-		// 连接开启后平滑重排为流量图表上方一排三卡 [系统信息 | 当前订阅 | 网络诊断]。
-		subStandbyW := min(float32(352), max(float32(280), availW*0.31))
-		diagStandbyW := min(float32(352), max(float32(280), availW*0.31))
-		sysStandbyW := proxyStandbyW
-
-		midRowTotal := availW - 2*gap
-		sysConnW := midRowTotal * 0.285
-		subConnW := midRowTotal * 0.345
-		diagConnW := midRowTotal * 0.370
-
-		midRowY := padY + 226 + 16
-		sysStandbyY := padY + 226 + theme.SpaceM
-		diagStandbyY := padY + 196 + theme.SpaceM
-		volumeY := midRowY + 256 + theme.SpaceM
-
-		sysX := padX
-		sysY := lerp32(sysStandbyY, midRowY, t)
-		sysW := lerp32(sysStandbyW, sysConnW, t)
-
-		subX := lerp32(w-padX-subStandbyW, padX+sysConnW+gap, t)
-		subY := lerp32(padY, midRowY, t)
-		subW := lerp32(subStandbyW, subConnW, t)
-
-		// 4. 网络诊断：待机时紧靠「当前订阅」正下方（右侧），连接后平滑过渡至中右。
-		diagX := lerp32(w-padX-diagStandbyW, padX+sysConnW+gap+subConnW+gap, t)
-		diagY := lerp32(diagStandbyY, midRowY, t)
-		diagW := lerp32(diagStandbyW, diagConnW, t)
-
-		// 5. 舞台高度随连接状态平滑伸展，底部预留安全边距避免被状态栏遮挡。
-		stageH0 := max(contentH-padY, diagStandbyY+264+theme.SpaceM)
-		stageH1 := max(contentH-padY, volumeY+224+theme.SpaceM)
-		stageH := lerp32(stageH0, stageH1, t)
-
-		mygoui.Box(c).Width(w).Height(stageH).Children(func() {
-			// 左上角：代理控制。
-			mygoui.Box(c).Absolute().Left(padX).Top(padY).Width(proxyW).Children(func() {
-				s.homeProxyControlCard(c, snap, p)
-			})
-
-			// 右上角（连接开启后）：汽车码表。
-			if t > 0.01 {
-				mygoui.Box(c).Absolute().Left(speedX).Top(speedY).Width(speedW).Opacity(t).Children(func() {
-					s.homeSpeedometerCard(c, snap, p)
-				})
-			}
-
-			// 系统信息（待机左中 -> 连接后中左）。
-			mygoui.Box(c).Absolute().Left(sysX).Top(sysY).Width(sysW).Children(func() {
-				s.homeSystemInfoCard(c, snap, p)
-			})
-
-			// 当前订阅（待机右上角 -> 连接后居中）。
-			mygoui.Box(c).Absolute().Left(subX).Top(subY).Width(subW).Children(func() {
-				s.homeSubscriptionCard(c, snap, p)
-			})
-
-			// 网络诊断（待机「当前订阅」下方 -> 连接后中右）。
-			mygoui.Box(c).Absolute().Left(diagX).Top(diagY).Width(diagW).Children(func() {
-				s.homeNetDiagCard(c, snap, p)
-			})
-
-			// 底部最下方（连接开启后）：流量统计柱状图。
-			if t > 0.01 {
-				volY := volumeY + (1-t)*32
-				mygoui.Box(c).Absolute().Left(padX).Top(volY).Width(availW).Opacity(t).Children(func() {
-					s.homeVolumeCard(c, snap, p)
-				})
-			}
-		})
-	})
-}
 
 // homeCard 构造首页使用的 goglass 卡片，跟随当前组件风格设置并叠加顶部微光描边。
 func homeCard(c *mygoui.Context, p theme.Palette, accent mygoui.Color, opts ...ggcard.Option) ggcard.Card {
@@ -181,17 +46,11 @@ func homeCard(c *mygoui.Context, p theme.Palette, accent mygoui.Color, opts ...g
 		if alpha <= 0 {
 			alpha = 0.36
 		}
-		thickness := float32(1)
-		if p.Preset == theme.PresetNeon {
-			thickness = 1.5
-		} else if p.Preset == theme.PresetGraphite {
-			thickness = 0.75
-		}
 		card.DrawOver(func(pt *mygoui.Painter, r mygoui.Rect) {
 			if r.W <= 32 {
 				return
 			}
-			bar := mygoui.Rect{X: r.X + 16, Y: r.Y + 0.5, W: r.W - 32, H: thickness}
+			bar := mygoui.Rect{X: r.X + 16, Y: r.Y + 0.5, W: r.W - 32, H: 1}
 			pt.FillGradient(bar, mygoui.LinearGradient{
 				Angle: 90,
 				Stops: []mygoui.GradientStop{
@@ -205,13 +64,27 @@ func homeCard(c *mygoui.Context, p theme.Palette, accent mygoui.Color, opts ...g
 	return card
 }
 
+// homeInfoHeading 统一三张信息卡的标题基线与操作区高度。
+func homeInfoHeading(c *mygoui.Context, title string, gt ggtheme.Theme, action func()) {
+	mygoui.Row(c).Height(24).AlignItems(mygoui.Center).Gap(6).Children(func() {
+		mygoui.Text(c, title).FontSize(theme.TextRow).FontWeight(600).
+			TextColor(gt.Foreground).SingleLine()
+		if action != nil {
+			mygoui.Spacer(c)
+			action()
+		}
+	})
+}
+
 // homeProxyControlCard 绘制左上「代理控制」卡片：接管方式、分流模式与当前节点选择。
 func (s *Shell) homeProxyControlCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) ggcard.Card {
 	gt := ggtheme.Resolve(c)
 	return homeCard(c, p, p.Accent,
-		ggcard.Title("代理控制"),
+		ggcard.Small(true),
 		ggcard.Content(func() {
-			mygoui.Column(c).Gap(theme.SpaceS).Children(func() {
+			mygoui.Column(c).Gap(4).Children(func() {
+				mygoui.Text(c, "代理控制").
+					FontSize(theme.TextRow).FontWeight(500).TextColor(gt.Foreground).SingleLine()
 				s.homeTakeoverRow(c, snap, p, gt)
 				s.homeRoutingModeRow(c, snap, p, gt)
 				s.homeActiveNodeRow(c, snap, p, gt)
@@ -221,9 +94,9 @@ func (s *Shell) homeProxyControlCard(c *mygoui.Context, snap app.Snapshot, p the
 }
 
 // homeControlRow 返回代理控制卡片内的统一分组条容器。
-func homeControlRow(c *mygoui.Context, gt ggtheme.Theme, padY float32) mygoui.Element {
+func homeControlRow(c *mygoui.Context, gt ggtheme.Theme) mygoui.Element {
 	return mygoui.Row(c).
-		Padding(padY, 12).
+		Padding(2, 9).
 		Radius(10).
 		Background(gt.Muted).
 		Border(gt.Hairline, gt.Border).
@@ -256,7 +129,7 @@ func (s *Shell) homeTakeoverRow(c *mygoui.Context, snap app.Snapshot, p theme.Pa
 		}
 	}
 
-	homeControlRow(c, gt, 8).Children(func() {
+	homeControlRow(c, gt).Children(func() {
 		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
 			mygoui.Text(c, "接管方式").
 				FontSize(theme.TextBody).
@@ -339,7 +212,7 @@ func (s *Shell) homeRoutingModeRow(c *mygoui.Context, snap app.Snapshot, p theme
 		pendingIdx = modeIndex(s.pendingMode)
 	}
 
-	homeControlRow(c, gt, 8).Children(func() {
+	homeControlRow(c, gt).Children(func() {
 		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
 			mygoui.Text(c, "分流模式").
 				FontSize(theme.TextBody).
@@ -399,7 +272,7 @@ func (s *Shell) homeActiveNodeRow(
 		nodeDisplay = locales.HomeNoNode()
 	}
 
-	homeControlRow(c, gt, 10).Children(func() {
+	homeControlRow(c, gt).Children(func() {
 		mygoui.Column(c).Grow(1).Shrink(1).Gap(2).Children(func() {
 			mygoui.Text(c, groupLabel).
 				FontSize(theme.TextMicro).
@@ -532,10 +405,10 @@ func (s *Shell) homeStatusBar(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 	}
 	coreText := statusLabel + " · Mihomo"
 
-	mygoui.Column(c).Shrink(0).Children(func() {
+	mygoui.Column(c).Height(homeStatusHeight).Shrink(0).Children(func() {
 		ggseparator.New(c)
-		mygoui.Row(c).
-			Padding(8, theme.PagePaddingX).
+		mygoui.Row(c).Grow(1).
+			Padding(0, theme.PagePaddingX).
 			Gap(12).
 			AlignItems(mygoui.Center).
 			Children(func() {

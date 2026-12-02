@@ -5,7 +5,7 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
-	ggcard "github.com/kevintao/goglass/card"
+	ggcard "github.com/kevintao/goglass/components/card"
 	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
@@ -61,6 +61,7 @@ func (s *Shell) homeSpeedometerCard(c *mygoui.Context, snap app.Snapshot, p them
 	}
 
 	return homeCard(c, p, p.ChartDown,
+		ggcard.Small(true),
 		ggcard.Content(func() {
 			mygoui.Row(c).Gap(14).AlignItems(mygoui.Center).Children(func() {
 				dial := mygoui.Box(c).Size(156, 134)
@@ -138,12 +139,7 @@ func drawSpeedometerDial(pt *mygoui.Painter, r mygoui.Rect, p theme.Palette, gt 
 		return
 	}
 
-	trackColor := gt.Border.Alpha(0.55)
-	if p.Dark {
-		trackColor = mygoui.RGBA(255, 255, 255, 0.12)
-	} else {
-		trackColor = mygoui.RGBA(15, 23, 42, 0.10)
-	}
+	trackColor := mygoui.RGBA(255, 255, 255, 0.12)
 
 	// 1. 外圈与内圈底轨。
 	outerTrack := buildArcPath(cx, cy, outerR, speedDialStartDeg, speedDialStartDeg+speedDialSweepDeg, 48)
@@ -223,9 +219,6 @@ func drawSpeedometerDial(pt *mygoui.Painter, r mygoui.Rect, p theme.Palette, gt 
 	tipY := cy + sinA*tipR
 
 	needleColor := mygoui.RGBA(56, 189, 248, 0.95)
-	if !p.Dark {
-		needleColor = p.ChartDown
-	}
 	needlePath := (&mygoui.Path{}).Cap(mygoui.RoundCap).MoveTo(cx, cy).LineTo(tipX, tipY)
 	pt.StrokePath(needlePath, 2.4, needleColor)
 	// 中心枢轴圆帽。

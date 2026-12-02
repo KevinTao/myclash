@@ -62,7 +62,7 @@ func TestHomeSubscriptionCard_ShowsFallbackRemainingTrafficWithoutTotal(t *testi
 	shell := New(app.NewWithState(snap))
 	tt := mygoui.NewTester(shell.View, 1180, 760)
 
-	for _, want := range []string{"剩余流量", "139.18 GB", "剩余 139.18 GB", "到期 2026-12-13"} {
+	for _, want := range []string{"剩余 139.18 GB", "到期 2026-12-13"} {
 		if !tt.HasText(want) {
 			t.Errorf("首页缺少兜底订阅文本 %q；当前文本 %q", want, tt.Texts())
 		}
