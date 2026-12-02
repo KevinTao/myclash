@@ -121,11 +121,10 @@ Tab 能进入、上下键能移动选择；调用方仍可保留行自己的 `On
 ```bash
 go run ./tools/preview -out docs/design-preview -page profiles
 go run ./tools/preview -out docs/design-preview -page proxies
-go run ./tools/preview -out docs/design-preview -page proxies -dark
-go run ./tools/preview -out docs/design-preview -page proxies -width 900 -name proxies-900
-go run ./tools/preview -out docs/design-preview -page proxies -width 760 -name proxies-760
+go run ./tools/preview -out docs/design-preview -page proxies -width 900 -name proxies-900-dark
+go run ./tools/preview -out docs/design-preview -page proxies -width 760 -name proxies-760-dark
 ```
 
-`-name` 覆盖输出文件名（不含 `.png`）；留空时按页面与主题生成
-`proxies.png` / `proxies-dark.png`。代理页预览数据是 11 个组、74 个节点、
+`-name` 覆盖输出文件名（不含 `.png`）；留空时按页面生成，例如
+`proxies-dark.png`。代理页预览数据是 11 个组、74 个节点、
 29 个地区、3 种协议、3 层嵌套，由 `tools/preview/main_test.go` 守卫。

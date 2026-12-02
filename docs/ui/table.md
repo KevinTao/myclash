@@ -4,7 +4,7 @@
 [`docs/desgin/index.html`](../desgin/index.html) 里的连接表与规则表抽象成
 一个原生控件：Liquid Glass 容器、固定表头、虚拟化数据行。
 
-![表格组件浅色](../design-preview/tables.png)
+![表格组件](../design-preview/tables-dark.png)
 
 ## 设计对照
 
@@ -25,8 +25,8 @@
 表头颜色不用设计稿的 `--label-3`，也不用固定的 `Palette.TextMuted`：
 玻璃会压暗一部分背景，11 DIP 的 `TextMuted` 在玻璃上约 4.2:1，低于正文
 要求。表头与次要列改为从 `Palette.Text` 按比例减淡（86% / 80%），保留
-层级，同时让最暗的玻璃区域也有 ≥4.5:1。实测浅色表头约 8.8:1、次要列
-约 6.9:1；深色表头约 5.8:1、次要列约 4.7:1。
+层级，同时让最暗的玻璃区域也有 ≥4.5:1。实测深色表头约 5.8:1，
+次要列约 4.7:1。
 
 ## Liquid Glass
 
@@ -123,5 +123,4 @@ widget.Table(c, p, &s.connections, widget.TableOptions{
 
 ```bash
 go run ./tools/preview -out docs/design-preview -page tables
-go run ./tools/preview -out docs/design-preview -page tables -dark
 ```

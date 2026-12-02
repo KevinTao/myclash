@@ -658,7 +658,7 @@ test / test-race / view-tests / size-budget / i18n-generated
 - [ ] 提交信息含完整正文（问题/方案/影响面/验证）与 `Refs`
 - [ ] 文档/CHANGELOG 已同步
 - [ ] 阶段结束时已更新 `specs/<feature>/progress.md`（见 §5.1）
-- [ ] UI 变更附深色/浅色截图
+- [ ] UI 变更附深色截图
 - [ ] 性能敏感变更附前后数据
 
 ## 风险

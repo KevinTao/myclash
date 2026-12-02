@@ -50,42 +50,30 @@ git config commit.template .gitmessage
 ## 界面
 
 界面由 mygo 原生 UI 绘制，风格参考 [设计稿](docs/desgin/index.html)
-（Apple 风格、毛玻璃卡片）。下面是渲染出来的实际界面，浅色与深色各一张：
+（Apple 风格、毛玻璃卡片），应用统一使用深色外观。
 
-| 代理页 | 深色 |
-|---|---|
-| ![代理页](docs/design-preview/proxies.png) | ![代理页深色](docs/design-preview/proxies-dark.png) |
+![代理页](docs/design-preview/proxies-dark.png)
 
 代理页是双栏工作台：左栏是组总览，右栏是当前组的节点网格（可切密度、排序
-与地区筛选）。窗口窄到放不下两栏时组栏折叠成头部的组选择下拉：
-
-| 900 宽（双栏 3 列） | 760 宽（组栏折叠） |
-|---|---|
-| ![代理页 900 宽](docs/design-preview/proxies-900.png) | ![代理页 760 宽](docs/design-preview/proxies-760.png) |
+与地区筛选）。窗口窄到放不下两栏时组栏折叠成头部的组选择下拉。
 
 表格组件（连接表与规则表）的走查图：
 
-| 浅色 | 深色 |
-|---|---|
-| ![表格组件](docs/design-preview/tables.png) | ![表格组件深色](docs/design-preview/tables-dark.png) |
+![表格组件](docs/design-preview/tables-dark.png)
 
 设置页（系统与权限：运行模式、提权服务、TUN、代理守卫、网络监视、待处理）：
 
-| 浅色 | 深色 |
-|---|---|
-| ![设置页](docs/design-preview/settings.png) | ![设置页深色](docs/design-preview/settings-dark.png) |
+![设置页](docs/design-preview/settings-dark.png)
 
 重新生成预览图（不需要窗口、不需要内核）：
 
 ```bash
 go run ./tools/preview -out docs/design-preview -page proxies
-go run ./tools/preview -out docs/design-preview -page proxies -dark
-go run ./tools/preview -out docs/design-preview -page proxies -width 900 -name proxies-900
-go run ./tools/preview -out docs/design-preview -page proxies -width 760 -name proxies-760
-go run ./tools/preview -out docs/design-preview -page home -dark
+go run ./tools/preview -out docs/design-preview -page proxies -width 900 -name proxies-900-dark
+go run ./tools/preview -out docs/design-preview -page proxies -width 760 -name proxies-760-dark
+go run ./tools/preview -out docs/design-preview -page home
 go run ./tools/preview -out docs/design-preview -page tables
 go run ./tools/preview -out docs/design-preview -page settings
-go run ./tools/preview -out docs/design-preview -page settings -dark
 ```
 
 列表与表格共用一套 Liquid Glass 面板：

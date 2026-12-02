@@ -26,3 +26,13 @@ MyClash 以 GPL-3.0 发布。下列第三方组件随源码或构建产物分发
 
 其余模块为 mihomo 与 goja 的传递依赖，清单与版本见 `go.sum`；许可证以各模块
 `LICENSE` 文件为准。若新增直接依赖或升级大版本，必须同步更新本文件。
+
+## 地球贴图
+
+| 内置资源 | 来源 |
+|---|---|
+| `earth_day.jpg` | NASA Earth Observatory，[Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/)，2004 年 7 月 MODIS 地表合成图 |
+| `earth_clouds.jpg` | NASA Goddard Space Flight Center，[Blue Marble (2002)](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)，Reto Stöckli 与 Robert Simmon 的 MODIS 全球云层合成图 |
+| `earth_night.jpg` | NASA Earth Observatory，[Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)，Suomi NPP VIIRS 夜间灯光图 |
+
+`bg_*.jpg` 静态壁纸由同一组贴图渲染。使用说明见 [NASA 图像与媒体指南](https://www.nasa.gov/nasa-brand-center/images-and-media/)。
