@@ -2,13 +2,156 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
+
+	"github.com/myclash/myclash/internal/app"
 )
 
+func earthMultiHopSnapshot() app.Snapshot {
+	snap := app.DefaultSnapshot()
+	snap.Sysproxy.Enabled = true
+	snap.NetDiag = app.NetDiagView{HasLocalGeo: true, LocalLat: 31.23, LocalLon: 121.47, LocalLocation: "上海"}
+	snap.Proxies.Groups = []app.GroupView{
+		{Name: "上网", Now: "自动选择"},
+		{Name: "自动选择", Now: "洛杉矶出口"},
+		{Name: "接入", Now: "香港接入"},
+	}
+	snap.Proxies.RouteNodes = map[string]app.ProxyRouteNode{
+		"洛杉矶出口": {DialerProxy: "东京转发"},
+		"东京转发":  {DialerProxy: "接入"},
+		"香港接入":  {},
+	}
+	return snap
+}
+
+func TestEarthGeo_DialerChainAndUnknownLocations(t *testing.T) {
+	var cache earthGeoCache
+	arcCount := func(scene earthGeoScene) int {
+		return len(resolveHorizonRouteLayout(mygoui.Rect{}, earthProjection{}, scene, 0).arcs)
+	}
+	snap := earthMultiHopSnapshot()
+	scene := cache.collectEarthGeoScene(snap, "上网", "")
+	keys := make([]string, 0, len(scene.route))
+	for _, hop := range scene.route {
+		keys = append(keys, hop.key)
+	}
+	if want := []string{"HK", "JP-TYO", "US-LA"}; !slices.Equal(keys, want) {
+		t.Fatalf("航线顺序 = %v，期望 %v", keys, want)
+	}
+	if !scene.route[0].relay || !scene.route[1].relay || !scene.route[2].active || arcCount(scene) != 3 {
+		t.Fatalf("中转节点或航段缺失：%+v", scene.route)
+	}
+	if scene := cache.collectEarthGeoScene(snap, "上网", "东京转发"); arcCount(scene) != 2 {
+		t.Fatalf("待确认节点应使用自己的中转链，得到 %+v", scene.route)
+	}
+
+	snap.Proxies.RouteNodes["洛杉矶出口"] = app.ProxyRouteNode{DialerProxy: "无定位中转"}
+	snap.Proxies.RouteNodes["无定位中转"] = app.ProxyRouteNode{DialerProxy: "接入"}
+	scene = cache.collectEarthGeoScene(snap, "上网", "")
+	if len(scene.route) != 3 || scene.route[1].key != "" || arcCount(scene) != 1 {
+		t.Fatalf("未知坐标应保留航段断点，得到 %+v", scene.route)
+	}
+	snap.NetDiag.HasLocalGeo = false
+	if scene := cache.collectEarthGeoScene(snap, "上网", ""); scene.hasOrig || arcCount(scene) != 0 {
+		t.Fatalf("未知本机坐标时不应生成起点或起始航段，得到 %+v", scene)
+	}
+	snap.Proxies.RouteNodes["香港接入"] = app.ProxyRouteNode{DialerProxy: "洛杉矶出口"}
+	if scene := cache.collectEarthGeoScene(snap, "上网", ""); len(scene.route) != 0 {
+		t.Fatalf("中转循环应终止，得到 %+v", scene.route)
+	}
+	snap.Run.Mode = "direct"
+	if scene := cache.collectEarthGeoScene(snap, "上网", "东京转发"); len(scene.route) != 0 {
+		t.Fatalf("直连模式不应生成代理航线，得到 %+v", scene.route)
+	}
+}
+
+func TestEarthGeo_HorizonPreservesScaleAndFitsTranspacificRoute(t *testing.T) {
+	var cache earthGeoCache
+	scene := cache.collectEarthGeoScene(earthMultiHopSnapshot(), "上网", "")
+	for _, r := range []mygoui.Rect{
+		{W: 1180, H: 760},
+		{X: 40, Y: 25, W: 900, H: 600},
+		{W: 760, H: 580},
+		{W: 1180, H: 560},
+	} {
+		horizon := computeEarthPose(r, 1, 0, 0)
+		frame, ok := frameEarthRoute(horizon, scene)
+		if !ok {
+			t.Fatal("已连接航线应计算地平线朝向")
+		}
+		if frame.radius != horizon.radius || frame.centerY != horizon.centerY || frame.centerX != horizon.centerX {
+			t.Fatalf("窗口 %+v 下航线构图不应缩小或偏移地平线：got=%+v want=%+v", r, frame, horizon)
+		}
+		if frame.radius < r.W*0.90 {
+			t.Fatalf("窗口 %+v 下地平线半径过小：radius=%v", r, frame.radius)
+		}
+
+		proj := newEarthProjection(frame)
+		layout := resolveHorizonRouteLayout(r, proj, scene, 1)
+		if len(layout.arcs) != 3 {
+			t.Fatalf("窗口 %+v 下应保留 3 段航线，得到 %d", r, len(layout.arcs))
+		}
+		// 起点与所有沿途跳点均应位于正面半球且完整落在窗口内。
+		checkPoint := func(name string, v vec3d) {
+			p := proj.project(v, 1)
+			if p.z <= 0 || p.x < r.X || p.x > r.X+r.W || p.y < r.Y || p.y > r.Y+r.H {
+				t.Fatalf("窗口 %+v 下节点 %s 不可见或越界：%+v", r, name, p)
+			}
+		}
+		checkPoint("origin", layout.originVec)
+		for i, hop := range scene.route {
+			checkPoint(hop.key, layout.hopVecs[i])
+		}
+		// 压缩后的整条跨洋多跳弧线应完整落在窗口内。
+		for _, arc := range layout.arcs {
+			for i := 0; i <= 48; i++ {
+				p := arc.project(proj, float64(i)/48)
+				if p.x < r.X || p.x > r.X+r.W || p.y < r.Y || p.y > r.Y+r.H {
+					t.Fatalf("窗口 %+v 下地平线航线超出画面：%+v", r, p)
+				}
+			}
+		}
+	}
+
+	// 近距离航线（上海 -> 香港）在默认窗口下无需压缩，保持 1:1 真实地理坐标。
+	shortSnap := app.DefaultSnapshot()
+	shortSnap.Sysproxy.Enabled = true
+	shortSnap.NetDiag = app.NetDiagView{HasLocalGeo: true, LocalLat: 31.23, LocalLon: 121.47, LocalLocation: "上海"}
+	shortSnap.Proxies.Groups = []app.GroupView{{Name: "上网", Now: "香港节点"}}
+	shortSnap.Proxies.RouteNodes = map[string]app.ProxyRouteNode{"香港节点": {}}
+	var shortCache earthGeoCache
+	shortScene := shortCache.collectEarthGeoScene(shortSnap, "上网", "")
+	rDef := mygoui.Rect{W: 1180, H: 760}
+	shortFrame, ok := frameEarthRoute(computeEarthPose(rDef, 1, 0, 0), shortScene)
+	if !ok {
+		t.Fatal("近距离航线应计算地平线朝向")
+	}
+	shortLayout := resolveHorizonRouteLayout(rDef, newEarthProjection(shortFrame), shortScene, 1)
+	wantOrig := geoToUnitVec(31.23, 121.47)
+	if math.Abs(shortLayout.originVec.x-wantOrig.x) > 1e-6 ||
+		math.Abs(shortLayout.originVec.y-wantOrig.y) > 1e-6 ||
+		math.Abs(shortLayout.originVec.z-wantOrig.z) > 1e-6 {
+		t.Fatalf("近距离航线不应被无谓压缩：got=%+v want=%+v", shortLayout.originVec, wantOrig)
+	}
+
+	a := geoToUnitVec(0, 0)
+	b := geoToUnitVec(0, 180)
+	arc, ok := newEarthRouteArc(a, b)
+	if !ok {
+		t.Fatal("对跖点之间应生成航线")
+	}
+	end := arc.project(newEarthProjection(earthPose{radius: 1}), 1)
+	if math.Hypot(float64(end.x), float64(end.y)) > 1e-6 || math.Abs(end.z+1) > 1e-6 {
+		t.Fatalf("对跖点航线终点有误：%+v", end)
+	}
+}
+
 func TestEarthGeo_CollectsRegionsAndProjectsAccurately(t *testing.T) {
+	var cache earthGeoCache
 	snap := layoutSnapshot()
 	snap.NetDiag.HasLocalGeo = true
 	snap.NetDiag.LocalLat = 31.23
@@ -19,8 +162,8 @@ func TestEarthGeo_CollectsRegionsAndProjectsAccurately(t *testing.T) {
 	snap.NetDiag.Lon = 114.17
 	snap.NetDiag.PublicIP = "203.0.113.42"
 
-	scene := collectEarthGeoScene(snap, "", "")
-	if !scene.hasOrig || !scene.originProbed || scene.origin.label != "上海" {
+	scene := cache.collectEarthGeoScene(snap, "", "")
+	if !scene.hasOrig || scene.origin.label != "上海" {
 		t.Fatalf("起点解析异常：%+v", scene.origin)
 	}
 	if len(scene.nodes) < 4 {
@@ -38,14 +181,14 @@ func TestEarthGeo_CollectsRegionsAndProjectsAccurately(t *testing.T) {
 
 	// 验证初始 Yaw 对准当前 IP 经度时，当前 IP 位于水平正中（x == centerX）。
 	pose := computeEarthPose(mygoui.Rect{X: 0, Y: 0, W: 1000, H: 600}, 0, 0, 121.47)
-	prOrigin := projectUnitVec(pose, geoToUnitVec(31.23, 121.47), 1.0)
+	prOrigin := newEarthProjection(pose).project(geoToUnitVec(31.23, 121.47), 1.0)
 	if math.Abs(float64(prOrigin.x-pose.centerX)) > 0.5 || prOrigin.z <= 0 {
 		t.Fatalf("启动时当前 IP 应正对屏幕水平正中：pr=%+v centerX=%v", prOrigin, pose.centerX)
 	}
 
 	// 验证正向投影与着色器旋转严格互逆：在 yaw=0, pitch=0 时 (lat=0, lon=0) 应落在球心正中且 z=1。
 	zeroPose := earthPose{centerX: 500, centerY: 300, radius: 200, yaw: 0, pitch: 0}
-	pr := projectUnitVec(zeroPose, geoToUnitVec(0, 0), 1.0)
+	pr := newEarthProjection(zeroPose).project(geoToUnitVec(0, 0), 1.0)
 	if math.Abs(float64(pr.x-500)) > 0.01 || math.Abs(float64(pr.y-300)) > 0.01 || math.Abs(pr.z-1.0) > 0.001 {
 		t.Fatalf("球心正中投影偏差：%+v", pr)
 	}
@@ -57,12 +200,11 @@ func TestEarthGlobe_QuickFocusOnNodeSwitch(t *testing.T) {
 
 	// 初始帧：起点上海（121.47°E），选中香港（114.17°E）。
 	s0 := earthGeoScene{
-		hasOrig:      true,
-		originProbed: true,
-		origin:       earthNodeMarker{key: "ORIGIN", lat: 31.23, lon: 121.47},
-		hasActive:    true,
-		activeKey:    "HK",
-		activeLon:    114.17,
+		hasOrig:   true,
+		origin:    earthNodeMarker{key: "ORIGIN", lat: 31.23, lon: 121.47},
+		hasActive: true,
+		activeKey: "HK",
+		activeLon: 114.17,
 	}
 	yaw0, focusing0 := g.stepYaw(t0, s0)
 	if focusing0 {

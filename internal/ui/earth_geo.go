@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
@@ -17,6 +18,11 @@ type geoCoord struct {
 	lon   float64
 }
 
+// marker 把地点转换为地球叠加层可以绘制的标点。
+func (c geoCoord) marker() earthNodeMarker {
+	return earthNodeMarker{key: c.key, label: c.label, lat: c.lat, lon: c.lon}
+}
+
 // earthNodeMarker 是地球表面上的一个聚合节点或 IP 标点。
 type earthNodeMarker struct {
 	key    string
@@ -24,18 +30,18 @@ type earthNodeMarker struct {
 	lat    float64
 	lon    float64
 	active bool
-	isExit bool
+	relay  bool
 }
 
-// earthGeoScene 描述当前帧需要叠加绘制在 3D 地球上的起点、出口 IP 与所有地区节点。
+// earthGeoScene 描述当前帧的本机位置、代理航段与地区标点。
 type earthGeoScene struct {
-	origin       earthNodeMarker
-	hasOrig      bool
-	originProbed bool
-	hasActive    bool
-	activeKey    string
-	activeLon    float64
-	nodes        []earthNodeMarker
+	origin    earthNodeMarker
+	hasOrig   bool
+	hasActive bool
+	activeKey string
+	activeLon float64
+	nodes     []earthNodeMarker
+	route     []earthNodeMarker
 }
 
 // vec3d 表示三维单位球面上的浮点向量。
@@ -149,153 +155,173 @@ func resolveNodeGeo(node app.NodeView) (geoCoord, bool) {
 	return geoCoord{}, false
 }
 
-// resolveActiveLeafNode 从当前首页选中的策略组沿嵌套组追踪到底层具体代理节点名。
-func resolveActiveLeafNode(snap app.Snapshot, preferredGroup string) string {
-	groups := snap.Proxies.Groups
-	if len(groups) == 0 {
-		return ""
+// resolveEarthRoute 顺着策略组选择和 dialer-proxy 自出口向前追踪，再按连接顺序返回。
+func (c *earthGeoCache) resolveEarthRoute(
+	mode, preferredGroup, pendingNode string, nodes map[string]app.ProxyRouteNode,
+) []earthNodeMarker {
+	if strings.EqualFold(mode, "direct") {
+		return nil
 	}
-	byName := make(map[string]app.GroupView, len(groups))
-	for _, g := range groups {
-		byName[g.Name] = g
-	}
-	cur, ok := byName[preferredGroup]
-	if !ok {
-		for _, g := range groups {
-			if g.Now != "" {
-				cur = g
-				ok = true
-				break
-			}
-		}
-	}
-	if !ok {
-		return ""
-	}
+	name := c.routeGroup(mode, preferredGroup)
+	var route []earthNodeMarker
 	visited := make(map[string]bool)
-	name := cur.Now
-	for i := 0; i < 6 && name != ""; i++ {
+	for name != "" {
 		if visited[name] {
-			break
+			return nil
 		}
 		visited[name] = true
-		next, isGroup := byName[name]
-		if !isGroup || next.Now == "" {
+		if group, ok := c.groups[name]; ok {
+			name = group.Now
+			if group.Name == preferredGroup && pendingNode != "" {
+				name = pendingNode
+			}
+			if name == "" && len(route) > 0 {
+				route = append(route, earthNodeMarker{})
+			}
+			continue
+		}
+		node, ok := nodes[name]
+		if !ok {
+			switch name {
+			case "DIRECT", "COMPATIBLE":
+				// 直连表示链路到达本机。
+			default:
+				// 无法解析的跳点保留为航线断点。
+				route = append(route, earthNodeMarker{})
+			}
 			break
 		}
-		name = next.Now
+		marker := earthNodeMarker{}
+		if c, ok := resolveNodeGeo(app.NodeView{Name: name, Region: node.Region}); ok {
+			marker = c.marker()
+			marker.active = len(route) == 0
+			marker.relay = !marker.active
+		}
+		route = append(route, marker)
+		name = node.DialerProxy
 	}
-	return name
+	slices.Reverse(route)
+	return route
 }
 
-// collectEarthGeoScene 从快照提取本机起点、当前选中节点与所有去重后的地区次级节点。
-func collectEarthGeoScene(snap app.Snapshot, preferredGroup, pendingNode string) earthGeoScene {
+// earthGeoCache 缓存从不可变策略组快照派生的索引与地区标点。
+// 路由还取决于当前接管模式、节点选择和本机位置，每次读最新快照。
+type earthGeoCache struct {
+	source        []app.GroupView
+	groups        map[string]app.GroupView
+	firstGroup    string
+	regions       []earthNodeMarker
+	fallbackNodes map[string]app.ProxyRouteNode
+}
+
+// routeGroup 按当前分流模式与首页首选组解析用于绘制航线的策略组名。
+func (c *earthGeoCache) routeGroup(mode, preferred string) string {
+	if _, ok := c.groups["GLOBAL"]; ok && strings.EqualFold(mode, "global") {
+		return "GLOBAL"
+	}
+	if _, ok := c.groups[preferred]; ok {
+		return preferred
+	}
+	return c.firstGroup
+}
+
+// index 缓存当前策略组切片的地区标点与节点索引，避免每帧重复解析。
+func (c *earthGeoCache) index(groups []app.GroupView) {
+	if len(c.source) == len(groups) && (len(groups) == 0 || &c.source[0] == &groups[0]) {
+		return
+	}
+	*c = earthGeoCache{source: groups, groups: make(map[string]app.GroupView, len(groups))}
+	seen := make(map[string]bool)
+	for _, group := range groups {
+		c.groups[group.Name] = group
+		if c.firstGroup == "" && group.Now != "" {
+			c.firstGroup = group.Name
+		}
+		for _, node := range group.Nodes {
+			if node.GroupType != "" {
+				continue
+			}
+			if coord, ok := resolveNodeGeo(node); ok && !seen[coord.key] {
+				seen[coord.key] = true
+				c.regions = append(c.regions, coord.marker())
+			}
+		}
+	}
+}
+
+// collectEarthGeoScene 从快照提取本机位置、地区标点及代理航线。
+func (c *earthGeoCache) collectEarthGeoScene(
+	snap app.Snapshot, preferredGroup, pendingNode string,
+) earthGeoScene {
+	c.index(snap.Proxies.Groups)
 	var scene earthGeoScene
-
-	// 1. 起点（优先使用直连探测到的本机坐标，否则回退公网探测坐标，最后默认上海）。
-	switch {
-	case snap.NetDiag.HasLocalGeo:
-		lbl := "本机"
-		if snap.NetDiag.LocalLocation != "" {
-			lbl = snap.NetDiag.LocalLocation
+	if snap.NetDiag.HasLocalGeo {
+		label := snap.NetDiag.LocalLocation
+		if label == "" {
+			label = "本机"
 		}
 		scene.origin = earthNodeMarker{
-			key:   "ORIGIN",
-			label: lbl,
-			lat:   snap.NetDiag.LocalLat,
-			lon:   snap.NetDiag.LocalLon,
-		}
-		scene.hasOrig = true
-		scene.originProbed = true
-	case snap.NetDiag.HasGeo && !isProxyConnected(snap):
-		lbl := "当前 IP"
-		if snap.NetDiag.Location != "" {
-			lbl = snap.NetDiag.Location
-		} else if snap.NetDiag.PublicIP != "" {
-			lbl = snap.NetDiag.PublicIP
-		}
-		scene.origin = earthNodeMarker{
-			key:   "ORIGIN",
-			label: lbl,
-			lat:   snap.NetDiag.Lat,
-			lon:   snap.NetDiag.Lon,
-		}
-		scene.hasOrig = true
-		scene.originProbed = true
-	default:
-		scene.origin = earthNodeMarker{
-			key:   "ORIGIN",
-			label: "本机",
-			lat:   31.23,
-			lon:   121.47,
+			key: "ORIGIN", label: label, lat: snap.NetDiag.LocalLat, lon: snap.NetDiag.LocalLon,
 		}
 		scene.hasOrig = true
 	}
 
-	// 2. 追踪首页当前选中的底层代理节点（优先响应刚点击的待确认节点），仅高亮这一颗主选中节点。
-	activeLeaf := pendingNode
-	if activeLeaf == "" {
-		activeLeaf = resolveActiveLeafNode(snap, preferredGroup)
-	}
-	hasActiveNode := false
-
-	// 3. 聚合所有代理组里的节点地区/城市坐标。
-	seen := make(map[string]int)
-	for _, g := range snap.Proxies.Groups {
-		for _, n := range g.Nodes {
-			if n.GroupType != "" {
-				continue
-			}
-			c, ok := resolveNodeGeo(n)
-			if !ok {
-				continue
-			}
-			isActive := activeLeaf != "" && n.Name == activeLeaf
-			if isActive {
-				hasActiveNode = true
-				scene.hasActive = true
-				scene.activeKey = c.key
-				scene.activeLon = c.lon
-			}
-			if idx, exists := seen[c.key]; exists {
-				if isActive {
-					scene.nodes[idx].active = true
-				}
-				continue
-			}
-			seen[c.key] = len(scene.nodes)
-			scene.nodes = append(scene.nodes, earthNodeMarker{
-				key:    c.key,
-				label:  c.label,
-				lat:    c.lat,
-				lon:    c.lon,
-				active: isActive,
-			})
-		}
-	}
-
-	// 4. 若当前选中节点未能从名称解析出坐标，且已探测到代理出口 IP 坐标，则用出口 IP 作为选中目标。
-	if !hasActiveNode && snap.NetDiag.HasGeo {
-		lbl := snap.NetDiag.Location
-		if lbl == "" {
-			lbl = snap.NetDiag.PublicIP
-		}
-		if lbl == "" {
-			lbl = "代理节点"
-		}
-		if math.Abs(snap.NetDiag.Lat-scene.origin.lat)+math.Abs(snap.NetDiag.Lon-scene.origin.lon) > 0.35 {
-			scene.nodes = append(scene.nodes, earthNodeMarker{
-				key:    "EXIT_IP",
-				label:  lbl,
-				lat:    snap.NetDiag.Lat,
-				lon:    snap.NetDiag.Lon,
-				active: true,
-				isExit: true,
-			})
-		}
-	}
-
+	nodes := c.routeNodes(snap.Proxies.RouteNodes)
+	scene.route = c.resolveEarthRoute(snap.Run.Mode, preferredGroup, pendingNode, nodes)
+	scene.attachMarkers(c.regions)
 	return scene
+}
+
+// routeNodes 回退到策略组成员，供缺少独立路由索引的测试与预览使用。
+func (c *earthGeoCache) routeNodes(
+	nodes map[string]app.ProxyRouteNode,
+) map[string]app.ProxyRouteNode {
+	if nodes != nil || len(c.source) == 0 {
+		return nodes
+	}
+	if c.fallbackNodes == nil {
+		c.fallbackNodes = make(map[string]app.ProxyRouteNode)
+		for _, group := range c.source {
+			for _, node := range group.Nodes {
+				if node.GroupType == "" {
+					c.fallbackNodes[node.Name] = app.ProxyRouteNode{Region: node.Region}
+				}
+			}
+		}
+	}
+	return c.fallbackNodes
+}
+
+// attachMarkers 用航线标点替换同地区的普通标点。
+func (scene *earthGeoScene) attachMarkers(regions []earthNodeMarker) {
+	if len(scene.route) == 0 {
+		scene.nodes = regions
+		return
+	}
+	onRoute := make(map[string]earthNodeMarker, len(scene.route))
+	for _, node := range scene.route {
+		if node.key != "" {
+			onRoute[node.key] = node
+		}
+		if node.active {
+			scene.hasActive = true
+			scene.activeKey = node.key
+			scene.activeLon = node.lon
+		}
+	}
+
+	scene.nodes = make([]earthNodeMarker, 0, len(regions)+len(onRoute))
+	for _, node := range regions {
+		if _, ok := onRoute[node.key]; !ok {
+			scene.nodes = append(scene.nodes, node)
+		}
+	}
+	for _, node := range scene.route {
+		if node.key != "" && onRoute[node.key] == node {
+			scene.nodes = append(scene.nodes, node)
+			delete(onRoute, node.key)
+		}
+	}
 }
 
 // geoToUnitVec 将经纬度（度）转换为三维单位球面坐标。
@@ -310,189 +336,376 @@ func geoToUnitVec(latDeg, lonDeg float64) vec3d {
 	}
 }
 
-// projectUnitVec 使用与 earthShaderSrc 完全互逆的旋转矩阵把单位球面点投影到屏幕坐标。
-func projectUnitVec(pose earthPose, v vec3d, alt float64) projectedPoint {
-	cy := math.Cos(float64(pose.yaw))
-	sy := math.Sin(float64(pose.yaw))
+// earthProjection 在一帧中共享着色器和所有航线采样点的旋转系数。
+type earthProjection struct {
+	earthPose
+	sy, cy, sp, cp float64
+}
+
+// newEarthProjection 预计算当前地球姿态的三角函数旋转系数。
+func newEarthProjection(pose earthPose) earthProjection {
+	sy, cy := math.Sincos(float64(pose.yaw))
+	sp, cp := math.Sincos(float64(pose.pitch))
+	return earthProjection{earthPose: pose, sy: sy, cy: cy, sp: sp, cp: cp}
+}
+
+// toCamera 将世界单位球面向量旋转到当前镜头空间（X 向右、Y 向上、Z 朝向观察者）。
+func (p earthProjection) toCamera(v vec3d) vec3d {
 	// Ry(-Yaw)
-	x1 := v.x*cy - v.z*sy
-	y1 := v.y
-	z1 := v.x*sy + v.z*cy
-
-	cp := math.Cos(float64(pose.pitch))
-	sp := math.Sin(float64(pose.pitch))
+	x1 := v.x*p.cy - v.z*p.sy
+	z1 := v.x*p.sy + v.z*p.cy
 	// Rx(-Pitch)
-	nx := x1
-	ny := y1*cp + z1*sp
-	nz := -y1*sp + z1*cp
-
-	r := float64(pose.radius) * alt
-	return projectedPoint{
-		x: pose.centerX + float32(nx*r),
-		y: pose.centerY - float32(ny*r),
-		z: nz,
-	}
-}
-
-// slerpUnitVec 在两个单位球面向量间执行球面线性插值。
-func slerpUnitVec(a, b vec3d, t float64) vec3d {
-	dot := a.x*b.x + a.y*b.y + a.z*b.z
-	if dot > 1 {
-		dot = 1
-	} else if dot < -1 {
-		dot = -1
-	}
-	omega := math.Acos(dot)
-	if omega < 1e-4 {
-		return a
-	}
-	so := math.Sin(omega)
-	wa := math.Sin((1-t)*omega) / so
-	wb := math.Sin(t*omega) / so
 	return vec3d{
-		x: a.x*wa + b.x*wb,
-		y: a.y*wa + b.y*wb,
-		z: a.z*wa + b.z*wb,
+		x: x1,
+		y: v.y*p.cp + z1*p.sp,
+		z: -v.y*p.sp + z1*p.cp,
 	}
 }
 
-// drawEarthGeoOverlay 在 3D 地球表面叠加绘制本机 IP 起点、当前选中节点、其余次级节点，
-// 并在连接开启后（connect > 0）从当前所在地光点发射一条发光弧线连接到代理节点。
+// fromCamera 将镜头空间单位向量旋回世界球面坐标，与 toCamera 严格互逆。
+func (p earthProjection) fromCamera(c vec3d) vec3d {
+	// Rx(+Pitch)
+	y1 := c.y*p.cp - c.z*p.sp
+	z1 := c.y*p.sp + c.z*p.cp
+	// Ry(+Yaw)
+	return vec3d{
+		x: c.x*p.cy + z1*p.sy,
+		y: y1,
+		z: -c.x*p.sy + z1*p.cy,
+	}
+}
+
+// project 使用与 earthShaderSrc 互逆的旋转矩阵把单位球面点投影到屏幕。
+func (p earthProjection) project(v vec3d, alt float64) projectedPoint {
+	c := p.toCamera(v)
+	r := float64(p.radius) * alt
+	return projectedPoint{
+		x: p.centerX + float32(c.x*r),
+		y: p.centerY - float32(c.y*r),
+		z: c.z,
+	}
+}
+
+// earthRouteArc 是相邻跳点之间抬升至球面上方的大圆弧。
+type earthRouteArc struct {
+	start   vec3d
+	tangent vec3d
+	angle   float64
+	lift    float64
+}
+
+// newEarthRouteArc 为两个不同的球面坐标计算大圆弧及最高抬升量。
+func newEarthRouteArc(a, b vec3d) (earthRouteArc, bool) {
+	dot := a.x*b.x + a.y*b.y + a.z*b.z
+	tangent := vec3d{b.x - dot*a.x, b.y - dot*a.y, b.z - dot*a.z}
+	length := math.Sqrt(tangent.x*tangent.x + tangent.y*tangent.y + tangent.z*tangent.z)
+	if length < 1e-8 {
+		if dot >= 0 {
+			return earthRouteArc{}, false
+		}
+		// 对跖点间有多条等长路径，选取固定的正交方向。
+		tangent = vec3d{-a.z, 0, a.x}
+		length = math.Hypot(tangent.x, tangent.z)
+		if length < 1e-8 {
+			tangent, length = vec3d{x: 1}, 1
+		}
+	}
+	angle := math.Atan2(length, dot)
+	if dot < -1+1e-15 {
+		angle = math.Pi
+	}
+	return earthRouteArc{
+		start: a, tangent: vec3d{tangent.x / length, tangent.y / length, tangent.z / length},
+		angle: angle, lift: min(0.22, angle*0.22),
+	}, true
+}
+
+// project 把弧线指定进度的空间点投影到窗口坐标。
+func (arc earthRouteArc) project(projection earthProjection, progress float64) projectedPoint {
+	sin, cos := math.Sincos(arc.angle * progress)
+	point := vec3d{
+		x: arc.start.x*cos + arc.tangent.x*sin,
+		y: arc.start.y*cos + arc.tangent.y*sin,
+		z: arc.start.z*cos + arc.tangent.z*sin,
+	}
+	return projection.project(point, 1+arc.lift*math.Sin(math.Pi*progress))
+}
+
+// earthRouteLayout 保存当前帧航线各跳点与弧段的最终球面位置。
+// 地平线模式下若跨洋航线或窄窗口超出可视弧段，会将各跳点沿地平线弧面自适应压缩，
+// 保持地球半径不变的同时完整呈现所有节点和连线。
+type earthRouteLayout struct {
+	originVec vec3d
+	hasOrig   bool
+	hopVecs   []vec3d
+	nodeVecs  map[string]vec3d
+	arcs      []earthRouteArc
+}
+
+// resolveHorizonRouteLayout 计算当前帧航线节点与弧段的展示球面坐标。
+func resolveHorizonRouteLayout(
+	r mygoui.Rect, projection earthProjection, scene earthGeoScene, connect float32,
+) earthRouteLayout {
+	layout := earthRouteLayout{
+		hasOrig:  scene.hasOrig,
+		hopVecs:  make([]vec3d, len(scene.route)),
+		nodeVecs: make(map[string]vec3d, len(scene.route)),
+	}
+	type routePoint struct {
+		isOrigin bool
+		hopIndex int
+		key      string
+		realVec  vec3d
+		az, el   float64
+	}
+	points := make([]routePoint, 0, len(scene.route)+1)
+	if scene.hasOrig {
+		v := geoToUnitVec(scene.origin.lat, scene.origin.lon)
+		layout.originVec = v
+		points = append(points, routePoint{isOrigin: true, key: scene.origin.key, realVec: v})
+	}
+	for i, hop := range scene.route {
+		if hop.key == "" {
+			continue
+		}
+		v := geoToUnitVec(hop.lat, hop.lon)
+		layout.hopVecs[i] = v
+		layout.nodeVecs[hop.key] = v
+		points = append(points, routePoint{hopIndex: i, key: hop.key, realVec: v})
+	}
+
+	t := float64(clamp01(connect))
+	if t > 0.001 && projection.radius >= 20 && len(points) > 0 {
+		const deg = math.Pi / 180
+		const maxFrontAz = 68 * deg
+
+		marginX := max(52.0, float64(r.W)*0.12)
+		maxSafeX := max(0.08, (float64(r.W)*0.5-marginX)/float64(projection.radius))
+
+		elHigh := 74 * deg
+		elLow := 52 * deg
+		if minNy := (float64(projection.centerY) - float64(r.Y+r.H*0.72)) / float64(projection.radius); minNy > math.Sin(elLow) {
+			elLow = math.Asin(min(0.90, minNy))
+		}
+		if elLow > elHigh-4*deg {
+			elLow = elHigh - 4*deg
+		}
+
+		minEl, maxEl := math.Pi, -math.Pi
+		for i := range points {
+			c := projection.toCamera(points[i].realVec)
+			points[i].az = math.Atan2(c.x, c.z)
+			points[i].el = math.Asin(max(-1.0, min(1.0, c.y)))
+			minEl = min(minEl, points[i].el)
+			maxEl = max(maxEl, points[i].el)
+		}
+
+		remapEl := minEl < elLow || maxEl > elHigh
+		remappedEls := make([]float64, len(points))
+		for i, pt := range points {
+			el := pt.el
+			if remapEl {
+				if maxEl-minEl < 1e-4 {
+					el = max(elLow, min(elHigh, el))
+				} else {
+					el = elLow + (el-minEl)/(maxEl-minEl)*(elHigh-elLow)
+				}
+			}
+			remappedEls[i] = el
+		}
+
+		azScale := 1.0
+		for i, pt := range points {
+			absAz := math.Abs(pt.az)
+			if absAz < 1e-6 {
+				continue
+			}
+			cosEl := max(0.08, math.Cos(remappedEls[i]))
+			limitAz := maxFrontAz
+			if maxSafeX < cosEl {
+				limitAz = min(limitAz, math.Asin(maxSafeX/cosEl))
+			}
+			if absAz > limitAz {
+				azScale = min(azScale, limitAz/absAz)
+			}
+		}
+
+		if remapEl || azScale < 1.0 {
+			for i, pt := range points {
+				az := pt.az * azScale
+				el := remappedEls[i]
+				cosEl := math.Cos(el)
+				compressed := projection.fromCamera(vec3d{
+					x: cosEl * math.Sin(az),
+					y: math.Sin(el),
+					z: cosEl * math.Cos(az),
+				})
+				v := compressed
+				if t < 0.999 {
+					bx := pt.realVec.x*(1-t) + compressed.x*t
+					by := pt.realVec.y*(1-t) + compressed.y*t
+					bz := pt.realVec.z*(1-t) + compressed.z*t
+					if n := math.Sqrt(bx*bx + by*by + bz*bz); n > 1e-8 {
+						v = vec3d{x: bx / n, y: by / n, z: bz / n}
+					}
+				}
+				if pt.isOrigin {
+					layout.originVec = v
+				} else {
+					layout.hopVecs[pt.hopIndex] = v
+					layout.nodeVecs[pt.key] = v
+				}
+			}
+		}
+	}
+
+	// 按相邻有效跳点生成最终弧段，并限制最大抬升高度避免弧顶超出窗口顶部。
+	prevKey := ""
+	var prevVec vec3d
+	if layout.hasOrig {
+		prevKey = scene.origin.key
+		prevVec = layout.originVec
+	}
+	for i, hop := range scene.route {
+		if prevKey != "" && hop.key != "" {
+			if arc, ok := newEarthRouteArc(prevVec, layout.hopVecs[i]); ok {
+				if projection.radius >= 20 {
+					sinHalf, cosHalf := math.Sincos(arc.angle * 0.5)
+					midPt := vec3d{
+						x: arc.start.x*cosHalf + arc.tangent.x*sinHalf,
+						y: arc.start.y*cosHalf + arc.tangent.y*sinHalf,
+						z: arc.start.z*cosHalf + arc.tangent.z*sinHalf,
+					}
+					if nyMid := projection.toCamera(midPt).y; nyMid > 0.05 {
+						maxAlt := (float64(projection.centerY) - float64(r.Y+18)) / (nyMid * float64(projection.radius))
+						if maxAlt > 1 {
+							arc.lift = min(arc.lift, maxAlt-1)
+						} else {
+							arc.lift = 0
+						}
+					}
+				}
+				layout.arcs = append(layout.arcs, arc)
+			}
+		}
+		prevKey = hop.key
+		prevVec = layout.hopVecs[i]
+	}
+	return layout
+}
+
+// drawEarthGeoOverlay 依次绘制航线、次级地点与沿途标点。
 func drawEarthGeoOverlay(
-	pt *mygoui.Painter, r mygoui.Rect, pose earthPose, scene earthGeoScene,
-	dark bool, connect float32, elapsedSec float64,
+	pt *mygoui.Painter, r mygoui.Rect, projection earthProjection, scene earthGeoScene,
+	connect float32, elapsedSec float64,
 ) {
-	if !scene.hasOrig || pose.radius < 20 {
+	if projection.radius < 20 {
 		return
 	}
-
+	var layout earthRouteLayout
+	if connect > 0 {
+		layout = resolveHorizonRouteLayout(r, projection, scene, connect)
+	} else if scene.hasOrig {
+		layout.originVec = geoToUnitVec(scene.origin.lat, scene.origin.lon)
+	}
 	pt.Clip(r, 0, func() {
-		origVec := geoToUnitVec(scene.origin.lat, scene.origin.lon)
-
-		// 1. 仅在连接开启后，从当前所在地光点向当前选中代理节点发射发光弧线（随 connect 动画延展）。
-		if connect > 0.01 {
-			arcProgress := clamp01((connect - 0.04) / 0.88)
-			for i, node := range scene.nodes {
-				if !node.active && !node.isExit {
-					continue
+		progress := clamp01((connect - 0.04) / 0.88)
+		for i, arc := range layout.arcs {
+			legProgress := clamp01(progress*float32(len(layout.arcs)) - float32(i))
+			drawEarthArc(pt, projection, arc, legProgress, connect, elapsedSec, float64(i)*0.31)
+		}
+		for _, node := range scene.nodes {
+			if !node.active && !node.relay {
+				drawEarthMarker(pt, r, projection, node, geoToUnitVec(node.lat, node.lon), false, 0)
+			}
+		}
+		for _, node := range scene.nodes {
+			if node.active || node.relay {
+				u, ok := layout.nodeVecs[node.key]
+				if !ok {
+					u = geoToUnitVec(node.lat, node.lon)
 				}
-				dstVec := geoToUnitVec(node.lat, node.lon)
-				drawEarthArc(pt, pose, origVec, dstVec, arcProgress, dark, connect, elapsedSec, float64(i)*0.31)
-				break
+				drawEarthMarker(pt, r, projection, node, u, false, connect)
 			}
 		}
-
-		// 2. 先绘制其余次级地区光点，再绘制本机起点与大号选中代理节点，确保主标点始终在最前。
-		for _, node := range scene.nodes {
-			if node.active || node.isExit {
-				continue
-			}
-			drawEarthMarker(pt, pose, node, false, dark)
-		}
-		drawEarthMarker(pt, pose, scene.origin, true, dark)
-		for _, node := range scene.nodes {
-			if !node.active && !node.isExit {
-				continue
-			}
-			drawEarthMarker(pt, pose, node, false, dark)
+		if scene.hasOrig {
+			drawEarthMarker(pt, r, projection, scene.origin, layout.originVec, true, connect)
 		}
 	})
 }
 
-// drawEarthArc 在球面两点之间绘制立体抬升的发光大圆弧线及脉冲光点。
+// earthArcInFront 判断抬升后的航段采样点是否被地球遮挡。
+func earthArcInFront(pose earthPose, p projectedPoint) bool {
+	dx, dy := p.x-pose.centerX, p.y-pose.centerY
+	return p.z >= 0 || dx*dx+dy*dy >= pose.radius*pose.radius
+}
+
+// drawEarthArc 分层绘制弧线光晕、线芯与沿线移动的光点。
 func drawEarthArc(
-	pt *mygoui.Painter, pose earthPose, a, b vec3d,
-	progress float32, dark bool, connect float32, elapsedSec, phase float64,
+	pt *mygoui.Painter, projection earthProjection, arc earthRouteArc,
+	progress float32, connect float32, elapsedSec, phase float64,
 ) {
 	if progress <= 0.01 {
 		return
 	}
-	dot := a.x*b.x + a.y*b.y + a.z*b.z
-	if dot > 0.9999 {
-		return
-	}
-	if dot < -1 {
-		dot = -1
-	}
-	ang := math.Acos(dot)
-	// 距离越远弧线抬升越高，呈现立体跨洲航线。
-	lift := 0.06 + 0.20*(ang/math.Pi)
-
-	const steps = 28
-	var seg [][2]float32
-	flush := func() {
-		if len(seg) < 2 {
-			seg = seg[:0]
+	const steps = 48
+	var points [steps + 1][2]float32
+	alpha := clamp01(connect * 1.3)
+	glow := mygoui.RGBA(61, 182, 255, alpha)
+	core := mygoui.RGBA(213, 250, 255, alpha)
+	flush := func(first, last int, front bool) {
+		if last <= first {
 			return
 		}
-		alpha := clamp01(connect * 1.15)
-		cyan := mygoui.RGBA(34, 211, 238, 0.96*alpha)
-		violet := mygoui.RGBA(168, 85, 247, 0.96*alpha)
-		if !dark {
-			cyan = mygoui.RGBA(2, 132, 199, 0.94*alpha)
-			violet = mygoui.RGBA(124, 58, 237, 0.94*alpha)
-		}
-		// 使用 StrokePolyline 走 GPU 管线绘制动态弧线，避免每帧占用路径蒙版图集。
-		pt.StrokePolyline(seg, 6.2, cyan.Alpha(0.26*alpha))
-		mid := len(seg) / 2
-		if mid >= 1 && mid < len(seg)-1 {
-			pt.StrokePolyline(seg[:mid+1], 2.3, cyan)
-			pt.StrokePolyline(seg[mid:], 2.3, violet)
+		segment := points[first : last+1]
+		if front {
+			pt.StrokePolyline(segment, 8, glow.Alpha(0.18))
+			pt.StrokePolyline(segment, 3.8, glow.Alpha(0.65))
+			pt.StrokePolyline(segment, 1.55, core)
 		} else {
-			pt.StrokePolyline(seg, 2.3, cyan)
+			pt.StrokePolyline(segment, 1.3, glow.Alpha(0.46))
 		}
-		seg = seg[:0]
 	}
 
-	maxS := float64(clamp01(progress))
-	for i := 0; i <= steps; i++ {
-		s := (float64(i) / float64(steps)) * maxS
-		u := slerpUnitVec(a, b, s)
-		alt := 1.0 + lift*math.Sin(math.Pi*s)
-		pr := projectUnitVec(pose, u, alt)
-		if pr.z > -0.08 {
-			seg = append(seg, [2]float32{pr.x, pr.y})
-		} else {
-			flush()
+	first := 0
+	front := earthArcInFront(projection.earthPose, arc.project(projection, 0))
+	for i := range points {
+		p := arc.project(projection, float64(progress)*float64(i)/steps)
+		points[i] = [2]float32{p.x, p.y}
+		if visible := earthArcInFront(projection.earthPose, p); visible != front {
+			flush(first, i, front)
+			first, front = i, visible
 		}
 	}
-	flush()
+	flush(first, steps, front)
 
-	// 延展阶段在弧线前端显示能量光头；完全连接后沿整条弧线循环发射脉冲光点。
-	pulseT := maxS
-	if maxS >= 0.99 {
-		pulseT = math.Mod(elapsedSec*0.42+phase, 1.0)
-		if pulseT < 0 {
-			pulseT += 1.0
-		}
+	pulse := float64(progress)
+	if pulse >= 0.99 {
+		offset := elapsedSec*0.42 - phase
+		pulse = offset - math.Floor(offset)
 	}
-	pu := slerpUnitVec(a, b, pulseT)
-	pAlt := 1.0 + lift*math.Sin(math.Pi*pulseT)
-	pp := projectUnitVec(pose, pu, pAlt)
-	if pp.z > 0.02 {
-		haloCol := mygoui.RGBA(34, 211, 238, 0.46)
-		coreCol := mygoui.RGBA(240, 253, 255, 0.98)
-		if !dark {
-			haloCol = mygoui.RGBA(14, 165, 233, 0.38)
-			coreCol = mygoui.RGBA(2, 132, 199, 0.98)
-		}
-		pt.FillPath((&mygoui.Path{}).Circle(pp.x, pp.y, 6.8), haloCol)
-		pt.FillPath((&mygoui.Path{}).Circle(pp.x, pp.y, 3.0), coreCol)
+	p := arc.project(projection, pulse)
+	if earthArcInFront(projection.earthPose, p) {
+		pt.Fill(mygoui.Rect{X: p.x - 5, Y: p.y - 5, W: 10, H: 10}, glow.Alpha(0.34), 5)
+		pt.Fill(mygoui.Rect{X: p.x - 2, Y: p.y - 2, W: 4, H: 4}, core, 2)
 	}
 }
 
-// drawEarthMarker 在地球表面对应经纬度绘制节点光点、光晕与胶囊标签。
+// drawEarthMarker 在地球表面对应位置绘制节点光点、光晕与胶囊标签。
 func drawEarthMarker(
-	pt *mygoui.Painter, pose earthPose, m earthNodeMarker,
-	isOrigin, dark bool,
+	pt *mygoui.Painter, r mygoui.Rect, projection earthProjection, m earthNodeMarker, u vec3d,
+	isOrigin bool, connect float32,
 ) {
-	u := geoToUnitVec(m.lat, m.lon)
-	pr := projectUnitVec(pose, u, 1.004)
-	if pr.z <= 0.04 {
+	pr := projection.project(u, 1.004)
+	isRelay := m.relay && connect > 0.1
+	onRoute := connect > 0.1 && (isOrigin || m.active || isRelay)
+	if pr.z <= 0.04 && !onRoute {
 		return
 	}
-	// 靠近星球边缘时柔和淡出。
-	vis := float32(math.Min(1.0, (pr.z-0.04)/0.28))
+	vis := clamp01(float32((pr.z - 0.04) / 0.28))
+	if onRoute {
+		vis = max(0.60, vis)
+	}
 
 	var coreCol, haloCol mygoui.Color
 	coreR := float32(2.0)
@@ -503,30 +716,21 @@ func drawEarthMarker(
 		// 1. 当前 IP 所在地：温暖琥珀金色光点。
 		coreCol = mygoui.RGBA(250, 204, 21, 0.98*vis)
 		haloCol = mygoui.RGBA(250, 204, 21, 0.34*vis)
-		if !dark {
-			coreCol = mygoui.RGBA(217, 119, 6, 0.96*vis)
-			haloCol = mygoui.RGBA(245, 158, 11, 0.28*vis)
-		}
 		coreR = 3.6
 		haloR = 9.0
-	case m.active || m.isExit:
+	case m.active || isRelay:
 		// 2. 当前选中的代理节点：大号电光青/白芯双环光点。
 		coreCol = mygoui.RGBA(34, 211, 238, 0.98*vis)
-		haloCol = mygoui.RGBA(168, 85, 247, 0.40*vis)
-		if !dark {
-			coreCol = mygoui.RGBA(2, 132, 199, 0.98*vis)
-			haloCol = mygoui.RGBA(124, 58, 237, 0.28*vis)
+		haloCol = mygoui.RGBA(55, 170, 255, 0.35*vis)
+		coreR = 4
+		haloR = 10
+		if isRelay {
+			coreR, haloR = 2.7, 7
 		}
-		coreR = 4.6
-		haloR = 13.0
 	default:
 		// 3. 其余未选中节点：淡雅冷灰紫次级光点，与选中的电光青和本机琥珀金明显区分。
 		coreCol = mygoui.RGBA(148, 163, 204, 0.56*vis)
 		haloCol = mygoui.RGBA(148, 163, 204, 0.16*vis)
-		if !dark {
-			coreCol = mygoui.RGBA(100, 116, 139, 0.48*vis)
-			haloCol = mygoui.RGBA(100, 116, 139, 0.14*vis)
-		}
 		coreR = 1.9
 		haloR = 4.2
 	}
@@ -534,37 +738,34 @@ func drawEarthMarker(
 	pt.FillPath((&mygoui.Path{}).Circle(pr.x, pr.y, haloR), haloCol)
 	if isOrigin {
 		pt.StrokePath((&mygoui.Path{}).Circle(pr.x, pr.y, haloR*0.80), 1.0, coreCol.Alpha(0.58*vis))
-	} else if m.active || m.isExit {
+	} else if m.active || isRelay {
 		pt.StrokePath((&mygoui.Path{}).Circle(pr.x, pr.y, haloR*0.86), 1.2, coreCol.Alpha(0.68*vis))
 	}
 	pt.FillPath((&mygoui.Path{}).Circle(pr.x, pr.y, coreR), coreCol)
-	if m.active || m.isExit {
+	if m.active || isRelay {
 		pt.FillPath((&mygoui.Path{}).Circle(pr.x, pr.y, coreR*0.46), mygoui.RGBA(240, 253, 255, 0.96*vis))
 	}
 
-	// 仅为本机起点与当前选中代理节点显示胶囊标签，其余地区仅保留淡色次级光点。
-	if m.label == "" || pr.z < 0.18 || (!isOrigin && !m.active && !m.isExit) {
+	if m.label == "" || (!onRoute && pr.z < 0.18) || (!isOrigin && !m.active && !isRelay) {
 		return
 	}
 
-	fontSize := float32(9.5)
-	if isOrigin || m.active || m.isExit {
-		fontSize = 10.5
-	}
+	fontSize := float32(10.5)
 	tw, th := pt.MeasureText(140, mygoui.Span{Text: m.label, Size: fontSize})
 	padX, padY := float32(6), float32(2.5)
 	pillW := tw + padX*2
 	pillH := th + padY*2
 	px := pr.x + haloR + 3
 	py := pr.y - pillH*0.5
+	if isOrigin {
+		px = pr.x - haloR - 3 - pillW
+	}
+	px = max(r.X+8, min(r.X+r.W-pillW-8, px))
+	py = max(r.Y+8, min(r.Y+r.H-pillH-8, py))
 
 	pillBg := mygoui.RGBA(10, 16, 32, 0.72*vis)
 	pillBorder := coreCol.Alpha(0.45 * vis)
 	textCol := mygoui.RGBA(240, 249, 255, 0.94*vis)
-	if !dark {
-		pillBg = mygoui.RGBA(255, 255, 255, 0.82*vis)
-		textCol = mygoui.RGBA(15, 23, 42, 0.92*vis)
-	}
 	box := mygoui.Rect{X: px, Y: py, W: pillW, H: pillH}
 	pt.Fill(box, pillBg, pillH*0.5)
 	pt.Stroke(box, pillBorder, pillH*0.5, 0.8)

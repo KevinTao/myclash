@@ -12,17 +12,17 @@ import (
 )
 
 // earthShaderSrc 是 3D 地球 GPU 片段着色器（Kage 语法）：
-// - 通过射线球体求交（Ray-Sphere）采样 NASA 白天/夜间经纬度贴图；
+// - 在同一球面上采样 NASA 地表、独立云层与夜间灯光；
 // - 支持自转（Yaw）、前滚（Pitch）、缩放与下移（Radius / CenterY）；
-// - 支持待机态（Connect=0）到赛博地平线态（Connect=1）的连续过渡；
-// - 支持深色（Dark=1）与浅色（Dark=0）双主题光照与大气散射。
+// - 支持待机全球态（Connect=0）到连接地平线态（Connect=1）的连续过渡；
+// - 地球左上方的太阳用预设色照亮地表、云层和大气。
 const earthShaderSrc = `package main
 
 var Time float
-var Yaw float
-var Pitch float
+var Yaw vec2
+var Pitch vec2
 var Connect float
-var Dark float
+var SunColor vec3
 var CenterX float
 var CenterY float
 var Radius float
@@ -43,31 +43,18 @@ func starField(pos vec2, t float) float {
 	offset := vec2(hash21(cell+11.7)-0.5, hash21(cell+29.3)-0.5) * 0.65
 	d := length(local - offset)
 	twinkle := 0.65 + 0.35*sin(t*1.6 + rnd*40.0)
-	return smoothstep(0.085, 0.0, d) * twinkle * (0.35 + 0.65*(rnd-0.86)/0.14)
+	return (1.0-smoothstep(0.0, 0.085, d)) * twinkle * (0.35 + 0.65*(rnd-0.86)/0.14)
 }
 
 func Fragment(dst vec4, pos vec2) vec4 {
 	const pi = 3.14159265
-	sz := rectSize()
-	w := max(sz.x, 1.0)
-	h := max(sz.y, 1.0)
-	uv := vec2(pos.x/w, pos.y/h)
-
-	// 深浅主题背景渐变（星空 / 浅空）。
-	darkBgTop := vec3(0.020, 0.032, 0.075)
-	darkBgBot := vec3(0.045, 0.070, 0.145)
-	darkBg := mix(darkBgTop, darkBgBot, smoothstep(0.0, 1.0, uv.y))
-
-	lightBgTop := vec3(0.935, 0.955, 0.988)
-	lightBgBot := vec3(0.845, 0.895, 0.968)
-	lightBg := mix(lightBgTop, lightBgBot, smoothstep(0.0, 1.0, uv.y))
-
-	bg := mix(lightBg, darkBg, Dark)
-
-	// 深色模式上方星空点缀。
-	if Dark > 0.01 {
-		stars := starField(pos, Time) * smoothstep(0.85, 0.05, uv.y)
-		bg += vec3(0.70, 0.84, 1.0) * stars * 0.72 * Dark
+	size := rectSize()
+	vertical := pos.y / max(size.y, 1.0)
+	sky := smoothstep(0.0, 1.0, vertical)
+	bg := mix(vec3(0.020, 0.032, 0.075), vec3(0.045, 0.070, 0.145), sky)
+	if vertical < 0.85 {
+		stars := starField(pos, Time) * (1.0-smoothstep(0.05, 0.85, vertical))
+		bg += vec3(0.70, 0.84, 1.0) * stars * 0.72
 	}
 
 	// 计算当前像素相对球心的归一化坐标。
@@ -76,24 +63,34 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	r2 := dot(p, p)
 	dist := sqrt(r2)
 
-	// 外层大气光晕（随 Connect 从宁静天蓝过渡到赛博青紫）。
-	atmosOut := exp(-max(dist-1.0, 0.0) * mix(10.5, 16.0, Connect))
-	// 顶部地平线方向更亮，底部渐隐。
-	topBias := smoothstep(0.45, -0.85, p.y)
-	cyanCol := vec3(0.04, 0.82, 0.98)
-	violetCol := vec3(0.56, 0.30, 0.98)
-	cyberTint := mix(cyanCol, violetCol, smoothstep(-0.65, 0.65, p.x))
+	// 太阳从镜头左上方斜照，镜头前滚时逐渐转向逆光，让地平线仍可见暗面。
+	sunDirection := normalize(mix(vec3(-0.54, 0.78, -0.13), vec3(-0.56, 0.50, -0.68), Connect))
+	sunPos := vec2(max(CenterX-0.80*rSafe, size.x*0.40),
+		CenterY-rSafe-size.y*mix(0.035, 0.15, Connect))
+	sunSize := max(min(size.x, size.y)*0.015, 1.0)
+	sunDist := length(pos-sunPos) / sunSize
+	if sunDist < 12.0 {
+		glow := exp(-sunDist*0.52)*0.58*(1.0-smoothstep(7.0, 12.0, sunDist))
+		core := 1.0-smoothstep(0.38, 0.78, sunDist)
+		bg = mix(bg, mix(SunColor, vec3(1.0), 0.30), glow)
+		bg = mix(bg, mix(SunColor, vec3(1.0), 0.78), core)
+	}
 
-	darkAtmosCol := mix(vec3(0.18, 0.54, 0.96), cyberTint, Connect)
-	lightAtmosCol := mix(vec3(0.46, 0.72, 0.96), mix(vec3(0.08, 0.68, 0.94), vec3(0.54, 0.36, 0.96), smoothstep(-0.6, 0.6, p.x)), Connect)
-
-	// 深色模式用加色大气辉光，浅色模式用柔和混合以免过曝泛白。
-	darkAtmosStrength := 0.65 * mix(0.75, 1.15, Connect)
-	bgDarkHalo := bg + darkAtmosCol*atmosOut*(0.35+0.65*topBias)*darkAtmosStrength
-	bgLightHalo := mix(bg, lightAtmosCol, clamp(atmosOut*(0.35+0.65*topBias)*mix(0.28, 0.42, Connect), 0.0, 0.65))
-	bg = mix(bgLightHalo, bgDarkHalo, Dark)
-
-	if dist >= 1.006 {
+	// 向阳边缘散射预设光色，背光边缘保留微弱的蓝色环境光。
+	outside := max(dist-1.0, 0.0)
+	upperLimb := 1.0-smoothstep(-0.95, 0.50, p.y)
+	shoulder := 0.58 + 0.42*upperLimb
+	thinHalo := exp(-outside*mix(49.0, 78.0, Connect))
+	broadHalo := exp(-outside*mix(12.0, 21.0, Connect))
+	atmosBlue := mix(vec3(0.22, 0.56, 1.0), vec3(0.13, 0.62, 1.0), Connect)
+	rimIncidence := dot(vec2(p.x, -p.y), sunDirection.xy)/max(dist, 1.0)
+	rimLight := smoothstep(-0.12, 0.78, rimIncidence)
+	rimStrength := shoulder*mix(0.16, 1.0, rimLight)
+	halo := (thinHalo*0.74 + broadHalo*0.26)*rimStrength
+	atmosColor := mix(atmosBlue, SunColor, 0.84*rimLight)
+	bg += atmosColor*halo*mix(0.52, 0.88, Connect)
+	// 外缘覆盖率在 1.003 处已经归零。
+	if dist >= 1.003 {
 		return vec4(clamp(bg, 0.0, 1.0), 1.0)
 	}
 
@@ -102,14 +99,14 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	n := vec3(p.x, -p.y, nz)
 
 	// 先绕 X 轴前滚（Pitch），再绕 Y 轴自转（Yaw）。
-	cp := cos(Pitch)
-	sp := sin(Pitch)
+	cp := Pitch.x
+	sp := Pitch.y
 	y1 := n.y*cp - n.z*sp
 	z1 := n.y*sp + n.z*cp
 	x1 := n.x
 
-	cy := cos(Yaw)
-	sy := sin(Yaw)
+	cy := Yaw.x
+	sy := Yaw.y
 	x2 := x1*cy + z1*sy
 	z2 := -x1*sy + z1*cy
 	y2 := y1
@@ -121,72 +118,37 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	texV := clamp(0.5-lat/pi, 0.002, 0.998)
 
 	dayTex := image0Sample(vec2(texU, texV) * image0Size()).rgb
-	nightTex := image1Sample(vec2(texU, texV) * image1Size()).rgb
 
-	// 粗略区分海洋与陆地：Blue Marble 里海洋偏深蓝，陆地绿/黄/白更亮。
-	dayLuma := dot(dayTex, vec3(0.299, 0.587, 0.114))
-	landMask := smoothstep(0.11, 0.24, dayTex.g+dayTex.r*0.5-dayTex.b*0.45)
+	// 云层独立缓慢漂移，纹理亮度保留薄云和风暴云带的细节。
+	cloudU := fract(texU + Time*0.00036)
+	cloudSample := image2Sample(vec2(cloudU, texV)*image2Size()).r
+	clouds := smoothstep(0.10, 0.88, cloudSample)
 
-	// 柔和斜向主光 + 边缘菲涅尔散射。
-	lightDir := normalize(vec3(-0.42, 0.56, 0.71))
-	diff := clamp(dot(n, lightDir), 0.0, 1.0)
-	fresnel := pow(1.0-clamp(nz, 0.0, 1.0), 2.8)
+	incidence := dot(n, sunDirection)
+	daylight := smoothstep(-0.07, 0.58, incidence)
+	night := 1.0-smoothstep(-0.23, 0.06, incidence)
+	sunlight := mix(vec3(1.0), SunColor, 0.64)
+	fresnel := pow(1.0-nz, 3.1)
+	terrainLuma := dot(dayTex, vec3(0.24, 0.65, 0.11))
 
-	// 城市灯火提取（从 Black Marble 夜间贴图）。
-	cityGlow := smoothstep(0.16, 0.72, dot(nightTex, vec3(0.45, 0.40, 0.15)))
+	// 待机保留海陆本色，地平线压低饱和度以突出云层与大气。
+	naturalTerrain := dayTex*vec3(0.95, 1.06, 1.24) + vec3(0.025, 0.048, 0.091)
+	horizonTerrain := mix(naturalTerrain, vec3(terrainLuma)*0.80 + vec3(0.035, 0.060, 0.095), 0.56)
+	terrain := mix(naturalTerrain, horizonTerrain, Connect)
+	terrainShade := terrain*(vec3(0.19, 0.23, 0.30)+sunlight*daylight*1.08) + SunColor*(daylight*0.09)
+	cloudShade := mix(vec3(0.09, 0.13, 0.21), sunlight*0.99, daylight)
+	planet := mix(terrainShade, cloudShade, clouds*mix(0.79, 0.85, Connect))
+	planet += atmosColor*fresnel*rimStrength*mix(0.68, 1.08, Connect)
 
-	// 赛博全息经纬网格（极细精致线条，仅在 Connect > 0 时浮现）。
-	latLine := abs(fract(lat*12.0/pi+0.5) - 0.5)
-	lonLine := abs(fract(lon*18.0/pi+0.5) - 0.5)
-	poleFade := smoothstep(0.15, 0.55, cos(lat))
-	gridLat := smoothstep(0.015, 0.0, latLine)
-	gridLon := smoothstep(0.013, 0.0, lonLine) * poleFade
-	grid := max(gridLat, gridLon) * Connect
-
-	// 动态沿经度扫过的能量脉冲波。
-	pulseWave := 0.55 + 0.45*sin(lon*3.0 - Time*1.5 + lat*1.2)
-
-	// 直接采样内置卫星云层贴图（O(1) 纹理查询，极低开销），叠加缓慢独立漂移。
-	cloudU := fract(texU + Time*0.0012)
-	clouds := smoothstep(0.16, 0.88, image2Sample(vec2(cloudU, texV)*image2Size()).r)
-
-	// --- 深色模式星球着色 ---
-	darkOcean := vec3(0.032, 0.072, 0.160) * (0.45 + 0.55*diff)
-	darkLand := mix(vec3(0.095, 0.180, 0.305), vec3(0.18, 0.32, 0.48), dayLuma) * (0.50 + 0.55*diff)
-	darkBase := mix(darkOcean, darkLand, landMask)
-	// 云层在暗色模式下呈现柔和大气漫射白蓝，并适度遮掩其下的城市灯光。
-	darkCloudCol := mix(vec3(0.16, 0.25, 0.40), vec3(0.56, 0.70, 0.88), diff)
-	darkCloudCyber := mix(darkCloudCol, cyberTint*0.55+vec3(0.28, 0.36, 0.48), Connect*0.50)
-	darkBase = mix(darkBase, darkCloudCyber, clouds*mix(0.44, 0.30, Connect))
-
-	// 待机态：克制的暖白城市微光（被厚云柔和遮罩）。
-	cityVis := cityGlow * (1.0 - clouds*0.52)
-	darkStandbyCity := vec3(0.96, 0.84, 0.62) * cityVis * 0.88
-	// 赛博态：电光青与霓虹紫节点光网 + 陆地轮廓微亮 + 极细全息网格。
-	darkCyberCity := cyberTint * cityVis * (1.35 + 0.65*pulseWave)
-	darkCyberLand := cyberTint * landMask * 0.16 * (0.45 + 0.55*diff)
-	darkCyberGrid := cyberTint * grid * (0.22 + 0.16*pulseWave)
-	darkPlanet := darkBase + mix(darkStandbyCity, darkCyberCity, Connect) + darkCyberLand*Connect + darkCyberGrid
-	darkPlanet += darkAtmosCol * fresnel * mix(0.65, 1.30, Connect)
-
-	// --- 浅色模式星球着色（清透立体、白昼卫星云层、避免过曝）---
-	lightOcean := mix(vec3(0.60, 0.77, 0.94), vec3(0.78, 0.89, 0.98), diff)
-	lightLand := mix(vec3(0.45, 0.60, 0.77), vec3(0.66, 0.78, 0.89), dayLuma) * (0.76 + 0.24*diff)
-	lightBase := mix(lightOcean, lightLand, landMask*0.88)
-	// 白昼洁白云层覆盖。
-	lightCloudCol := mix(vec3(0.88, 0.93, 0.99), vec3(0.99, 0.995, 1.0), diff)
-	lightBase = mix(lightBase, lightCloudCol, clouds*mix(0.65, 0.46, Connect))
-
-	lightCyberAccent := mix(vec3(0.02, 0.58, 0.92), vec3(0.48, 0.30, 0.94), smoothstep(-0.6, 0.6, p.x))
-	lightPlanet := mix(lightBase, lightCyberAccent, clamp((cityVis*0.65+grid*0.32)*Connect, 0.0, 0.80))
-	lightPlanet = mix(lightPlanet, lightAtmosCol, clamp(fresnel*mix(0.45, 0.72, Connect), 0.0, 0.85))
-
-	planet := mix(lightPlanet, darkPlanet, Dark)
-
-	// 球体边缘抗锯齿混合进外层大气背景。
-	edgeAA := smoothstep(1.004, 0.992, dist)
-	finalCol := mix(bg, planet, edgeAA)
-	return vec4(clamp(finalCol, 0.0, 1.0), 1.0)
+	// 城市灯是独立的暖色自发光，随晨昏渐隐，并受云层遮挡。
+	if night > 0.0 {
+		nightTex := image1Sample(vec2(texU, texV) * image1Size()).rgb
+		city := smoothstep(0.10, 0.65, dot(nightTex, vec3(0.43, 0.42, 0.15)))
+		city *= night*(1.0-clouds*0.92)
+		planet += vec3(1.0, 0.73, 0.41)*city*0.88
+	}
+	edge := 1.0-smoothstep(0.995, 1.003, dist)
+	return vec4(clamp(mix(bg, planet, edge), 0.0, 1.0), 1.0)
 }
 `
 
@@ -198,14 +160,14 @@ var (
 
 // earthShaderUniforms 缓存 3D 地球着色器的所有 Uniform 句柄。
 type earthShaderUniforms struct {
-	time    shader.Uniform
-	yaw     shader.Uniform
-	pitch   shader.Uniform
-	connect shader.Uniform
-	dark    shader.Uniform
-	centerX shader.Uniform
-	centerY shader.Uniform
-	radius  shader.Uniform
+	time     shader.Uniform
+	yaw      shader.Uniform
+	pitch    shader.Uniform
+	connect  shader.Uniform
+	sunColor shader.Uniform
+	centerX  shader.Uniform
+	centerY  shader.Uniform
+	radius   shader.Uniform
 }
 
 // compiledEarthShader 惰性编译并缓存 3D 地球 GPU 片段着色器。
@@ -217,14 +179,14 @@ func compiledEarthShader() (*shader.Shader, earthShaderUniforms) {
 		}
 		earthShaderProg = prog
 		earthUniforms = earthShaderUniforms{
-			time:    prog.Uniform("Time"),
-			yaw:     prog.Uniform("Yaw"),
-			pitch:   prog.Uniform("Pitch"),
-			connect: prog.Uniform("Connect"),
-			dark:    prog.Uniform("Dark"),
-			centerX: prog.Uniform("CenterX"),
-			centerY: prog.Uniform("CenterY"),
-			radius:  prog.Uniform("Radius"),
+			time:     prog.Uniform("Time"),
+			yaw:      prog.Uniform("Yaw"),
+			pitch:    prog.Uniform("Pitch"),
+			connect:  prog.Uniform("Connect"),
+			sunColor: prog.Uniform("SunColor"),
+			centerX:  prog.Uniform("CenterX"),
+			centerY:  prog.Uniform("CenterY"),
+			radius:   prog.Uniform("Radius"),
 		}
 	})
 	return earthShaderProg, earthUniforms
@@ -240,8 +202,8 @@ type earthPose struct {
 }
 
 // computeEarthPose 按窗口尺寸、连接动画进度（0..1）、运行时间与起始经度计算地球姿态：
-// - connect=0（待机）：默认从当前 IP 所在经度正面朝向观察者开始极缓慢自转；
-// - connect=1（已连接）：球体向前滚动（Pitch 增大）并大幅放大下沉，呈现宽阔地平线。
+// - connect=0（待机）：完整球体居中悬浮于窗口中央，从当前 IP 所在经度正面朝向观察者开始极缓慢自转；
+// - connect=1（已连接）：球体向前滚动（Pitch 增大）并大幅放大下沉，呈现铺满窗口宽度的宽阔地平线。
 func computeEarthPose(r mygoui.Rect, connect float32, elapsedSec float64, originLonDeg float64) earthPose {
 	c := clamp01(connect)
 	minDim := min(r.W, r.H)
@@ -279,6 +241,54 @@ func computeEarthPose(r mygoui.Rect, connect float32, elapsedSec float64, origin
 	}
 }
 
+// earthRouteCamera 按本机和沿途节点的中心方向计算地平线镜头的朝向。
+func earthRouteCamera(geo earthGeoScene) (earthPose, bool) {
+	var direction vec3d
+	var anchor vec3d
+	collect := func(node earthNodeMarker) {
+		anchor = geoToUnitVec(node.lat, node.lon)
+		direction.x += anchor.x
+		direction.y += anchor.y
+		direction.z += anchor.z
+	}
+	if geo.hasOrig {
+		collect(geo.origin)
+	}
+	hasRoute := false
+	for _, node := range geo.route {
+		if node.key != "" {
+			collect(node)
+			hasRoute = true
+		}
+	}
+	if !hasRoute {
+		return earthPose{}, false
+	}
+	if math.Hypot(math.Hypot(direction.x, direction.z), direction.y) < 1e-6 {
+		direction = anchor
+	}
+
+	lat := math.Atan2(direction.y, math.Hypot(direction.x, direction.z))
+	const deg = math.Pi / 180
+	cameraLat := max(-70*deg, min(60*deg, lat-62*deg))
+	return earthPose{
+		radius: 1,
+		yaw:    float32(math.Atan2(direction.x, direction.z)),
+		pitch:  float32(-cameraLat),
+	}, true
+}
+
+// frameEarthRoute 将地平线镜头转向当前代理航线，同时保持完整地平线半径与顶点位置，
+// 避免窗口缩小或跨洋长航线导致地球缩成小球而破坏地平线观感。
+func frameEarthRoute(horizon earthPose, geo earthGeoScene) (earthPose, bool) {
+	unitPose, ok := earthRouteCamera(geo)
+	if !ok {
+		return earthPose{}, false
+	}
+	horizon.yaw, horizon.pitch = unitPose.yaw, unitPose.pitch
+	return horizon, true
+}
+
 // lerp32 在 a 与 b 之间按比例 t 做线性插值。
 func lerp32(a, b, t float32) float32 {
 	return a + (b-a)*t
@@ -308,13 +318,50 @@ type earthGlobeRenderer struct {
 	focusFromYaw  float64
 	focusToYaw    float64
 
-	values *shader.Values
+	frameRect   mygoui.Rect
+	frameFrom   earthPose
+	frameTarget earthPose
+	frameStart  time.Time
+
+	values    *shader.Values
+	gpuUpload earthTextureUpload
 }
 
 const (
-	earthSpinRadPerSec = 0.022
-	earthFocusDuration = 650 * time.Millisecond
+	earthSpinRadPerSec         = 0.022
+	earthFocusDuration         = 650 * time.Millisecond
+	earthSunTransitionDuration = 420 * time.Millisecond
 )
+
+// animateEarthSunColor 用同一个颜色值驱动太阳、地表、云层和大气散射。
+func animateEarthSunColor(root mygoui.Element, target mygoui.Color) mygoui.Color {
+	return root.AnimateColor("earth-sun-color", target, mygoui.Animation{
+		Duration: earthSunTransitionDuration,
+		Ease:     mygoui.EaseInOut,
+		Oklab:    true,
+	})
+}
+
+// earthTextureUpload 追踪 3D 地球贴图首帧上传时机，便于上传完成后释放 CPU 侧像素缓冲。
+type earthTextureUpload struct {
+	firstDraw time.Time
+	released  bool
+}
+
+// readyToRelease 给 GPU 首帧提交预留时间；绘制回调可能在首次提交前执行多次。
+func (u *earthTextureUpload) readyToRelease(now time.Time) bool {
+	if u.released {
+		return false
+	}
+	if u.firstDraw.IsZero() {
+		u.firstDraw = now
+	}
+	if now.Sub(u.firstDraw) < 250*time.Millisecond {
+		return false
+	}
+	u.released = true
+	return true
+}
 
 // shortestAngleDelta 返回从 from 到 to 的最短有符号角位移，范围 [-π, π]。
 func shortestAngleDelta(from, to float64) float64 {
@@ -323,6 +370,34 @@ func shortestAngleDelta(from, to float64) float64 {
 		d += 2 * math.Pi
 	}
 	return d - math.Pi
+}
+
+// stepRouteFrame 平滑切换到新航线的构图，调整窗口大小时直接使用新尺寸。
+func (g *earthGlobeRenderer) stepRouteFrame(
+	now time.Time, r mygoui.Rect, target earthPose,
+) (earthPose, bool) {
+	if g.frameTarget.radius == 0 || g.frameRect != r {
+		g.frameRect = r
+		g.frameFrom, g.frameTarget, g.frameStart = target, target, time.Time{}
+		return target, false
+	}
+	current := g.frameTarget
+	t := clamp01(float32(now.Sub(g.frameStart).Seconds() / earthFocusDuration.Seconds()))
+	focusing := t < 1
+	if focusing {
+		u := 1 - t
+		eased := 1 - u*u*u
+		current.centerY = lerp32(g.frameFrom.centerY, current.centerY, eased)
+		current.radius = lerp32(g.frameFrom.radius, current.radius, eased)
+		current.pitch = lerp32(g.frameFrom.pitch, current.pitch, eased)
+		angleDelta := shortestAngleDelta(float64(g.frameFrom.yaw), float64(current.yaw))
+		current.yaw = g.frameFrom.yaw + float32(angleDelta)*eased
+	}
+	if g.frameTarget != target {
+		g.frameFrom, g.frameTarget, g.frameStart = current, target, now
+		focusing = true
+	}
+	return current, focusing
 }
 
 // stepYaw 推进地球当前经度朝向：
@@ -335,7 +410,7 @@ func (g *earthGlobeRenderer) stepYaw(now time.Time, geo earthGeoScene) (float32,
 		initLon := 121.47
 		if geo.hasOrig {
 			initLon = geo.origin.lon
-			g.originLocked = geo.originProbed
+			g.originLocked = true
 		}
 		g.curYaw = initLon * math.Pi / 180.0
 		g.lastActiveKey = geo.activeKey
@@ -343,7 +418,7 @@ func (g *earthGlobeRenderer) stepYaw(now time.Time, geo earthGeoScene) (float32,
 	}
 
 	// 首次拿到真实 IP 探测经度且尚未主动切过节点时，快速对齐到当前 IP 所在地。
-	if !g.originLocked && geo.hasOrig && geo.originProbed {
+	if !g.originLocked && geo.hasOrig {
 		g.originLocked = true
 		if !g.focusing {
 			target := geo.origin.lon * math.Pi / 180.0
@@ -392,13 +467,16 @@ func (g *earthGlobeRenderer) stepYaw(now time.Time, geo earthGeoScene) (float32,
 // draw 在矩形 r 内绘制 3D 地球背景及其上的 IP/中转节点与发光连线；
 // 若着色器或贴图不可用返回 false 以回退静态底图。
 func (g *earthGlobeRenderer) draw(
-	pt *mygoui.Painter, r mygoui.Rect, dark bool, connect float32, animate bool, geo earthGeoScene,
+	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect float32, animate bool, geo earthGeoScene,
 ) bool {
 	prog, u := compiledEarthShader()
+	if prog == nil {
+		return false
+	}
 	dayBmp := assets.EarthDayBitmap()
 	nightBmp := assets.EarthNightBitmap()
 	cloudsBmp := assets.EarthCloudsBitmap()
-	if prog == nil || dayBmp == nil || nightBmp == nil || cloudsBmp == nil {
+	if dayBmp == nil || nightBmp == nil || cloudsBmp == nil {
 		return false
 	}
 
@@ -411,21 +489,43 @@ func (g *earthGlobeRenderer) draw(
 
 	pose := computeEarthPose(r, connect, elapsed, 0)
 	pose.yaw = yaw
+	if connect > 0 {
+		horizon := computeEarthPose(r, 1, 0, 0)
+		if target, ok := frameEarthRoute(horizon, geo); ok {
+			framed, moving := g.stepRouteFrame(now, r, target)
+			focusing = focusing || moving
+			t := clamp01(connect)
+			pose.radius = lerp32(pose.radius, framed.radius, t)
+			pose.centerY = lerp32(pose.centerY, framed.centerY, t)
+			pose.pitch = lerp32(pose.pitch, framed.pitch, t)
+			if t == 1 {
+				// 固定镜头用同一个角度，避免每帧插值舍入误差改变航线的遮罩键。
+				pose.yaw = framed.yaw
+			} else {
+				pose.yaw += float32(shortestAngleDelta(float64(yaw), float64(framed.yaw))) * t
+			}
+		} else {
+			g.frameTarget = earthPose{}
+		}
+	} else {
+		g.frameTarget = earthPose{}
+	}
 	if g.values == nil {
 		g.values = prog.NewValues()
 	}
 
-	darkVal := float32(0)
-	if dark {
-		darkVal = 1
+	accelerated := pt.Accelerated()
+	if animate && accelerated && g.gpuUpload.readyToRelease(now) {
+		assets.ReleaseEarthPixels()
 	}
 
+	projection := newEarthProjection(pose)
 	g.values.
 		Float(u.time, float32(elapsed)).
-		Float(u.yaw, pose.yaw).
-		Float(u.pitch, pose.pitch).
+		Vec2(u.yaw, float32(projection.cy), float32(projection.sy)).
+		Vec2(u.pitch, float32(projection.cp), float32(projection.sp)).
 		Float(u.connect, clamp01(connect)).
-		Float(u.dark, darkVal).
+		Color(u.sunColor, sunColor).
 		Float(u.centerX, pose.centerX-r.X).
 		Float(u.centerY, pose.centerY-r.Y).
 		Float(u.radius, pose.radius)
@@ -435,9 +535,9 @@ func (g *earthGlobeRenderer) draw(
 		Images: [4]*mygoui.Bitmap{dayBmp, nightBmp, cloudsBmp},
 	})
 
-	drawEarthGeoOverlay(pt, r, pose, geo, dark, connect, elapsed)
+	drawEarthGeoOverlay(pt, r, projection, geo, connect, elapsed)
 
-	if animate && pt.Accelerated() {
+	if animate && accelerated {
 		if focusing || (connect > 0.001 && connect < 0.999) {
 			pt.AnimationFrameRate(60)
 		} else {

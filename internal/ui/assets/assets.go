@@ -1,10 +1,8 @@
-// Package assets 嵌入界面使用的内置静态资源（深浅主题背景图等）。
+// Package assets 嵌入界面使用的内置静态资源（深色地球背景图等）。
 package assets
 
 import (
-	"bytes"
 	_ "embed"
-	"image/jpeg"
 	"sync"
 
 	mygoui "github.com/egoist/mygo/ui"
@@ -15,12 +13,6 @@ var bgDarkData []byte
 
 //go:embed bg_dark_cyber.jpg
 var bgDarkCyberData []byte
-
-//go:embed bg_light.jpg
-var bgLightData []byte
-
-//go:embed bg_light_cyber.jpg
-var bgLightCyberData []byte
 
 //go:embed earth_day.jpg
 var earthDayData []byte
@@ -56,22 +48,33 @@ type cachedBitmap struct {
 // get 在首次调用时解码 JPEG 字节流并返回缓存的位图。
 func (c *cachedBitmap) get(data []byte) *mygoui.Bitmap {
 	c.once.Do(func() {
-		if img, err := jpeg.Decode(bytes.NewReader(data)); err == nil {
-			c.bmp = mygoui.NewBitmap(img)
+		if bmp, err := mygoui.DecodeBitmap(data); err == nil {
+			c.bmp = bmp
 		}
 	})
 	return c.bmp
 }
 
 var (
-	darkBackdrop       cachedImage
-	darkCyberBackdrop  cachedImage
-	lightBackdrop      cachedImage
-	lightCyberBackdrop cachedImage
-	earthDayBitmap     cachedBitmap
-	earthNightBitmap   cachedBitmap
-	earthCloudsBitmap  cachedBitmap
+	darkBackdrop      cachedImage
+	darkCyberBackdrop cachedImage
+	earthDayBitmap    cachedBitmap
+	earthNightBitmap  cachedBitmap
+	earthCloudsBitmap cachedBitmap
+	releaseEarthOnce  sync.Once
 )
+
+// ReleaseEarthPixels 丢弃 GPU 已上传的像素副本。贴图仍可从内嵌 JPEG 恢复。
+// 在 GPU 绘制过地球后于主线程调用。
+func ReleaseEarthPixels() {
+	releaseEarthOnce.Do(func() {
+		for _, bmp := range []*mygoui.Bitmap{EarthDayBitmap(), EarthNightBitmap(), EarthCloudsBitmap()} {
+			if bmp != nil {
+				bmp.ReleasePixels()
+			}
+		}
+	})
+}
 
 // EarthDayBitmap 返回 3D 地球着色器使用的 NASA 白天经纬度贴图。
 func EarthDayBitmap() *mygoui.Bitmap {
@@ -88,17 +91,10 @@ func EarthCloudsBitmap() *mygoui.Bitmap {
 	return earthCloudsBitmap.get(earthCloudsData)
 }
 
-// Backdrop 返回深浅主题与连接状态对应的内置地球壁纸；解码只在首次调用时执行一次。
-// connected 为 true 时返回赛博地球版本，false 时返回基础 NASA 地球版本。
-func Backdrop(dark, connected bool) mygoui.ImageSource {
-	switch {
-	case dark && connected:
+// Backdrop 返回对应连接状态的深色地球壁纸；解码只执行一次。
+func Backdrop(connected bool) mygoui.ImageSource {
+	if connected {
 		return darkCyberBackdrop.get(bgDarkCyberData)
-	case dark:
-		return darkBackdrop.get(bgDarkData)
-	case connected:
-		return lightCyberBackdrop.get(bgLightCyberData)
-	default:
-		return lightBackdrop.get(bgLightData)
 	}
+	return darkBackdrop.get(bgDarkData)
 }
