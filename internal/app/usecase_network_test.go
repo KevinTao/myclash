@@ -47,7 +47,8 @@ func TestNotifyNetworkChange_OnlineRewritesAndVerifiesTun(t *testing.T) {
 
 	proxy := &guardProxy{status: sysproxy.Status{Enabled: false}}
 	a, dir := guardApp(t, proxy)
-	// 让快照认为系统代理开启、TUN 已接管。
+	// 用户已开启系统代理和 TUN，切换网络后系统代理丢失。
+	a.proxyDesired.Store(true)
 	a.publish(func(s *Snapshot) {
 		s.Sysproxy = SysproxyView{Enabled: true, Host: DefaultProxyHost, Port: DefaultProxyPort}
 		s.System.Tun = TunView{Enabled: true, Active: true}
@@ -96,6 +97,24 @@ func TestRevalidateNetworkState_NoWritesWhenSysproxyOff(t *testing.T) {
 	a.RevalidateNetworkState(context.Background())
 	if proxy.enableCount() != 0 {
 		t.Fatal("系统代理关闭时不应重写")
+	}
+}
+
+func TestRevalidateNetworkState_DisabledBeforeSnapshotCommit(t *testing.T) {
+	proxy := &guardProxy{}
+	a, _ := guardApp(t, proxy)
+	a.publish(func(s *Snapshot) { s.Sysproxy.Enabled = true })
+	a.flush()
+	a.proxyDesired.Store(true)
+	published := make(chan struct{}, 16)
+	a.onPublish = func() { published <- struct{}{} }
+	a.ApplySysproxy(false)
+	<-published // 开始关闭
+	<-published // 关闭完成，界面还未刷新
+	seq := a.sysproxySeq.Load()
+	a.RevalidateNetworkState(context.Background())
+	if a.sysproxySeq.Load() != seq {
+		t.Fatal("网络事件根据旧的界面状态重新提交了开启请求")
 	}
 }
 

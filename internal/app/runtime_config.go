@@ -9,8 +9,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/myclash/myclash/internal/config/chains"
 	"github.com/myclash/myclash/internal/config/dns"
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/config/store"
 	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/enhance"
@@ -53,6 +55,43 @@ func (a *App) prepareRuntimeConfig(
 func (a *App) runPipeline(
 	ctx context.Context, body []byte, port int, item profiles.Item, in overrideInputs,
 ) (enhance.Output, error) {
+	return a.runPipelineWithOverlays(ctx, body, port, item, in, a.rulesPipelineInput(), a.chainsPipelineInput())
+}
+
+// runPipelineWithRules 用指定的自定义规则覆写层执行一次管道，供保存规则前预校验。
+func (a *App) runPipelineWithRules(
+	ctx context.Context,
+	body []byte,
+	port int,
+	item profiles.Item,
+	in overrideInputs,
+	rulesCfg rules.Config,
+) (enhance.Output, error) {
+	return a.runPipelineWithOverlays(ctx, body, port, item, in, rulesCfg, a.chainsPipelineInput())
+}
+
+// runPipelineWithChains 用指定的链式代理覆写层执行一次管道，供保存链式节点前预校验。
+func (a *App) runPipelineWithChains(
+	ctx context.Context,
+	body []byte,
+	port int,
+	item profiles.Item,
+	in overrideInputs,
+	chainsCfg chains.Config,
+) (enhance.Output, error) {
+	return a.runPipelineWithOverlays(ctx, body, port, item, in, a.rulesPipelineInput(), chainsCfg)
+}
+
+// runPipelineWithOverlays 用指定自定义规则与链式代理覆写层执行完整配置管道。
+func (a *App) runPipelineWithOverlays(
+	ctx context.Context,
+	body []byte,
+	port int,
+	item profiles.Item,
+	in overrideInputs,
+	rulesCfg rules.Config,
+	chainsCfg chains.Config,
+) (enhance.Output, error) {
 	dir := a.DataDir()
 	tunEnabled, tunSettings, coreSettings := a.vergePipelineInput()
 	dnsEnabled, dnsSettings := a.dnsPipelineInput(item)
@@ -66,11 +105,39 @@ func (a *App) runPipeline(
 		Core:          coreSettings,
 		DNSEnabled:    dnsEnabled,
 		DNS:           dnsSettings,
+		Chains:        chainsCfg,
+		Rules:         rulesCfg,
 		GlobalMerge:   in.globalMerge,
 		GlobalScript:  in.globalScript,
 		ProfileMerge:  in.profileMerge,
 		ProfileScript: in.profileScript,
 	})
+}
+
+// chainsPipelineInput 读取独立 chains_config.yaml；缺失或出错时退回空配置。
+func (a *App) chainsPipelineInput() chains.Config {
+	dir := a.DataDir()
+	if dir == "" {
+		return chains.Default()
+	}
+	cfg, err := chains.Load(chains.Path(dir))
+	if err != nil {
+		return chains.Default()
+	}
+	return cfg
+}
+
+// rulesPipelineInput 读取独立 rules_config.yaml；缺失或出错时退回空配置。
+func (a *App) rulesPipelineInput() rules.Config {
+	dir := a.DataDir()
+	if dir == "" {
+		return rules.Default()
+	}
+	cfg, err := rules.Load(rules.Path(dir))
+	if err != nil {
+		return rules.Default()
+	}
+	return cfg
 }
 
 // vergePipelineInput 读取 verge.yaml 中的 TUN 与 Clash 内核设置并转换成管道输入。

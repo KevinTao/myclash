@@ -55,12 +55,16 @@ func (a *App) RefreshSysproxy() {
 		return
 	}
 
+	seq := a.sysproxySeq.Load()
 	go func() {
 		st, err := m.Current(context.Background())
+		if a.sysproxySeq.Load() != seq || a.Snapshot().Sysproxy.Busy {
+			return
+		}
 		if err != nil {
 			kind := errs.KindOf(err)
 			a.publish(func(s *Snapshot) {
-				if s.Sysproxy.Kind == string(kind) && s.Sysproxy.Busy {
+				if s.Sysproxy.Busy || a.sysproxySeq.Load() != seq {
 					return
 				}
 				s.Sysproxy = SysproxyView{Host: st.Host, Port: st.Port, Kind: string(kind)}
@@ -80,6 +84,9 @@ func (a *App) RefreshSysproxy() {
 			BypassSummary: bypassSummary,
 		}
 		a.publish(func(s *Snapshot) {
+			if s.Sysproxy.Busy || a.sysproxySeq.Load() != seq {
+				return
+			}
 			// 值没变就不写，避免每 5 秒触发一次无意义重绘。
 			if s.Sysproxy == next {
 				return
@@ -144,13 +151,10 @@ func (a *App) adoptLeftoverSysproxy() {
 		return
 	}
 
-	a.mu.RLock()
-	m := a.proxy
-	a.mu.RUnlock()
-	if m != nil {
-		_ = m.Disable(context.Background())
+	if err := a.cleanupSysproxy(context.Background()); err != nil {
+		logWarn("清理上次退出残留的系统代理失败", err)
+		return
 	}
-	_ = os.Remove(path)
 	slog.Info("检测到上次异常退出，已还原系统代理")
 }
 
@@ -190,48 +194,88 @@ var _ = errs.KindUnknown
 // 权限不足且提权服务可用时，经 helper 的特权路径重试一次（FR-034）；
 // 其它错误不转投，避免把普通失败变成服务故障。
 func (a *App) ApplySysproxy(enabled bool) {
-	a.mu.RLock()
-	m := a.proxy
-	a.mu.RUnlock()
-	if m == nil {
+	a.queueSysproxy(enabled, false)
+}
+
+// queueSysproxy 依次登记请求；网络重校验只允许重写用户仍希望开启的代理。
+func (a *App) queueSysproxy(enabled, revalidate bool) {
+	a.mu.Lock()
+	if revalidate && !a.proxyDesired.Load() {
+		a.mu.Unlock()
+		return
+	}
+	if a.proxy == nil {
+		a.mu.Unlock()
 		a.publish(func(s *Snapshot) {
 			s.Sysproxy = SysproxyView{Kind: string(errs.KindUnsupported)}
 		})
 		return
 	}
 
+	seq := a.sysproxySeq.Add(1)
 	if !enabled {
 		a.proxyDesired.Store(false)
 	}
+	a.mu.Unlock()
 	a.publish(func(s *Snapshot) {
+		if a.sysproxySeq.Load() != seq {
+			return
+		}
 		s.Sysproxy.Busy = true
 		s.Sysproxy.Kind = ""
 	})
 
 	go func() {
+		a.sysproxyMu.Lock()
+		defer a.sysproxyMu.Unlock()
+		if a.sysproxySeq.Load() != seq {
+			return
+		}
 		err := a.applySysproxyWithFallback(context.Background(), enabled)
-		a.finishSysproxyApply(enabled, err)
+		if err == nil {
+			a.writeSysproxyMarker(enabled)
+		}
+		a.finishSysproxyApply(seq, enabled, err)
 	}()
 }
 
 // applySysproxyWithFallback 先本进程写入，权限不足时经服务重试一次。
 func (a *App) applySysproxyWithFallback(ctx context.Context, enabled bool) error {
-	err := a.applySysproxyOnce(ctx, enabled)
+	var cfg sysproxy.Config
+	if enabled {
+		cfg = a.effectiveSysproxyConfig()
+	}
+	err := a.applySysproxyOnce(ctx, enabled, cfg)
 	if err == nil || errs.KindOf(err) != errs.KindNoPrivilege {
 		return err
 	}
-	if retryErr := a.applySysproxyViaService(ctx, enabled); retryErr == nil {
+	if retryErr := a.applySysproxyViaService(ctx, enabled, cfg); retryErr == nil {
 		return nil
+	} else if errs.KindOf(retryErr) == errs.KindUnsupported {
+		return retryErr
 	}
 	return err
 }
 
-// finishSysproxyApply 根据写入结果更新快照、标记与失败项。
-func (a *App) finishSysproxyApply(enabled bool, err error) {
+// finishSysproxyApply 根据最新请求的写入结果更新快照、用户意图与失败项。
+func (a *App) finishSysproxyApply(seq uint64, enabled bool, err error) {
+	a.mu.Lock()
+	if a.sysproxySeq.Load() != seq {
+		a.mu.Unlock()
+		return
+	}
+	if err == nil {
+		a.proxyDesired.Store(enabled)
+	}
+	host, port := a.proxyHost, a.proxyPort
+	a.mu.Unlock()
 	if err != nil {
 		slog.Warn("应用系统代理失败", "enabled", enabled, "err", logger.Sanitize(err.Error()))
 		kind := errs.KindOf(err)
 		a.publish(func(s *Snapshot) {
+			if a.sysproxySeq.Load() != seq {
+				return
+			}
 			s.Sysproxy.Busy = false
 			s.Sysproxy.Kind = string(kind)
 		})
@@ -244,13 +288,11 @@ func (a *App) finishSysproxyApply(enabled bool, err error) {
 		}
 		return
 	}
-	a.mu.RLock()
-	host, port := a.proxyHost, a.proxyPort
-	a.mu.RUnlock()
-	a.proxyDesired.Store(enabled)
-	a.writeSysproxyMarker(enabled)
 	slog.Info("系统代理已更新", "enabled", enabled, "host", host, "port", port)
 	a.publish(func(s *Snapshot) {
+		if a.sysproxySeq.Load() != seq {
+			return
+		}
 		s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
 	})
 	a.maybeAutoCloseConnections("sysproxy")
@@ -258,26 +300,23 @@ func (a *App) finishSysproxyApply(enabled bool, err error) {
 }
 
 // applySysproxyOnce 用本进程权限写入一次系统代理。
-func (a *App) applySysproxyOnce(ctx context.Context, enabled bool) error {
+func (a *App) applySysproxyOnce(ctx context.Context, enabled bool, cfg sysproxy.Config) error {
 	a.mu.RLock()
-	m, host, port := a.proxy, a.proxyHost, a.proxyPort
+	m := a.proxy
 	a.mu.RUnlock()
 	if m == nil {
 		return errs.Wrap(errs.KindUnsupported, "应用系统代理", errors.New("系统代理不可用"))
 	}
 	if enabled {
-		if pacURL := a.effectivePACURL(); pacURL != "" {
-			return m.Enable(ctx, sysproxy.Config{PACURL: pacURL})
-		}
-		return m.Enable(ctx, sysproxy.Config{Host: host, Port: port, Bypass: a.effectiveBypassList()})
+		return m.Enable(ctx, cfg)
 	}
 	return m.Disable(ctx)
 }
 
 // applySysproxyViaService 经提权服务重试一次系统代理写入。
-func (a *App) applySysproxyViaService(ctx context.Context, enabled bool) error {
+func (a *App) applySysproxyViaService(ctx context.Context, enabled bool, cfg sysproxy.Config) error {
 	a.mu.RLock()
-	cli, host, port := a.serviceClient, a.proxyHost, a.proxyPort
+	cli := a.serviceClient
 	a.mu.RUnlock()
 	if cli == nil {
 		return errs.Wrap(errs.KindServiceAbsent, "经服务写入系统代理", errors.New("服务不可用"))
@@ -289,7 +328,7 @@ func (a *App) applySysproxyViaService(ctx context.Context, enabled bool) error {
 	}
 	if enabled {
 		_, err := cli.SetProxy(ctx, proto.SetProxyRequest{
-			Host: host, Port: port, Bypass: sysproxy.DefaultBypass(),
+			Host: cfg.Host, Port: cfg.Port, Bypass: cfg.Bypass, PAC: cfg.PACURL,
 		})
 		return err
 	}

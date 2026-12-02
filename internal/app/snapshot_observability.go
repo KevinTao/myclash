@@ -163,6 +163,10 @@ type RuleItem struct {
 	SizeText string
 	// CanLocate 表示点击策略列时是否可跨页跳转到代理页对应策略组。
 	CanLocate bool
+	// Raw 为规范化后的规则文本（如 DOMAIN-SUFFIX,google.com,Proxy），用于编辑与删除定位。
+	Raw string
+	// Custom 表示该规则来源于独立自定义规则覆写层（rules_config.yaml）。
+	Custom bool
 }
 
 // RuleProviderItem 表示一条规则集的运行状态与更新能力。

@@ -214,6 +214,16 @@ func (a *App) SaveProfileBody(uid, text string) error {
 	if at < 0 {
 		return errs.Wrap(errs.KindInvalidConfig, "保存配置正文", errors.New("找不到要保存的配置"))
 	}
+	if err := a.saveProfileBodyLocked(dir, idx, at, []byte(text)); err != nil {
+		return err
+	}
+	a.notify("success", "配置已保存", savedBodyNotice(item), "")
+	return nil
+}
+
+// saveProfileBodyLocked 在调用方持有内核锁和写锁时，按同一套订阅编辑规则校验、应用并保存正文。
+func (a *App) saveProfileBodyLocked(dir string, idx profiles.Index, at int, body []byte) error {
+	item := idx.Items[at]
 	if item.Type == profiles.SourceRemote && !item.Editable {
 		return errs.Wrap(errs.KindConflict, "保存配置正文",
 			errors.New("远程订阅默认只读，请先解锁编辑"))
@@ -221,23 +231,16 @@ func (a *App) SaveProfileBody(uid, text string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
 	defer cancel()
-	out, err := a.prepareRuntimeConfig(ctx, []byte(text), a.preferredPort(), item)
+	out, err := a.prepareRuntimeConfig(ctx, body, a.preferredPort(), item)
 	if err != nil {
-		slog.Warn("保存配置校验失败", "uid", uid, "err", logger.Sanitize(err.Error()))
+		slog.Warn("保存配置校验失败", "uid", item.UID, "err", logger.Sanitize(err.Error()))
 		return err
 	}
-	if err := a.applyEditedBody(ctx, uid, idx.Current == uid, item.Selected, out); err != nil {
-		slog.Error("应用编辑配置失败", "uid", uid, "err", logger.Sanitize(err.Error()))
+	if err := a.applyEditedBody(ctx, item.UID, idx.Current == item.UID, item.Selected, out); err != nil {
+		slog.Error("应用编辑配置失败", "uid", item.UID, "err", logger.Sanitize(err.Error()))
 		return err
 	}
-	return a.commitEditedBody(dir, idx, at, uid, text, item)
-}
-
-// commitEditedBody 写正文与索引、恢复自动更新并提示。
-func (a *App) commitEditedBody(
-	dir string, idx profiles.Index, at int, uid, text string, item profiles.Item,
-) error {
-	if err := profiles.WriteItemBody(dir, item, []byte(text)); err != nil {
+	if err := profiles.WriteItemBody(dir, item, body); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入配置正文", err)
 	}
 	// 保存成功即恢复自动更新：解锁期间暂停，保存或重新锁定后恢复。
@@ -249,8 +252,7 @@ func (a *App) commitEditedBody(
 	}
 	a.RefreshProfiles()
 	a.WakeScheduler()
-	slog.Info("保存配置正文", "uid", uid, "name", item.Name)
-	a.notify("success", "配置已保存", savedBodyNotice(item), "")
+	slog.Info("保存配置正文", "uid", item.UID, "name", item.Name)
 	return nil
 }
 

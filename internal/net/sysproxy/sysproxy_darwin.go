@@ -89,18 +89,22 @@ func (m *darwinManager) Disable(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var firstErr error
 	for _, svc := range services {
 		for _, cmd := range [][]string{
 			{"-setwebproxystate", svc, "off"},
 			{"-setsecurewebproxystate", svc, "off"},
 			{"-setautoproxystate", svc, "off"},
 		} {
-			if _, err := m.run(ctx, "networksetup", cmd...); err != nil {
-				slog.Warn("关闭系统代理失败", "service", svc, "err", err)
+			if out, runErr := m.run(ctx, "networksetup", cmd...); runErr != nil {
+				slog.Warn("关闭系统代理失败", "service", svc, "err", runErr)
+				if firstErr == nil {
+					firstErr = wrapCommandError("关闭系统代理", out, runErr)
+				}
 			}
 		}
 	}
-	return nil
+	return firstErr
 }
 
 // Current 实现 Manager：读取第一个启用代理或 PAC 的网络服务。

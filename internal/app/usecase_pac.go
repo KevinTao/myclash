@@ -38,7 +38,7 @@ func (a *App) StartPACServer() error {
 	if err := srv.Start(0); err != nil {
 		return err
 	}
-	cfg := a.Snapshot().Settings.Config
+	cfg := a.loadCurrentVerge()
 	if port <= 0 {
 		port = cfg.MixedPort
 	}
@@ -177,26 +177,19 @@ func (a *App) SaveSysproxyDetail(in SysproxyDetailInput) error {
 	return nil
 }
 
-// effectiveBypassList 读取当前生效的绕过列表（非法或空回落默认值）。
-func (a *App) effectiveBypassList() []string {
-	raw := a.Snapshot().Settings.Config.SystemProxyBypass
-	list, err := ParseBypassList(raw)
-	if err != nil || len(list) == 0 {
-		return sysproxy.DefaultBypass()
-	}
-	return list
-}
-
-// effectivePACURL 在启用 PAC 且本地 PAC 服务就绪时返回 PAC URL。
-func (a *App) effectivePACURL() string {
-	if !a.Snapshot().Settings.Config.EnableSystemProxyPAC {
-		return ""
-	}
+// effectiveSysproxyConfig 返回直接写入、守卫恢复与服务重试共用的代理设置。
+func (a *App) effectiveSysproxyConfig() sysproxy.Config {
 	a.mu.RLock()
-	srv := a.pacServer
+	srv, host, port := a.pacServer, a.proxyHost, a.proxyPort
 	a.mu.RUnlock()
-	if srv == nil {
-		return ""
+	if srv != nil && srv.Enabled() {
+		if url := srv.URL(); url != "" {
+			return sysproxy.Config{PACURL: url}
+		}
 	}
-	return srv.URL()
+	list, err := ParseBypassList(a.loadCurrentVerge().SystemProxyBypass)
+	if err != nil {
+		list = sysproxy.DefaultBypass()
+	}
+	return sysproxy.Config{Host: host, Port: port, Bypass: list}
 }

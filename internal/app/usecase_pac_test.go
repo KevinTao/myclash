@@ -1,13 +1,69 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/net/pac"
+	"github.com/myclash/myclash/internal/net/sysproxy"
 )
+
+func TestPAC_GuardAndHelperUseEffectiveSettings(t *testing.T) {
+	proxy := &guardProxy{}
+	a, dir := guardApp(t, proxy)
+	saveGuardPrefs(t, dir, true)
+	input := SysproxyDetailInput{EnablePAC: true, PACContent: "function FindProxyForURL(){return 'DIRECT'}"}
+	if err := a.SaveSysproxyDetail(input); err != nil {
+		t.Fatal(err)
+	}
+	// 启动顺序与桌面入口一致，设置快照可能尚未发布。
+	if err := a.StartPACServer(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.StopPACServer(context.Background()) })
+	srv := a.PACHandler()
+	if !srv.Enabled() {
+		t.Fatal("启动时应加载已保存的 PAC 设置")
+	}
+	a.flush()
+	a.StartProxyGuard(context.Background())
+	t.Cleanup(func() { a.StopProxyGuard("") })
+	a.proxyDesired.Store(true)
+	proxy.status = sysproxy.Status{Enabled: true, PACURL: srv.URL()}
+	if err := a.CheckProxyGuardOnce(context.Background()); err != nil || proxy.enableCount() != 0 {
+		t.Fatalf("PAC 地址已匹配时不应重写，err=%v", err)
+	}
+	proxy.status = sysproxy.Status{}
+	if err := a.CheckProxyGuardOnce(context.Background()); err != nil || proxy.enableCount() != 1 || proxy.enables[0].PACURL != srv.URL() {
+		t.Fatalf("守卫应恢复当前 PAC 地址，err=%v", err)
+	}
+	a.proxyDesired.Store(false)
+	proxy.enableErr = errs.Wrap(errs.KindNoPrivilege, "设置代理", errors.New("denied"))
+	helper := &fakePrivilege{}
+	a.SetServiceClient(helper)
+	if err := a.applySysproxyWithFallback(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if len(helper.setProxyReqs) != 1 || helper.setProxyReqs[0].PAC != srv.URL() {
+		t.Fatalf("权限重试丢失了 PAC 地址：%+v", helper.setProxyReqs)
+	}
+	if err := a.SaveSysproxyDetail(SysproxyDetailInput{Bypass: "*.corp.test"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.applySysproxyWithFallback(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	req := helper.setProxyReqs[1]
+	if req.PAC != "" || !slices.Equal(req.Bypass, []string{"*.corp.test"}) {
+		t.Fatalf("切回手动模式后重试应使用新绕过列表：%+v", req)
+	}
+}
 
 func TestSaveSysproxyDetail_UpdatesPACAndValidatesInput(t *testing.T) {
 	t.Parallel()

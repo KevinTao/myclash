@@ -1,5 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="40 50 420 420" fill="none" shape-rendering="geometricPrecision">
-  <!-- Monochrome menu bar mark: the fox outline and its route arrow. -->
-  <path d="M354 174 360 117 304 151c-30-12-66-12-96 0l-56-34 6 57c-26 23-42 56-42 94 0 75 62 134 140 134 49 0 90-24 113-61" stroke="#000" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M251 269h134m-42-42 42 42-42 42" stroke="#000" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="5 6 38 38">
+  <title>MyClash · Proxy on</title>
+  <defs>
+    <path id="fox" d="M37 17 34.5 10 27.5 14.5h-7L13.5 10 10 19.5v6.3c0 6.1 4.8 9.9 14 13.2 4.5-1.6 8.1-3.5 10.5-6"/>
+    <path id="route" d="M18 24h20m-6-5.5 6 5.5-6 5.5"/>
+  </defs>
+  <!-- For a system template, hide .rim and set the .mark stroke to black. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g class="rim" stroke="#141416" stroke-width="5.4">
+      <use href="#fox"/>
+      <use href="#route"/>
+    </g>
+    <g stroke-width="3.8">
+      <use class="mark" href="#fox" stroke="#62b0ff"/>
+      <use class="mark" href="#route" stroke="#5fe07f"/>
+    </g>
+  </g>
 </svg>

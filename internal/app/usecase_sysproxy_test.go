@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/net/sysproxy"
@@ -198,6 +199,88 @@ func TestAdoptLeftoverSysproxy_ClearsAfterCrash(t *testing.T) {
 	case <-f.done:
 	default:
 		t.Fatal("应调用一次 Disable 还原系统代理")
+	}
+}
+
+type blockingCurrentProxy struct {
+	fakeProxy
+	currentStarted chan struct{}
+	releaseCurrent chan struct{}
+	disableStarted chan struct{}
+	releaseDisable chan struct{}
+	enableCalls    int
+}
+
+func (b *blockingCurrentProxy) Enable(ctx context.Context, cfg sysproxy.Config) error {
+	b.enableCalls++
+	return b.fakeProxy.Enable(ctx, cfg)
+}
+
+func (b *blockingCurrentProxy) Disable(ctx context.Context) error {
+	if b.disableStarted != nil {
+		close(b.disableStarted)
+	}
+	if b.releaseDisable != nil {
+		<-b.releaseDisable
+	}
+	return b.fakeProxy.Disable(ctx)
+}
+
+func (b *blockingCurrentProxy) Current(ctx context.Context) (sysproxy.Status, error) {
+	if b.currentStarted != nil {
+		select {
+		case b.currentStarted <- struct{}{}:
+		default:
+		}
+	}
+	if b.releaseCurrent != nil {
+		<-b.releaseCurrent
+	}
+	return b.fakeProxy.Current(ctx)
+}
+
+func TestRefreshSysproxyAndNetworkRevalidate_DoNotReenableAfterDisable(t *testing.T) {
+	t.Parallel()
+
+	a := New()
+	a.schedule = func(*App) {}
+	f := &blockingCurrentProxy{
+		fakeProxy: fakeProxy{
+			done:   make(chan struct{}, 4),
+			status: sysproxy.Status{Enabled: true, Host: "127.0.0.1", Port: 7897},
+		},
+		currentStarted: make(chan struct{}, 2),
+		releaseCurrent: make(chan struct{}),
+		disableStarted: make(chan struct{}),
+		releaseDisable: make(chan struct{}),
+	}
+	a.SetSysproxy(f, "127.0.0.1", 7897)
+	a.publish(func(s *Snapshot) {
+		s.Sysproxy = SysproxyView{Enabled: true, Host: "127.0.0.1", Port: 7897}
+	})
+	a.flush()
+
+	// 1. 先触发一次 RefreshSysproxy，让它在 Disable 之前读到旧的 Enabled=true 并卡住。
+	a.RefreshSysproxy()
+	<-f.currentStarted
+
+	// 2. 用户关闭系统代理；Disable 正在进行时模拟 utun 卸载触发网络变化重校验。
+	a.ApplySysproxy(false)
+	<-f.disableStarted
+	a.RevalidateNetworkState(context.Background())
+
+	// 3. 放行 Disable，再放行之前过期的 RefreshSysproxy。
+	close(f.releaseDisable)
+	<-f.done
+	close(f.releaseCurrent)
+	time.Sleep(30 * time.Millisecond)
+	a.flush()
+
+	if f.enableCalls != 0 {
+		t.Fatalf("关闭系统代理期间网络重校验不应重新开启系统代理，enableCalls=%d", f.enableCalls)
+	}
+	if a.Snapshot().Sysproxy.Enabled {
+		t.Fatalf("过期 RefreshSysproxy 不应把已关闭的系统代理翻回开启：%+v", a.Snapshot().Sysproxy)
 	}
 }
 

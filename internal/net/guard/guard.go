@@ -51,16 +51,6 @@ func ClampInterval(seconds int) time.Duration {
 	}
 }
 
-// Config 是一次守卫比对需要的期望值。
-type Config struct {
-	// Host 与 Port 是期望的系统代理地址。
-	Host string
-	// Port 是期望的系统代理端口。
-	Port int
-	// Bypass 是期望的旁路列表。
-	Bypass []string
-}
-
 // Controller 是守卫需要的系统代理能力。
 type Controller interface {
 	// Current 读取系统当前代理。
@@ -73,8 +63,8 @@ type Controller interface {
 type Options struct {
 	// Controller 是系统代理读写实现。
 	Controller Controller
-	// Expected 是期望写入的代理。
-	Expected Config
+	// Expected 在校验时读取当前期望的系统代理设置。
+	Expected func() sysproxy.Config
 	// Interval 是校验周期；零值使用默认值。
 	Interval time.Duration
 	// Online 报告网络是否在线；nil 视为在线。
@@ -194,13 +184,10 @@ func (g *Guard) CheckOnce(ctx context.Context) error {
 		g.recordFailure()
 		return err
 	}
-	if !g.mismatch(cur) {
+	cfg := g.opts.Expected()
+	if !mismatch(cur, cfg) {
 		g.recordSuccess(false)
 		return nil
-	}
-	cfg := sysproxy.Config{
-		Host: g.opts.Expected.Host, Port: g.opts.Expected.Port,
-		Bypass: g.opts.Expected.Bypass,
 	}
 	if err := g.opts.Controller.Enable(ctx, cfg); err != nil {
 		g.recordFailure()
@@ -211,14 +198,11 @@ func (g *Guard) CheckOnce(ctx context.Context) error {
 }
 
 // mismatch 判定系统代理是否与本应用期望值不一致。
-func (g *Guard) mismatch(cur sysproxy.Status) bool {
-	if !cur.Enabled {
+func mismatch(cur sysproxy.Status, expected sysproxy.Config) bool {
+	if !cur.Enabled || cur.PACURL != expected.PACURL {
 		return true
 	}
-	if cur.Host != g.opts.Expected.Host {
-		return true
-	}
-	return cur.Port != g.opts.Expected.Port
+	return expected.PACURL == "" && (cur.Host != expected.Host || cur.Port != expected.Port)
 }
 
 // recordFailure 累计失败；达到阈值时停止并回调。

@@ -52,6 +52,7 @@ func (a *App) shutdownCleanup() {
 func (a *App) cleanupStopCore(ctx context.Context) error {
 	a.StopProxyGuard("")
 	a.StopNetworkWatch()
+	a.stopSysproxyWatch()
 	a.UnregisterHotkeys()
 	a.CancelAutoLightweight()
 	a.StopBackupScheduler()
@@ -83,25 +84,36 @@ func (a *App) cleanupStopCore(ctx context.Context) error {
 
 // cleanupSysproxy 关闭本应用设置的系统代理并清标记。
 func (a *App) cleanupSysproxy(ctx context.Context) error {
-	a.mu.RLock()
-	m := a.proxy
-	a.mu.RUnlock()
-	a.proxyDesired.Store(false)
-	if m == nil || !a.Snapshot().Sysproxy.Enabled {
-		a.writeSysproxyMarker(false)
-		return nil
-	}
-	err := a.applySysproxyOnce(ctx, false)
-	if err != nil && errs.KindOf(err) == errs.KindNoPrivilege {
-		if retryErr := a.applySysproxyViaService(ctx, false); retryErr == nil {
-			err = nil
+	a.sysproxyMu.Lock()
+	defer a.sysproxyMu.Unlock()
+	a.mu.Lock()
+	a.sysproxySeq.Add(1)
+	wanted := a.proxyDesired.Swap(false)
+	state := a.snap.Sysproxy
+	a.mu.Unlock()
+	if !wanted {
+		if _, err := os.Stat(a.sysproxyMarkerPath()); err != nil {
+			if !os.IsNotExist(err) {
+				return err
+			}
+			if state.Busy {
+				a.publish(func(s *Snapshot) { s.Sysproxy.Busy = false })
+			}
+			return nil
 		}
+	}
+	if err := a.applySysproxyWithFallback(ctx, false); err != nil {
+		a.publish(func(s *Snapshot) {
+			s.Sysproxy.Busy = false
+			s.Sysproxy.Kind = string(errs.KindOf(err))
+		})
+		return err
 	}
 	a.writeSysproxyMarker(false)
 	a.publish(func(s *Snapshot) {
 		s.Sysproxy = SysproxyView{}
 	})
-	return err
+	return nil
 }
 
 // cleanupTun 清除 TUN 标记与运行态；内核停止后 TUN 设备随之消失。
@@ -188,22 +200,8 @@ func (a *App) uninstallServiceWithCleanup(ctx context.Context) error {
 	}
 	a.forceTunOff()
 
-	a.mu.RLock()
-	proxy := a.proxy
-	a.mu.RUnlock()
-	if proxy != nil && a.Snapshot().Sysproxy.Enabled {
-		a.proxyDesired.Store(false)
-		err := a.applySysproxyOnce(ctx, false)
-		if err != nil && errs.KindOf(err) == errs.KindNoPrivilege {
-			if retryErr := a.applySysproxyViaService(ctx, false); retryErr == nil {
-				err = nil
-			}
-		}
-		a.writeSysproxyMarker(false)
-		a.publish(func(s *Snapshot) { s.Sysproxy = SysproxyView{} })
-		if err != nil {
-			logWarn("卸载前关闭系统代理失败", err)
-		}
+	if err := a.cleanupSysproxy(ctx); err != nil {
+		logWarn("卸载前关闭系统代理失败", err)
 	}
 
 	if err := a.uninstallService(ctx); err != nil {

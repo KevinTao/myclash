@@ -201,6 +201,7 @@ func (a *App) runKernel(
 func (a *App) publishReady(ctx context.Context, cli kernelClient, proxies map[string]client.Proxy) {
 	groups, nodes := groupViews(proxies)
 	routeNodes := proxyRouteNodes(ctx, cli, proxies, groups)
+	applyChainRouteRegions(routeNodes, a.chainsPipelineInput())
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseReady
 		s.Run.Failure = ""
@@ -280,6 +281,7 @@ func (a *App) SelectProxy(group, node string) {
 		}
 		groups, nodes := groupViews(proxies)
 		routeNodes := proxyRouteNodes(ctx, cli, proxies, groups)
+		applyChainRouteRegions(routeNodes, a.chainsPipelineInput())
 		a.publish(func(s *Snapshot) {
 			s.Run.Nodes = nodes
 			s.Proxies.RouteNodes = routeNodes

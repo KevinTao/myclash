@@ -45,9 +45,15 @@ func (s *Shell) rulesToolbarLeft(c *mygoui.Context, snap app.Snapshot, p theme.P
 	)
 }
 
-// rulesToolbarRight 渲染全部更新可刷新规则集的操作按钮。
+// rulesToolbarRight 渲染新增规则与全部更新可刷新规则集的操作按钮。
 func (s *Shell) rulesToolbarRight(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	if !snap.Home.Profile.HasProfile || snap.Run.Phase != app.PhaseReady {
+	if !snap.Home.Profile.HasProfile {
+		return
+	}
+	if widget.SmallButton(c, p, icons.Plus, locales.RulesAdd(), true).Clicked() {
+		s.openRuleAdd("", nil)
+	}
+	if snap.Run.Phase != app.PhaseReady {
 		return
 	}
 	hasUpdatable := false
@@ -186,11 +192,12 @@ func (s *Shell) rulesTableWrap(c *mygoui.Context, vm app.RulesVM, p theme.Palett
 	}
 
 	cols := []widget.TableColumn{
-		{Title: locales.RulesColIndex(), Width: 64, Align: mygoui.End},
-		{Title: locales.RulesColType(), Width: 140, Align: mygoui.Start},
+		{Title: locales.RulesColIndex(), Width: 56, Align: mygoui.End},
+		{Title: locales.RulesColType(), Width: 148, Align: mygoui.Start},
 		{Title: locales.RulesColPayload(), MinWidth: 180, Align: mygoui.Start},
-		{Title: locales.RulesColPolicy(), Width: 156, Align: mygoui.Start},
-		{Title: locales.RulesColSize(), Width: 88, Align: mygoui.End},
+		{Title: locales.RulesColPolicy(), Width: 148, Align: mygoui.Start},
+		{Title: locales.RulesColSize(), Width: 76, Align: mygoui.End},
+		{Title: locales.RulesColActions(), Width: 128, Align: mygoui.End},
 	}
 
 	mygoui.Column(c).Grow(1).Children(func() {
@@ -222,20 +229,39 @@ func (s *Shell) rulesTableWrap(c *mygoui.Context, vm app.RulesVM, p theme.Palett
 	})
 }
 
-// ruleCell 根据列下标绘制单条规则的序号、类型、参数、可点击策略组或词库大小。
+// ruleCell 根据列下标绘制单条规则的序号、类型、参数、可点击策略组、词库大小或操作按钮。
 func (s *Shell) ruleCell(c *mygoui.Context, p theme.Palette, item app.RuleItem, col int) {
 	switch col {
 	case 0:
 		widget.TableNumber(c, p, strconv.Itoa(item.Index))
 	case 1:
-		widget.TableBadge(c, p, firstOrDash(item.Type))
+		mygoui.Row(c).Gap(4).AlignItems(mygoui.Center).Children(func() {
+			widget.TableBadge(c, p, firstOrDash(item.Type))
+			if item.Custom {
+				widget.Pill(c, p, locales.RulesCustomTag(), p.Accent, p.AccentSoft, mygoui.Transparent)
+			}
+		})
 	case 2:
 		widget.TableMono(c, p, firstOrDash(item.Payload))
 	case 3:
 		s.rulePolicyCell(c, p, item)
 	case 4:
 		widget.TableNumber(c, p, firstOrDash(item.SizeText))
+	case 5:
+		s.ruleActionsCell(c, p, item)
 	}
+}
+
+// ruleActionsCell 绘制单条规则的编辑与删除操作按钮。
+func (s *Shell) ruleActionsCell(c *mygoui.Context, p theme.Palette, item app.RuleItem) {
+	mygoui.Row(c).Gap(4).AlignItems(mygoui.Center).Children(func() {
+		if widget.SmallButton(c, p, nil, locales.RulesEdit(), false).Clicked() {
+			s.openRuleEdit("", ruleItemRaw(item), item.Custom, nil)
+		}
+		if widget.DangerButton(c, p, nil, locales.RulesDelete()).Clicked() {
+			s.openRuleDelete("", ruleItemRaw(item))
+		}
+	})
 }
 
 // rulePolicyCell 绘制策略列：内置策略纯文本展示，常规策略组提供点击跨页定位按钮。

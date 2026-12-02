@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
@@ -261,7 +262,8 @@ func (a *App) fetchAndApplyRulesWithDone(src rulesSource, clearUpdatingAll bool)
 		a.obsMu.Unlock()
 		return
 	}
-	rt.allRules = mapRawRules(rawRules, groups)
+	customCfg := a.rulesPipelineInput()
+	rt.allRules = mapRawRules(rawRules, groups, customCfg)
 	rt.total = len(rt.allRules)
 	rt.providers = mapRawProviders(rawProvs)
 	rt.lastErr = ""
@@ -342,7 +344,9 @@ func (a *App) publishRulesLocked(rt *rulesRuntime) {
 }
 
 // mapRawRules 将 mihomo 原始规则切片映射为 1-based 索引与格式化 Size 视图模型。
-func mapRawRules(raw []client.RuleRaw, groups []GroupView) []RuleItem {
+func mapRawRules(
+	raw []client.RuleRaw, groups []GroupView, custom rules.Config,
+) []RuleItem {
 	out := make([]RuleItem, len(raw))
 	prevIdx := 0
 	for i, r := range raw {
@@ -355,6 +359,11 @@ func mapRawRules(raw []client.RuleRaw, groups []GroupView) []RuleItem {
 		if r.Size >= 0 {
 			sizeText = strconv.Itoa(r.Size)
 		}
+		formatted := rules.FormatRule(rules.Rule{
+			Type:    r.Type,
+			Payload: r.Payload,
+			Proxy:   r.Proxy,
+		})
 		out[i] = RuleItem{
 			Index:     idx,
 			Type:      r.Type,
@@ -363,6 +372,8 @@ func mapRawRules(raw []client.RuleRaw, groups []GroupView) []RuleItem {
 			Size:      r.Size,
 			SizeText:  sizeText,
 			CanLocate: canLocatePolicy(r.Proxy, groups),
+			Raw:       formatted,
+			Custom:    custom.IsCustomRule(formatted),
 		}
 	}
 	return out

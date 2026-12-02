@@ -106,8 +106,8 @@ func (a *App) handleNetworkEvent(ctx context.Context, online bool) {
 // RevalidateNetworkState 重新校验并恢复系统代理、TUN 与服务健康。
 func (a *App) RevalidateNetworkState(ctx context.Context) {
 	a.RefreshSysproxy()
-	if a.Snapshot().Sysproxy.Enabled {
-		a.ApplySysproxy(true)
+	if !a.Snapshot().Sysproxy.Busy {
+		a.queueSysproxy(true, true)
 	}
 	if a.Snapshot().System.Tun.Active {
 		settings := a.Snapshot().System.Tun.Settings

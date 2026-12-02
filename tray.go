@@ -14,13 +14,20 @@ import (
 	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/core/tray"
 	appui "github.com/myclash/myclash/internal/ui"
+	"github.com/myclash/myclash/locales"
 )
 
 //go:embed resources/tray-template.png
-var trayTemplate []byte
+var trayOnTemplate []byte
+
+//go:embed resources/tray-off-template.png
+var trayOffTemplate []byte
 
 //go:embed resources/tray.png
-var trayColor []byte
+var trayOnColor []byte
+
+//go:embed resources/tray-off.png
+var trayOffColor []byte
 
 // startTray 创建托盘图标，并在快照变化时刷新快捷面板与托盘菜单。
 //
@@ -29,16 +36,19 @@ var trayColor []byte
 // 只支持菜单，保留原生菜单作为唯一入口。
 func startTray(a *app.App, shell *appui.Shell) {
 	actions := trayActions(a, shell)
-	icon, template, linux := trayIconForPlatform()
+	initial := a.Snapshot()
+	active := trayProxyActive(initial)
+	linux := runtime.GOOS != "darwin" && runtime.GOOS != "windows"
+	icon, template := trayIcon(active, linux)
 
 	opts := mygo.TrayOptions{
 		ID:             "main",
 		Icon:           icon,
 		IconIsTemplate: template,
-		ToolTip:        "MyClash",
+		ToolTip:        trayToolTip(active),
 	}
 	if linux {
-		opts.Menu = tray.Build(toTrayState(a.Snapshot()), actions)
+		opts.Menu = tray.Build(toTrayState(initial), actions)
 	}
 	tr, err := mygo.NewTray(opts)
 	if err != nil {
@@ -69,30 +79,44 @@ func startTray(a *app.App, shell *appui.Shell) {
 		})
 	}
 
-	installTraySnapshotHook(a, tr, actions, linux, refreshPanel)
+	installTraySnapshotHook(a, tr, actions, linux, initial, refreshPanel)
 
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		closePanel()
 	})
 }
 
-// installTraySnapshotHook 在快照变化时刷新面板，并在 Linux 上按需重建菜单。
+// installTraySnapshotHook 在快照变化时同步状态图标、快捷面板与 Linux 菜单。
 func installTraySnapshotHook(
-	a *app.App, tr *mygo.Tray, actions tray.Actions, linux bool, refresh func(),
+	a *app.App, tr *mygo.Tray, actions tray.Actions, linux bool, initial app.Snapshot, refresh func(),
 ) {
-	last := ""
-	a.SetSnapshotHook(func(s app.Snapshot) {
+	lastActive := trayProxyActive(initial)
+	lastMenu := ""
+	if linux {
+		lastMenu = menuSignature(initial)
+	}
+	update := func() {
+		// 轻量模式没有主窗口，快照回调可能来自后台。切回主线程后再读最新状态。
+		s := a.Snapshot()
+		if active := trayProxyActive(s); active != lastActive {
+			icon, template := trayIcon(active, linux)
+			if err := tr.SetIcon(icon, template); err != nil {
+				slog.Warn("更新托盘图标失败", "err", err)
+			} else {
+				lastActive = active
+				tr.SetToolTip(trayToolTip(active))
+			}
+		}
 		refresh()
-		if !linux {
-			return
+		if linux {
+			if sig := menuSignature(s); sig != lastMenu {
+				lastMenu = sig
+				tr.SetMenu(tray.Build(toTrayState(s), actions))
+			}
 		}
-		sig := menuSignature(s)
-		if sig == last {
-			return
-		}
-		last = sig
-		tr.SetMenu(tray.Build(toTrayState(s), actions))
-	})
+	}
+	a.SetSnapshotHook(func(app.Snapshot) { mygo.RunOnMain(update) })
+	update()
 }
 
 // trayActions 组装托盘菜单与快捷面板共用的应用动作。
@@ -109,18 +133,30 @@ func trayActions(a *app.App, shell *appui.Shell) tray.Actions {
 	}
 }
 
-// trayIconForPlatform 返回托盘图标、是否由系统模板着色，以及是否为只支持
-// 菜单的 Linux。
-//
-// macOS / Windows 用黑透明模板，由系统菜单栏着色；Linux 面板不套用模板，
-// 保留彩色标志以免在深色面板上不可见。
-func trayIconForPlatform() (icon []byte, template, linux bool) {
-	icon, template = trayTemplate, true
-	linux = runtime.GOOS != "darwin" && runtime.GOOS != "windows"
+// trayProxyActive 要求内核就绪，且系统代理或 TUN 已实际开启。
+func trayProxyActive(s app.Snapshot) bool {
+	return s.Run.Phase == app.PhaseReady && (s.Sysproxy.Enabled || s.System.Tun.Active)
+}
+
+// trayIcon 为 macOS 和 Windows 返回系统着色模板，为 Linux 返回带深色描边的彩色图标。
+func trayIcon(active, linux bool) (icon []byte, template bool) {
 	if linux {
-		icon, template = trayColor, false
+		if active {
+			return trayOnColor, false
+		}
+		return trayOffColor, false
 	}
-	return icon, template, linux
+	if active {
+		return trayOnTemplate, true
+	}
+	return trayOffTemplate, true
+}
+
+func trayToolTip(active bool) string {
+	if active {
+		return locales.TrayProxyActive()
+	}
+	return locales.TrayProxyInactive()
 }
 
 // trayFlyoutReopenDebounce 是面板因失焦刚关闭后抑制托盘左键瞬间重弹的防抖窗口。

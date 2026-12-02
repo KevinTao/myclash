@@ -327,6 +327,10 @@ func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 	)
 
 	if len(snap.Proxies.Groups) > 0 {
+		if widget.SmallButton(c, p, icons.Link, locales.ProxiesChains(), false).Clicked() {
+			s.cancelLocate()
+			s.openChainsManager("")
+		}
 		s.proxiesTestAllButton(c, snap, p)
 	}
 }

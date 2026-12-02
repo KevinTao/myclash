@@ -13,6 +13,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/myclash/myclash/internal/config/chains"
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -71,6 +73,10 @@ type Input struct {
 	DNSEnabled bool
 	// DNS 是独立 DNS 覆写内容；仅在 DNSEnabled 为真时写入运行时配置。
 	DNS DNSSettings
+	// Chains 是独立链式代理覆写层内容；无启用条目时不改动 proxies 与 proxy-groups。
+	Chains chains.Config
+	// Rules 是独立自定义规则覆写层内容；为空时不改动 rules 列表。
+	Rules rules.Config
 	// doc 是当前阶段的文档节点，仅包内使用。
 	doc *yaml.Node
 	// tunKeys 是本次实际写入的 tun 子键，供权威回填使用。
@@ -129,6 +135,8 @@ var stages = []Stage{
 	{"global-script", stageGlobalScript},
 	{"profile-merge", stageProfileMerge},
 	{"profile-script", stageProfileScript},
+	{"chains", stageChains},
+	{"rules", stageRules},
 	{"enforce-authoritative", stageEnforceAuthoritative},
 	{"normalize", stageNormalize},
 	{"cleanup", stageCleanup},

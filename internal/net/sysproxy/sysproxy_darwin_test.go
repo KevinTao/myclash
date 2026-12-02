@@ -199,6 +199,19 @@ func TestDarwinCurrent_NoProxy_ReportsDisabled(t *testing.T) {
 	}
 }
 
+func TestDarwinDisable_PartialFailureReportedAfterAllServices(t *testing.T) {
+	r := &recorder{
+		out:  map[string]string{"networksetup -listallnetworkservices": servicesOutput()},
+		fail: map[string]error{"networksetup -setsecurewebproxystate Wi-Fi off": errors.New("failed")},
+	}
+	if err := newManager(r).Disable(context.Background()); err == nil {
+		t.Fatal("任一服务仍可能保留代理时不应报告清理成功")
+	}
+	if got := strings.Join(r.calls[len(r.calls)-1], " "); got != "networksetup -setautoproxystate Ethernet off" {
+		t.Fatalf("应继续清理其余服务，最后执行了 %q", got)
+	}
+}
+
 func TestDefaultBypass_ReturnsCopy(t *testing.T) {
 	t.Parallel()
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/myclash/myclash/internal/config/chains"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
@@ -98,6 +99,33 @@ func proxyRouteNodes(
 		add(name, providerNodes[name])
 	}
 	return nodes
+}
+
+// applyChainRouteRegions 为自定义名称的链式出口节点补充原落地跳点的地区信息。
+//
+// 当用户把链式节点命名为不含地区关键词的自定义名（如「办公专线」）时，
+// 首页 3D 地球仍能继承原落地跳点的地区坐标，完整绘制多跳航线。
+func applyChainRouteRegions(nodes map[string]ProxyRouteNode, cfg chains.Config) {
+	if len(nodes) == 0 || !cfg.HasEnabled() {
+		return
+	}
+	for _, ch := range cfg.Chains {
+		if !ch.Enabled || len(ch.Hops) < chains.MinHops {
+			continue
+		}
+		rn, ok := nodes[ch.Name]
+		if !ok {
+			continue
+		}
+		if rn.Region.Code != "" && rn.Region.Code != "OTHER" {
+			continue
+		}
+		exitHop := ch.Hops[len(ch.Hops)-1]
+		if exitRegion := parseRegion(exitHop); exitRegion.Code != "" && exitRegion.Code != "OTHER" {
+			rn.Region = exitRegion
+			nodes[ch.Name] = rn
+		}
+	}
 }
 
 // sortStrings 排序字符串切片（就地）。

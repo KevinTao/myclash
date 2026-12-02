@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"image/png"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -10,6 +12,62 @@ import (
 	"github.com/myclash/myclash/internal/config/verge"
 	appui "github.com/myclash/myclash/internal/ui"
 )
+
+func TestTrayProxyActive(t *testing.T) {
+	ready := app.DefaultSnapshot()
+	ready.Run.Phase = app.PhaseReady
+	preference := ready
+	preference.System.Tun.Enabled = true
+	system := ready
+	system.Sysproxy.Enabled = true
+	tun := ready
+	tun.System.Tun.Active = true
+	starting := system
+	starting.Run.Phase = app.PhaseStarting
+	for _, tt := range []struct {
+		name string
+		snap app.Snapshot
+		want bool
+	}{
+		{name: "off", snap: ready},
+		{name: "TUN preference only", snap: preference},
+		{name: "system proxy", snap: system, want: true},
+		{name: "verified TUN", snap: tun, want: true},
+		{name: "core starting", snap: starting},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := trayProxyActive(tt.snap); got != tt.want {
+				t.Errorf("trayProxyActive = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTrayIconsPreserveRouteGap(t *testing.T) {
+	for _, linux := range []bool{false, true} {
+		for _, active := range []bool{false, true} {
+			data, template := trayIcon(active, linux)
+			if template != !linux {
+				t.Errorf("template = %v for Linux=%v", template, linux)
+			}
+			img, err := png.Decode(bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 64 {
+				t.Fatalf("unexpected tray icon size: %v", img.Bounds())
+			}
+			// 线路中点在关闭时留空，系统模板着色后也能区分两个状态。
+			r, g, b, alpha := img.At(37, 30).RGBA()
+			if (alpha > 0) != active {
+				t.Errorf("route alpha = %d for active=%v, Linux=%v", alpha, active, linux)
+			}
+			if template && (r != 0 || g != 0 || b != 0) {
+				t.Errorf("template route color = %d/%d/%d, want black", r, g, b)
+			}
+		}
+	}
+}
 
 // fakeFlyoutWindow 在单元测试中模拟托盘快捷面板窗口。
 type fakeFlyoutWindow struct {

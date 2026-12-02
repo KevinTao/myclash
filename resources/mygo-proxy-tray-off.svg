@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="5 6 38 38">
+  <title>MyClash · Proxy off</title>
+  <defs>
+    <path id="fox" d="M37 17 34.5 10 27.5 14.5h-7L13.5 10 10 19.5v6.3c0 6.1 4.8 9.9 14 13.2 4.5-1.6 8.1-3.5 10.5-6"/>
+    <path id="route" d="M18 24h5m8 0h7"/>
+  </defs>
+  <!-- For a system template, hide .rim and set the .mark stroke to black. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g class="rim" stroke="#141416" stroke-width="5.4">
+      <use href="#fox"/>
+      <use href="#route"/>
+    </g>
+    <g stroke-width="3.8">
+      <use class="mark" href="#fox" stroke="#a3a3ab"/>
+      <use class="mark" href="#route" stroke="#a3a3ab"/>
+    </g>
+  </g>
+</svg>

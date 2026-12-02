@@ -33,22 +33,17 @@ func (a *App) stopRuntime() {
 
 	a.mu.RLock()
 	eng := a.kernel
-	proxy := a.proxy
-	proxyOn := a.snap.Sysproxy.Enabled
 	a.mu.RUnlock()
 
 	a.stopSysproxyWatch()
 	if eng != nil {
 		_ = eng.Stop(ctx)
 	}
-	if proxy != nil && proxyOn {
-		a.proxyDesired.Store(false)
-		_ = proxy.Disable(ctx)
-		a.writeSysproxyMarker(false)
+	if err := a.cleanupSysproxy(ctx); err != nil {
+		logWarn("停止内核时清理系统代理失败", err)
 	}
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseNotRunning
-		s.Sysproxy = SysproxyView{}
 	})
 }
 

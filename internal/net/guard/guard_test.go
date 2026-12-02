@@ -64,8 +64,8 @@ func (c *testClock) Advance(d time.Duration) {
 }
 
 // expectedConfig 返回测试用的期望代理。
-func expectedConfig() Config {
-	return Config{Host: "127.0.0.1", Port: 7897, Bypass: []string{"localhost"}}
+func expectedConfig() sysproxy.Config {
+	return sysproxy.Config{Host: "127.0.0.1", Port: 7897, Bypass: []string{"localhost"}}
 }
 
 // newGuard 创建带假控制器与测试时钟的守卫。
@@ -73,7 +73,7 @@ func newGuard(t *testing.T, ctrl *fakeController, clock *testClock) *Guard {
 	t.Helper()
 	return New(Options{
 		Controller: ctrl,
-		Expected:   expectedConfig(),
+		Expected:   expectedConfig,
 		Interval:   time.Hour,
 		Now:        clock.Now,
 	})
@@ -140,7 +140,7 @@ func TestCheckOnce_OfflineSkips(t *testing.T) {
 	ctrl := &fakeController{current: sysproxy.Status{Enabled: false}}
 	clock := &testClock{t: time.Unix(1_700_000_000, 0)}
 	g := New(Options{
-		Controller: ctrl, Expected: expectedConfig(), Interval: time.Hour,
+		Controller: ctrl, Expected: expectedConfig, Interval: time.Hour,
 		Online: func() bool { return false }, Now: clock.Now,
 	})
 	if err := g.CheckOnce(context.Background()); !errors.Is(err, ErrOffline) {
@@ -165,7 +165,7 @@ func TestCheckOnce_ShouldGuardFalseSkipsAndResumes(t *testing.T) {
 	shouldGuard := false
 	g := New(Options{
 		Controller:  ctrl,
-		Expected:    expectedConfig(),
+		Expected:    expectedConfig,
 		Interval:    time.Hour,
 		ShouldGuard: func() bool { return shouldGuard },
 		Now:         clock.Now,
@@ -200,7 +200,7 @@ func TestCheckOnce_ConsecutiveFailuresStop(t *testing.T) {
 	stops := 0
 	var stopReason string
 	g := New(Options{
-		Controller: ctrl, Expected: expectedConfig(), Interval: time.Hour,
+		Controller: ctrl, Expected: expectedConfig, Interval: time.Hour,
 		FailureThreshold: 3, Now: clock.Now,
 		OnStop: func(reason string) {
 			stops++
@@ -244,7 +244,7 @@ func TestStop_RecordsReasonOnce(t *testing.T) {
 	clock := &testClock{t: time.Unix(1_700_000_000, 0)}
 	var reasons []string
 	g := New(Options{
-		Controller: ctrl, Expected: expectedConfig(), Interval: time.Hour, Now: clock.Now,
+		Controller: ctrl, Expected: expectedConfig, Interval: time.Hour, Now: clock.Now,
 		OnStop: func(reason string) { reasons = append(reasons, reason) },
 	})
 	g.Stop(StopReasonPermission)
@@ -294,7 +294,7 @@ func TestStart_LoopRunsPeriodically(t *testing.T) {
 	ctrl := &fakeController{current: sysproxy.Status{Enabled: false}}
 	clock := &testClock{t: time.Unix(1_700_000_000, 0)}
 	g := New(Options{
-		Controller: ctrl, Expected: expectedConfig(), Now: clock.Now,
+		Controller: ctrl, Expected: expectedConfig, Now: clock.Now,
 	})
 	g.opts.Interval = 10 * time.Millisecond
 	g.Start(context.Background())

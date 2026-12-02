@@ -123,6 +123,7 @@ func cleanupApp(t *testing.T) (*App, *orderLog, *orderProxy, string) {
 	a.SetDataDir(dir)
 	a.SetKernel(&orderEngine{log: log}, uiDelayClientStub{}, 0)
 	a.SetSysproxy(proxy, DefaultProxyHost, DefaultProxyPort)
+	a.proxyDesired.Store(true)
 	a.SetServiceClient(svc)
 	a.SetExpectedVersion("0.1.0")
 	a.publish(func(s *Snapshot) {
@@ -192,6 +193,44 @@ func TestShutdownCleanup_StepFailureDoesNotBlock(t *testing.T) {
 
 	if log.index("helper") < 0 {
 		t.Fatalf("单步失败不应阻塞后续步骤：%v", log.steps)
+	}
+}
+
+func TestCleanupSysproxy_FailedCleanupRetriedOnStartup(t *testing.T) {
+	a, _, proxy, _ := cleanupApp(t)
+	proxy.disableErr = errors.New("cannot disable")
+	a.writeSysproxyMarker(true)
+	if err := a.cleanupSysproxy(context.Background()); err == nil {
+		t.Fatal("关闭系统代理失败应报告错误")
+	}
+	a.flush()
+	if _, err := os.Stat(a.sysproxyMarkerPath()); err != nil || !a.Snapshot().Sysproxy.Enabled {
+		t.Fatalf("清理失败应保留开启状态与恢复标记：%v", err)
+	}
+	a.adoptLeftoverSysproxy()
+	if _, err := os.Stat(a.sysproxyMarkerPath()); err != nil {
+		t.Fatalf("恢复失败应保留标记：%v", err)
+	}
+	proxy.disableErr = nil
+	a.adoptLeftoverSysproxy()
+	if _, err := os.Stat(a.sysproxyMarkerPath()); !os.IsNotExist(err) || proxy.status.Enabled {
+		t.Fatalf("重试成功后应清除系统代理与标记：%v", err)
+	}
+}
+
+func TestCleanupSysproxy_LeavesExternallyEnabledProxyAlone(t *testing.T) {
+	a := newTestApp()
+	a.SetDataDir(t.TempDir())
+	log := &orderLog{}
+	proxy := &orderProxy{log: log, status: sysproxy.Status{Enabled: true, PACURL: "http://example.test/proxy.pac"}}
+	a.SetSysproxy(proxy, DefaultProxyHost, DefaultProxyPort)
+	a.RefreshSysproxy()
+	waitSnapshot(t, a, func(s Snapshot) bool { return s.Sysproxy.Enabled })
+	if err := a.cleanupSysproxy(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if log.index("sysproxy.off") >= 0 {
+		t.Fatal("应用只读取了系统代理，退出时应保留外部设置")
 	}
 }
 

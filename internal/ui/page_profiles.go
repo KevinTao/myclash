@@ -85,6 +85,10 @@ func (s *Shell) profileMoreButton(c *mygoui.Context, p theme.Palette, snap app.S
 			Disabled(snap.Profiles.Current == "").Chosen() {
 			s.openOverrides(snap.Profiles.Current)
 		}
+		if m.Item(locales.ProfilesEditRules()).
+			Disabled(snap.Profiles.Current == "").Chosen() {
+			s.openRulesManager(snap.Profiles.Current)
+		}
 		if m.Item(locales.ProfilesRuntime()).Chosen() {
 			s.openRuntime()
 		}
@@ -287,6 +291,12 @@ func (s *Shell) profileRowMenu(m *mygoui.Menu, row app.ProfileRow) {
 	}
 	if m.Item(locales.ProfilesEditYaml()).Chosen() {
 		s.openProfileEditor(row.UID)
+	}
+	if m.Item(locales.ProfilesEditRules()).Chosen() {
+		s.openRulesManager(row.UID)
+	}
+	if m.Item(locales.ProfilesEditChains()).Chosen() {
+		s.openChainsManager(row.UID)
 	}
 	if row.Home != "" {
 		if m.Item(locales.ProfilesOpenHome()).Chosen() {

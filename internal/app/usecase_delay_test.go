@@ -22,13 +22,8 @@ func TestTestNode_UpdatesOnlyThatRow(t *testing.T) {
 	}
 	a.SetKernel(&fakeEngine{}, cli, 7897)
 
-	published := make(chan struct{}, 32)
-	a.onPublish = func() { published <- struct{}{} }
-
 	a.StartKernel([]byte("proxies: []\n"))
-	<-published
-	<-published
-	a.flush()
+	waitReadyPhase(t, a, 10*time.Second)
 
 	a.TestNode("GLOBAL", "HK 01")
 

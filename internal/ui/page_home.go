@@ -187,6 +187,9 @@ func (s *Shell) homeTakeoverRow(c *mygoui.Context, snap app.Snapshot, p theme.Pa
 						return
 					}
 					s.homeTakeoverPending = homeTakeoverTun
+					if sys.Enabled {
+						s.app.ApplySysproxy(false)
+					}
 					if !tun.Enabled {
 						s.toggleTun(tun.Active, usable)
 					}

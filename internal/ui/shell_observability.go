@@ -68,9 +68,12 @@ func (s *Shell) obsFailedActions(c *mygoui.Context, p theme.Palette, onViewLogs 
 	}
 }
 
-// obsOverlay 绘制运行态观测页面关联的独立浮层（连接列显隐与排序管理弹窗）。
+// obsOverlay 绘制运行态观测页面关联的独立浮层（连接列管理、规则管理与规则增删改弹窗）。
 func (s *Shell) obsOverlay(c *mygoui.Context) {
 	dialog.ConnColumnsDialog(c, &s.connColsDlg, s.connColumnsActions())
+	dialog.RulesManagerDialog(c, &s.rulesManagerDlg, s.rulesManagerActions())
+	dialog.RuleEditorDialog(c, &s.ruleEditorDlg, s.ruleEditorActions())
+	dialog.RuleDeleteDialog(c, &s.ruleDeleteDlg, s.ruleDeleteActions())
 }
 
 // obsOrPlaceholderPage 按路由渲染连接、规则、日志观测页，未知或未完成路由回落占位页。

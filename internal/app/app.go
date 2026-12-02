@@ -113,6 +113,10 @@ type App struct {
 	proxyPort int
 	// proxyDesired 记录用户是否期望保持系统代理开启，供代理守卫判定是否介入。
 	proxyDesired atomic.Bool
+	// sysproxyMu 串行化系统代理写入，避免并发开启/关闭乱序落地。
+	sysproxyMu sync.Mutex
+	// sysproxySeq 单调递增标记每次系统代理写入，供周期刷新丢弃过期读取。
+	sysproxySeq atomic.Uint64
 	// autostart 封装开机登录项能力；生产由 main 注入 mygo.App，测试可注入替身。
 	autostart autostartManager
 	// pacServer 是仅监听 127.0.0.1 的内置 PAC HTTP 服务。

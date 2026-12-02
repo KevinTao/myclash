@@ -7,7 +7,6 @@ import (
 	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/net/guard"
-	"github.com/myclash/myclash/internal/net/sysproxy"
 )
 
 // 守卫相关失败项 ID 与通知键。
@@ -53,17 +52,14 @@ func (a *App) StartProxyGuard(ctx context.Context) {
 	}
 	a.mu.RLock()
 	proxy := a.proxy
-	host, port := a.proxyHost, a.proxyPort
 	a.mu.RUnlock()
 	if proxy == nil {
 		return
 	}
 
 	g := guard.New(guard.Options{
-		Controller: proxy,
-		Expected: guard.Config{
-			Host: host, Port: port, Bypass: sysproxy.DefaultBypass(),
-		},
+		Controller:  proxy,
+		Expected:    a.effectiveSysproxyConfig,
 		Interval:    guard.ClampInterval(cfg.ProxyGuardDuration),
 		Online:      func() bool { return !a.networkKnown.Load() || a.networkOnline.Load() },
 		ShouldGuard: func() bool { return a.proxyDesired.Load() },

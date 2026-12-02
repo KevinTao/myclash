@@ -115,6 +115,16 @@ type Shell struct {
 	pendingImport string
 	// connColsDlg 是连接表列显隐与排序管理弹窗状态。
 	connColsDlg dialog.ConnColumns
+	// ruleEditorDlg、ruleDeleteDlg 与 rulesManagerDlg 是代理规则增删改与管理弹窗状态。
+	ruleEditorDlg   dialog.RuleEditor
+	ruleDeleteDlg   dialog.RuleDelete
+	rulesManagerDlg dialog.RulesManager
+	// chainsManagerDlg、chainEditorDlg 与 chainDeleteConfirm 是可视化链式节点管理与编辑弹窗状态。
+	chainsManagerDlg       dialog.ChainsManager
+	chainEditorDlg         dialog.ChainEditor
+	chainDeleteConfirm     dialog.Confirm
+	pendingDeleteChainUID  string
+	pendingDeleteChainName string
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
 	// 只在对应的主窗口页面可见时启用采样。
@@ -445,6 +455,7 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	s.advancedOverlay(c)
 	s.m6Overlay(c, snap)
 	s.migrationOverlay(c, snap)
+	s.chainsOverlay(c)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },
 		Create: func() { s.app.ImportURLNewWith(s.pendingImport, s.importDlg.AddOnly) },

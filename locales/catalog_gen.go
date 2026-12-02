@@ -608,6 +608,26 @@ func (msgs Messages) TraySysproxy() string {
 	return Catalog.Format(msgs.locale, "traySysproxy", nil)
 }
 
+// TrayProxyActive says "MyClash · Proxy active"
+// in the language the app shows.
+func TrayProxyActive() string { return In(i18n.Locale()).TrayProxyActive() }
+
+// TrayProxyActive says "MyClash · Proxy active"
+// in the language of msgs.
+func (msgs Messages) TrayProxyActive() string {
+	return Catalog.Format(msgs.locale, "trayProxyActive", nil)
+}
+
+// TrayProxyInactive says "MyClash · Proxy inactive"
+// in the language the app shows.
+func TrayProxyInactive() string { return In(i18n.Locale()).TrayProxyInactive() }
+
+// TrayProxyInactive says "MyClash · Proxy inactive"
+// in the language of msgs.
+func (msgs Messages) TrayProxyInactive() string {
+	return Catalog.Format(msgs.locale, "trayProxyInactive", nil)
+}
+
 // TrayRestartCore says "Restart core"
 // in the language the app shows.
 func TrayRestartCore() string { return In(i18n.Locale()).TrayRestartCore() }
@@ -7480,4 +7500,654 @@ func QuickPanelModeFailed() string { return In(i18n.Locale()).QuickPanelModeFail
 // in the language of msgs.
 func (msgs Messages) QuickPanelModeFailed() string {
 	return Catalog.Format(msgs.locale, "quickPanelModeFailed", nil)
+}
+
+// RulesAdd says "Add Rule"
+// in the language the app shows.
+func RulesAdd() string { return In(i18n.Locale()).RulesAdd() }
+
+// RulesAdd says "Add Rule"
+// in the language of msgs.
+func (msgs Messages) RulesAdd() string {
+	return Catalog.Format(msgs.locale, "rulesAdd", nil)
+}
+
+// RulesColActions says "Actions"
+// in the language the app shows.
+func RulesColActions() string { return In(i18n.Locale()).RulesColActions() }
+
+// RulesColActions says "Actions"
+// in the language of msgs.
+func (msgs Messages) RulesColActions() string {
+	return Catalog.Format(msgs.locale, "rulesColActions", nil)
+}
+
+// RulesEdit says "Edit"
+// in the language the app shows.
+func RulesEdit() string { return In(i18n.Locale()).RulesEdit() }
+
+// RulesEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) RulesEdit() string {
+	return Catalog.Format(msgs.locale, "rulesEdit", nil)
+}
+
+// RulesDelete says "Delete"
+// in the language the app shows.
+func RulesDelete() string { return In(i18n.Locale()).RulesDelete() }
+
+// RulesDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) RulesDelete() string {
+	return Catalog.Format(msgs.locale, "rulesDelete", nil)
+}
+
+// RulesCustomTag says "Custom"
+// in the language the app shows.
+func RulesCustomTag() string { return In(i18n.Locale()).RulesCustomTag() }
+
+// RulesCustomTag says "Custom"
+// in the language of msgs.
+func (msgs Messages) RulesCustomTag() string {
+	return Catalog.Format(msgs.locale, "rulesCustomTag", nil)
+}
+
+// RulesEditorAddTitle says "Add proxy rule"
+// in the language the app shows.
+func RulesEditorAddTitle() string { return In(i18n.Locale()).RulesEditorAddTitle() }
+
+// RulesEditorAddTitle says "Add proxy rule"
+// in the language of msgs.
+func (msgs Messages) RulesEditorAddTitle() string {
+	return Catalog.Format(msgs.locale, "rulesEditorAddTitle", nil)
+}
+
+// RulesEditorEditTitle says "Edit proxy rule"
+// in the language the app shows.
+func RulesEditorEditTitle() string { return In(i18n.Locale()).RulesEditorEditTitle() }
+
+// RulesEditorEditTitle says "Edit proxy rule"
+// in the language of msgs.
+func (msgs Messages) RulesEditorEditTitle() string {
+	return Catalog.Format(msgs.locale, "rulesEditorEditTitle", nil)
+}
+
+// RulesEditorType says "Rule type"
+// in the language the app shows.
+func RulesEditorType() string { return In(i18n.Locale()).RulesEditorType() }
+
+// RulesEditorType says "Rule type"
+// in the language of msgs.
+func (msgs Messages) RulesEditorType() string {
+	return Catalog.Format(msgs.locale, "rulesEditorType", nil)
+}
+
+// RulesEditorPayload says "Match payload"
+// in the language the app shows.
+func RulesEditorPayload() string { return In(i18n.Locale()).RulesEditorPayload() }
+
+// RulesEditorPayload says "Match payload"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPayload() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPayload", nil)
+}
+
+// RulesEditorPayloadPlaceholder says "e.g. example.com, 192.168.0.0/16, cn"
+// in the language the app shows.
+func RulesEditorPayloadPlaceholder() string { return In(i18n.Locale()).RulesEditorPayloadPlaceholder() }
+
+// RulesEditorPayloadPlaceholder says "e.g. example.com, 192.168.0.0/16, cn"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPayloadPlaceholder() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPayloadPlaceholder", nil)
+}
+
+// RulesEditorPolicy says "Target policy"
+// in the language the app shows.
+func RulesEditorPolicy() string { return In(i18n.Locale()).RulesEditorPolicy() }
+
+// RulesEditorPolicy says "Target policy"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPolicy() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPolicy", nil)
+}
+
+// RulesEditorNoResolve says "Skip DNS resolution (no-resolve)"
+// in the language the app shows.
+func RulesEditorNoResolve() string { return In(i18n.Locale()).RulesEditorNoResolve() }
+
+// RulesEditorNoResolve says "Skip DNS resolution (no-resolve)"
+// in the language of msgs.
+func (msgs Messages) RulesEditorNoResolve() string {
+	return Catalog.Format(msgs.locale, "rulesEditorNoResolve", nil)
+}
+
+// RulesEditorPosition says "Insert position"
+// in the language the app shows.
+func RulesEditorPosition() string { return In(i18n.Locale()).RulesEditorPosition() }
+
+// RulesEditorPosition says "Insert position"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPosition() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPosition", nil)
+}
+
+// RulesEditorPositionPrepend says "Prepend (highest priority)"
+// in the language the app shows.
+func RulesEditorPositionPrepend() string { return In(i18n.Locale()).RulesEditorPositionPrepend() }
+
+// RulesEditorPositionPrepend says "Prepend (highest priority)"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPositionPrepend() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPositionPrepend", nil)
+}
+
+// RulesEditorPositionAppend says "Append (before MATCH)"
+// in the language the app shows.
+func RulesEditorPositionAppend() string { return In(i18n.Locale()).RulesEditorPositionAppend() }
+
+// RulesEditorPositionAppend says "Append (before MATCH)"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPositionAppend() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPositionAppend", nil)
+}
+
+// RulesEditorSaveTarget says "Save to"
+// in the language the app shows.
+func RulesEditorSaveTarget() string { return In(i18n.Locale()).RulesEditorSaveTarget() }
+
+// RulesEditorSaveTarget says "Save to"
+// in the language of msgs.
+func (msgs Messages) RulesEditorSaveTarget() string {
+	return Catalog.Format(msgs.locale, "rulesEditorSaveTarget", nil)
+}
+
+// RulesEditorTargetCustom says "Custom rules layer (recommended, survives updates)"
+// in the language the app shows.
+func RulesEditorTargetCustom() string { return In(i18n.Locale()).RulesEditorTargetCustom() }
+
+// RulesEditorTargetCustom says "Custom rules layer (recommended, survives updates)"
+// in the language of msgs.
+func (msgs Messages) RulesEditorTargetCustom() string {
+	return Catalog.Format(msgs.locale, "rulesEditorTargetCustom", nil)
+}
+
+// RulesEditorTargetProfile says "Profile YAML directly (overwritten on remote update)"
+// in the language the app shows.
+func RulesEditorTargetProfile() string { return In(i18n.Locale()).RulesEditorTargetProfile() }
+
+// RulesEditorTargetProfile says "Profile YAML directly (overwritten on remote update)"
+// in the language of msgs.
+func (msgs Messages) RulesEditorTargetProfile() string {
+	return Catalog.Format(msgs.locale, "rulesEditorTargetProfile", nil)
+}
+
+// RulesEditorPreview says "Rule preview"
+// in the language the app shows.
+func RulesEditorPreview() string { return In(i18n.Locale()).RulesEditorPreview() }
+
+// RulesEditorPreview says "Rule preview"
+// in the language of msgs.
+func (msgs Messages) RulesEditorPreview() string {
+	return Catalog.Format(msgs.locale, "rulesEditorPreview", nil)
+}
+
+// RulesEditorSave says "Save rule"
+// in the language the app shows.
+func RulesEditorSave() string { return In(i18n.Locale()).RulesEditorSave() }
+
+// RulesEditorSave says "Save rule"
+// in the language of msgs.
+func (msgs Messages) RulesEditorSave() string {
+	return Catalog.Format(msgs.locale, "rulesEditorSave", nil)
+}
+
+// RulesDeleteTitle says "Delete proxy rule"
+// in the language the app shows.
+func RulesDeleteTitle() string { return In(i18n.Locale()).RulesDeleteTitle() }
+
+// RulesDeleteTitle says "Delete proxy rule"
+// in the language of msgs.
+func (msgs Messages) RulesDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "rulesDeleteTitle", nil)
+}
+
+// RulesDeleteConfirm says "Delete rule"
+// in the language the app shows.
+func RulesDeleteConfirm() string { return In(i18n.Locale()).RulesDeleteConfirm() }
+
+// RulesDeleteConfirm says "Delete rule"
+// in the language of msgs.
+func (msgs Messages) RulesDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "rulesDeleteConfirm", nil)
+}
+
+// RulesDeleteTargetCustom says "Remove/hide via custom rules layer (recommended)"
+// in the language the app shows.
+func RulesDeleteTargetCustom() string { return In(i18n.Locale()).RulesDeleteTargetCustom() }
+
+// RulesDeleteTargetCustom says "Remove/hide via custom rules layer (recommended)"
+// in the language of msgs.
+func (msgs Messages) RulesDeleteTargetCustom() string {
+	return Catalog.Format(msgs.locale, "rulesDeleteTargetCustom", nil)
+}
+
+// RulesDeleteTargetProfile says "Delete directly from profile YAML"
+// in the language the app shows.
+func RulesDeleteTargetProfile() string { return In(i18n.Locale()).RulesDeleteTargetProfile() }
+
+// RulesDeleteTargetProfile says "Delete directly from profile YAML"
+// in the language of msgs.
+func (msgs Messages) RulesDeleteTargetProfile() string {
+	return Catalog.Format(msgs.locale, "rulesDeleteTargetProfile", nil)
+}
+
+// ProfilesEditRules says "Edit rules"
+// in the language the app shows.
+func ProfilesEditRules() string { return In(i18n.Locale()).ProfilesEditRules() }
+
+// ProfilesEditRules says "Edit rules"
+// in the language of msgs.
+func (msgs Messages) ProfilesEditRules() string {
+	return Catalog.Format(msgs.locale, "profilesEditRules", nil)
+}
+
+// RulesManagerTitle says "Manage rules"
+// in the language the app shows.
+func RulesManagerTitle() string { return In(i18n.Locale()).RulesManagerTitle() }
+
+// RulesManagerTitle says "Manage rules"
+// in the language of msgs.
+func (msgs Messages) RulesManagerTitle() string {
+	return Catalog.Format(msgs.locale, "rulesManagerTitle", nil)
+}
+
+// RulesManagerClose says "Close"
+// in the language the app shows.
+func RulesManagerClose() string { return In(i18n.Locale()).RulesManagerClose() }
+
+// RulesManagerClose says "Close"
+// in the language of msgs.
+func (msgs Messages) RulesManagerClose() string {
+	return Catalog.Format(msgs.locale, "rulesManagerClose", nil)
+}
+
+// ProxiesChains says "Proxy Chains"
+// in the language the app shows.
+func ProxiesChains() string { return In(i18n.Locale()).ProxiesChains() }
+
+// ProxiesChains says "Proxy Chains"
+// in the language of msgs.
+func (msgs Messages) ProxiesChains() string {
+	return Catalog.Format(msgs.locale, "proxiesChains", nil)
+}
+
+// ProfilesEditChains says "Edit proxy chains"
+// in the language the app shows.
+func ProfilesEditChains() string { return In(i18n.Locale()).ProfilesEditChains() }
+
+// ProfilesEditChains says "Edit proxy chains"
+// in the language of msgs.
+func (msgs Messages) ProfilesEditChains() string {
+	return Catalog.Format(msgs.locale, "profilesEditChains", nil)
+}
+
+// ChainsManagerTitle says "Visual Proxy Chain Editor"
+// in the language the app shows.
+func ChainsManagerTitle() string { return In(i18n.Locale()).ChainsManagerTitle() }
+
+// ChainsManagerTitle says "Visual Proxy Chain Editor"
+// in the language of msgs.
+func (msgs Messages) ChainsManagerTitle() string {
+	return Catalog.Format(msgs.locale, "chainsManagerTitle", nil)
+}
+
+// ChainsManagerSubtitle says "Chain multiple nodes via dialer-proxy; saved independently and survives subscription updates."
+// in the language the app shows.
+func ChainsManagerSubtitle() string { return In(i18n.Locale()).ChainsManagerSubtitle() }
+
+// ChainsManagerSubtitle says "Chain multiple nodes via dialer-proxy; saved independently and survives subscription updates."
+// in the language of msgs.
+func (msgs Messages) ChainsManagerSubtitle() string {
+	return Catalog.Format(msgs.locale, "chainsManagerSubtitle", nil)
+}
+
+// ChainsTotalLabel says "{count} chains"
+// in the language the app shows.
+func ChainsTotalLabel(count string) string { return In(i18n.Locale()).ChainsTotalLabel(count) }
+
+// ChainsTotalLabel says "{count} chains"
+// in the language of msgs.
+func (msgs Messages) ChainsTotalLabel(count string) string {
+	return Catalog.Format(msgs.locale, "chainsTotalLabel", map[string]any{"count": count})
+}
+
+// ChainsAdd says "New Chain"
+// in the language the app shows.
+func ChainsAdd() string { return In(i18n.Locale()).ChainsAdd() }
+
+// ChainsAdd says "New Chain"
+// in the language of msgs.
+func (msgs Messages) ChainsAdd() string {
+	return Catalog.Format(msgs.locale, "chainsAdd", nil)
+}
+
+// ChainsEmptyTitle says "No proxy chains yet"
+// in the language the app shows.
+func ChainsEmptyTitle() string { return In(i18n.Locale()).ChainsEmptyTitle() }
+
+// ChainsEmptyTitle says "No proxy chains yet"
+// in the language of msgs.
+func (msgs Messages) ChainsEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "chainsEmptyTitle", nil)
+}
+
+// ChainsEmptyBody says "Create a multi-hop chain (e.g. Local → Entry → Relay → Exit) to route traffic through multiple proxies."
+// in the language the app shows.
+func ChainsEmptyBody() string { return In(i18n.Locale()).ChainsEmptyBody() }
+
+// ChainsEmptyBody says "Create a multi-hop chain (e.g. Local → Entry → Relay → Exit) to route traffic through multiple proxies."
+// in the language of msgs.
+func (msgs Messages) ChainsEmptyBody() string {
+	return Catalog.Format(msgs.locale, "chainsEmptyBody", nil)
+}
+
+// ChainsEnabled says "Enabled"
+// in the language the app shows.
+func ChainsEnabled() string { return In(i18n.Locale()).ChainsEnabled() }
+
+// ChainsEnabled says "Enabled"
+// in the language of msgs.
+func (msgs Messages) ChainsEnabled() string {
+	return Catalog.Format(msgs.locale, "chainsEnabled", nil)
+}
+
+// ChainsDisabled says "Disabled"
+// in the language the app shows.
+func ChainsDisabled() string { return In(i18n.Locale()).ChainsDisabled() }
+
+// ChainsDisabled says "Disabled"
+// in the language of msgs.
+func (msgs Messages) ChainsDisabled() string {
+	return Catalog.Format(msgs.locale, "chainsDisabled", nil)
+}
+
+// ChainsMissingHops says "Missing in profile: {hops}"
+// in the language the app shows.
+func ChainsMissingHops(hops string) string { return In(i18n.Locale()).ChainsMissingHops(hops) }
+
+// ChainsMissingHops says "Missing in profile: {hops}"
+// in the language of msgs.
+func (msgs Messages) ChainsMissingHops(hops string) string {
+	return Catalog.Format(msgs.locale, "chainsMissingHops", map[string]any{"hops": hops})
+}
+
+// ChainsGroupsPrefix says "Groups: {groups}"
+// in the language the app shows.
+func ChainsGroupsPrefix(groups string) string { return In(i18n.Locale()).ChainsGroupsPrefix(groups) }
+
+// ChainsGroupsPrefix says "Groups: {groups}"
+// in the language of msgs.
+func (msgs Messages) ChainsGroupsPrefix(groups string) string {
+	return Catalog.Format(msgs.locale, "chainsGroupsPrefix", map[string]any{"groups": groups})
+}
+
+// ChainsGlobalOnly says "GLOBAL & Rules only"
+// in the language the app shows.
+func ChainsGlobalOnly() string { return In(i18n.Locale()).ChainsGlobalOnly() }
+
+// ChainsGlobalOnly says "GLOBAL & Rules only"
+// in the language of msgs.
+func (msgs Messages) ChainsGlobalOnly() string {
+	return Catalog.Format(msgs.locale, "chainsGlobalOnly", nil)
+}
+
+// ChainsEdit says "Edit"
+// in the language the app shows.
+func ChainsEdit() string { return In(i18n.Locale()).ChainsEdit() }
+
+// ChainsEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) ChainsEdit() string {
+	return Catalog.Format(msgs.locale, "chainsEdit", nil)
+}
+
+// ChainsDelete says "Delete"
+// in the language the app shows.
+func ChainsDelete() string { return In(i18n.Locale()).ChainsDelete() }
+
+// ChainsDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) ChainsDelete() string {
+	return Catalog.Format(msgs.locale, "chainsDelete", nil)
+}
+
+// ChainsDeleteTitle says "Delete proxy chain"
+// in the language the app shows.
+func ChainsDeleteTitle() string { return In(i18n.Locale()).ChainsDeleteTitle() }
+
+// ChainsDeleteTitle says "Delete proxy chain"
+// in the language of msgs.
+func (msgs Messages) ChainsDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "chainsDeleteTitle", nil)
+}
+
+// ChainsDeleteBody says "Remove proxy chain \"{name}\"? Original proxy nodes are not affected."
+// in the language the app shows.
+func ChainsDeleteBody(name string) string { return In(i18n.Locale()).ChainsDeleteBody(name) }
+
+// ChainsDeleteBody says "Remove proxy chain \"{name}\"? Original proxy nodes are not affected."
+// in the language of msgs.
+func (msgs Messages) ChainsDeleteBody(name string) string {
+	return Catalog.Format(msgs.locale, "chainsDeleteBody", map[string]any{"name": name})
+}
+
+// ChainsDeleteConfirm says "Delete"
+// in the language the app shows.
+func ChainsDeleteConfirm() string { return In(i18n.Locale()).ChainsDeleteConfirm() }
+
+// ChainsDeleteConfirm says "Delete"
+// in the language of msgs.
+func (msgs Messages) ChainsDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "chainsDeleteConfirm", nil)
+}
+
+// ChainsEditorAddTitle says "New proxy chain"
+// in the language the app shows.
+func ChainsEditorAddTitle() string { return In(i18n.Locale()).ChainsEditorAddTitle() }
+
+// ChainsEditorAddTitle says "New proxy chain"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorAddTitle() string {
+	return Catalog.Format(msgs.locale, "chainsEditorAddTitle", nil)
+}
+
+// ChainsEditorEditTitle says "Edit proxy chain"
+// in the language the app shows.
+func ChainsEditorEditTitle() string { return In(i18n.Locale()).ChainsEditorEditTitle() }
+
+// ChainsEditorEditTitle says "Edit proxy chain"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorEditTitle() string {
+	return Catalog.Format(msgs.locale, "chainsEditorEditTitle", nil)
+}
+
+// ChainsEditorName says "Chain name"
+// in the language the app shows.
+func ChainsEditorName() string { return In(i18n.Locale()).ChainsEditorName() }
+
+// ChainsEditorName says "Chain name"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorName() string {
+	return Catalog.Format(msgs.locale, "chainsEditorName", nil)
+}
+
+// ChainsEditorNamePlaceholder says "e.g. JP Residential Chain"
+// in the language the app shows.
+func ChainsEditorNamePlaceholder() string { return In(i18n.Locale()).ChainsEditorNamePlaceholder() }
+
+// ChainsEditorNamePlaceholder says "e.g. JP Residential Chain"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "chainsEditorNamePlaceholder", nil)
+}
+
+// ChainsEditorEnabled says "Enable this chain immediately"
+// in the language the app shows.
+func ChainsEditorEnabled() string { return In(i18n.Locale()).ChainsEditorEnabled() }
+
+// ChainsEditorEnabled says "Enable this chain immediately"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorEnabled() string {
+	return Catalog.Format(msgs.locale, "chainsEditorEnabled", nil)
+}
+
+// ChainsEditorFlowTitle says "Visual chain topology (Local → Hops → Target)"
+// in the language the app shows.
+func ChainsEditorFlowTitle() string { return In(i18n.Locale()).ChainsEditorFlowTitle() }
+
+// ChainsEditorFlowTitle says "Visual chain topology (Local → Hops → Target)"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorFlowTitle() string {
+	return Catalog.Format(msgs.locale, "chainsEditorFlowTitle", nil)
+}
+
+// ChainsEditorLocalNode says "Local"
+// in the language the app shows.
+func ChainsEditorLocalNode() string { return In(i18n.Locale()).ChainsEditorLocalNode() }
+
+// ChainsEditorLocalNode says "Local"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorLocalNode() string {
+	return Catalog.Format(msgs.locale, "chainsEditorLocalNode", nil)
+}
+
+// ChainsEditorTargetNode says "Target"
+// in the language the app shows.
+func ChainsEditorTargetNode() string { return In(i18n.Locale()).ChainsEditorTargetNode() }
+
+// ChainsEditorTargetNode says "Target"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorTargetNode() string {
+	return Catalog.Format(msgs.locale, "chainsEditorTargetNode", nil)
+}
+
+// ChainsEditorHopEntry says "Entry"
+// in the language the app shows.
+func ChainsEditorHopEntry() string { return In(i18n.Locale()).ChainsEditorHopEntry() }
+
+// ChainsEditorHopEntry says "Entry"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorHopEntry() string {
+	return Catalog.Format(msgs.locale, "chainsEditorHopEntry", nil)
+}
+
+// ChainsEditorHopRelay says "Relay #{index}"
+// in the language the app shows.
+func ChainsEditorHopRelay(index string) string { return In(i18n.Locale()).ChainsEditorHopRelay(index) }
+
+// ChainsEditorHopRelay says "Relay #{index}"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorHopRelay(index string) string {
+	return Catalog.Format(msgs.locale, "chainsEditorHopRelay", map[string]any{"index": index})
+}
+
+// ChainsEditorHopExit says "Exit"
+// in the language the app shows.
+func ChainsEditorHopExit() string { return In(i18n.Locale()).ChainsEditorHopExit() }
+
+// ChainsEditorHopExit says "Exit"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorHopExit() string {
+	return Catalog.Format(msgs.locale, "chainsEditorHopExit", nil)
+}
+
+// ChainsEditorAddHop says "Add hop"
+// in the language the app shows.
+func ChainsEditorAddHop() string { return In(i18n.Locale()).ChainsEditorAddHop() }
+
+// ChainsEditorAddHop says "Add hop"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorAddHop() string {
+	return Catalog.Format(msgs.locale, "chainsEditorAddHop", nil)
+}
+
+// ChainsEditorMoveUp says "Move up"
+// in the language the app shows.
+func ChainsEditorMoveUp() string { return In(i18n.Locale()).ChainsEditorMoveUp() }
+
+// ChainsEditorMoveUp says "Move up"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorMoveUp() string {
+	return Catalog.Format(msgs.locale, "chainsEditorMoveUp", nil)
+}
+
+// ChainsEditorMoveDown says "Move down"
+// in the language the app shows.
+func ChainsEditorMoveDown() string { return In(i18n.Locale()).ChainsEditorMoveDown() }
+
+// ChainsEditorMoveDown says "Move down"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorMoveDown() string {
+	return Catalog.Format(msgs.locale, "chainsEditorMoveDown", nil)
+}
+
+// ChainsEditorRemoveHop says "Remove"
+// in the language the app shows.
+func ChainsEditorRemoveHop() string { return In(i18n.Locale()).ChainsEditorRemoveHop() }
+
+// ChainsEditorRemoveHop says "Remove"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorRemoveHop() string {
+	return Catalog.Format(msgs.locale, "chainsEditorRemoveHop", nil)
+}
+
+// ChainsEditorHopHint says "Hop 1 can be any proxy or group; Hop 2+ must be concrete proxy nodes from the profile."
+// in the language the app shows.
+func ChainsEditorHopHint() string { return In(i18n.Locale()).ChainsEditorHopHint() }
+
+// ChainsEditorHopHint says "Hop 1 can be any proxy or group; Hop 2+ must be concrete proxy nodes from the profile."
+// in the language of msgs.
+func (msgs Messages) ChainsEditorHopHint() string {
+	return Catalog.Format(msgs.locale, "chainsEditorHopHint", nil)
+}
+
+// ChainsEditorGroupsTitle says "Inject into proxy groups"
+// in the language the app shows.
+func ChainsEditorGroupsTitle() string { return In(i18n.Locale()).ChainsEditorGroupsTitle() }
+
+// ChainsEditorGroupsTitle says "Inject into proxy groups"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorGroupsTitle() string {
+	return Catalog.Format(msgs.locale, "chainsEditorGroupsTitle", nil)
+}
+
+// ChainsEditorGroupsHint says "Selected groups will include this chain node at the top for quick switching."
+// in the language the app shows.
+func ChainsEditorGroupsHint() string { return In(i18n.Locale()).ChainsEditorGroupsHint() }
+
+// ChainsEditorGroupsHint says "Selected groups will include this chain node at the top for quick switching."
+// in the language of msgs.
+func (msgs Messages) ChainsEditorGroupsHint() string {
+	return Catalog.Format(msgs.locale, "chainsEditorGroupsHint", nil)
+}
+
+// ChainsEditorNoCandidates says "Current profile has fewer than 2 proxy nodes available for chaining."
+// in the language the app shows.
+func ChainsEditorNoCandidates() string { return In(i18n.Locale()).ChainsEditorNoCandidates() }
+
+// ChainsEditorNoCandidates says "Current profile has fewer than 2 proxy nodes available for chaining."
+// in the language of msgs.
+func (msgs Messages) ChainsEditorNoCandidates() string {
+	return Catalog.Format(msgs.locale, "chainsEditorNoCandidates", nil)
+}
+
+// ChainsEditorSave says "Save chain"
+// in the language the app shows.
+func ChainsEditorSave() string { return In(i18n.Locale()).ChainsEditorSave() }
+
+// ChainsEditorSave says "Save chain"
+// in the language of msgs.
+func (msgs Messages) ChainsEditorSave() string {
+	return Catalog.Format(msgs.locale, "chainsEditorSave", nil)
 }
