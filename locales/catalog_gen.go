@@ -5818,11 +5818,11 @@ func (msgs Messages) ClashUWPButton() string {
 	return Catalog.Format(msgs.locale, "clashUWPButton", nil)
 }
 
-// AppearanceBody says "Switch interface language, light/dark mode, theme presets, and tray or dashboard layout options."
+// AppearanceBody says "Change the interface language, Earth lighting, and layout preferences."
 // in the language the app shows.
 func AppearanceBody() string { return In(i18n.Locale()).AppearanceBody() }
 
-// AppearanceBody says "Switch interface language, light/dark mode, theme presets, and tray or dashboard layout options."
+// AppearanceBody says "Change the interface language, Earth lighting, and layout preferences."
 // in the language of msgs.
 func (msgs Messages) AppearanceBody() string {
 	return Catalog.Format(msgs.locale, "appearanceBody", nil)
@@ -5848,51 +5848,11 @@ func (msgs Messages) AppearanceLangSystem() string {
 	return Catalog.Format(msgs.locale, "appearanceLangSystem", nil)
 }
 
-// AppearanceThemeMode says "Theme mode"
-// in the language the app shows.
-func AppearanceThemeMode() string { return In(i18n.Locale()).AppearanceThemeMode() }
-
-// AppearanceThemeMode says "Theme mode"
-// in the language of msgs.
-func (msgs Messages) AppearanceThemeMode() string {
-	return Catalog.Format(msgs.locale, "appearanceThemeMode", nil)
-}
-
-// AppearanceThemeSystem says "System"
-// in the language the app shows.
-func AppearanceThemeSystem() string { return In(i18n.Locale()).AppearanceThemeSystem() }
-
-// AppearanceThemeSystem says "System"
-// in the language of msgs.
-func (msgs Messages) AppearanceThemeSystem() string {
-	return Catalog.Format(msgs.locale, "appearanceThemeSystem", nil)
-}
-
-// AppearanceThemeLight says "Light"
-// in the language the app shows.
-func AppearanceThemeLight() string { return In(i18n.Locale()).AppearanceThemeLight() }
-
-// AppearanceThemeLight says "Light"
-// in the language of msgs.
-func (msgs Messages) AppearanceThemeLight() string {
-	return Catalog.Format(msgs.locale, "appearanceThemeLight", nil)
-}
-
-// AppearanceThemeDark says "Dark"
-// in the language the app shows.
-func AppearanceThemeDark() string { return In(i18n.Locale()).AppearanceThemeDark() }
-
-// AppearanceThemeDark says "Dark"
-// in the language of msgs.
-func (msgs Messages) AppearanceThemeDark() string {
-	return Catalog.Format(msgs.locale, "appearanceThemeDark", nil)
-}
-
-// AppearanceThemePreset says "Theme preset"
+// AppearanceThemePreset says "Earth lighting"
 // in the language the app shows.
 func AppearanceThemePreset() string { return In(i18n.Locale()).AppearanceThemePreset() }
 
-// AppearanceThemePreset says "Theme preset"
+// AppearanceThemePreset says "Earth lighting"
 // in the language of msgs.
 func (msgs Messages) AppearanceThemePreset() string {
 	return Catalog.Format(msgs.locale, "appearanceThemePreset", nil)
@@ -5928,11 +5888,11 @@ func (msgs Messages) ThemeCustomTitle() string {
 	return Catalog.Format(msgs.locale, "themeCustomTitle", nil)
 }
 
-// ThemeCustomPreset says "Built-in preset"
+// ThemeCustomPreset says "Earth lighting"
 // in the language the app shows.
 func ThemeCustomPreset() string { return In(i18n.Locale()).ThemeCustomPreset() }
 
-// ThemeCustomPreset says "Built-in preset"
+// ThemeCustomPreset says "Earth lighting"
 // in the language of msgs.
 func (msgs Messages) ThemeCustomPreset() string {
 	return Catalog.Format(msgs.locale, "themeCustomPreset", nil)
@@ -7398,4 +7358,126 @@ func UpdaterLater() string { return In(i18n.Locale()).UpdaterLater() }
 // in the language of msgs.
 func (msgs Messages) UpdaterLater() string {
 	return Catalog.Format(msgs.locale, "updaterLater", nil)
+}
+
+// GeneralTrayPopover says "Quick panel"
+// in the language the app shows.
+func GeneralTrayPopover() string { return In(i18n.Locale()).GeneralTrayPopover() }
+
+// GeneralTrayPopover says "Quick panel"
+// in the language of msgs.
+func (msgs Messages) GeneralTrayPopover() string {
+	return Catalog.Format(msgs.locale, "generalTrayPopover", nil)
+}
+
+// QuickPanelOpenMain says "Open main window"
+// in the language the app shows.
+func QuickPanelOpenMain() string { return In(i18n.Locale()).QuickPanelOpenMain() }
+
+// QuickPanelOpenMain says "Open main window"
+// in the language of msgs.
+func (msgs Messages) QuickPanelOpenMain() string {
+	return Catalog.Format(msgs.locale, "quickPanelOpenMain", nil)
+}
+
+// QuickPanelNoNodes says "No nodes to choose"
+// in the language the app shows.
+func QuickPanelNoNodes() string { return In(i18n.Locale()).QuickPanelNoNodes() }
+
+// QuickPanelNoNodes says "No nodes to choose"
+// in the language of msgs.
+func (msgs Messages) QuickPanelNoNodes() string {
+	return Catalog.Format(msgs.locale, "quickPanelNoNodes", nil)
+}
+
+// QuickPanelNoNodesHint says "Open the main window to import or enable a profile."
+// in the language the app shows.
+func QuickPanelNoNodesHint() string { return In(i18n.Locale()).QuickPanelNoNodesHint() }
+
+// QuickPanelNoNodesHint says "Open the main window to import or enable a profile."
+// in the language of msgs.
+func (msgs Messages) QuickPanelNoNodesHint() string {
+	return Catalog.Format(msgs.locale, "quickPanelNoNodesHint", nil)
+}
+
+// QuickPanelDirectHint says "Direct mode: all traffic bypasses proxy nodes."
+// in the language the app shows.
+func QuickPanelDirectHint() string { return In(i18n.Locale()).QuickPanelDirectHint() }
+
+// QuickPanelDirectHint says "Direct mode: all traffic bypasses proxy nodes."
+// in the language of msgs.
+func (msgs Messages) QuickPanelDirectHint() string {
+	return Catalog.Format(msgs.locale, "quickPanelDirectHint", nil)
+}
+
+// QuickPanelReadonlyGroup says "Automatic, read-only"
+// in the language the app shows.
+func QuickPanelReadonlyGroup() string { return In(i18n.Locale()).QuickPanelReadonlyGroup() }
+
+// QuickPanelReadonlyGroup says "Automatic, read-only"
+// in the language of msgs.
+func (msgs Messages) QuickPanelReadonlyGroup() string {
+	return Catalog.Format(msgs.locale, "quickPanelReadonlyGroup", nil)
+}
+
+// QuickPanelGroupLabel says "Proxy group"
+// in the language the app shows.
+func QuickPanelGroupLabel() string { return In(i18n.Locale()).QuickPanelGroupLabel() }
+
+// QuickPanelGroupLabel says "Proxy group"
+// in the language of msgs.
+func (msgs Messages) QuickPanelGroupLabel() string {
+	return Catalog.Format(msgs.locale, "quickPanelGroupLabel", nil)
+}
+
+// QuickPanelNodesSummary says "{count} nodes"
+// in the language the app shows.
+func QuickPanelNodesSummary(count string) string {
+	return In(i18n.Locale()).QuickPanelNodesSummary(count)
+}
+
+// QuickPanelNodesSummary says "{count} nodes"
+// in the language of msgs.
+func (msgs Messages) QuickPanelNodesSummary(count string) string {
+	return Catalog.Format(msgs.locale, "quickPanelNodesSummary", map[string]any{"count": count})
+}
+
+// QuickPanelTunUnavailable says "Install and run the privileged service to enable TUN."
+// in the language the app shows.
+func QuickPanelTunUnavailable() string { return In(i18n.Locale()).QuickPanelTunUnavailable() }
+
+// QuickPanelTunUnavailable says "Install and run the privileged service to enable TUN."
+// in the language of msgs.
+func (msgs Messages) QuickPanelTunUnavailable() string {
+	return Catalog.Format(msgs.locale, "quickPanelTunUnavailable", nil)
+}
+
+// QuickPanelCoreNotReady says "The core is not ready; proxy switches are unavailable."
+// in the language the app shows.
+func QuickPanelCoreNotReady() string { return In(i18n.Locale()).QuickPanelCoreNotReady() }
+
+// QuickPanelCoreNotReady says "The core is not ready; proxy switches are unavailable."
+// in the language of msgs.
+func (msgs Messages) QuickPanelCoreNotReady() string {
+	return Catalog.Format(msgs.locale, "quickPanelCoreNotReady", nil)
+}
+
+// QuickPanelCoreRetry says "Open the main window to see why, or retry."
+// in the language the app shows.
+func QuickPanelCoreRetry() string { return In(i18n.Locale()).QuickPanelCoreRetry() }
+
+// QuickPanelCoreRetry says "Open the main window to see why, or retry."
+// in the language of msgs.
+func (msgs Messages) QuickPanelCoreRetry() string {
+	return Catalog.Format(msgs.locale, "quickPanelCoreRetry", nil)
+}
+
+// QuickPanelModeFailed says "Switching routing mode failed"
+// in the language the app shows.
+func QuickPanelModeFailed() string { return In(i18n.Locale()).QuickPanelModeFailed() }
+
+// QuickPanelModeFailed says "Switching routing mode failed"
+// in the language of msgs.
+func (msgs Messages) QuickPanelModeFailed() string {
+	return Catalog.Format(msgs.locale, "quickPanelModeFailed", nil)
 }

@@ -4,8 +4,11 @@ import (
 	_ "embed"
 	"log/slog"
 	"runtime"
+	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
+	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -19,9 +22,82 @@ var trayTemplate []byte
 //go:embed resources/tray.png
 var trayColor []byte
 
-// startTray 创建托盘图标，并在快照变化时重建菜单。
+// startTray 创建托盘图标，并在快照变化时刷新快捷面板与托盘菜单。
+//
+// macOS / Windows 左键按「托盘左键点击」设置弹出快捷面板、显示主窗口、
+// 弹出原生菜单或不执行操作；右键始终弹出原有菜单。Linux 的 AppIndicator
+// 只支持菜单，保留原生菜单作为唯一入口。
 func startTray(a *app.App, shell *appui.Shell) {
-	actions := tray.Actions{
+	actions := trayActions(a, shell)
+	icon, template, linux := trayIconForPlatform()
+
+	opts := mygo.TrayOptions{
+		ID:             "main",
+		Icon:           icon,
+		IconIsTemplate: template,
+		ToolTip:        "MyClash",
+	}
+	if linux {
+		opts.Menu = tray.Build(toTrayState(a.Snapshot()), actions)
+	}
+	tr, err := mygo.NewTray(opts)
+	if err != nil {
+		slog.Warn("托盘创建失败，应用继续运行", "err", err)
+		return
+	}
+
+	togglePanel, closePanel, refreshPanel := newTrayFlyout(tr, shell)
+	shell.SetPopoverDismiss(closePanel)
+
+	// showMenu 只为这一次点击安装原生菜单，随后移除，让左键继续走 OnClick。
+	showMenu := func() {
+		tr.SetMenu(tray.Build(toTrayState(a.Snapshot()), actions))
+		defer tr.SetMenu(nil)
+		tr.PopUpMenu()
+	}
+	panelActions := trayPanel{toggle: togglePanel, close: closePanel, menu: showMenu}
+	if linux {
+		// AppIndicator 不汇报左键点击；保留菜单，点击回调若触发则按
+		// 「显示主窗口」降级。
+		tr.OnClick(func() { handleTrayLinuxClick(a, shell) })
+		tr.OnRightClick(showMenu)
+	} else {
+		tr.OnClick(func() { handleTrayLeftClick(a, shell, panelActions) })
+		tr.OnRightClick(func() {
+			closePanel()
+			showMenu()
+		})
+	}
+
+	installTraySnapshotHook(a, tr, actions, linux, refreshPanel)
+
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		closePanel()
+	})
+}
+
+// installTraySnapshotHook 在快照变化时刷新面板，并在 Linux 上按需重建菜单。
+func installTraySnapshotHook(
+	a *app.App, tr *mygo.Tray, actions tray.Actions, linux bool, refresh func(),
+) {
+	last := ""
+	a.SetSnapshotHook(func(s app.Snapshot) {
+		refresh()
+		if !linux {
+			return
+		}
+		sig := menuSignature(s)
+		if sig == last {
+			return
+		}
+		last = sig
+		tr.SetMenu(tray.Build(toTrayState(s), actions))
+	})
+}
+
+// trayActions 组装托盘菜单与快捷面板共用的应用动作。
+func trayActions(a *app.App, shell *appui.Shell) tray.Actions {
+	return tray.Actions{
 		ShowWindow:     shell.Show,
 		SetMode:        a.SetMode,
 		SelectNode:     a.SelectProxy,
@@ -31,43 +107,177 @@ func startTray(a *app.App, shell *appui.Shell) {
 			mygo.App.Quit()
 		},
 	}
+}
 
-	// macOS / Windows 用黑透明模板，由系统菜单栏着色；Linux 面板不套用
-	// 模板，保留彩色标志以免在深色面板上不可见。
-	icon, template := trayTemplate, true
-	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+// trayIconForPlatform 返回托盘图标、是否由系统模板着色，以及是否为只支持
+// 菜单的 Linux。
+//
+// macOS / Windows 用黑透明模板，由系统菜单栏着色；Linux 面板不套用模板，
+// 保留彩色标志以免在深色面板上不可见。
+func trayIconForPlatform() (icon []byte, template, linux bool) {
+	icon, template = trayTemplate, true
+	linux = runtime.GOOS != "darwin" && runtime.GOOS != "windows"
+	if linux {
 		icon, template = trayColor, false
 	}
-	tr, err := mygo.NewTray(mygo.TrayOptions{
-		ID:             "main",
-		Icon:           icon,
-		IconIsTemplate: template,
-		ToolTip:        "MyClash",
-		Menu:           tray.Build(toTrayState(a.Snapshot()), actions),
-	})
-	if err != nil {
-		slog.Warn("托盘创建失败，应用继续运行", "err", err)
+	return icon, template, linux
+}
+
+// trayFlyoutReopenDebounce 是面板因失焦刚关闭后抑制托盘左键瞬间重弹的防抖窗口。
+const trayFlyoutReopenDebounce = 220 * time.Millisecond
+
+// trayFlyoutWindow 抽象快捷面板窗口生命周期，便于并发安全控制与单元测试。
+type trayFlyoutWindow interface {
+	// Close 关闭快捷面板窗口。
+	Close()
+	// Invalidate 标记快捷面板需要重绘。
+	Invalidate()
+}
+
+// trayFlyoutController 线程安全地管理托盘快捷面板的开关、防重弹与跨线程刷新。
+type trayFlyoutController struct {
+	mu           sync.Mutex
+	panel        trayFlyoutWindow
+	lastClosedAt time.Time
+	now          func() time.Time
+	open         func(onClosed func()) trayFlyoutWindow
+	onClosed     func()
+	runOnMain    func(func())
+}
+
+// toggle 在弹出与收起之间切换；若面板刚在防抖窗口内失焦关闭，则视为本次点击已收起。
+func (c *trayFlyoutController) toggle() {
+	c.mu.Lock()
+	if c.panel != nil {
+		p := c.panel
+		c.panel = nil
+		c.lastClosedAt = c.now()
+		c.mu.Unlock()
+		p.Close()
 		return
 	}
-	tr.OnClick(func() {
-		switch a.Snapshot().Settings.Config.TrayClick {
-		case verge.TrayNone, verge.TrayMenu:
-			return
-		default:
-			shell.Show()
+	if !c.lastClosedAt.IsZero() && c.now().Sub(c.lastClosedAt) < trayFlyoutReopenDebounce {
+		c.mu.Unlock()
+		return
+	}
+	var created trayFlyoutWindow
+	created = c.open(func() {
+		c.mu.Lock()
+		if c.panel == created {
+			c.panel = nil
+			c.lastClosedAt = c.now()
+		}
+		c.mu.Unlock()
+		if c.onClosed != nil {
+			c.onClosed()
 		}
 	})
+	c.panel = created
+	c.mu.Unlock()
+}
 
-	// 只在菜单内容真的变化时重建，避免测速时每次刷新都重建菜单。
-	last := ""
-	a.SetSnapshotHook(func(s app.Snapshot) {
-		sig := menuSignature(s)
-		if sig == last {
-			return
+// close 关闭当前已打开的快捷面板；未打开时无操作。
+func (c *trayFlyoutController) close() {
+	c.mu.Lock()
+	p := c.panel
+	c.panel = nil
+	if p != nil {
+		c.lastClosedAt = c.now()
+	}
+	c.mu.Unlock()
+	if p != nil {
+		p.Close()
+	}
+}
+
+// refresh 在主线程触发已打开面板重绘，避免快照回调跨 goroutine 直接访问窗口。
+func (c *trayFlyoutController) refresh() {
+	c.mu.Lock()
+	hasPanel := c.panel != nil
+	c.mu.Unlock()
+	if !hasPanel {
+		return
+	}
+	dispatch := func() {
+		c.mu.Lock()
+		p := c.panel
+		c.mu.Unlock()
+		if p != nil {
+			p.Invalidate()
 		}
-		last = sig
-		tr.SetMenu(tray.Build(toTrayState(s), actions))
-	})
+	}
+	if c.runOnMain != nil {
+		c.runOnMain(dispatch)
+		return
+	}
+	dispatch()
+}
+
+// newTrayFlyout 创建快捷面板的开关、关闭与刷新动作。
+//
+// 面板是托盘图标下方的 Flyout：Focusable 让它获得键盘焦点，并在再次点击
+// 托盘图标、点击外部或按 Esc 时自动收起；控制器保证防重弹、并发安全与关闭清理。
+func newTrayFlyout(tr *mygo.Tray, shell *appui.Shell) (toggle, close, refresh func()) {
+	ctrl := &trayFlyoutController{
+		now: time.Now,
+		open: func(onClosed func()) trayFlyoutWindow {
+			w := mygo.NewFlyout(mygo.FlyoutOptions{
+				Tray:      tr,
+				Placement: mygo.PlacementBottom,
+				Gap:       6,
+				Width:     appui.QuickPanelWidth,
+				Height:    appui.QuickPanelHeight,
+				Focusable: true,
+				Popover:   true,
+				Shadow:    true,
+				Content:   mygoui.View(shell.QuickPanel),
+			})
+			w.OnClosed(onClosed)
+			return w
+		},
+		onClosed:  shell.ResetPopoverTransient,
+		runOnMain: mygo.RunOnMain,
+	}
+	return ctrl.toggle, ctrl.close, ctrl.refresh
+}
+
+// trayPanel 把快捷面板的开关、关闭与菜单动作打包，供左键分发按设置调用。
+type trayPanel struct {
+	// toggle 在快捷面板与隐藏之间切换。
+	toggle func()
+	// close 关闭已打开的面板；未打开时无操作。
+	close func()
+	// menu 弹出原生托盘菜单。
+	menu func()
+}
+
+// handleTrayLeftClick 按当前「托盘左键点击」设置分发 macOS / Windows 的左键动作。
+//
+// 未识别的值回落到快捷面板，避免设置损坏后左键完全失效。
+func handleTrayLeftClick(a *app.App, shell *appui.Shell, panel trayPanel) {
+	switch a.Snapshot().Settings.Config.TrayClick {
+	case verge.TrayPopover:
+		panel.toggle()
+	case verge.TrayShowWindow:
+		panel.close()
+		shell.Show()
+	case verge.TrayMenu:
+		panel.close()
+		panel.menu()
+	case verge.TrayNone:
+	default:
+		panel.toggle()
+	}
+}
+
+// handleTrayLinuxClick 在只支持菜单的 Linux 托盘上按「显示主窗口」降级。
+func handleTrayLinuxClick(a *app.App, shell *appui.Shell) {
+	switch a.Snapshot().Settings.Config.TrayClick {
+	case verge.TrayNone, verge.TrayMenu:
+		return
+	default:
+		shell.Show()
+	}
 }
 
 // toTrayState 把快照转换成托盘需要的展示状态。
