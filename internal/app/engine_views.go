@@ -1,6 +1,11 @@
 package app
 
-import "github.com/myclash/myclash/internal/mihomo/client"
+import (
+	"context"
+	"strings"
+
+	"github.com/myclash/myclash/internal/mihomo/client"
+)
 
 // 说明：内核代理表到界面策略组的投影与分类判断。
 
@@ -51,6 +56,48 @@ func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
 		nodes += len(members)
 	}
 	return groups, nodes
+}
+
+// proxyRouteNodes 汇总独立和订阅节点的中转关系，供地球在代理页过滤后仍能解析航线。
+func proxyRouteNodes(
+	ctx context.Context, cli kernelClient, proxies map[string]client.Proxy, groups []GroupView,
+) map[string]ProxyRouteNode {
+	nodes := make(map[string]ProxyRouteNode, len(proxies))
+	add := func(name string, proxy client.Proxy) {
+		if name == "" || builtinOutbound(name) || groupTypes[toLower(proxy.Type)] {
+			return
+		}
+		switch strings.ToLower(proxy.Type) {
+		case "direct", "reject", "rejectdrop", "pass", "compatible":
+			return
+		}
+		nodes[name] = ProxyRouteNode{Region: parseRegion(name), DialerProxy: proxy.DialerProxy}
+	}
+	for name, proxy := range proxies {
+		add(name, proxy)
+	}
+	missing := make(map[string]struct{})
+	for _, group := range groups {
+		for _, member := range group.Nodes {
+			if _, ok := proxies[member.Name]; !ok {
+				missing[member.Name] = struct{}{}
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return nodes
+	}
+	var providerNodes map[string]client.Proxy
+	if providers, ok := cli.(interface {
+		ProxyProviderNodes(context.Context) (map[string]client.Proxy, error)
+	}); ok {
+		// 订阅端点不可用时仍保留已知的成员名称与地区。
+		providerNodes, _ = providers.ProxyProviderNodes(ctx)
+	}
+	for name := range missing {
+		add(name, providerNodes[name])
+	}
+	return nodes
 }
 
 // sortStrings 排序字符串切片（就地）。

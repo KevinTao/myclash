@@ -58,6 +58,7 @@ func (a *App) rebuildProxies(s *Snapshot) {
 	}
 	frozen := a.freezeDelayOrder(prefs)
 	view := buildProxiesViewWith(a.allGroups, prefs, frozen)
+	view.RouteNodes = s.Proxies.RouteNodes
 	view.Testing = a.testProgress
 	view.LocatedGroup = s.Proxies.LocatedGroup
 	view.LocateSeq = s.Proxies.LocateSeq

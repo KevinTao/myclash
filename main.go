@@ -70,6 +70,7 @@ func main() {
 	shell.SetLogo(mygoui.MustParseSVG(brandLogo))
 	mygo.App.OnSecondInstance(func([]string, string) { shell.Show() })
 
+	mygo.Theme.SetSource(mygo.ThemeDark)
 	setupRuntime(a)
 	wireQuit(a, shell)
 	mygo.App.WhenReady(func() { setupWindow(a, shell) })
@@ -272,7 +273,6 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	// 守卫与网络监视在窗口就绪后启动；退出时由 Shutdown 停止。
 	a.StartProxyGuard(context.Background())
 	a.StartNetworkWatch(context.Background())
-	a.StartSysInfoWatch(context.Background())
 	// 迁移/修复向导：非阻塞，条件变化（指纹变化）后才会再次出现。
 	a.CheckMigration()
 	a.StartScheduler()

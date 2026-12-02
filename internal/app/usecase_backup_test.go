@@ -76,8 +76,8 @@ func TestBackupUsecase_LocalAutoAndWebDAVRoundTrip(t *testing.T) {
 	a.SetWebDAVHTTPClient(newFakeWebDAVClientForApp("bob", "top-secret-pass"))
 
 	// 先写入一条区分性设置。
-	if err := a.SetThemeMode(verge.ThemeDark); err != nil {
-		t.Fatalf("SetThemeMode: %v", err)
+	if err := a.SetGlassStyle(verge.GlassStyleSolid); err != nil {
+		t.Fatalf("SetGlassStyle solid: %v", err)
 	}
 
 	entry, err := a.CreateLocalBackup()
@@ -85,16 +85,16 @@ func TestBackupUsecase_LocalAutoAndWebDAVRoundTrip(t *testing.T) {
 		t.Fatalf("CreateLocalBackup: %v", err)
 	}
 
-	// 改写配置后恢复，应还原为 dark。
-	if err := a.SetThemeMode(verge.ThemeLight); err != nil {
-		t.Fatalf("SetThemeMode light: %v", err)
+	// 改写配置后恢复，应还原为 solid。
+	if err := a.SetGlassStyle(verge.GlassStyleLens); err != nil {
+		t.Fatalf("SetGlassStyle lens: %v", err)
 	}
 	if err := a.RestoreLocalBackup(entry.Name); err != nil {
 		t.Fatalf("RestoreLocalBackup: %v", err)
 	}
 	cfg, err := verge.Load(verge.Path(dir))
-	if err != nil || cfg.ThemeMode != verge.ThemeDark {
-		t.Fatalf("ThemeMode after restore = %q (err=%v), want dark", cfg.ThemeMode, err)
+	if err != nil || cfg.GlassStyle != verge.GlassStyleSolid {
+		t.Fatalf("GlassStyle after restore = %q (err=%v), want solid", cfg.GlassStyle, err)
 	}
 
 	// 自动备份变更防抖触发。

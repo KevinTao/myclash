@@ -98,14 +98,6 @@ func (a *App) SetLanguage(lang string) error {
 	})
 }
 
-// SetThemeMode 切换浅色/深色/跟随系统主题模式并持久化（ST-21）。
-func (a *App) SetThemeMode(mode string) error {
-	return a.UpdateSettings(func(cfg *verge.Config) error {
-		cfg.ThemeMode = mode
-		return nil
-	})
-}
-
 // SetGlassStyle 切换 goglass 组件风格（solid/liquid/lens）并持久化。
 func (a *App) SetGlassStyle(style string) error {
 	return a.UpdateSettings(func(cfg *verge.Config) error {
@@ -157,7 +149,6 @@ func (a *App) publishSettingsConfig(cfg verge.Config, uiSt uistate.SettingsState
 	}
 	a.publish(func(s *Snapshot) {
 		s.Verge = Settings{
-			ThemeMode:           cfg.ThemeMode,
 			GlassStyle:          cfg.GlassStyle,
 			Language:            cfg.Language,
 			StartPage:           cfg.StartPage,

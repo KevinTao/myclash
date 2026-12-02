@@ -39,15 +39,13 @@ type RunState struct {
 
 // Settings 是界面直接读取的偏好。
 type Settings struct {
-	// ThemeMode 取 light、dark 或 system。
-	ThemeMode string
 	// GlassStyle 取 solid、liquid 或 lens。
 	GlassStyle string
 	// Language 是 BCP 47 标签；空表示跟随系统。
 	Language string
 	// StartPage 是启动时显示的页面路径。
 	StartPage string
-	// TrayClick 取 showWindow、menu 或 none。
+	// TrayClick 取 popover、showWindow、menu 或 none。
 	TrayClick string
 	// AutoCloseConnection 控制切换节点、模式或系统代理时是否自动断开活动连接。
 	AutoCloseConnection bool
@@ -207,11 +205,21 @@ type TestProgress struct {
 	Total int
 }
 
+// ProxyRouteNode 是地球航线使用的具体代理节点元数据。
+type ProxyRouteNode struct {
+	// Region 是从节点名解析出的地区。
+	Region RegionRef
+	// DialerProxy 是此节点连接前经过的代理或策略组。
+	DialerProxy string
+}
+
 // ProxiesView 是代理页的展示数据。
 type ProxiesView struct {
 	// Groups 是全部策略组；组顺序保持不变，成员已按偏好排序与筛选。
 	// 过滤只会清空组的成员，不会删除组本身，保证当前选择所在组始终存在。
 	Groups []GroupView
+	// RouteNodes 保存未过滤的具体代理节点，包含不属于任何策略组的中转节点。
+	RouteNodes map[string]ProxyRouteNode
 	// Regions 是活动组的地区计数，供地区筛选条使用。
 	Regions []RegionFacet
 	// Prefs 是当前视图偏好。
@@ -394,7 +402,7 @@ type Snapshot struct {
 func DefaultSnapshot() Snapshot {
 	return Snapshot{
 		Run:      RunState{Phase: PhaseNotRunning, Mode: "rule"},
-		Verge:    Settings{ThemeMode: "system", GlassStyle: "liquid", StartPage: "/", AutoCloseConnection: true},
+		Verge:    Settings{GlassStyle: "liquid", StartPage: "/", AutoCloseConnection: true},
 		Proxies:  ProxiesView{Prefs: defaultProxiesPrefs()},
 		Conns:    defaultConnectionsVM(),
 		Logs:     defaultLogsVM(),

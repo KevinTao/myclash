@@ -33,7 +33,7 @@ func TestProxies_ParsesGroupsAndDelays(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"proxies":{
 			"GLOBAL":{"type":"Selector","now":"HK 01","all":["HK 01","JP 01"]},
-			"HK 01":{"type":"Shadowsocks","history":[{"time":"2026-11-11T00:00:00Z","delay":120}]},
+			"HK 01":{"type":"Shadowsocks","dialer-proxy":"JP 01","history":[{"time":"2026-11-11T00:00:00Z","delay":120}]},
 			"JP 01":{"type":"Shadowsocks","alive":true}
 		}}`))
 	})
@@ -51,8 +51,31 @@ func TestProxies_ParsesGroupsAndDelays(t *testing.T) {
 	if d := got["HK 01"].LastDelay(); d != 120 {
 		t.Fatalf("延迟 = %d, want 120", d)
 	}
+	if relay := got["HK 01"].DialerProxy; relay != "JP 01" {
+		t.Fatalf("dialer-proxy = %q, want JP 01", relay)
+	}
 	if d := got["JP 01"].LastDelay(); d != 0 {
 		t.Fatalf("无历史记录 LastDelay = %d, want 0", d)
+	}
+}
+
+func TestProxyProviderNodes_DecodesDialerProxy(t *testing.T) {
+	c := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/providers/proxies" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		_, _ = w.Write([]byte(`{"providers":{
+			"feed":{"proxies":[{"name":"Tokyo","type":"Socks5","dialer-proxy":"Entry"}]},
+			"other":{"proxies":[{"name":"Tokyo","type":"Socks5","dialer-proxy":"Other entry"},
+				{"name":"Los Angeles","type":"Socks5","dialer-proxy":"Entry"}]}
+		}}`))
+	})
+	nodes, err := c.ProxyProviderNodes(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nodes["Los Angeles"].DialerProxy != "Entry" || nodes["Tokyo"].DialerProxy != "" {
+		t.Fatalf("订阅节点的中转信息有误：%+v", nodes)
 	}
 }
 

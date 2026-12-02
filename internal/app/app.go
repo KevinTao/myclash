@@ -239,6 +239,11 @@ type App struct {
 	sysproxyCancel context.CancelFunc
 	// trafficCancel 停止流量采样；由 mu 保护。
 	trafficCancel context.CancelFunc
+	// sysInfoCancel 停止首页资源采样；由 mu 保护。
+	sysInfoCancel context.CancelFunc
+	// idleMemoryTimer 与 reclaimIdleMemory 由 mu 保护。退出时禁用回收回调。
+	idleMemoryTimer   *time.Timer
+	reclaimIdleMemory func()
 
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
@@ -284,7 +289,8 @@ func New() *App {
 				}).Show()
 			})
 		},
-		ifaceLister: listInterfaceNames,
+		ifaceLister:       listInterfaceNames,
+		reclaimIdleMemory: reclaimIdleMemory,
 	}
 	a.pickPort = func(preferred int) (int, error) {
 		return ports.Pick(DefaultProxyHost, preferred, 20)

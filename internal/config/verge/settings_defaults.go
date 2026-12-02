@@ -28,7 +28,7 @@ type TunnelRule struct {
 
 // ThemeSetting 描述自定义主题预设与令牌覆盖（ST-22）。
 type ThemeSetting struct {
-	// Preset 是内置主题预设标识，默认 default。
+	// Preset 是地球光照预设标识，默认 default。
 	Preset string `yaml:"preset,omitempty"`
 	// PrimaryColor 是主强调色（#RRGGBB）。
 	PrimaryColor string `yaml:"primary_color,omitempty"`

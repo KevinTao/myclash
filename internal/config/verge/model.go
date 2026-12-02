@@ -17,7 +17,7 @@ import (
 
 // Config 是应用设置。字段名与 Clash Verge 的 verge.yaml 一致。
 type Config struct {
-	// ThemeMode 取 light、dark 或 system；空表示跟随系统。
+	// ThemeMode 保留旧配置字段，读写时统一为 dark。
 	ThemeMode string `yaml:"theme_mode"`
 	// GlassStyle 控制 goglass 组件材质风格：solid、liquid 或 lens。
 	GlassStyle string `yaml:"glass_style,omitempty"`
@@ -25,7 +25,7 @@ type Config struct {
 	Language string `yaml:"language"`
 	// StartPage 是启动时显示的页面路径。
 	StartPage string `yaml:"start_page"`
-	// TrayClick 取 showWindow、menu 或 none。
+	// TrayClick 取 popover、showWindow、menu 或 none。
 	TrayClick string `yaml:"tray_event"`
 	// EnableGlobalMerge 控制全局 Merge 是否启用；nil 表示文件存在即启用。
 	EnableGlobalMerge *bool `yaml:"enable_global_merge,omitempty"`
@@ -176,17 +176,20 @@ type TunSettings struct {
 
 // 设置项的默认值与合法取值。
 const (
-	ThemeSystem = "system"
-	ThemeLight  = "light"
-	ThemeDark   = "dark"
+	ThemeDark = "dark"
 
 	GlassStyleSolid  = "solid"
 	GlassStyleLiquid = "liquid"
 	GlassStyleLens   = "lens"
 
+	// TrayPopover 左键托盘图标弹出/收起快捷面板。
+	TrayPopover = "popover"
+	// TrayShowWindow 左键托盘图标显示并聚焦主窗口。
 	TrayShowWindow = "showWindow"
-	TrayMenu       = "menu"
-	TrayNone       = "none"
+	// TrayMenu 左键托盘图标弹出原生托盘菜单。
+	TrayMenu = "menu"
+	// TrayNone 左键托盘图标不执行操作。
+	TrayNone = "none"
 
 	DefaultStartPage = "/"
 
@@ -215,10 +218,10 @@ const (
 // Default 返回默认设置：跟随系统外观与语言、启动进首页、点击托盘显示窗口。
 func Default() Config {
 	return Config{
-		ThemeMode:                  ThemeSystem,
+		ThemeMode:                  ThemeDark,
 		GlassStyle:                 GlassStyleLiquid,
 		StartPage:                  DefaultStartPage,
-		TrayClick:                  TrayShowWindow,
+		TrayClick:                  TrayPopover,
 		Tun:                        DefaultTun(),
 		ProxyGuardDuration:         DefaultProxyGuardDuration,
 		ProxyHost:                  DefaultProxyHost,
@@ -403,18 +406,16 @@ func Path(dir string) string { return filepath.Join(dir, "verge.yaml") }
 // Normalize 把非法或缺失的值回落到默认值，并保证 StartPage 非空。
 func (c Config) Normalize() Config {
 	out := c
-	if out.ThemeMode != ThemeLight && out.ThemeMode != ThemeDark {
-		out.ThemeMode = ThemeSystem
-	}
+	out.ThemeMode = ThemeDark
 	switch out.GlassStyle {
 	case GlassStyleSolid, GlassStyleLiquid, GlassStyleLens:
 	default:
 		out.GlassStyle = GlassStyleLiquid
 	}
 	switch out.TrayClick {
-	case TrayShowWindow, TrayMenu, TrayNone:
+	case TrayPopover, TrayShowWindow, TrayMenu, TrayNone:
 	default:
-		out.TrayClick = TrayShowWindow
+		out.TrayClick = TrayPopover
 	}
 	if out.StartPage == "" {
 		out.StartPage = DefaultStartPage

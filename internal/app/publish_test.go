@@ -3,10 +3,58 @@ package app
 import (
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
 )
+
+func TestCommit_ReclaimsMemoryOnlyAfterTakeoverStops(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := newTestApp()
+		var reclaims atomic.Int32
+		a.reclaimIdleMemory = func() { reclaims.Add(1) }
+		update := func(system, tun bool) {
+			a.set(func(s *Snapshot) {
+				s.Sysproxy.Enabled = system
+				s.System.Tun.Active = tun
+			})
+			a.flush()
+		}
+		waitForReclaim := func() {
+			time.Sleep(idleMemoryDelay + time.Nanosecond)
+			synctest.Wait()
+		}
+
+		update(true, true)
+		update(false, true)
+		waitForReclaim()
+		if reclaims.Load() != 0 {
+			t.Fatal("TUN 仍在接管时不应回收")
+		}
+
+		update(false, false)
+		update(true, false)
+		waitForReclaim()
+		if reclaims.Load() != 0 {
+			t.Fatal("重新开启后应取消待回收任务")
+		}
+
+		update(false, false)
+		synctest.Wait()
+		if reclaims.Load() != 0 {
+			t.Fatal("应在关闭动画结束后回收")
+		}
+		waitForReclaim()
+		update(false, false)
+		waitForReclaim()
+		if count := reclaims.Load(); count != 1 {
+			t.Fatalf("持续关闭只应回收一次，实际 %d 次", count)
+		}
+	})
+}
 
 func TestPublish_MultipleChanges_CommitOnce(t *testing.T) {
 	t.Parallel()

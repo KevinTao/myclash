@@ -13,6 +13,28 @@ import (
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
+func TestProxyRouteNodes_KeepsStandaloneDialerAcrossFilters(t *testing.T) {
+	a := NewWithState(DefaultSnapshot())
+	a.schedule = func(*App) {}
+	proxies := map[string]client.Proxy{
+		"PROXY":  {Type: "Selector", Now: "🇯🇵 东京", All: []string{"🇯🇵 东京"}},
+		"🇯🇵 东京":  {Type: "Socks5", DialerProxy: "🇭🇰 香港"},
+		"🇭🇰 香港":  {Type: "Trojan"},
+		"DIRECT": {Type: "Direct"},
+	}
+	a.publishReady(context.Background(), nil, proxies)
+	a.flush()
+	a.SetProxyQuery("no matches")
+	a.flush()
+	view := a.Snapshot().Proxies
+	if len(view.Groups[0].Nodes) != 0 {
+		t.Fatalf("预期代理页已过滤节点，得到 %+v", view.Groups[0])
+	}
+	if len(view.RouteNodes) != 2 || view.RouteNodes["🇯🇵 东京"].DialerProxy != "🇭🇰 香港" || view.RouteNodes["🇭🇰 香港"].Region.Code != "HK" {
+		t.Fatalf("航线应保留出口与独立中转节点，得到 %+v", view.RouteNodes)
+	}
+}
+
 func TestStartKernel_PublishesGroupsAndRows(t *testing.T) {
 	t.Parallel()
 

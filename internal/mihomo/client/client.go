@@ -26,12 +26,16 @@ const (
 
 // Proxy 是一个代理或策略组的运行状态。
 type Proxy struct {
+	// Name 是内核返回的名称，订阅节点列表依赖此字段索引。
+	Name string `json:"name"`
 	// Type 是内核给出的类型名，如 Selector、URLTest、Direct。
 	Type string `json:"type"`
 	// Now 是策略组当前选中的节点名。
 	Now string `json:"now"`
 	// All 是策略组的全部成员名。
 	All []string `json:"all"`
+	// DialerProxy 是建立此节点连接前需要经过的代理或策略组。
+	DialerProxy string `json:"dialer-proxy"`
 	// Alive 是节点最近一次健康检查是否可用。
 	Alive bool `json:"alive"`
 	// History 是最近的延迟记录，最后一条为最新。
@@ -99,6 +103,31 @@ func (c *Client) Proxies(ctx context.Context) (map[string]Proxy, error) {
 	return out.Proxies, nil
 }
 
+// ProxyProviderNodes 返回订阅提供的代理节点。内核在独立端点提供这些节点的元数据。
+func (c *Client) ProxyProviderNodes(ctx context.Context) (map[string]Proxy, error) {
+	var out struct {
+		Providers map[string]struct {
+			Proxies []Proxy `json:"proxies"`
+		} `json:"providers"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/providers/proxies", nil, &out); err != nil {
+		return nil, err
+	}
+	nodes := make(map[string]Proxy)
+	for _, provider := range out.Providers {
+		for _, node := range provider.Proxies {
+			if existing, ok := nodes[node.Name]; ok && existing.DialerProxy != node.DialerProxy {
+				// 同名节点无法从策略组的成员名区分，保留名称并忽略有歧义的中转设置。
+				existing.DialerProxy = ""
+				nodes[node.Name] = existing
+				continue
+			}
+			nodes[node.Name] = node
+		}
+	}
+	return nodes, nil
+}
+
 // Select 在策略组 group 中选择节点 node。
 func (c *Client) Select(ctx context.Context, group, node string) error {
 	body := map[string]string{"name": node}
@@ -121,6 +150,24 @@ func (c *Client) Delay(ctx context.Context, name, testURL string, timeoutMS int)
 
 // do 发起一次请求并解析 JSON 响应。
 func (c *Client) do(ctx context.Context, method, path string, body any, out any) error {
+	return c.doResponse(ctx, method, path, body, func(reader io.Reader) error {
+		data, err := io.ReadAll(reader)
+		if err != nil {
+			return errs.Wrap(errs.KindCoreNotReady, "读取内核响应", err)
+		}
+		if out != nil {
+			if err := json.Unmarshal(data, out); err != nil {
+				return errs.Wrap(errs.KindCoreNotReady, "解析内核响应", err)
+			}
+		}
+		return nil
+	})
+}
+
+// doResponse 共用请求、鉴权及响应体大小限制，允许调用方流式读取成功响应。
+func (c *Client) doResponse(
+	ctx context.Context, method, path string, body any, decode func(io.Reader) error,
+) error {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -147,19 +194,14 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
-	if err != nil {
-		return errs.Wrap(errs.KindCoreNotReady, "读取内核响应", err)
-	}
+	reader = io.LimitReader(resp.Body, maxBodyBytes)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		data, err := io.ReadAll(reader)
+		if err != nil {
+			return errs.Wrap(errs.KindCoreNotReady, "读取内核响应", err)
+		}
 		return errs.Wrap(errs.KindCoreNotReady, "内核返回错误",
 			fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data))))
 	}
-	if out == nil {
-		return nil
-	}
-	if err := json.Unmarshal(data, out); err != nil {
-		return errs.Wrap(errs.KindCoreNotReady, "解析内核响应", err)
-	}
-	return nil
+	return decode(reader)
 }

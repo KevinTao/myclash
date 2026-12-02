@@ -319,7 +319,7 @@ func (a *App) applyRuntimeConfig(
 			if refreshed, ok := a.refreshAfterReplay(cli); ok {
 				proxies = refreshed
 			}
-			a.publishReady(proxies)
+			a.publishReady(ctx, cli, proxies)
 			a.startTraffic(cli)
 		}
 	}

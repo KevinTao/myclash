@@ -20,7 +20,7 @@ func TestUpdateSettings_PersistsAndPublishesSnapshot(t *testing.T) {
 		t.Fatalf("RefreshSettings: %v", err)
 	}
 	a.flush()
-	if got := a.Snapshot().Settings; got.Config.MixedPort != verge.DefaultMixedPort ||
+	if got := a.Snapshot().Settings; got.Config.MixedPort != verge.DefaultMixedPort || got.Config.ThemeMode != verge.ThemeDark ||
 		got.ActiveGroup != uistate.DefaultSettingsGroup || got.AppVersion != "0.5.0" {
 		t.Fatalf("初始 Settings 快照异常：%+v", got)
 	}
@@ -28,7 +28,6 @@ func TestUpdateSettings_PersistsAndPublishesSnapshot(t *testing.T) {
 	err := a.UpdateSettings(func(cfg *verge.Config) error {
 		cfg.AllowLAN = true
 		cfg.MixedPort = 7899
-		cfg.ThemeMode = verge.ThemeDark
 		cfg.AutoCloseConnection = verge.Bool(false)
 		return nil
 	})
@@ -41,7 +40,7 @@ func TestUpdateSettings_PersistsAndPublishesSnapshot(t *testing.T) {
 	if !snap.Settings.Config.AllowLAN || snap.Settings.Config.MixedPort != 7899 {
 		t.Fatalf("Settings 快照未更新：%+v", snap.Settings.Config)
 	}
-	if snap.Verge.ThemeMode != verge.ThemeDark || snap.Verge.AutoCloseConnection {
+	if snap.Verge.AutoCloseConnection {
 		t.Fatalf("Verge 视图未同步：%+v", snap.Verge)
 	}
 

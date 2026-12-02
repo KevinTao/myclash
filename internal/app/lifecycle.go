@@ -13,6 +13,8 @@ func (a *App) Shutdown() error {
 	a.shutdownOnce.Do(func() {
 		slog.Info("应用正在关闭并清理运行环境")
 		a.StopScheduler()
+		a.SetSysInfoActive(false)
+		a.stopIdleMemoryReclaim()
 		// 退出顺序：停内核 → 清系统代理 → 拆 TUN → 断开 helper → flush 日志。
 		a.shutdownCleanup()
 		a.closeAppLogger()

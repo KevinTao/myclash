@@ -22,6 +22,23 @@ func (a *App) publish(apply func(*Snapshot)) {
 
 // flush 在主线程应用队列中的全部变更，然后重绘一次。
 func (a *App) flush() {
+	// 保持 scheduled，直到主线程真正取得队列。主线程繁忙时，后台发布者
+	// 继续合并更新，避免每 16ms 再启动一个阻塞在 RunOnMain 上的协程。
+	if a.window() != nil {
+		mygo.RunOnMain(func() {
+			if a.commitPending() {
+				if win := a.window(); win != nil {
+					win.Invalidate()
+				}
+			}
+		})
+		return
+	}
+	a.commitPending()
+}
+
+// commitPending 批量合并队列中的快照变更并触发一次订阅者通知。
+func (a *App) commitPending() bool {
 	a.queueMu.Lock()
 	pending := a.queue
 	a.queue = nil
@@ -29,27 +46,19 @@ func (a *App) flush() {
 	a.queueMu.Unlock()
 
 	if len(pending) == 0 {
-		return
+		return false
 	}
 
-	commit := func() {
-		a.mu.Lock()
-		for _, apply := range pending {
-			apply(&a.snap)
-		}
-		a.mu.Unlock()
-		a.commits.Add(1)
-		a.notifySnapshot()
+	a.mu.Lock()
+	hadTakeover := a.snap.ProxyTakeoverEnabled()
+	for _, apply := range pending {
+		apply(&a.snap)
 	}
-
-	if a.window() == nil {
-		commit()
-		return
-	}
-	mygo.RunOnMain(func() {
-		commit()
-		a.window().Invalidate()
-	})
+	a.updateIdleMemoryTimerLocked(hadTakeover)
+	a.mu.Unlock()
+	a.commits.Add(1)
+	a.notifySnapshot()
+	return true
 }
 
 // set 是 publish 的便捷形式，用于单字段更新。

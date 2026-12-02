@@ -119,6 +119,8 @@ func (a *App) StartNetDiag() {
 	if cli == nil {
 		cli, usingProxy = a.newNetDiagClient()
 	}
+	snap := a.Snapshot()
+	tunEnabled := snap.System.Tun.Enabled || snap.System.Tun.Active
 
 	sites := defaultNetDiagSites()
 	for i := range sites {
@@ -131,6 +133,9 @@ func (a *App) StartNetDiag() {
 
 	go func() {
 		defer cancel()
+		if !customClient {
+			defer cli.CloseIdleConnections()
+		}
 		var wg sync.WaitGroup
 
 		wg.Add(1)
@@ -154,7 +159,7 @@ func (a *App) StartNetDiag() {
 						s.NetDiag.Lon = res.lon
 					}
 					// 未走代理直连时，本次结果同时就是本机真实物理位置。
-					if !usingProxy && !customClient {
+					if !usingProxy && !tunEnabled && !customClient {
 						if res.ip != "" {
 							s.NetDiag.LocalIP = res.ip
 						}
@@ -172,12 +177,12 @@ func (a *App) StartNetDiag() {
 		}()
 
 		// 走代理时额外做一次直连探测，获取本机物理位置作为 3D 地球航线起点。
-		if usingProxy && !customClient {
+		if usingProxy && !tunEnabled && !customClient {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				directCli := &http.Client{
-					Transport: &http.Transport{Proxy: nil},
+					Transport: &http.Transport{DisableKeepAlives: true},
 					Timeout:   4 * time.Second,
 				}
 				res := probePublicIP(ctx, directCli)

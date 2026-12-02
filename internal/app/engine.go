@@ -188,7 +188,7 @@ func (a *App) runKernel(
 	if refreshed, ok := a.refreshAfterReplay(cli); ok {
 		proxies = refreshed
 	}
-	a.publishReady(proxies)
+	a.publishReady(ctx, cli, proxies)
 	a.startTraffic(cli)
 	a.syncMode(eng)
 	a.onKernelReady(cli)
@@ -198,13 +198,15 @@ func (a *App) runKernel(
 // publishReady 把就绪状态与策略组写入快照。
 
 // publishReady 把就绪状态与策略组写入快照。
-func (a *App) publishReady(proxies map[string]client.Proxy) {
+func (a *App) publishReady(ctx context.Context, cli kernelClient, proxies map[string]client.Proxy) {
 	groups, nodes := groupViews(proxies)
+	routeNodes := proxyRouteNodes(ctx, cli, proxies, groups)
 	a.publish(func(s *Snapshot) {
 		s.Run.Phase = PhaseReady
 		s.Run.Failure = ""
 		s.Run.FailureDetail = ""
 		s.Run.Nodes = nodes
+		s.Proxies.RouteNodes = routeNodes
 		a.applyGroups(s, groups)
 	})
 }
@@ -277,8 +279,10 @@ func (a *App) SelectProxy(group, node string) {
 			return
 		}
 		groups, nodes := groupViews(proxies)
+		routeNodes := proxyRouteNodes(ctx, cli, proxies, groups)
 		a.publish(func(s *Snapshot) {
 			s.Run.Nodes = nodes
+			s.Proxies.RouteNodes = routeNodes
 			a.applyGroups(s, groups)
 		})
 		a.rememberSelection(group, node)

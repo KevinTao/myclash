@@ -17,8 +17,12 @@ func TestConnections_ParsesTotalsAndCount(t *testing.T) {
 		_, _ = w.Write([]byte(`{
 			"downloadTotal": 12345,
 			"uploadTotal": 678,
-			"memory": 4096,
-			"connections": [{}, {}, {}]
+			"connections": [
+				{"metadata":{"host":"example.com","other":["]",{"inner":true}]}},
+				{"chains":["节点A","节点B"]},
+				{}
+			],
+			"memory": 4096
 		}`))
 	}))
 	defer srv.Close()

@@ -22,18 +22,46 @@ func TestLoad_MissingFile_ReturnsDefaults(t *testing.T) {
 	}
 }
 
+func TestDefault_TrayClickIsPopover(t *testing.T) {
+	t.Parallel()
+
+	if got := verge.Default().TrayClick; got != verge.TrayPopover {
+		t.Fatalf("Default().TrayClick = %q, want %q", got, verge.TrayPopover)
+	}
+}
+
 func TestNormalize_IllegalValues_FallBack(t *testing.T) {
 	t.Parallel()
 
 	got := verge.Config{ThemeMode: "neon", TrayClick: "explode", StartPage: ""}.Normalize()
-	if got.ThemeMode != verge.ThemeSystem {
-		t.Fatalf("ThemeMode = %q, want %q", got.ThemeMode, verge.ThemeSystem)
+	if got.ThemeMode != verge.ThemeDark {
+		t.Fatalf("ThemeMode = %q, want %q", got.ThemeMode, verge.ThemeDark)
 	}
-	if got.TrayClick != verge.TrayShowWindow {
-		t.Fatalf("TrayClick = %q, want %q", got.TrayClick, verge.TrayShowWindow)
+	if got.TrayClick != verge.TrayPopover {
+		t.Fatalf("TrayClick = %q, want %q", got.TrayClick, verge.TrayPopover)
 	}
 	if got.StartPage != verge.DefaultStartPage {
 		t.Fatalf("StartPage = %q, want %q", got.StartPage, verge.DefaultStartPage)
+	}
+}
+
+func TestNormalize_EmptyTrayClick_FallsBackToPopover(t *testing.T) {
+	t.Parallel()
+
+	if got := (verge.Config{}).Normalize().TrayClick; got != verge.TrayPopover {
+		t.Fatalf("TrayClick = %q, want %q", got, verge.TrayPopover)
+	}
+}
+
+func TestNormalize_LegalTrayClicks_AreKept(t *testing.T) {
+	t.Parallel()
+
+	for _, want := range []string{
+		verge.TrayPopover, verge.TrayShowWindow, verge.TrayMenu, verge.TrayNone,
+	} {
+		if got := (verge.Config{TrayClick: want}).Normalize().TrayClick; got != want {
+			t.Fatalf("TrayClick = %q, want %q", got, want)
+		}
 	}
 }
 
@@ -67,7 +95,11 @@ func TestSave_KeepsUnknownKeys(t *testing.T) {
 		t.Fatalf("写入初始文件: %v", err)
 	}
 
-	if err := verge.Save(path, verge.Config{ThemeMode: verge.ThemeDark, StartPage: "/"}); err != nil {
+	cfg, err := verge.Load(path)
+	if err != nil || cfg.ThemeMode != verge.ThemeDark {
+		t.Fatalf("旧浅色配置读回 = %q (err=%v)，期望 dark", cfg.ThemeMode, err)
+	}
+	if err := verge.Save(path, cfg); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -75,8 +107,8 @@ func TestSave_KeepsUnknownKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取: %v", err)
 	}
-	if !strings.Contains(string(data), "clash_core") {
-		t.Fatalf("未知键被丢弃：%s", data)
+	if !strings.Contains(string(data), "clash_core") || !strings.Contains(string(data), "theme_mode: dark") {
+		t.Fatalf("保存时应保留未知键并写入深色模式：%s", data)
 	}
 }
 
