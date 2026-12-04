@@ -2,6 +2,7 @@ package app
 
 import (
 	"log/slog"
+	"slices"
 
 	"github.com/myclash/myclash/internal/config/uistate"
 )
@@ -57,8 +58,9 @@ func (a *App) rebuildProxies(s *Snapshot) {
 			prefs.ActiveGroup, groupNames(a.allGroups))
 	}
 	frozen := a.freezeDelayOrder(prefs)
-	view := buildProxiesViewWith(a.allGroups, prefs, frozen)
+	view := buildProxiesViewWith(a.allGroups, prefs, frozen, a.proxyFavorites)
 	view.RouteNodes = s.Proxies.RouteNodes
+	view.Selection = s.Proxies.Selection
 	view.Testing = a.testProgress
 	view.LocatedGroup = s.Proxies.LocatedGroup
 	view.LocateSeq = s.Proxies.LocateSeq
@@ -144,6 +146,47 @@ func (a *App) SetProxyFilter(filter string) {
 		a.rebuildProxies(s)
 	})
 	a.saveProxiesUIState(func(p *uistate.ProxiesState) { p.Filter = filter })
+}
+
+// SetProxyFavorite 保存一个节点的收藏状态，并刷新所有成员视图。
+func (a *App) SetProxyFavorite(name string, favorite bool) error {
+	if name == "" {
+		return nil
+	}
+	a.mu.RLock()
+	path := a.uistatePath
+	a.mu.RUnlock()
+
+	a.stateMu.Lock()
+	defer a.stateMu.Unlock()
+	if path != "" {
+		st, err := uistate.Load(path)
+		if err != nil {
+			return err
+		}
+		if favorite {
+			if !slices.Contains(st.Proxies.Favorites, name) {
+				st.Proxies.Favorites = append(st.Proxies.Favorites, name)
+			}
+		} else {
+			st.Proxies.Favorites = slices.DeleteFunc(st.Proxies.Favorites, func(saved string) bool { return saved == name })
+		}
+		if err := uistate.Save(path, st); err != nil {
+			return err
+		}
+	}
+	a.publish(func(s *Snapshot) {
+		if favorite {
+			if a.proxyFavorites == nil {
+				a.proxyFavorites = make(map[string]bool)
+			}
+			a.proxyFavorites[name] = true
+		} else {
+			delete(a.proxyFavorites, name)
+		}
+		a.rebuildProxies(s)
+	})
+	return nil
 }
 
 // SetProxyActiveGroup 切换活动组并持久化。组不存在时回退第一个组，

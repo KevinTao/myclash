@@ -75,8 +75,12 @@ type Input struct {
 	DNS DNSSettings
 	// Chains 是独立链式代理覆写层内容；无启用条目时不改动 proxies 与 proxy-groups。
 	Chains chains.Config
+	// ValidateChain 指定本次保存时必须能在 Merge/Script 处理后的配置中使用的链。
+	ValidateChain string
 	// Rules 是独立自定义规则覆写层内容；为空时不改动 rules 列表。
 	Rules rules.Config
+	// followSelector 是本次运行配置生成的当前代理选择器名称。
+	followSelector string
 	// doc 是当前阶段的文档节点，仅包内使用。
 	doc *yaml.Node
 	// tunKeys 是本次实际写入的 tun 子键，供权威回填使用。
@@ -93,6 +97,8 @@ type Output struct {
 	YAML []byte
 	// Discarded 是被界面字段回填覆盖的字段路径。
 	Discarded []string
+	// FollowSelector 是本次运行的内部选择器，空表示没有跟随当前代理的规则。
+	FollowSelector string
 }
 
 // Error 是带阶段与行号的管道错误。
@@ -143,6 +149,36 @@ var stages = []Stage{
 	{"validate", stageValidate},
 }
 
+// ChainCandidates 执行与实际链路校验相同的前置阶段，获取合并和脚本处理后的候选。
+func ChainCandidates(ctx context.Context, in Input) ([]chains.ProxyCandidate, []chains.ProxyCandidate, error) {
+	if err := prepareChainInputs(ctx, &in); err != nil {
+		return nil, nil, err
+	}
+	proxies, groups := chains.CandidatesFromDoc(in.doc)
+	return proxies, groups, nil
+}
+
+// ChainProbePlan 编译合并与脚本处理后的草稿，供独立进程拨号。
+func ChainProbePlan(ctx context.Context, in Input, oldName string, hops []string) (chains.ProbePlan, error) {
+	if err := prepareChainInputs(ctx, &in); err != nil {
+		return chains.ProbePlan{}, err
+	}
+	return chains.BuildProbePlan(in.doc, in.Chains, oldName, hops)
+}
+
+// prepareChainInputs 执行链路注入前与运行时共用的阶段。
+func prepareChainInputs(ctx context.Context, in *Input) error {
+	for _, st := range stages {
+		if st.Name == "chains" {
+			break
+		}
+		if err := st.Run(ctx, in); err != nil {
+			return &Error{Stage: st.Name, Line: errorLine(err), Err: err}
+		}
+	}
+	return nil
+}
+
 // Run 执行完整管道。失败时返回的 Output 只含 Discarded（若已生成）。
 func Run(ctx context.Context, in Input) (Output, error) {
 	out := Output{}
@@ -157,6 +193,7 @@ func Run(ctx context.Context, in Input) (Output, error) {
 	}
 	out.YAML = data
 	out.Discarded = in.discarded
+	out.FollowSelector = in.followSelector
 	return out, nil
 }
 

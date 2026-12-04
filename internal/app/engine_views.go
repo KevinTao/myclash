@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/myclash/myclash/internal/config/chains"
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
 
@@ -24,12 +25,12 @@ func groupViews(proxies map[string]client.Proxy) ([]GroupView, int) {
 	nodes := 0
 	for _, name := range names {
 		p := proxies[name]
-		if !groupTypes[toLower(p.Type)] {
+		if !groupTypes[toLower(p.Type)] || rules.IsFollowSelector(name) {
 			continue
 		}
 		members := make([]NodeView, 0, len(p.All))
 		for _, member := range p.All {
-			if builtinOutbound(member) {
+			if builtinOutbound(member) || rules.IsFollowSelector(member) {
 				continue
 			}
 			delay := 0
@@ -101,10 +102,10 @@ func proxyRouteNodes(
 	return nodes
 }
 
-// applyChainRouteRegions 为自定义名称的链式出口节点补充原落地跳点的地区信息。
+// applyChainRouteRegions 为链式出口与全部中间跳点补充原跳点的名称与地区信息。
 //
-// 当用户把链式节点命名为不含地区关键词的自定义名（如「办公专线」）时，
-// 首页 3D 地球仍能继承原落地跳点的地区坐标，完整绘制多跳航线。
+// 无论链式节点是自定义名（如「办公专线」）还是包含多个地区名（如「香港-洛杉矶」），
+// 出口节点与带 `[链名 #i]` 后缀的中间节点都以原跳点名解析坐标，完整绘制多跳航线。
 func applyChainRouteRegions(nodes map[string]ProxyRouteNode, cfg chains.Config) {
 	if len(nodes) == 0 || !cfg.HasEnabled() {
 		return
@@ -113,17 +114,17 @@ func applyChainRouteRegions(nodes map[string]ProxyRouteNode, cfg chains.Config) 
 		if !ch.Enabled || len(ch.Hops) < chains.MinHops {
 			continue
 		}
-		rn, ok := nodes[ch.Name]
-		if !ok {
-			continue
-		}
-		if rn.Region.Code != "" && rn.Region.Code != "OTHER" {
-			continue
-		}
-		exitHop := ch.Hops[len(ch.Hops)-1]
-		if exitRegion := parseRegion(exitHop); exitRegion.Code != "" && exitRegion.Code != "OTHER" {
-			rn.Region = exitRegion
-			nodes[ch.Name] = rn
+		curName := ch.Name
+		for i := len(ch.Hops) - 1; i >= 1 && curName != ""; i-- {
+			rn, ok := nodes[curName]
+			if !ok {
+				break
+			}
+			hopName := ch.Hops[i]
+			rn.GeoName = hopName
+			rn.Region = parseRegion(hopName)
+			nodes[curName] = rn
+			curName = rn.DialerProxy
 		}
 	}
 }

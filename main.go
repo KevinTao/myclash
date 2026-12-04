@@ -22,6 +22,7 @@ import (
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/enhance"
+	"github.com/myclash/myclash/internal/mihomo/chainprobe"
 	"github.com/myclash/myclash/internal/mihomo/client"
 	"github.com/myclash/myclash/internal/mihomo/corehost"
 	"github.com/myclash/myclash/internal/mihomo/embed"
@@ -44,6 +45,13 @@ var quitting atomic.Bool
 
 // main 组装应用状态、界面外壳、托盘与主窗口，然后把控制权交给 mygo。
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == chainprobe.Command {
+		if err := chainprobe.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+
 	// 脚本沙箱：由配置管道拉起，不初始化 UI、托盘或内核。
 	if len(os.Args) == 2 && os.Args[1] == "--script-sandbox" {
 		if err := enhance.RunSandbox(os.Stdin, os.Stdout); err != nil {
@@ -280,7 +288,9 @@ func setupWindow(a *app.App, shell *appui.Shell) {
 	_ = a.RefreshLocalBackups()
 	a.StartBackupScheduler()
 	a.CheckUpdateOnStartup()
-	// 每次打开应用时自动执行一次网络连通性检测；若内核正在启动则先等待就绪（最多 5 秒）。
+	// 启动后立即发起本机直连定位，避免切入系统代理或 TUN 时起点坐标尚未就绪；
+	// 随后待内核就绪（最多 5 秒）执行完整网络连通性检测。
+	a.EnsureLocalGeo()
 	go func() {
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {

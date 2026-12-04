@@ -22,7 +22,7 @@ func TestProxyRouteNodes_KeepsStandaloneDialerAcrossFilters(t *testing.T) {
 		"🇭🇰 香港":  {Type: "Trojan"},
 		"DIRECT": {Type: "Direct"},
 	}
-	a.publishReady(context.Background(), nil, proxies)
+	a.publishReady(context.Background(), nil, proxies, FollowProxyView{})
 	a.flush()
 	a.SetProxyQuery("no matches")
 	a.flush()
@@ -163,7 +163,7 @@ func TestRememberSelection_PersistsToIndex(t *testing.T) {
 		t.Fatalf("准备索引: %v", err)
 	}
 
-	a.rememberSelection("GLOBAL", "HK 01")
+	a.rememberSelection("u1", "GLOBAL", "HK 01")
 
 	back, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
 	if err != nil {
@@ -173,7 +173,7 @@ func TestRememberSelection_PersistsToIndex(t *testing.T) {
 	if at < 0 {
 		t.Fatal("找不到配置项")
 	}
-	if item.Selected["GLOBAL"] != "HK 01" {
+	if item.Selected["GLOBAL"] != "HK 01" || item.FollowProxy != (profiles.ProxySelection{Group: "GLOBAL", Node: "HK 01"}) {
 		t.Fatalf("记住的选择 = %v", item.Selected)
 	}
 }
@@ -432,6 +432,54 @@ func TestSelectProxy_ReadonlyGroupSkipsKernelRequest(t *testing.T) {
 	}
 	if got := cli.calls(); got != 1 {
 		t.Fatalf("可选组选择请求数 = %d, want 1", got)
+	}
+}
+
+type blockingSelectionClient struct {
+	fakeKernelClient
+	started chan struct{}
+	release chan struct{}
+}
+
+func (c *blockingSelectionClient) Select(ctx context.Context, group, node string) error {
+	if node == "JP 01" {
+		close(c.started)
+		<-c.release
+	}
+	return c.fakeKernelClient.Select(ctx, group, node)
+}
+
+func (*blockingSelectionClient) Proxies(context.Context) (map[string]client.Proxy, error) {
+	return nil, errors.New("代理列表暂不可用")
+}
+
+func TestSelectProxy_KeepsRequestOrderAndConfirmsSuccessfulWriteWithoutReadback(t *testing.T) {
+	a := newTestApp()
+	a.publishReady(context.Background(), nil, sampleProxies(), FollowProxyView{})
+	a.flush()
+	cli := &blockingSelectionClient{started: make(chan struct{}), release: make(chan struct{})}
+	release := sync.OnceFunc(func() { close(cli.release) })
+	t.Cleanup(release)
+	a.SetKernel(&fakeEngine{}, cli, 7897)
+
+	a.SelectProxy("GLOBAL", "JP 01")
+	select {
+	case <-cli.started:
+	case <-time.After(time.Second):
+		t.Fatal("节点请求未到达内核")
+	}
+	a.flush()
+	if v := a.Snapshot().Proxies; !v.Selection.Pending || v.AllGroups[0].Now != "HK 01" {
+		t.Fatalf("待确认期间应保留实际选择：%+v", v)
+	}
+	a.SelectProxy("GLOBAL", "HK 01")
+	release()
+	waitSnapshot(t, a, func(s Snapshot) bool {
+		v := s.Proxies
+		return v.Selection.Node == "HK 01" && !v.Selection.Pending && !v.Selection.Failed && v.AllGroups[0].Now == "HK 01"
+	})
+	if len(cli.selects) != 2 || cli.selects[0] != "GLOBAL/JP 01" || cli.selects[1] != "GLOBAL/HK 01" {
+		t.Fatalf("内核写入顺序 = %q", cli.selects)
 	}
 }
 

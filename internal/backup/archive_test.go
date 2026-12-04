@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -15,6 +16,8 @@ func seedDataDir(t *testing.T) string {
 		"clash-verge.yaml":   "mixed-port: 7897\n",
 		"verge.yaml":         "theme_mode: dark\n",
 		"dns_config.yaml":    "enable: true\n",
+		"rules_config.yaml":  "prepend: []\n",
+		"chains_config.yaml": "chains: []\n",
 		"profiles.yaml":      "current: u1\n",
 		"profiles/u1.yaml":   "proxies: []\n",
 		"profiles/u2.yaml":   "proxies: []\n",
@@ -50,8 +53,8 @@ func TestCreateListRestoreExportImportAndPrune(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValidateZip: %v", err)
 	}
-	if len(m.Files) != 6 {
-		t.Fatalf("backed up files = %d, want 6 (%v)", len(m.Files), m.Files)
+	if m.SchemaVersion != 2 || len(m.Files) != 8 {
+		t.Fatalf("unexpected backup manifest: %+v", m)
 	}
 
 	// 篡改文件后恢复，应完整还原。
@@ -76,6 +79,15 @@ func TestCreateListRestoreExportImportAndPrune(t *testing.T) {
 	if err != nil || imported.Name != "exported.zip" {
 		t.Fatalf("ImportLocal: err=%v entry=%+v", err, imported)
 	}
+	if _, err := Restore(dir2, filepath.Join(BackupsDir(dir2), imported.Name)); err != nil {
+		t.Fatalf("restore imported backup: %v", err)
+	}
+	for name, want := range map[string]string{"rules_config.yaml": "prepend: []\n", "chains_config.yaml": "chains: []\n"} {
+		got, err := os.ReadFile(filepath.Join(dir2, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s after import and restore = %q, err=%v", name, got, err)
+		}
+	}
 
 	// 自动备份滚动清理：创建 4 个自动备份，MaxAuto=2，仅保留 2 个自动 + 1 个手动。
 	for i := 1; i <= 4; i++ {
@@ -98,6 +110,72 @@ func TestCreateListRestoreExportImportAndPrune(t *testing.T) {
 	}
 	if err := DeleteLocal(dir, entry.Name); err != nil {
 		t.Fatalf("DeleteLocal: %v", err)
+	}
+}
+
+func TestRestoreClearsOverlaysMissingFromBackup(t *testing.T) {
+	dir := t.TempDir()
+	e, err := Create(dir, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"rules_config.yaml", "chains_config.yaml"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Restore(dir, filepath.Join(BackupsDir(dir), e.Name)); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"rules_config.yaml", "chains_config.yaml"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s should be absent after restore, err=%v", name, err)
+		}
+	}
+}
+
+func TestRestoreRejectsIncompleteOrOldManifestBeforeChangingOverlays(t *testing.T) {
+	for name, entries := range map[string]map[string]string{
+		"old schema":        {ManifestFileName: `{"schema_version":1,"files":{}}`},
+		"missing file list": {ManifestFileName: `{"schema_version":2}`},
+		"unlisted overlay":  {ManifestFileName: `{"schema_version":2,"files":{}}`, "rules_config.yaml": "{}\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			overlay := filepath.Join(dir, "rules_config.yaml")
+			const original = "prepend: []\n"
+			if err := os.WriteFile(overlay, []byte(original), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			archive := filepath.Join(dir, "invalid.zip")
+			f, err := os.Create(archive)
+			if err != nil {
+				t.Fatal(err)
+			}
+			zw := zip.NewWriter(f)
+			for name, body := range entries {
+				w, err := zw.Create(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := w.Write([]byte(body)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := zw.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Restore(dir, archive); err == nil {
+				t.Fatal("accepted invalid backup")
+			}
+			got, err := os.ReadFile(overlay)
+			if err != nil || string(got) != original {
+				t.Fatalf("existing overlay changed: %q, err=%v", got, err)
+			}
+		})
 	}
 }
 
@@ -129,10 +207,10 @@ func TestValidateZip_RejectsZipSlipAndTamperedHash(t *testing.T) {
 	w1, _ := zw2.Create("verge.yaml")
 	_, _ = w1.Write([]byte("tampered"))
 	w2, _ := zw2.Create(ManifestFileName)
-	_, _ = w2.Write([]byte(`{"schema_version":1,"files":{"verge.yaml":"deadbeef"}}`))
+	_, _ = w2.Write([]byte(`{"schema_version":2,"files":{"verge.yaml":"deadbeef"}}`))
 	_ = zw2.Close()
 	_ = f2.Close()
-	if _, err := ValidateZip(badHashPath); err == nil {
-		t.Fatal("expected checksum mismatch error")
+	if _, err := ValidateZip(badHashPath); err == nil || !strings.Contains(err.Error(), "校验和不匹配") {
+		t.Fatalf("expected checksum mismatch error, got %v", err)
 	}
 }

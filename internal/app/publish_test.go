@@ -15,7 +15,7 @@ func TestCommit_ReclaimsMemoryOnlyAfterTakeoverStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newTestApp()
 		var reclaims atomic.Int32
-		a.reclaimIdleMemory = func() { reclaims.Add(1) }
+		a.reclaimIdleMemory = func(bool) { reclaims.Add(1) }
 		update := func(system, tun bool) {
 			a.set(func(s *Snapshot) {
 				s.Sysproxy.Enabled = system
@@ -52,6 +52,46 @@ func TestCommit_ReclaimsMemoryOnlyAfterTakeoverStops(t *testing.T) {
 		waitForReclaim()
 		if count := reclaims.Load(); count != 1 {
 			t.Fatalf("持续关闭只应回收一次，实际 %d 次", count)
+		}
+	})
+}
+
+func TestPageMemoryReclaim_DebouncesWhileProxyIsEnabled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := newTestApp()
+		reclaims := make(chan bool, 2)
+		a.reclaimIdleMemory = func(forPage bool) { reclaims <- forPage }
+		a.set(func(s *Snapshot) { s.Sysproxy.Enabled = true })
+		a.flush()
+
+		a.SchedulePageMemoryReclaim()
+		time.Sleep(idleMemoryDelay / 2)
+		a.SchedulePageMemoryReclaim()
+		a.set(func(s *Snapshot) { s.Run.Nodes++ })
+		a.flush()
+		time.Sleep(idleMemoryDelay/2 + time.Nanosecond)
+		synctest.Wait()
+		if len(reclaims) != 0 {
+			t.Fatal("应从最后一次切页开始计算回收延时")
+		}
+
+		time.Sleep(idleMemoryDelay / 2)
+		synctest.Wait()
+		select {
+		case forPage := <-reclaims:
+			if !forPage {
+				t.Fatal("应使用切页回收阈值")
+			}
+		default:
+			t.Fatal("切页稳定后应检查可回收内存")
+		}
+
+		a.SchedulePageMemoryReclaim()
+		a.stopIdleMemoryReclaim()
+		time.Sleep(idleMemoryDelay + time.Nanosecond)
+		synctest.Wait()
+		if len(reclaims) != 0 {
+			t.Fatal("退出时应取消待执行的回收任务")
 		}
 	})
 }

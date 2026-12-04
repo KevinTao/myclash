@@ -19,6 +19,8 @@ type RunState struct {
 	Phase Phase
 	// Mode 是代理模式（rule/global/direct）；未知值原样展示。
 	Mode string
+	// ModePending 是正在切换的分流模式；空表示没有待处理的切换。
+	ModePending string
 	// ModeError 是最近一次切换分流模式失败的可读原因；切换成功时清空。
 	ModeError string
 	// ModeRejectSeq 每次切换分流模式失败时递增，供界面触发回弹抖动反馈。
@@ -94,6 +96,8 @@ type NodeView struct {
 	Region RegionRef
 	// Testing 表示该节点正在测速；全部测速时同一节点在所有组里都为 true。
 	Testing bool
+	// Favorite 表示这个节点已收藏，跨策略组共享。
+	Favorite bool
 }
 
 // GroupStats 是由同一个组的完整成员列表派生的统计值；它不受搜索、
@@ -185,7 +189,7 @@ type ProxiesPrefs struct {
 	Sort string
 	// Density 取 detailed 或 compact。
 	Density string
-	// Filter 取 all、available、untested 或 attention。
+	// Filter 取 all、available、untested、attention 或 favorite。
 	Filter string
 	// Scope 取 group 或 all。
 	Scope string
@@ -211,6 +215,17 @@ type ProxyRouteNode struct {
 	Region RegionRef
 	// DialerProxy 是此节点连接前经过的代理或策略组。
 	DialerProxy string
+	// GeoName 是用于解析地理坐标的原始节点名；链式出口节点指向原落地跳点名，
+	// 避免自定义链名包含入口地名或不含地区关键词时误判坐标。
+	GeoName string
+}
+
+// ProxySelectionView 记录最新一次节点选择的目标和结果。
+type ProxySelectionView struct {
+	// Group 和 Node 是用户请求切换到的策略组与成员。
+	Group, Node string
+	// Pending 和 Failed 表示请求尚未确认或已失败。
+	Pending, Failed bool
 }
 
 // ProxiesView 是代理页的展示数据。
@@ -218,6 +233,10 @@ type ProxiesView struct {
 	// Groups 是全部策略组；组顺序保持不变，成员已按偏好排序与筛选。
 	// 过滤只会清空组的成员，不会删除组本身，保证当前选择所在组始终存在。
 	Groups []GroupView
+	// AllGroups 以原始顺序保留完整成员，供托盘快捷面板等独立视图使用。
+	AllGroups []GroupView
+	// Selection 是最新一次节点选择的进度与结果。
+	Selection ProxySelectionView
 	// RouteNodes 保存未过滤的具体代理节点，包含不属于任何策略组的中转节点。
 	RouteNodes map[string]ProxyRouteNode
 	// Regions 是活动组的地区计数，供地区筛选条使用。
@@ -362,6 +381,8 @@ type Snapshot struct {
 	Home HomeView
 	// Proxies 是代理页的数据。
 	Proxies ProxiesView
+	// FollowProxy 是跟随当前代理的已确认出口，等待绑定时没有成员。
+	FollowProxy FollowProxyView
 	// Sysproxy 是系统代理的状态。
 	Sysproxy SysproxyView
 	// Traffic 是实时与累计流量。

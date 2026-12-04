@@ -23,6 +23,7 @@ var SupportedTypes = []string{
 	"DOMAIN-SUFFIX",
 	"DOMAIN-KEYWORD",
 	"DOMAIN-REGEX",
+	"DOMAIN-WILDCARD",
 	"GEOSITE",
 	"GEOIP",
 	"IP-CIDR",
@@ -188,6 +189,7 @@ var canonicalTypeAliases = map[string]string{
 	"domain-keyword": "DOMAIN-KEYWORD",
 	"domainregex":    "DOMAIN-REGEX",
 	"domain-regex":   "DOMAIN-REGEX",
+	"domainwildcard": "DOMAIN-WILDCARD",
 	"ruleset":        "RULE-SET",
 	"rule-set":       "RULE-SET",
 	"ipcidr":         "IP-CIDR",
@@ -269,11 +271,25 @@ func ParseRule(raw string) (Rule, error) {
 	if trimmed == "" {
 		return Rule{}, errors.New("规则内容为空")
 	}
-	parts := splitRuleParts(trimmed)
+	head, rest, _ := strings.Cut(trimmed, ",")
+	ruleType := CanonicalType(head)
+	// Mihomo 将 DOMAIN-REGEX 的最后一段当作策略，正则本身可以包含逗号。
+	if ruleType == "DOMAIN-REGEX" {
+		at := strings.LastIndexByte(rest, ',')
+		if at < 0 {
+			return Rule{}, fmt.Errorf("规则缺少目标策略：%s", trimmed)
+		}
+		return NormalizeRuleStruct(Rule{Type: ruleType, Payload: rest[:at], Proxy: rest[at+1:]}), nil
+	}
+	var parts []string
+	if IsDomainRule(ruleType) {
+		parts = strings.Split(trimmed, ",")
+	} else {
+		parts = splitRuleParts(trimmed)
+	}
 	if len(parts) < 2 {
 		return Rule{}, fmt.Errorf("无法解析规则：%s", trimmed)
 	}
-	ruleType := CanonicalType(parts[0])
 	if !RequiresPayload(ruleType) {
 		return NormalizeRuleStruct(Rule{Type: ruleType, Proxy: parts[1]}), nil
 	}
@@ -310,9 +326,14 @@ func SameRule(a, b string) bool {
 	pa, errA := ParseRule(a)
 	pb, errB := ParseRule(b)
 	if errA == nil && errB == nil {
-		return strings.EqualFold(pa.Type, pb.Type) &&
-			strings.EqualFold(pa.Payload, pb.Payload) &&
-			strings.EqualFold(pa.Proxy, pb.Proxy)
+		if pa.Type != pb.Type || !strings.EqualFold(pa.Proxy, pb.Proxy) {
+			return false
+		}
+		if pa.Type == "DOMAIN-REGEX" {
+			// 正则转义（如 \d 与 \D）和内嵌区分大小写选项会改变匹配语义。
+			return pa.Payload == pb.Payload
+		}
+		return strings.EqualFold(pa.Payload, pb.Payload)
 	}
 	na, nb := NormalizeRaw(a), NormalizeRaw(b)
 	if na == "" || nb == "" {

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myclash/myclash/internal/config/chains"
 	"github.com/myclash/myclash/internal/config/profiles"
@@ -98,13 +100,13 @@ func TestChainCRUDAndRuntimeInjection(t *testing.T) {
 	if !strings.Contains(string(rtBody), "name: HK-SG-JP") {
 		t.Fatalf("runtime config missing HK-SG-JP:\n%s", string(rtBody))
 	}
-	// Enabling a chain with target group should auto-select it in profiles.yaml.
+	// Saving creates an available choice without persisting a manual selection.
 	savedIdx, err := profiles.LoadIndex(profiles.IndexPath(a.DataDir()))
 	if err != nil {
 		t.Fatalf("load index: %v", err)
 	}
-	if it, at := savedIdx.Find(uid); at < 0 || it.Selected["PROXY"] != "HK-SG-JP" {
-		t.Fatalf("expected PROXY auto-selected to HK-SG-JP, got %+v", it.Selected)
+	if it, at := savedIdx.Find(uid); at < 0 || len(it.Selected) != 0 {
+		t.Fatalf("expected PROXY selection unchanged, got %+v", it.Selected)
 	}
 
 	// Update chain name and hops.
@@ -147,11 +149,73 @@ func TestChainCRUDAndRuntimeInjection(t *testing.T) {
 	}
 }
 
+func TestChainSaveKeepsRuntimeChoiceUntilExplicitSwitch(t *testing.T) {
+	a, uid := setupChainTestApp(t)
+	core := &followProxyTestKernel{}
+	a.SetKernel(core, core, 7897)
+	item, err := a.profileItem(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.runKernel(core, core, []byte(chainTestProfileYAML), 7897, item)
+	a.flush()
+	// 模拟尚未写入配置索引的内核运行中选择。
+	if err := core.Select(context.Background(), "PROXY", "SG-01"); err != nil {
+		t.Fatal(err)
+	}
+	ch := chains.Chain{Name: "HK-JP", Hops: []string{"HK-01", "JP-Exit"}, Groups: []string{"PROXY"}}
+	if err := a.SaveChain(ChainEditInput{ProfileUID: uid, Chain: ch}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.ToggleChain(uid, ch.Name, true); err != nil {
+		t.Fatal(err)
+	}
+	a.flush()
+	snap := a.Snapshot()
+	group, _ := findGroup(snap.Proxies.AllGroups, "PROXY")
+	if group.Now != "SG-01" || !snap.CanSelectChain("PROXY", ch.Name) || snap.FollowProxy.Node != "" {
+		t.Fatalf("unexpected runtime after enabling chain: group=%+v follow=%+v", group, snap.FollowProxy)
+	}
+	if a.SelectChain("other-profile", "PROXY", ch.Name) || !a.SelectChain(uid, "PROXY", ch.Name) {
+		t.Fatal("chain should only switch in the subscription currently running")
+	}
+	a.mu.RLock()
+	done := a.proxySelectionTail
+	a.mu.RUnlock()
+	select {
+	case <-done:
+		a.flush()
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for the explicit chain selection")
+	}
+	item, err = a.profileItem(uid)
+	if err != nil || item.Selected["PROXY"] != ch.Name || item.FollowProxy.Node != ch.Name {
+		t.Fatalf("explicit choice was not saved: %+v, err=%v", item, err)
+	}
+}
+
+func TestChainCandidatesRespectSubscriptionMerge(t *testing.T) {
+	a, uid := setupChainTestApp(t)
+	writeTestFile(t, profiles.MergePath(a.DataDir(), uid), []byte("proxy-groups: [{name: Merged, type: select, proxies: [HK-01]}]\n"))
+	view, err := a.LoadProfileChains(uid)
+	if err != nil || len(view.GroupNames) != 1 || view.GroupNames[0] != "Merged" {
+		t.Fatalf("expected merged group, got %v, err=%v", view.GroupNames, err)
+	}
+}
+
 func TestApplyChainRouteRegionsInheritsExitRegion(t *testing.T) {
 	nodes := map[string]ProxyRouteNode{
 		"办公专线": {
 			Region:      parseRegion("办公专线"),
 			DialerProxy: "新加坡 01 [办公专线 #1]",
+		},
+		"香港-洛杉矶": {
+			Region:      parseRegion("香港-洛杉矶"),
+			DialerProxy: "🇯🇵 东京 01 [香港-洛杉矶 #1]",
+		},
+		"🇯🇵 东京 01 [香港-洛杉矶 #1]": {
+			Region:      parseRegion("东京 01 [香港-洛杉矶 #1]"),
+			DialerProxy: "香港 01",
 		},
 	}
 	cfg := chains.Config{
@@ -161,11 +225,22 @@ func TestApplyChainRouteRegionsInheritsExitRegion(t *testing.T) {
 				Enabled: true,
 				Hops:    []string{"香港 01", "新加坡 01", "🇯🇵 日本住宅"},
 			},
+			{
+				Name:    "香港-洛杉矶",
+				Enabled: true,
+				Hops:    []string{"香港 01", "🇯🇵 东京 01", "🇺🇸 洛杉矶 01"},
+			},
 		},
 	}
 	applyChainRouteRegions(nodes, cfg)
-	if got := nodes["办公专线"].Region.Code; got != "JP" {
-		t.Fatalf("inherited Region.Code = %q, want JP", got)
+	if got := nodes["办公专线"]; got.Region.Code != "JP" || got.GeoName != "🇯🇵 日本住宅" {
+		t.Fatalf("办公专线 = %+v, want Region.Code=JP GeoName=🇯🇵 日本住宅", got)
+	}
+	if got := nodes["香港-洛杉矶"]; got.Region.Code != "US" || got.GeoName != "🇺🇸 洛杉矶 01" {
+		t.Fatalf("香港-洛杉矶 = %+v, want Region.Code=US GeoName=🇺🇸 洛杉矶 01", got)
+	}
+	if got := nodes["🇯🇵 东京 01 [香港-洛杉矶 #1]"]; got.Region.Code != "JP" || got.GeoName != "🇯🇵 东京 01" {
+		t.Fatalf("中间跳点 = %+v, want Region.Code=JP GeoName=🇯🇵 东京 01", got)
 	}
 }
 

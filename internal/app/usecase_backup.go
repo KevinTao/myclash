@@ -59,11 +59,13 @@ func (a *App) createLocalBackup(auto bool) (backup.Entry, error) {
 		return backup.Entry{}, errs.Wrap(errs.KindInvalidConfig, "创建本地备份", errors.New("数据目录未初始化"))
 	}
 	a.publishBackupStatus("creating", "", "")
+	a.writeMu.Lock()
 	entry, err := backup.Create(dir, backup.CreateOptions{
 		AppVersion: fallbackString(a.Snapshot().Settings.AppVersion, "dev"),
 		Auto:       auto,
 		Now:        a.now,
 	})
+	a.writeMu.Unlock()
 	if err != nil {
 		a.publishBackupStatus("", err.Error(), "")
 		return backup.Entry{}, errs.Wrap(errs.KindUnknown, "创建本地备份", err)
@@ -93,11 +95,17 @@ func (a *App) RestoreLocalBackup(name string) error {
 func (a *App) restoreFromZip(zipPath string) error {
 	dir := a.DataDir()
 	a.publishBackupStatus("restoring", "", "")
-	if _, err := backup.Restore(dir, zipPath); err != nil {
+	a.kernelMu.Lock()
+	a.writeMu.Lock()
+	_, err := backup.Restore(dir, zipPath)
+	a.writeMu.Unlock()
+	a.kernelMu.Unlock()
+	if err != nil {
 		a.publishBackupStatus("", err.Error(), "")
 		return errs.Wrap(errs.KindInvalidConfig, "恢复备份", err)
 	}
 	_ = a.RefreshSettings()
+	a.RefreshProfiles()
 	a.reloadKernelIfRunning()
 	list, _ := backup.ListLocal(dir)
 	a.publish(func(s *Snapshot) {

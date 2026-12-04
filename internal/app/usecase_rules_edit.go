@@ -1,14 +1,15 @@
 package app
 
 import (
-	"context"
 	"errors"
 	"slices"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/myclash/myclash/internal/config/chains"
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/config/rules"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -83,7 +84,7 @@ type ProfileRulesView struct {
 
 // RulePolicyOptions 返回可用于规则目标策略下拉框的策略列表。
 func (a *App) RulePolicyOptions(uid string) []string {
-	var extra []string
+	extra := []string{rules.FollowCurrentPolicy}
 	if dir := a.DataDir(); dir != "" {
 		if idx, err := profiles.LoadIndex(profiles.IndexPath(dir)); err == nil {
 			if item, ok := resolveRuleProfile(idx, uid); ok {
@@ -148,6 +149,9 @@ func (a *App) AddRule(in RuleEditInput) error {
 		return errs.Wrap(errs.KindInvalidConfig, "校验规则", err)
 	}
 	if in.Target == RuleSaveTargetProfile {
+		if in.Rule.Proxy == rules.FollowCurrentPolicy {
+			return errs.Wrap(errs.KindInvalidConfig, "保存规则", errors.New("跟随当前代理仅支持自定义规则层"))
+		}
 		return a.mutateProfileRulesYAML(in.ProfileUID, func(body []byte) ([]byte, error) {
 			return rules.AddToYAML(body, in.Rule, in.Position)
 		}, "规则已新增", "已写入配置文件并重新加载生效。")
@@ -166,6 +170,9 @@ func (a *App) UpdateRule(in RuleEditInput) error {
 		return errs.Wrap(errs.KindInvalidConfig, "更新规则", errors.New("缺少原规则标识"))
 	}
 	if in.Target == RuleSaveTargetProfile {
+		if in.Rule.Proxy == rules.FollowCurrentPolicy {
+			return errs.Wrap(errs.KindInvalidConfig, "保存规则", errors.New("跟随当前代理仅支持自定义规则层"))
+		}
 		return a.mutateProfileRulesYAML(in.ProfileUID, func(body []byte) ([]byte, error) {
 			return rules.UpdateInYAML(body, in.OldRaw, in.Rule)
 		}, "规则已更新", "已更新配置文件并重新加载生效。")
@@ -190,10 +197,15 @@ func (a *App) DeleteRule(in RuleDeleteInput) error {
 	}, "规则已删除", "已通过自定义规则层移除并重新加载生效。")
 }
 
-// mutateCustomRules 在锁保护下修改自定义规则层：先用管道预校验，再重载内核，最后落盘。
+// mutateCustomRules 在锁保护下修改自定义规则层：校验编辑目标与当前配置后，保存并应用到当前内核。
 func (a *App) mutateCustomRules(
-	uid string, transform func(rules.Config) rules.Config, title, bodyMsg string,
-) error {
+	uid string, transform func(rules.Config) rules.Config, _, _ string,
+) (retErr error) {
+	defer func() {
+		if retErr != nil {
+			a.notify("error", "保存规则失败", logger.Sanitize(retErr.Error()), "")
+		}
+	}()
 	dir := a.DataDir()
 	if dir == "" {
 		return errNoDataDir
@@ -209,54 +221,30 @@ func (a *App) mutateCustomRules(
 	}
 	next := transform(cur)
 
-	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
+	chainsCfg, err := chains.Load(chains.Path(dir))
 	if err != nil {
-		return errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
+		return errs.Wrap(errs.KindInvalidConfig, "读取链式代理配置", err)
 	}
-	if err := a.applyCustomRulesToTarget(dir, idx, uid, next); err != nil {
+	path := rules.Path(dir)
+	edit := globalOverlayEdit{rules: next, chains: chainsCfg}
+	save := func() error { return rules.Save(path, next) }
+	if err := a.saveGlobalOverlay(dir, uid, edit, path, save); err != nil {
 		return err
-	}
-	if err := rules.Save(rules.Path(dir), next); err != nil {
-		return errs.Wrap(errs.KindUnknown, "保存自定义规则", err)
 	}
 	a.RefreshRules()
-	a.notify("success", title, bodyMsg, "")
+	a.TriggerAutoBackupOnChange()
 	return nil
-}
-
-// applyCustomRulesToTarget 用新的自定义规则层验证并应用到目标配置（若是当前配置则热重载内核）。
-func (a *App) applyCustomRulesToTarget(
-	dir string, idx profiles.Index, uid string, next rules.Config,
-) error {
-	item, ok := resolveRuleProfile(idx, uid)
-	if !ok {
-		if uid != "" {
-			return errs.Wrap(errs.KindInvalidConfig, "修改自定义规则", errors.New("找不到目标配置"))
-		}
-		return nil
-	}
-	body, err := profiles.ReadItemBody(dir, item)
-	if err != nil {
-		return errs.Wrap(errs.KindInvalidConfig, "读取配置正文", err)
-	}
-	inputs, err := a.loadOverrideInputs(item)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
-	defer cancel()
-	out, err := a.runPipelineWithRules(ctx, body, a.preferredPort(), item, inputs, next)
-	if err != nil {
-		return err
-	}
-	isCurrent := item.UID == idx.Current
-	return a.applyEditedBody(ctx, item.UID, isCurrent, item.Selected, out)
 }
 
 // mutateProfileRulesYAML 在锁保护下直接修改目标配置 YAML：先管道预校验，再重载内核，最后落盘。
 func (a *App) mutateProfileRulesYAML(
-	uid string, transform func([]byte) ([]byte, error), title, bodyMsg string,
-) error {
+	uid string, transform func([]byte) ([]byte, error), _, _ string,
+) (retErr error) {
+	defer func() {
+		if retErr != nil {
+			a.notify("error", "保存规则失败", logger.Sanitize(retErr.Error()), "")
+		}
+	}()
 	dir := a.DataDir()
 	if dir == "" {
 		return errNoDataDir
@@ -289,10 +277,6 @@ func (a *App) mutateProfileRulesYAML(
 		return err
 	}
 	a.RefreshRules()
-	if item.Type == profiles.SourceRemote {
-		bodyMsg = savedBodyNotice(item)
-	}
-	a.notify("success", title, bodyMsg, "")
 	return nil
 }
 

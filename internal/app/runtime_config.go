@@ -55,31 +55,9 @@ func (a *App) prepareRuntimeConfig(
 func (a *App) runPipeline(
 	ctx context.Context, body []byte, port int, item profiles.Item, in overrideInputs,
 ) (enhance.Output, error) {
-	return a.runPipelineWithOverlays(ctx, body, port, item, in, a.rulesPipelineInput(), a.chainsPipelineInput())
-}
-
-// runPipelineWithRules 用指定的自定义规则覆写层执行一次管道，供保存规则前预校验。
-func (a *App) runPipelineWithRules(
-	ctx context.Context,
-	body []byte,
-	port int,
-	item profiles.Item,
-	in overrideInputs,
-	rulesCfg rules.Config,
-) (enhance.Output, error) {
-	return a.runPipelineWithOverlays(ctx, body, port, item, in, rulesCfg, a.chainsPipelineInput())
-}
-
-// runPipelineWithChains 用指定的链式代理覆写层执行一次管道，供保存链式节点前预校验。
-func (a *App) runPipelineWithChains(
-	ctx context.Context,
-	body []byte,
-	port int,
-	item profiles.Item,
-	in overrideInputs,
-	chainsCfg chains.Config,
-) (enhance.Output, error) {
-	return a.runPipelineWithOverlays(ctx, body, port, item, in, a.rulesPipelineInput(), chainsCfg)
+	return a.runPipelineWithOverlays(ctx, body, port, item, in, globalOverlayEdit{
+		rules: a.rulesPipelineInput(), chains: a.chainsPipelineInput(),
+	})
 }
 
 // runPipelineWithOverlays 用指定自定义规则与链式代理覆写层执行完整配置管道。
@@ -89,13 +67,23 @@ func (a *App) runPipelineWithOverlays(
 	port int,
 	item profiles.Item,
 	in overrideInputs,
-	rulesCfg rules.Config,
-	chainsCfg chains.Config,
+	edit globalOverlayEdit,
 ) (enhance.Output, error) {
+	input := a.runtimePipelineInput(body, port, item, in)
+	input.Chains = edit.chains
+	input.Rules = edit.rules
+	if edit.changedChain != nil {
+		input.ValidateChain = edit.changedChain.Name
+	}
+	return enhance.Run(ctx, input)
+}
+
+// runtimePipelineInput 为运行时管道和链路候选预览提供相同的基础配置。
+func (a *App) runtimePipelineInput(body []byte, port int, item profiles.Item, in overrideInputs) enhance.Input {
 	dir := a.DataDir()
 	tunEnabled, tunSettings, coreSettings := a.vergePipelineInput()
 	dnsEnabled, dnsSettings := a.dnsPipelineInput(item)
-	return enhance.Run(ctx, enhance.Input{
+	return enhance.Input{
 		ProfileName:   item.Name,
 		Body:          body,
 		MixedPort:     port,
@@ -105,13 +93,11 @@ func (a *App) runPipelineWithOverlays(
 		Core:          coreSettings,
 		DNSEnabled:    dnsEnabled,
 		DNS:           dnsSettings,
-		Chains:        chainsCfg,
-		Rules:         rulesCfg,
 		GlobalMerge:   in.globalMerge,
 		GlobalScript:  in.globalScript,
 		ProfileMerge:  in.profileMerge,
 		ProfileScript: in.profileScript,
-	})
+	}
 }
 
 // chainsPipelineInput 读取独立 chains_config.yaml；缺失或出错时退回空配置。
@@ -317,7 +303,14 @@ func (a *App) writeRuntimeConfig(data []byte) error {
 func (a *App) publishRuntime(uid string, out enhance.Output) {
 	sum := sha256.Sum256(out.YAML)
 	now := a.nowTime()
+	a.mu.Lock()
+	a.proxyRuntime = proxyRuntimeState{
+		uid: uid, followSelector: out.FollowSelector, generation: a.proxyRuntime.generation + 1,
+	}
+	runtime := a.proxyRuntime
+	a.mu.Unlock()
 	a.publish(func(s *Snapshot) {
+		s.FollowProxy = waitingFollowProxy(runtime)
 		s.Runtime = RuntimeVM{
 			Available:   true,
 			Text:        string(out.YAML),

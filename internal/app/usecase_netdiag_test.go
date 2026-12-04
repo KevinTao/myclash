@@ -98,3 +98,42 @@ func TestProbeSite_RejectsErrorStatusCodes(t *testing.T) {
 		t.Fatalf("502 状态码不应判为可达，实际 %q", res.Status)
 	}
 }
+
+func TestEnsureLocalGeo_SurvivesCancelNetDiag(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	a := NewWithState(DefaultSnapshot())
+	a.SetNetDiagHTTPClient(&http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			close(started)
+			<-release
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body: io.NopCloser(strings.NewReader(
+					`{"status":"success","country":"中国","regionName":"上海","city":"上海","query":"198.51.100.1","lat":31.23,"lon":121.47}`,
+				)),
+			}, nil
+		}),
+	})
+
+	a.EnsureLocalGeo()
+	<-started
+	// 切换系统代理或 TUN 触发 CancelNetDiag 不应中断已在进行中的本机直连定位。
+	a.CancelNetDiag()
+	close(release)
+
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		snap := a.Snapshot()
+		if snap.NetDiag.HasLocalGeo {
+			if snap.NetDiag.LocalLat != 31.23 || snap.NetDiag.LocalLon != 121.47 {
+				t.Fatalf("本机经纬度 = (%v, %v), want (31.23, 121.47)", snap.NetDiag.LocalLat, snap.NetDiag.LocalLon)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("EnsureLocalGeo 未在超时前写入本机坐标: %+v", snap.NetDiag)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

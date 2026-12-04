@@ -19,13 +19,21 @@ import (
 
 // 备份清单格式版本、来源标识与自动备份默认保留上限。
 const (
-	CurrentSchemaVersion  = 1
+	CurrentSchemaVersion  = 2
 	ManifestFileName      = "backup-manifest.json"
 	SourceLocal           = "local"
 	SourceWebDAV          = "webdav"
 	DefaultMaxAutoBackups = 10
 	maxZipFileBytes       = 32 << 20
 )
+
+// globalOverlayFiles 是恢复备份时需要一并还原到当时状态的全局覆写。
+var globalOverlayFiles = []string{"rules_config.yaml", "chains_config.yaml"}
+
+// fixedBackupFiles 与恢复时的路径校验共用，订阅正文另按 profiles 目录收集。
+var fixedBackupFiles = append([]string{
+	"clash-verge.yaml", "verge.yaml", "dns_config.yaml", "profiles.yaml",
+}, globalOverlayFiles...)
 
 // Manifest 随 ZIP 写入 backup-manifest.json，用于版本兼容与 SHA-256 校验（ST-32）。
 type Manifest struct {
@@ -74,7 +82,7 @@ type CreateOptions struct {
 // BackupsDir 返回数据目录下的本地备份目录路径。
 func BackupsDir(dataDir string) string { return filepath.Join(dataDir, "backups") }
 
-// Create 将数据目录中固定的 5 类配置文件打包为带清单与校验和的 ZIP（ST-32）。
+// Create 将数据目录中的配置文件打包为带清单与校验和的 ZIP（ST-32）。
 func Create(dataDir string, opts CreateOptions) (Entry, error) {
 	if strings.TrimSpace(dataDir) == "" {
 		return Entry{}, errors.New("数据目录为空")
@@ -204,14 +212,21 @@ func ImportLocal(dataDir, srcPath string) (Entry, error) {
 	}, nil
 }
 
-// collectBackupFiles 按固定 5 类清单收集数据目录下存在的文件相对路径（POSIX 斜杠）。
+// collectBackupFiles 按备份清单收集数据目录下存在的文件相对路径（POSIX 斜杠）。
 func collectBackupFiles(dataDir string) ([]string, error) {
-	fixed := []string{"clash-verge.yaml", "verge.yaml", "dns_config.yaml", "profiles.yaml"}
 	var out []string
-	for _, rel := range fixed {
-		if info, err := os.Stat(filepath.Join(dataDir, rel)); err == nil && !info.IsDir() {
-			out = append(out, rel)
+	for _, rel := range fixedBackupFiles {
+		info, err := os.Stat(filepath.Join(dataDir, rel))
+		if os.IsNotExist(err) {
+			continue
 		}
+		if err != nil {
+			return nil, fmt.Errorf("读取待备份文件 %s: %w", rel, err)
+		}
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("待备份配置 %s 不是普通文件", rel)
+		}
+		out = append(out, rel)
 	}
 	pDir := filepath.Join(dataDir, "profiles")
 	entries, err := os.ReadDir(pDir)
@@ -273,7 +288,7 @@ func writeBackupZip(
 // writeBackupEntries 逐个打包数据文件并写入带 SHA-256 摘要的清单文件。
 func writeBackupEntries(zw *zip.Writer, dataDir string, relFiles []string, m *Manifest) error {
 	for _, rel := range relFiles {
-		// #nosec G304 -- rel 来自 collectBackupFiles 的固定 5 类白名单路径。
+		// #nosec G304 -- rel 来自 collectBackupFiles 的固定白名单路径。
 		data, err := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(rel)))
 		if err != nil {
 			return fmt.Errorf("读取待备份文件 %s: %w", rel, err)

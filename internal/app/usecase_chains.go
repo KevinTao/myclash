@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"errors"
-	"maps"
 	"slices"
+	"strings"
 
 	"github.com/myclash/myclash/internal/config/chains"
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/config/rules"
+	"github.com/myclash/myclash/internal/core/logger"
+	"github.com/myclash/myclash/internal/enhance"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -23,6 +26,10 @@ type ChainRow struct {
 	Groups []string
 	// MissingHops 记录在当前配置中找不到的跳点名称，供界面提示。
 	MissingHops []string
+	// ConflictGroup 是会经入口绕回这条链路的目标组。
+	ConflictGroup string
+	// NameConflict 表示订阅中已有同名节点或策略组。
+	NameConflict bool
 }
 
 // ProfileChainsView 是链式节点可视化管理与编辑弹窗加载的数据视图。
@@ -53,6 +60,20 @@ type ChainEditInput struct {
 	Chain chains.Chain
 }
 
+// CanSelectChain 报告运行中指定手动组是否有这条可选链路。
+func (s Snapshot) CanSelectChain(group, name string) bool {
+	if s.Run.Phase != PhaseReady || (group == "GLOBAL" && !strings.EqualFold(s.Run.Mode, "global")) {
+		return false
+	}
+	g, ok := findGroup(s.Proxies.AllGroups, group)
+	return ok && g.Selectable && slices.ContainsFunc(g.Nodes, func(n NodeView) bool { return n.Name == name })
+}
+
+// SelectChain 在指定订阅仍生效时，发起一次显式节点选择。
+func (a *App) SelectChain(uid, group, name string) bool {
+	return uid != "" && a.selectProxy(group, name, uid)
+}
+
 // LoadProfileChains 读取指定配置（空串表示当前生效配置）的链式代理列表与可用跳点候选。
 func (a *App) LoadProfileChains(uid string) (ProfileChainsView, error) {
 	dir := a.DataDir()
@@ -75,7 +96,20 @@ func (a *App) LoadProfileChains(uid string) (ProfileChainsView, error) {
 	if err != nil {
 		return ProfileChainsView{}, errs.Wrap(errs.KindInvalidConfig, "读取链式代理配置", err)
 	}
-	proxies, groups := chains.ExtractCandidatesFromYAML(body)
+	inputs, err := a.loadOverrideInputs(item)
+	if err != nil {
+		return ProfileChainsView{}, err
+	}
+	port := a.Snapshot().Run.MixedPort
+	if port <= 0 {
+		port = a.preferredPort()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
+	defer cancel()
+	proxies, groups, err := enhance.ChainCandidates(ctx, a.runtimePipelineInput(body, port, item, inputs))
+	if err != nil {
+		return ProfileChainsView{}, err
+	}
 	entryCandidates := make([]chains.ProxyCandidate, 0, len(proxies)+len(groups))
 	entryCandidates = append(entryCandidates, proxies...)
 	entryCandidates = append(entryCandidates, groups...)
@@ -107,24 +141,14 @@ func (a *App) SaveChain(in ChainEditInput) error {
 		title = "链式节点已更新"
 		bodyMsg = "已更新链式代理并重新加载生效。"
 	}
-	return a.mutateChains(in.ProfileUID, func(cur chains.Config, profileBody []byte) (chains.Config, *chains.Chain, error) {
-		if len(profileBody) > 0 {
-			extra := enabledChainNamesExcluding(cur, in.OldName)
-			if err := chains.ValidateChainForYAML(profileBody, ch, extra); err != nil {
-				return cur, nil, errs.Wrap(errs.KindInvalidConfig, "校验链式节点", err)
-			}
-		}
+	upsert := func(cur chains.Config) (chains.Config, *chains.Chain, error) {
 		next, err := cur.Upsert(in.OldName, ch)
 		if err != nil {
 			return cur, nil, errs.Wrap(errs.KindInvalidConfig, "保存链式节点", err)
 		}
-		var activate *chains.Chain
-		if ch.Enabled && len(ch.Groups) > 0 {
-			cp := ch
-			activate = &cp
-		}
-		return next, activate, nil
-	}, title, bodyMsg)
+		return next, &ch, nil
+	}
+	return a.mutateChains(in.ProfileUID, upsert, title, bodyMsg)
 }
 
 // ToggleChain 切换指定链式代理的启用/停用状态并热重载内核。
@@ -135,30 +159,22 @@ func (a *App) ToggleChain(uid, name string, enabled bool) error {
 		title = "链式节点已启用"
 		bodyMsg = "已启用链式代理并重新加载生效。"
 	}
-	return a.mutateChains(uid, func(cur chains.Config, profileBody []byte) (chains.Config, *chains.Chain, error) {
+	return a.mutateChains(uid, func(cur chains.Config) (chains.Config, *chains.Chain, error) {
 		idx := cur.Find(name)
 		if idx < 0 {
 			return cur, nil, errs.Wrap(errs.KindInvalidConfig, "切换链式节点", errors.New("找不到目标链式节点"))
 		}
-		if enabled && len(profileBody) > 0 {
-			extra := enabledChainNamesExcluding(cur, name)
-			if err := chains.ValidateChainForYAML(profileBody, cur.Chains[idx], extra); err != nil {
-				return cur, nil, errs.Wrap(errs.KindInvalidConfig, "启用链式节点", err)
-			}
-		}
 		next, _ := cur.SetEnabled(name, enabled)
-		var activate *chains.Chain
-		if enabled && len(next.Chains[idx].Groups) > 0 {
-			cp := next.Chains[idx]
-			activate = &cp
+		if enabled {
+			return next, &next.Chains[idx], nil
 		}
-		return next, activate, nil
+		return next, nil, nil
 	}, title, bodyMsg)
 }
 
 // DeleteChain 删除指定链式代理并热重载内核。
 func (a *App) DeleteChain(uid, name string) error {
-	return a.mutateChains(uid, func(cur chains.Config, _ []byte) (chains.Config, *chains.Chain, error) {
+	return a.mutateChains(uid, func(cur chains.Config) (chains.Config, *chains.Chain, error) {
 		next, ok := cur.Delete(name)
 		if !ok {
 			return cur, nil, errs.Wrap(errs.KindInvalidConfig, "删除链式节点", errors.New("找不到目标链式节点"))
@@ -167,12 +183,17 @@ func (a *App) DeleteChain(uid, name string) error {
 	}, "链式节点已删除", "已移除链式代理并重新加载生效。")
 }
 
-// mutateChains 在锁保护下更新链式代理配置：先校验与跑管道，再热重载内核，最后原子落盘。
+// mutateChains 在锁保护下更新链式代理配置：校验编辑目标与当前配置后，保存并应用到当前内核。
 func (a *App) mutateChains(
 	uid string,
-	transform func(cur chains.Config, profileBody []byte) (chains.Config, *chains.Chain, error),
-	title, bodyMsg string,
-) error {
+	transform func(cur chains.Config) (chains.Config, *chains.Chain, error),
+	_, _ string,
+) (retErr error) {
+	defer func() {
+		if retErr != nil {
+			a.notify("error", "保存链式代理失败", logger.Sanitize(retErr.Error()), "")
+		}
+	}()
 	dir := a.DataDir()
 	if dir == "" {
 		return errNoDataDir
@@ -186,69 +207,22 @@ func (a *App) mutateChains(
 	if err != nil {
 		return errs.Wrap(errs.KindInvalidConfig, "读取链式代理配置", err)
 	}
-	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
-	if err != nil {
-		return errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
-	}
-	item, hasProfile := resolveRuleProfile(idx, uid)
-	if uid != "" && !hasProfile {
-		return errs.Wrap(errs.KindInvalidConfig, "修改链式节点", errors.New("找不到目标配置"))
-	}
-	var body []byte
-	if hasProfile {
-		body, err = profiles.ReadItemBody(dir, item)
-		if err != nil {
-			return errs.Wrap(errs.KindInvalidConfig, "读取配置正文", err)
-		}
-	}
-	next, activate, err := transform(cur, body)
+	next, changed, err := transform(cur)
 	if err != nil {
 		return err
 	}
-	if hasProfile {
-		inputs, iErr := a.loadOverrideInputs(item)
-		if iErr != nil {
-			return iErr
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), kernelStartTimeout)
-		defer cancel()
-		out, pErr := a.runPipelineWithChains(ctx, body, a.preferredPort(), item, inputs, next)
-		if pErr != nil {
-			return pErr
-		}
-		if err := chains.Save(chains.Path(dir), next); err != nil {
-			return errs.Wrap(errs.KindUnknown, "保存链式代理配置", err)
-		}
-		selected := maps.Clone(item.Selected)
-		selectedChanged := false
-		if activate != nil && activate.Enabled && len(activate.Groups) > 0 {
-			if selected == nil {
-				selected = make(map[string]string, len(activate.Groups))
-			}
-			for _, g := range activate.Groups {
-				if selected[g] != activate.Name {
-					selected[g] = activate.Name
-					selectedChanged = true
-				}
-			}
-		}
-		isCurrent := item.UID == idx.Current
-		if rErr := a.applyEditedBody(ctx, item.UID, isCurrent, selected, out); rErr != nil {
-			_ = chains.Save(chains.Path(dir), cur) // 热重载失败时回滚磁盘配置。
-			return rErr
-		}
-		if selectedChanged {
-			if _, at := idx.Find(item.UID); at >= 0 {
-				idx.Items[at].Selected = selected
-				_ = profiles.SaveIndex(profiles.IndexPath(dir), idx)
-			}
-		}
-	} else {
-		if err := chains.Save(chains.Path(dir), next); err != nil {
-			return errs.Wrap(errs.KindUnknown, "保存链式代理配置", err)
-		}
+	rulesCfg, err := rules.Load(rules.Path(dir))
+	if err != nil {
+		return errs.Wrap(errs.KindInvalidConfig, "读取自定义规则", err)
 	}
-	a.notify("success", title, bodyMsg, "")
+	path := chains.Path(dir)
+	edit := globalOverlayEdit{rules: rulesCfg, chains: next, changedChain: changed, preserveSelections: true}
+	save := func() error { return chains.Save(path, next) }
+	if err := a.saveGlobalOverlay(dir, uid, edit, path, save); err != nil {
+		return err
+	}
+	a.RefreshRules()
+	a.TriggerAutoBackupOnChange()
 	return nil
 }
 
@@ -257,12 +231,15 @@ func buildChainRows(
 	list []chains.Chain, proxies, groups []chains.ProxyCandidate,
 ) []ChainRow {
 	proxySet := make(map[string]bool, len(proxies))
+	references := make(map[string][]string, len(proxies)+len(groups)+len(list))
 	for _, p := range proxies {
 		proxySet[p.Name] = true
+		references[p.Name] = p.References
 	}
 	groupSet := make(map[string]bool, len(groups))
 	for _, g := range groups {
 		groupSet[g.Name] = true
+		references[g.Name] = slices.Clone(g.References)
 	}
 	rows := make([]ChainRow, 0, len(list))
 	for _, ch := range list {
@@ -276,27 +253,35 @@ func buildChainRows(
 				missing = append(missing, hop)
 			}
 		}
+		conflict := ""
+		if len(ch.Hops) > 0 && len(ch.Groups) > 0 {
+			reachable := chains.ReachableFrom(ch.Hops[0], func(name string) []string { return references[name] })
+			for _, group := range ch.Groups {
+				if reachable[group] {
+					conflict = group
+					break
+				}
+			}
+		}
+		nameConflict := proxySet[ch.Name] || groupSet[ch.Name]
 		rows = append(rows, ChainRow{
-			Name:        ch.Name,
-			Enabled:     ch.Enabled,
-			Hops:        slices.Clone(ch.Hops),
-			Groups:      slices.Clone(ch.Groups),
-			MissingHops: missing,
+			Name:          ch.Name,
+			Enabled:       ch.Enabled,
+			Hops:          slices.Clone(ch.Hops),
+			Groups:        slices.Clone(ch.Groups),
+			MissingHops:   missing,
+			ConflictGroup: conflict,
+			NameConflict:  nameConflict,
 		})
-		if ch.Enabled && len(missing) == 0 {
+		if ch.Enabled && len(missing) == 0 && conflict == "" && !nameConflict && chains.ValidateChain(ch) == nil {
 			proxySet[ch.Name] = true
+			references[ch.Name] = []string{ch.Hops[0]}
+			for _, group := range ch.Groups {
+				if groupSet[group] {
+					references[group] = append(references[group], ch.Name)
+				}
+			}
 		}
 	}
 	return rows
-}
-
-// enabledChainNamesExcluding 返回除 exclude 外所有已启用链式节点的名称列表。
-func enabledChainNamesExcluding(cfg chains.Config, exclude string) []string {
-	var out []string
-	for _, ch := range cfg.Chains {
-		if ch.Enabled && ch.Name != exclude {
-			out = append(out, ch.Name)
-		}
-	}
-	return out
 }

@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"path/filepath"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/profiles"
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/net/ports"
 
@@ -176,7 +176,9 @@ func (a *App) runKernel(
 		a.failRun(errs.KindOf(err), err.Error())
 		return
 	}
+	item = a.profileForReplay(item)
 	a.publishRuntime(item.UID, out)
+	runtime := a.currentProxyRuntime()
 
 	proxies, err := cli.Proxies(ctx)
 	if err != nil {
@@ -184,11 +186,13 @@ func (a *App) runKernel(
 		return
 	}
 
-	a.replaySelections(cli)
+	replaySelectedMap(cli, item.Selected)
 	if refreshed, ok := a.refreshAfterReplay(cli); ok {
 		proxies = refreshed
 	}
-	a.publishReady(ctx, cli, proxies)
+	follow := restoreFollowProxy(ctx, cli, runtime, item.FollowProxy, proxies)
+	a.publishReady(ctx, cli, proxies, follow)
+	a.notifyUnboundFollowProxy(runtime, follow)
 	a.startTraffic(cli)
 	a.syncMode(eng)
 	a.onKernelReady(cli)
@@ -198,7 +202,7 @@ func (a *App) runKernel(
 // publishReady 把就绪状态与策略组写入快照。
 
 // publishReady 把就绪状态与策略组写入快照。
-func (a *App) publishReady(ctx context.Context, cli kernelClient, proxies map[string]client.Proxy) {
+func (a *App) publishReady(ctx context.Context, cli kernelClient, proxies map[string]client.Proxy, follow FollowProxyView) {
 	groups, nodes := groupViews(proxies)
 	routeNodes := proxyRouteNodes(ctx, cli, proxies, groups)
 	applyChainRouteRegions(routeNodes, a.chainsPipelineInput())
@@ -207,6 +211,7 @@ func (a *App) publishReady(ctx context.Context, cli kernelClient, proxies map[st
 		s.Run.Failure = ""
 		s.Run.FailureDetail = ""
 		s.Run.Nodes = nodes
+		s.FollowProxy = follow
 		s.Proxies.RouteNodes = routeNodes
 		a.applyGroups(s, groups)
 	})
@@ -247,60 +252,121 @@ func (a *App) failRun(kind errs.Kind, detail string) {
 //
 // 自动测速、负载均衡、链式等组不允许手动选择：直接返回并给出原因，
 // 不向内核发起请求，避免把内核拒绝冒泡成失败提示。
-
-// SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。
-//
-// 自动测速、负载均衡、链式等组不允许手动选择：直接返回并给出原因，
-// 不向内核发起请求，避免把内核拒绝冒泡成失败提示。
 func (a *App) SelectProxy(group, node string) {
+	a.selectProxy(group, node, "")
+}
+
+// selectProxy 允许链路管理器将选择限定在管理弹窗对应的实际运行配置。
+func (a *App) selectProxy(group, node, profileUID string) bool {
+	if rules.IsFollowSelector(group) || rules.IsFollowSelector(node) {
+		return false
+	}
 	if g, ok := findGroup(a.Snapshot().Proxies.Groups, group); ok && !g.Selectable {
 		a.notify("info", "该策略组由内核自动选择", group+" 不支持手动选择节点。", "")
-		return
+		return false
 	}
 
-	a.mu.RLock()
+	a.mu.Lock()
 	cli := a.kernelClient
-	a.mu.RUnlock()
-
-	if cli == nil {
-		return
+	runtime := a.proxyRuntime
+	if profileUID != "" && (runtime.uid != profileUID || cli == nil || !a.snap.CanSelectChain(group, node)) {
+		a.mu.Unlock()
+		return false
 	}
+	previous := a.proxySelectionTail
+	done := make(chan struct{})
+	a.proxySelectionTail = done
+	a.mu.Unlock()
+	status := ProxySelectionView{Group: group, Node: node, Pending: cli != nil, Failed: cli == nil}
+	a.publish(func(s *Snapshot) {
+		if a.proxySelectionTail == done && a.proxyRuntime == runtime {
+			s.Proxies.Selection = status
+		}
+	})
 
-	go func() {
+	go func(selection ProxySelectionView) {
+		defer close(done)
+		if previous != nil {
+			<-previous
+		}
+		if cli == nil {
+			return
+		}
+		// 同一控制连接可能在切订阅后继续使用。配置切换和节点选择必须串行。
+		a.kernelMu.Lock()
+		defer a.kernelMu.Unlock()
+		selection.Pending = false
 		ctx := context.Background()
+		if cli != a.kernelClientOrNil() || runtime != a.currentProxyRuntime() {
+			a.publishProxySelection(done, selection, true)
+			return
+		}
 		if err := cli.Select(ctx, group, node); err != nil {
-			kind := errs.KindOf(err)
-			a.publish(func(s *Snapshot) {
-				s.Run.Failure = string(kind)
-			})
+			logWarn("切换节点失败", err)
+			a.publishProxySelection(done, selection, true)
 			return
 		}
 		proxies, err := cli.Proxies(ctx)
-		if err != nil {
-			return
+		choice := followChoice(group, node)
+		follow := bindFollowProxy(ctx, cli, runtime, choice, proxies)
+		var groups []GroupView
+		var routeNodes map[string]ProxyRouteNode
+		var nodes int
+		if err == nil {
+			groups, nodes = groupViews(proxies)
+			routeNodes = proxyRouteNodes(ctx, cli, proxies, groups)
+			applyChainRouteRegions(routeNodes, a.chainsPipelineInput())
 		}
-		groups, nodes := groupViews(proxies)
-		routeNodes := proxyRouteNodes(ctx, cli, proxies, groups)
-		applyChainRouteRegions(routeNodes, a.chainsPipelineInput())
 		a.publish(func(s *Snapshot) {
-			s.Run.Nodes = nodes
-			s.Proxies.RouteNodes = routeNodes
-			a.applyGroups(s, groups)
+			if a.proxySelectionTail == done {
+				selection.Failed = a.kernelClient != cli
+				s.Proxies.Selection = selection
+			}
+			if a.kernelClient != cli || a.proxyRuntime != runtime {
+				return
+			}
+			s.FollowProxy = follow
+			if err == nil {
+				s.Run.Nodes = nodes
+				s.Proxies.RouteNodes = routeNodes
+				a.applyGroups(s, groups)
+			} else {
+				// 写入已成功：列表回读失败时仍同步这次确认的选择。
+				for i := range a.allGroups {
+					if a.allGroups[i].Name == group {
+						a.allGroups[i].Now = node
+						a.rebuildProxies(s)
+						break
+					}
+				}
+			}
 		})
-		a.rememberSelection(group, node)
-		a.maybeAutoCloseConnections("proxy:" + group)
-	}()
+		if cli == a.kernelClientOrNil() {
+			a.rememberSelection(runtime.uid, group, node)
+			a.notifyUnboundFollowProxy(runtime, follow)
+			a.maybeAutoCloseConnections("proxy:" + group)
+		}
+	}(status)
+	return true
 }
 
-// rememberSelection 把选择写进 profiles.yaml，重启后据此回放。
+// publishProxySelection 更新最新一次手动选择的成功或失败状态。
+func (a *App) publishProxySelection(done chan struct{}, selection ProxySelectionView, failed bool) {
+	selection.Failed = failed
+	a.publish(func(s *Snapshot) {
+		if a.proxySelectionTail == done {
+			s.Proxies.Selection = selection
+		}
+	})
+}
 
-// rememberSelection 把选择写进 profiles.yaml，重启后据此回放。
-func (a *App) rememberSelection(group, node string) {
+// rememberSelection 把确认成功的选择写入实际运行的订阅，供切回或重启时回放。
+func (a *App) rememberSelection(uid, group, node string) {
 	dir := a.DataDir()
 	if dir == "" {
 		return
 	}
-	path := filepath.Join(dir, "profiles.yaml")
+	path := profiles.IndexPath(dir)
 
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
@@ -309,7 +375,10 @@ func (a *App) rememberSelection(group, node string) {
 	if err != nil {
 		return
 	}
-	item, at := idx.Find(idx.Current)
+	if uid == "" {
+		uid = idx.Current
+	}
+	item, at := idx.Find(uid)
 	if at < 0 {
 		return
 	}
@@ -317,29 +386,31 @@ func (a *App) rememberSelection(group, node string) {
 		item.Selected = map[string]string{}
 	}
 	item.Selected[group] = node
+	item.FollowProxy = followChoice(group, node)
 	idx.Items[at] = item
-	_ = profiles.SaveIndex(path, idx)
+	logWarn("记住当前代理失败", profiles.SaveIndex(path, idx))
 }
 
-// replaySelections 把上次记住的选择重新应用到内核。
-
-// replaySelections 把上次记住的选择重新应用到内核。
-func (a *App) replaySelections(cli kernelClient) {
+// profileForReplay 重新读取正在启动的订阅，避免回放其他订阅或过时的选择。
+func (a *App) profileForReplay(item profiles.Item) profiles.Item {
 	dir := a.DataDir()
 	if dir == "" {
-		return
+		return item
 	}
 	a.writeMu.Lock()
-	idx, err := profiles.LoadIndex(filepath.Join(dir, "profiles.yaml"))
+	idx, err := profiles.LoadIndex(profiles.IndexPath(dir))
 	a.writeMu.Unlock()
 	if err != nil {
-		return
+		return item
 	}
-	item, at := idx.Find(idx.Current)
-	if at < 0 {
-		return
+	uid := item.UID
+	if uid == "" {
+		uid = idx.Current
 	}
-	replaySelectedMap(cli, item.Selected)
+	if current, at := idx.Find(uid); at >= 0 {
+		return current
+	}
+	return item
 }
 
 // replaySelectedMap 把给定的策略组选择映射回放到内核。
@@ -351,14 +422,12 @@ func replaySelectedMap(cli kernelClient, selected map[string]string) {
 	}
 	ctx := context.Background()
 	for group, node := range selected {
+		if rules.IsFollowSelector(group) || rules.IsFollowSelector(node) {
+			continue
+		}
 		_ = cli.Select(ctx, group, node)
 	}
 }
-
-// SetMode 切换代理模式并刷新快照。
-//
-// 进程内内核关闭了 REST 的 PATCH /configs，所以这里走内核自身的接口，
-// 而不是发 HTTP 请求。
 
 // SetMode 异步切换代理模式并刷新快照，不阻塞 UI 主线程。
 //
@@ -366,35 +435,50 @@ func replaySelectedMap(cli kernelClient, selected map[string]string) {
 // 失败时仅记录错误并通知界面回弹，不误把运行中的内核标记为 PhaseFailed。
 func (a *App) SetMode(mode string) {
 	eng, _ := a.kernelDeps()
-	if eng == nil {
-		return
-	}
 	seq := a.modeSeq.Add(1)
-	go func() {
-		if err := eng.SetMode(mode); err != nil {
-			if a.modeSeq.Load() != seq {
-				return
-			}
-			detail := logger.Sanitize(err.Error())
-			slog.Warn("切换分流模式失败", "mode", mode, "err", detail)
-			a.publish(func(s *Snapshot) {
-				s.Run.ModeError = detail
-				s.Run.ModeRejectSeq++
-			})
-			a.notify("error", "切换分流模式失败", detail, "")
-			return
+	a.publish(func(s *Snapshot) {
+		if a.modeSeq.Load() == seq {
+			s.Run.ModePending = mode
+			s.Run.ModeError = ""
 		}
+	})
+	go func() {
+		a.modeMu.Lock()
+		defer a.modeMu.Unlock()
 		if a.modeSeq.Load() != seq {
 			return
 		}
-		actual := eng.Mode()
+		current, _ := a.kernelDeps()
+		var actual, detail string
+		if eng == nil || current != eng {
+			detail = string(errs.KindCoreNotReady)
+		} else {
+			if err := eng.SetMode(mode); err != nil {
+				detail = logger.Sanitize(err.Error())
+				slog.Warn("切换分流模式失败", "mode", mode, "err", detail)
+			}
+			actual = eng.Mode()
+		}
 		a.publish(func(s *Snapshot) {
-			s.Run.Mode = actual
-			s.Run.ModeError = ""
-			s.Run.Failure = ""
-			s.Run.FailureDetail = ""
+			if a.modeSeq.Load() != seq {
+				return
+			}
+			s.Run.ModePending = ""
+			if actual != "" && a.kernel == eng {
+				s.Run.Mode = actual
+			}
+			if detail != "" {
+				s.Run.ModeError = detail
+				s.Run.ModeRejectSeq++
+			}
 		})
-		a.maybeAutoCloseConnections("mode:" + actual)
+		if a.modeSeq.Load() == seq {
+			if detail != "" {
+				a.notify("error", "切换分流模式失败", detail, "")
+			} else {
+				a.maybeAutoCloseConnections("mode:" + actual)
+			}
+		}
 	}()
 }
 

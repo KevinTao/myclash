@@ -76,6 +76,10 @@ type App struct {
 	noticeSeq uint64
 	// modeSeq 递增标记每次异步切换分流模式的请求序号，丢弃乱序返回。
 	modeSeq atomic.Uint64
+	// modeMu 串行化对内核的模式写入。
+	modeMu sync.Mutex
+	// proxySelectionTail 是最近一次节点选择的完成信号，由 mu 保护。
+	proxySelectionTail chan struct{}
 
 	dir      string
 	importer importRunner
@@ -149,6 +153,8 @@ type App struct {
 	mixedPort      int
 	lastKernelCfg  []byte
 	lastKernelItem profiles.Item
+	// proxyRuntime 标识已应用的配置，确保节点切换写入正确的订阅。
+	proxyRuntime proxyRuntimeState
 	// pickPort 探测可用端口；测试可替换成确定实现。
 	pickPort func(preferred int) (int, error)
 
@@ -226,6 +232,8 @@ type App struct {
 
 	// allGroups 是未过滤的策略组，作为行投影的唯一来源（只在主线程读写）。
 	allGroups []GroupView
+	// proxyFavorites 按内核节点名记录收藏，与组成员列表独立，由 mu 保护。
+	proxyFavorites map[string]bool
 	// testProgress 是「全部测速」的进度（只在主线程读写）。
 	testProgress TestProgress
 	// testAllActive 表示「全部测速」已启动但尚未收尾；它比 testProgress.Testing
@@ -245,9 +253,10 @@ type App struct {
 	trafficCancel context.CancelFunc
 	// sysInfoCancel 停止首页资源采样；由 mu 保护。
 	sysInfoCancel context.CancelFunc
-	// idleMemoryTimer 与 reclaimIdleMemory 由 mu 保护。退出时禁用回收回调。
+	// 内存回收计时器及其触发原因由 mu 保护。退出时禁用回收回调。
 	idleMemoryTimer   *time.Timer
-	reclaimIdleMemory func()
+	idleMemoryForPage bool
+	reclaimIdleMemory func(forPage bool)
 
 	queueMu   sync.Mutex
 	queue     []func(*Snapshot)
@@ -310,11 +319,16 @@ func New() *App {
 func NewWithState(snap Snapshot) *App {
 	a := New()
 	a.snap = snap
-	if len(snap.Proxies.Groups) > 0 {
+	groups := snap.Proxies.AllGroups
+	if groups == nil {
+		groups = snap.Proxies.Groups
+		a.snap.Proxies.AllGroups = groups
+	}
+	if len(groups) > 0 {
 		// 深拷贝成员切片：allGroups 会被测速结果与偏好命令持续改写，
 		// 不能与快照（以及预览传入的数据）共享底层数组。
-		a.allGroups = make([]GroupView, len(snap.Proxies.Groups))
-		for i, g := range snap.Proxies.Groups {
+		a.allGroups = make([]GroupView, len(groups))
+		for i, g := range groups {
 			g.Nodes = append([]NodeView(nil), g.Nodes...)
 			a.allGroups[i] = g
 		}
@@ -375,6 +389,10 @@ func (a *App) SetDataDir(dir string) {
 	a.snap.Conns.Columns = cols
 	a.snap.Conns.Sort = uiSt.Connections.Sort
 	a.snap.Proxies.Prefs = proxiesPrefsFromState(uiSt.Proxies)
+	a.proxyFavorites = make(map[string]bool, len(uiSt.Proxies.Favorites))
+	for _, name := range uiSt.Proxies.Favorites {
+		a.proxyFavorites[name] = true
+	}
 	a.snap.Verge.AutoCloseConnection = vCfg.ShouldAutoCloseConnection()
 	a.modePreference = systemModePreference(uiSt.System.Mode)
 	a.modeActual = ModeEmbedded

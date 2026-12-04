@@ -2,12 +2,62 @@ package app
 
 import (
 	"os"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/mihomo/client"
 )
+
+func TestProxyFavoritePersistsAcrossGroupsAndRestart(t *testing.T) {
+	t.Parallel()
+	const name = "🇯🇵 日本 01"
+	const group = "🔰 节点选择"
+	a, dir := newProxyPrefsApp(t, `{"proxies":{"activeGroup":"🔰 节点选择","futureFlag":true}}`)
+
+	if err := a.SetProxyFavorite(name, true); err != nil {
+		t.Fatal(err)
+	}
+	a.SetProxyFilter(uistate.ProxyFilterFavorite)
+	a.SetProxyScope(uistate.ProxyScopeAll)
+	a.SetProxyQuery("日本")
+	a.flush()
+
+	view := a.Snapshot().Proxies
+	if view.ActiveGroup != group || view.ActiveNode != "🇭🇰 香港 01" {
+		t.Fatalf("收藏或过滤改变了当前出口：%+v", view)
+	}
+	for _, g := range view.Groups {
+		if len(g.Nodes) != 1 || g.Nodes[0].Name != name || !g.Nodes[0].Favorite {
+			t.Fatalf("组 %q 应仅匹配收藏节点 %q：%+v", g.Name, name, g.Nodes)
+		}
+	}
+	a.SetProxyQuery("香港")
+	a.flush()
+	if len(a.Snapshot().Proxies.Groups[0].Nodes) != 0 {
+		t.Fatal("收藏筛选应与搜索词同时生效")
+	}
+
+	restarted, _ := newProxyPrefsAppAt(t, dir, "")
+	view = restarted.Snapshot().Proxies
+	if len(view.AllGroups[0].Nodes) < 2 || !slices.ContainsFunc(view.AllGroups[0].Nodes, func(n NodeView) bool {
+		return n.Name == name && n.Favorite
+	}) {
+		t.Fatalf("重启后完整组列表没有恢复收藏：%+v", view.AllGroups)
+	}
+	if err := restarted.SetProxyFavorite(name, false); err != nil {
+		t.Fatal(err)
+	}
+	restarted.flush()
+	if len(restarted.Snapshot().Proxies.Groups[0].Nodes) != 0 {
+		t.Fatal("取消收藏后节点仍在收藏筛选结果中")
+	}
+	st, err := uistate.Load(uistate.Path(dir))
+	if err != nil || len(st.Proxies.Favorites) != 0 || string(st.Proxies.Unknown["futureFlag"]) != "true" {
+		t.Fatalf("取消收藏未正确保存或覆盖其他偏好：%+v，%v", st.Proxies, err)
+	}
+}
 
 // prefsFixtureProxies 返回两个共享节点池的策略组，用于代理页偏好用例。
 func prefsFixtureProxies() map[string]client.Proxy {

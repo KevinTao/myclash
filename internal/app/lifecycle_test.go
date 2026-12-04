@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"sync"
 	"testing"
+	"time"
 )
 
 // countingEngine 记录启停次数。
@@ -88,10 +90,49 @@ func TestSetMode_UpdatesSnapshot(t *testing.T) {
 	a.onPublish = func() { published <- struct{}{} }
 
 	a.SetMode("direct")
+	<-published // 待确认
 	<-published
 	a.flush()
 
 	if got := a.Snapshot().Run.Mode; got != "direct" {
 		t.Fatalf("Mode = %q, want direct", got)
+	}
+}
+
+type blockingModeEngine struct {
+	fakeEngine
+	started chan struct{}
+	release chan struct{}
+}
+
+func (e *blockingModeEngine) SetMode(mode string) error {
+	if mode == "global" {
+		close(e.started)
+		<-e.release
+	}
+	return e.fakeEngine.SetMode(mode)
+}
+
+func TestSetMode_LatestRequestWinsDuringSlowWrite(t *testing.T) {
+	a := newTestApp()
+	eng := &blockingModeEngine{started: make(chan struct{}), release: make(chan struct{})}
+	a.SetKernel(eng, &fakeKernelClient{}, 7897)
+	release := sync.OnceFunc(func() { close(eng.release) })
+	t.Cleanup(release)
+	a.SetMode("global")
+	select {
+	case <-eng.started:
+	case <-time.After(time.Second):
+		t.Fatal("全局模式请求未到达内核")
+	}
+	a.SetMode("direct")
+	a.flush()
+	if got := a.Snapshot().Run.ModePending; got != "direct" {
+		t.Fatalf("待确认模式 = %q，want direct", got)
+	}
+	release()
+	waitSnapshot(t, a, func(s Snapshot) bool { return s.Run.ModePending == "" && s.Run.Mode == "direct" })
+	if got := eng.Mode(); got != "direct" {
+		t.Fatalf("内核实际模式 = %q，want direct", got)
 	}
 }

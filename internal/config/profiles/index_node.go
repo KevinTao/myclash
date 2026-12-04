@@ -120,7 +120,7 @@ func itemNodes(root *yaml.Node) map[string]*yaml.Node {
 // 表示字段被清空，必须从旧节点删除；只有不在此集合里的未知键才原样保留。
 var itemManagedKeys = keySet(
 	"uid", "name", "type", "url", "file", "status", "last_error", "updated",
-	"last_failed_at", "selected", "desc", "home", "icon", "editable", "option", "extra",
+	"last_failed_at", "selected", "follow_proxy", "desc", "home", "icon", "editable", "option", "extra",
 )
 
 // optionManagedKeys 是 Option 结构体拥有的键。

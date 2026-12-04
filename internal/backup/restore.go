@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/myclash/myclash/internal/config/store"
@@ -23,7 +25,11 @@ func ValidateZip(zipPath string) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("打开备份压缩包: %w", err)
 	}
 	defer func() { _ = r.Close() }()
+	return validateBackup(&r.Reader)
+}
 
+// validateBackup 在此次打开的 ZIP 上校验清单及文件内容，供导入和恢复共用。
+func validateBackup(r *zip.Reader) (Manifest, error) {
 	files := make(map[string]*zip.File, len(r.File))
 	for _, f := range r.File {
 		if f.FileInfo().IsDir() {
@@ -31,6 +37,9 @@ func ValidateZip(zipPath string) (Manifest, error) {
 		}
 		if !isSafeZipEntry(f.Name) {
 			return Manifest{}, fmt.Errorf("备份包含非法路径: %s", f.Name)
+		}
+		if _, exists := files[f.Name]; exists {
+			return Manifest{}, fmt.Errorf("备份包含重复文件: %s", f.Name)
 		}
 		files[f.Name] = f
 	}
@@ -46,7 +55,7 @@ func ValidateZip(zipPath string) (Manifest, error) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return Manifest{}, fmt.Errorf("解析备份清单: %w", err)
 	}
-	if m.SchemaVersion < 1 || m.SchemaVersion > CurrentSchemaVersion {
+	if m.SchemaVersion != CurrentSchemaVersion {
 		return Manifest{}, fmt.Errorf("不支持的备份版本: %d", m.SchemaVersion)
 	}
 	if err := verifyManifestHashes(m, files); err != nil {
@@ -57,15 +66,15 @@ func ValidateZip(zipPath string) (Manifest, error) {
 
 // Restore 校验后恢复备份到 dataDir；恢复前自动拍摄回滚快照，任意一步失败自动回滚（ST-32）。
 func Restore(dataDir, zipPath string) (Manifest, error) {
-	m, err := ValidateZip(zipPath)
-	if err != nil {
-		return Manifest{}, err
-	}
 	r, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("打开备份压缩包: %w", err)
 	}
 	defer func() { _ = r.Close() }()
+	m, err := validateBackup(&r.Reader)
+	if err != nil {
+		return Manifest{}, err
+	}
 
 	rollbackDir, err := os.MkdirTemp("", "myclash-restore-rollback-*")
 	if err != nil {
@@ -73,18 +82,34 @@ func Restore(dataDir, zipPath string) (Manifest, error) {
 	}
 	defer func() { _ = os.RemoveAll(rollbackDir) }()
 
-	existed, err := snapshotExistingTargets(dataDir, rollbackDir, m.Files)
+	var absent []string
+	for _, name := range globalOverlayFiles {
+		if _, ok := m.Files[name]; !ok {
+			absent = append(absent, name)
+		}
+	}
+	targets := append(slices.Collect(maps.Keys(m.Files)), absent...)
+	existed, err := snapshotExistingTargets(dataDir, rollbackDir, targets)
 	if err != nil {
 		return Manifest{}, err
 	}
-	if err := extractBackupFiles(dataDir, r.File, m.Files); err != nil {
-		rollbackTargets(dataDir, rollbackDir, existed, m.Files)
+	if err = extractBackupFiles(dataDir, r.File, m.Files); err == nil {
+		for _, name := range absent {
+			removeErr := os.Remove(filepath.Join(dataDir, name))
+			if removeErr != nil && !os.IsNotExist(removeErr) {
+				err = fmt.Errorf("移除备份中不存在的覆写 %s: %w", name, removeErr)
+				break
+			}
+		}
+	}
+	if err != nil {
+		rollbackTargets(dataDir, rollbackDir, existed, targets)
 		return Manifest{}, err
 	}
 	return m, nil
 }
 
-// isSafeZipEntry 仅放行清单与 5 类白名单相对路径，彻底阻断 zip-slip。
+// isSafeZipEntry 仅放行清单与允许备份的相对路径。
 func isSafeZipEntry(name string) bool {
 	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
 		return false
@@ -93,8 +118,7 @@ func isSafeZipEntry(name string) bool {
 	if clean != name || strings.HasPrefix(clean, "..") {
 		return false
 	}
-	switch clean {
-	case ManifestFileName, "clash-verge.yaml", "verge.yaml", "dns_config.yaml", "profiles.yaml":
+	if clean == ManifestFileName || slices.Contains(fixedBackupFiles, clean) {
 		return true
 	}
 	if strings.HasPrefix(clean, "profiles/") && strings.Count(clean, "/") == 1 {
@@ -123,6 +147,9 @@ func readZipFileLimited(f *zip.File) ([]byte, error) {
 
 // verifyManifestHashes 逐项核对清单中每个文件的存在性与 SHA-256 摘要。
 func verifyManifestHashes(m Manifest, files map[string]*zip.File) error {
+	if m.Files == nil || len(m.Files) != len(files)-1 {
+		return errors.New("备份文件与清单不一致")
+	}
 	for rel, wantHash := range m.Files {
 		if !isSafeZipEntry(rel) || rel == ManifestFileName {
 			return fmt.Errorf("清单包含非法条目: %s", rel)
@@ -145,10 +172,10 @@ func verifyManifestHashes(m Manifest, files map[string]*zip.File) error {
 
 // snapshotExistingTargets 将即将被覆盖的现有文件复制到回滚目录。
 func snapshotExistingTargets(
-	dataDir, rollbackDir string, files map[string]string,
+	dataDir, rollbackDir string, files []string,
 ) (map[string]bool, error) {
 	existed := make(map[string]bool, len(files))
-	for rel := range files {
+	for _, rel := range files {
 		src := filepath.Join(dataDir, filepath.FromSlash(rel))
 		// #nosec G304 -- rel 已由 ValidateZip 白名单校验。
 		data, err := os.ReadFile(src)
@@ -194,9 +221,9 @@ func extractBackupFiles(dataDir string, zfiles []*zip.File, allowed map[string]s
 
 // rollbackTargets 在恢复中途出错时将目标目录还原到恢复前状态。
 func rollbackTargets(
-	dataDir, rollbackDir string, existed map[string]bool, files map[string]string,
+	dataDir, rollbackDir string, existed map[string]bool, files []string,
 ) {
-	for rel := range files {
+	for _, rel := range files {
 		target := filepath.Join(dataDir, filepath.FromSlash(rel))
 		if !existed[rel] {
 			_ = os.Remove(target)

@@ -331,6 +331,8 @@ func matchStatus(n NodeView, filter string) bool {
 		return n.Available && n.Delay == 0
 	case uistate.ProxyFilterAttention:
 		return !n.Available || n.Delay > attentionDelayMS
+	case uistate.ProxyFilterFavorite:
+		return n.Favorite
 	default:
 		return true
 	}

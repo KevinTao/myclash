@@ -106,7 +106,9 @@ func TestApplyConfigToDocThreeHops(t *testing.T) {
 			},
 		},
 	}
-	ApplyConfigToDoc(doc, cfg)
+	if err := ApplyConfigToDoc(doc, cfg, ""); err != nil {
+		t.Fatal(err)
+	}
 
 	proxies := indexNamedMappings(mappingValue(doc, "proxies"))
 	if _, ok := proxies["Disabled-Chain"]; ok {
@@ -135,16 +137,32 @@ func TestApplyConfigToDocThreeHops(t *testing.T) {
 		t.Fatalf("original SG-01 should not be mutated, got dialer-proxy=%q", got)
 	}
 
-	// PROXY group should have JP-Residential prepended.
+	// Keep the existing default member when adding a chain to the group.
 	groups := indexNamedMappings(mappingValue(doc, "proxy-groups"))
 	proxyGroupSeq := mappingValue(groups["PROXY"], "proxies")
-	if proxyGroupSeq == nil || len(proxyGroupSeq.Content) == 0 || proxyGroupSeq.Content[0].Value != "JP-Residential" {
-		t.Fatalf("expected JP-Residential prepended to PROXY group")
+	if proxyGroupSeq == nil || len(proxyGroupSeq.Content) != 4 || proxyGroupSeq.Content[0].Value != "HK-01" ||
+		proxyGroupSeq.Content[3].Value != "JP-Residential" {
+		t.Fatalf("expected original members followed by JP-Residential, got %+v", proxyGroupSeq)
 	}
 
 	// Ensure marshaled YAML is valid.
 	if _, err := yaml.Marshal(doc); err != nil {
 		t.Fatalf("marshal: %v", err)
+	}
+}
+
+func TestChainRejectsIndirectGroupLoop(t *testing.T) {
+	body := strings.Replace(sampleProfileYAML, "type: url-test\n    proxies:\n      - HK-01", "type: url-test\n    proxies:\n      - PROXY", 1)
+	doc, err := parseMappingDoc([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Chains: []Chain{{Name: "Loop", Enabled: true, Hops: []string{"AutoHK", "JP-Exit"}, Groups: []string{"PROXY"}}}}
+	if err := ApplyConfigToDoc(doc, cfg, "Loop"); err == nil || !strings.Contains(err.Error(), "循环") {
+		t.Fatalf("expected indirect loop diagnostic, got %v", err)
+	}
+	if err := ApplyConfigToDoc(doc, cfg, ""); err != nil || indexNamedMappings(mappingValue(doc, "proxies"))["Loop"] != nil {
+		t.Fatalf("subscription reload should skip the cyclic chain, err=%v", err)
 	}
 }
 
@@ -183,9 +201,11 @@ func TestApplyConfigToDoc_ProviderGroupKeepsProviderAndAddsChain(t *testing.T) {
 	group.Content[mappingIndex(group, "proxies")].Value = "use"
 	use := mappingValue(group, "use")
 	use.Content = []*yaml.Node{{Kind: yaml.ScalarNode, Value: "subscription"}}
-	ApplyConfigToDoc(doc, Config{Chains: []Chain{{
+	if err := ApplyConfigToDoc(doc, Config{Chains: []Chain{{
 		Name: "chain", Enabled: true, Hops: []string{"HK-01", "JP-Exit"}, Groups: []string{"PROXY"},
-	}}})
+	}}}, "chain"); err != nil {
+		t.Fatal(err)
+	}
 	proxies := mappingValue(group, "proxies")
 	if proxies == nil || len(proxies.Content) != 1 || proxies.Content[0].Value != "chain" {
 		t.Fatal("仅通过 use 引用提供者的组应包含指定的链式节点")

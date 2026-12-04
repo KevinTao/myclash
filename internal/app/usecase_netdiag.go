@@ -90,6 +90,57 @@ func (a *App) SetNetDiagHTTPClient(cli *http.Client) {
 	a.m6.netDiagMu.Unlock()
 }
 
+// EnsureLocalGeo 在尚未获取本机物理位置且未启用 TUN 时，发起一次独立的直连地理探测。
+//
+// 该探测与 StartNetDiag 的取消上下文解耦：新启动后立即切入系统代理或 TUN 触发
+// CancelNetDiag 时不会中断进行中的本机定位，避免地球进入地平线态后缺失起点与首段航线。
+func (a *App) EnsureLocalGeo() {
+	snap := a.Snapshot()
+	if snap.NetDiag.HasLocalGeo || snap.System.Tun.Enabled || snap.System.Tun.Active {
+		return
+	}
+	a.m6.netDiagMu.Lock()
+	if a.m6.localGeoProbing {
+		a.m6.netDiagMu.Unlock()
+		return
+	}
+	a.m6.localGeoProbing = true
+	customCli := a.m6.netDiagClient
+	a.m6.netDiagMu.Unlock()
+
+	go func() {
+		defer func() {
+			a.m6.netDiagMu.Lock()
+			a.m6.localGeoProbing = false
+			a.m6.netDiagMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		cli := customCli
+		if cli == nil {
+			cli = &http.Client{
+				Transport: &http.Transport{DisableKeepAlives: true},
+				Timeout:   4 * time.Second,
+			}
+		}
+		res := probePublicIP(ctx, cli)
+		if !res.hasGeo {
+			return
+		}
+		a.publish(func(s *Snapshot) {
+			if res.ip != "" {
+				s.NetDiag.LocalIP = res.ip
+			}
+			if res.loc != "" {
+				s.NetDiag.LocalLocation = res.loc
+			}
+			s.NetDiag.HasLocalGeo = true
+			s.NetDiag.LocalLat = res.lat
+			s.NetDiag.LocalLon = res.lon
+		})
+	}()
+}
+
 // CancelNetDiag 中止当前正在进行的网络诊断。
 func (a *App) CancelNetDiag() {
 	a.m6.netDiagMu.Lock()
@@ -176,31 +227,9 @@ func (a *App) StartNetDiag() {
 			}
 		}()
 
-		// 走代理时额外做一次直连探测，获取本机物理位置作为 3D 地球航线起点。
+		// 走代理时额外做一次独立直连探测，获取本机物理位置作为 3D 地球航线起点。
 		if usingProxy && !tunEnabled && !customClient {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				directCli := &http.Client{
-					Transport: &http.Transport{DisableKeepAlives: true},
-					Timeout:   4 * time.Second,
-				}
-				res := probePublicIP(ctx, directCli)
-				if ctx.Err() != nil || !res.hasGeo {
-					return
-				}
-				a.publish(func(s *Snapshot) {
-					if res.ip != "" {
-						s.NetDiag.LocalIP = res.ip
-					}
-					if res.loc != "" {
-						s.NetDiag.LocalLocation = res.loc
-					}
-					s.NetDiag.HasLocalGeo = true
-					s.NetDiag.LocalLat = res.lat
-					s.NetDiag.LocalLon = res.lon
-				})
-			}()
+			a.EnsureLocalGeo()
 		}
 
 		for i, site := range sites {

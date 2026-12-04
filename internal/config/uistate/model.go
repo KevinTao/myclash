@@ -4,7 +4,10 @@
 // 自动回退到合法默认状态，确保跨版本与异常场景下数据不丢失。
 package uistate
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+)
 
 // 连接表 13 个支持列与默认排序键值常量。
 const (
@@ -57,6 +60,7 @@ const (
 	ProxyFilterAvailable = "available"
 	ProxyFilterUntested  = "untested"
 	ProxyFilterAttention = "attention"
+	ProxyFilterFavorite  = "favorite"
 
 	ProxyScopeGroup = "group"
 	ProxyScopeAll   = "all"
@@ -73,10 +77,12 @@ type ProxiesState struct {
 	Sort string `json:"sort"`
 	// Density 取 detailed 或 compact。
 	Density string `json:"density"`
-	// Filter 取 all、available、untested 或 attention。
+	// Filter 取 all、available、untested、attention 或 favorite。
 	Filter string `json:"filter"`
 	// Scope 取 group 或 all。
 	Scope string `json:"scope"`
+	// Favorites 保存用户收藏的内核节点名。
+	Favorites []string `json:"favorites,omitempty"`
 	// Unknown 保存来自未来版本或外部修改的 proxies 段内字段。
 	Unknown map[string]json.RawMessage `json:"-"`
 }
@@ -106,6 +112,12 @@ func (p *ProxiesState) UnmarshalJSON(data []byte) error {
 		}
 		delete(raw, key)
 	}
+	if value, ok := raw["favorites"]; ok {
+		if err := json.Unmarshal(value, &p.Favorites); err != nil {
+			return err
+		}
+		delete(raw, "favorites")
+	}
 	if len(raw) > 0 {
 		p.Unknown = make(map[string]json.RawMessage, len(raw))
 		for key, value := range raw {
@@ -117,7 +129,7 @@ func (p *ProxiesState) UnmarshalJSON(data []byte) error {
 
 // MarshalJSON 写回已知偏好，并附加保留下来的段内未知字段。
 func (p ProxiesState) MarshalJSON() ([]byte, error) {
-	out := make(map[string]json.RawMessage, len(p.Unknown)+5)
+	out := make(map[string]json.RawMessage, len(p.Unknown)+6)
 	for key, value := range p.Unknown {
 		out[key] = value
 	}
@@ -133,6 +145,13 @@ func (p ProxiesState) MarshalJSON() ([]byte, error) {
 			return nil, err
 		}
 		out[key] = encoded
+	}
+	if len(p.Favorites) > 0 {
+		encoded, err := json.Marshal(p.Favorites)
+		if err != nil {
+			return nil, err
+		}
+		out["favorites"] = encoded
 	}
 	return json.Marshal(out)
 }
@@ -156,6 +175,7 @@ func (p ProxiesState) Normalize() ProxiesState {
 		Density:     normalizeProxyDensity(p.Density),
 		Filter:      normalizeProxyFilter(p.Filter),
 		Scope:       normalizeProxyScope(p.Scope),
+		Favorites:   slices.Clone(p.Favorites),
 		Unknown:     cloneRawMap(p.Unknown),
 	}
 	return out
@@ -198,7 +218,7 @@ func ValidProxyDensity(density string) bool {
 // ValidProxyFilter 报告 filter 是否为合法的成员筛选条件。
 func ValidProxyFilter(filter string) bool {
 	switch filter {
-	case ProxyFilterAll, ProxyFilterAvailable, ProxyFilterUntested, ProxyFilterAttention:
+	case ProxyFilterAll, ProxyFilterAvailable, ProxyFilterUntested, ProxyFilterAttention, ProxyFilterFavorite:
 		return true
 	}
 	return false

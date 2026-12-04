@@ -74,6 +74,37 @@ func TestRulesEdit_CustomLayerCRUD(t *testing.T) {
 	}
 }
 
+func TestRulesEdit_ChangingPolicyPreservesDomainRegex(t *testing.T) {
+	a, dir, item := newRulesEditTestApp(t)
+	const expression = `^(?-i:api)[0-9]{1,3}\.example\.com$`
+	original := rules.Rule{Type: "DOMAIN-REGEX", Payload: expression, Proxy: "DIRECT"}
+	in := RuleEditInput{Target: RuleSaveTargetCustom, Rule: original, Position: rules.PositionPrepend}
+	if err := a.AddRule(in); err != nil {
+		t.Fatal(err)
+	}
+	view, err := a.LoadProfileRules(item.UID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := view.Rules[0]
+	if row.Payload != expression || row.Proxy != original.Proxy || !row.Custom {
+		t.Fatalf("读取自定义规则时原表达式发生变化：%+v", row)
+	}
+	in.OldRaw = row.Raw
+	in.Rule.Proxy = "REJECT"
+	if err := a.UpdateRule(in); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(RuntimeConfigPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := rules.ExtractRulesFromYAML(body)
+	if err != nil || len(got) != 3 || got[0] != rules.FormatRule(in.Rule) {
+		t.Fatalf("运行时规则未保留原表达式与位置：%v，%v", got, err)
+	}
+}
+
 func TestRulesEdit_ProfileYAMLCrud(t *testing.T) {
 	a, dir, item := newRulesEditTestApp(t)
 

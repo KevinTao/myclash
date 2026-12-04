@@ -350,6 +350,9 @@ func mapRawRules(
 	out := make([]RuleItem, len(raw))
 	prevIdx := 0
 	for i, r := range raw {
+		if rules.IsFollowSelector(r.Proxy) {
+			r.Proxy = rules.FollowCurrentPolicy
+		}
 		idx := r.Index + 1
 		if idx <= prevIdx {
 			idx = i + 1

@@ -58,6 +58,8 @@ type Item struct {
 	LastFailedAt int64 `yaml:"last_failed_at,omitempty"`
 	// Selected 记住各策略组上次选择的节点，供重启后回放。
 	Selected map[string]string `yaml:"selected,omitempty"`
+	// FollowProxy 记住本订阅上一次确认成功的手动出口。
+	FollowProxy ProxySelection `yaml:"follow_proxy,omitempty"`
 	// Desc 是描述，可为空。
 	Desc string `yaml:"desc,omitempty"`
 	// Home 是订阅主页，可为空。
@@ -70,6 +72,14 @@ type Item struct {
 	Option Option `yaml:"option,omitempty"`
 	// Extra 保存 subscription-userinfo 等元数据，键值均为字符串。
 	Extra map[string]string `yaml:"extra,omitempty"`
+}
+
+// ProxySelection 表示一次确认成功的策略组成员选择。
+type ProxySelection struct {
+	// Group 是该成员所在的策略组。
+	Group string `yaml:"group"`
+	// Node 是实际选择的成员名。
+	Node string `yaml:"node"`
 }
 
 // Index 是 profiles.yaml 的全部内容。

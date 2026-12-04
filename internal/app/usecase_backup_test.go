@@ -127,6 +127,13 @@ func TestBackupUsecase_LocalAutoAndWebDAVRoundTrip(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("TestWebDAV with stored secret: %v", err)
 	}
+	overlays := map[string]string{
+		"rules_config.yaml":  "prepend: [{type: DOMAIN, payload: saved.example, proxy: DIRECT}]\n",
+		"chains_config.yaml": "chains: [{name: saved, enabled: false, hops: [first, last]}]\n",
+	}
+	for name, body := range overlays {
+		writeTestFile(t, filepath.Join(dir, name), []byte(body))
+	}
 	if err := a.BackupToWebDAV(ctx); err != nil {
 		t.Fatalf("BackupToWebDAV: %v", err)
 	}
@@ -135,8 +142,17 @@ func TestBackupUsecase_LocalAutoAndWebDAVRoundTrip(t *testing.T) {
 		t.Fatalf("remote backups = %+v, want 1", a.Snapshot().Backup.Remote)
 	}
 	remoteName := a.Snapshot().Backup.Remote[0].Name
+	for name := range overlays {
+		writeTestFile(t, filepath.Join(dir, name), []byte("{}\n"))
+	}
 	if err := a.RestoreWebDAVBackup(ctx, remoteName); err != nil {
 		t.Fatalf("RestoreWebDAVBackup: %v", err)
+	}
+	for name, want := range overlays {
+		got, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s after WebDAV restore = %q, err=%v", name, got, err)
+		}
 	}
 	if err := a.DeleteWebDAVBackup(ctx, remoteName); err != nil {
 		t.Fatalf("DeleteWebDAVBackup: %v", err)
@@ -145,5 +161,4 @@ func TestBackupUsecase_LocalAutoAndWebDAVRoundTrip(t *testing.T) {
 	if len(a.Snapshot().Backup.Remote) != 0 {
 		t.Fatalf("remote backups after delete = %+v, want 0", a.Snapshot().Backup.Remote)
 	}
-	_ = filepath.Base(remoteName)
 }
