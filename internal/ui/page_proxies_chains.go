@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"slices"
-
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
@@ -16,7 +14,6 @@ func (s *Shell) openChainsManager(uid string) {
 	if err != nil {
 		s.chainsManagerDlg = dialog.ChainsManager{
 			Open:  true,
-			UID:   uid,
 			Error: err.Error(),
 		}
 		return
@@ -51,16 +48,9 @@ func (s *Shell) chainsManagerActions() dialog.ChainsManagerActions {
 				return err
 			}
 			s.refreshChainsManagerIfOpen()
-			if enabled {
-				for _, row := range s.chainsManagerDlg.Rows {
-					if row.Name == name {
-						s.focusHomeGroupForChain(row.Groups)
-						break
-					}
-				}
-			}
 			return nil
 		},
+		Use: s.app.SelectChain,
 		Delete: func(uid, name string) {
 			s.pendingDeleteChainUID = uid
 			s.pendingDeleteChainName = name
@@ -78,27 +68,14 @@ func (s *Shell) chainsManagerActions() dialog.ChainsManagerActions {
 // chainEditorActions 返回可视化链式节点编辑弹窗的保存回调。
 func (s *Shell) chainEditorActions() dialog.ChainEditorActions {
 	return dialog.ChainEditorActions{
+		Test: s.app.TestChain,
 		Save: func(in app.ChainEditInput) error {
 			if err := s.app.SaveChain(in); err != nil {
 				return err
 			}
 			s.refreshChainsManagerIfOpen()
-			if in.Chain.Enabled {
-				s.focusHomeGroupForChain(in.Chain.Groups)
-			}
 			return nil
 		},
-	}
-}
-
-// focusHomeGroupForChain 在启用链式代理后同步首页快捷组，确保 3D 地球立即可见多跳航线。
-func (s *Shell) focusHomeGroupForChain(groups []string) {
-	s.homePendingGroup, s.homePendingNode = "", ""
-	if len(groups) == 0 {
-		return
-	}
-	if !slices.Contains(groups, s.homeGroup) {
-		s.homeGroup = groups[0]
 	}
 }
 
@@ -117,8 +94,8 @@ func (s *Shell) runPendingDeleteChain() {
 }
 
 // chainsOverlay 渲染链式节点管理、编辑与删除确认浮层。
-func (s *Shell) chainsOverlay(c *mygoui.Context) {
-	dialog.ChainsManagerDialog(c, &s.chainsManagerDlg, s.chainsManagerActions())
+func (s *Shell) chainsOverlay(c *mygoui.Context, snap app.Snapshot) {
+	dialog.ChainsManagerDialog(c, &s.chainsManagerDlg, snap, s.chainsManagerActions())
 	dialog.ChainEditorDialog(c, &s.chainEditorDlg, s.chainEditorActions())
 	dialog.ConfirmDialog(c, &s.chainDeleteConfirm, s.runPendingDeleteChain)
 }

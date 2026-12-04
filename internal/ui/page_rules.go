@@ -8,6 +8,7 @@ import (
 	gginput "github.com/kevintao/goglass/components/input"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -266,6 +267,15 @@ func (s *Shell) ruleActionsCell(c *mygoui.Context, p theme.Palette, item app.Rul
 
 // rulePolicyCell 绘制策略列：内置策略纯文本展示，常规策略组提供点击跨页定位按钮。
 func (s *Shell) rulePolicyCell(c *mygoui.Context, p theme.Palette, item app.RuleItem) {
+	if item.Proxy == rules.FollowCurrentPolicy {
+		if s.app.Snapshot().FollowProxy.Node == "" {
+			widget.TableMuted(c, p, locales.RulesFollowWaiting()).
+				TextColor(p.OrangeText).Tooltip(locales.RulesFollowWaitingHint())
+		} else {
+			widget.TableMuted(c, p, locales.RulesFollowCurrentProxy())
+		}
+		return
+	}
 	if !item.CanLocate {
 		widget.TableMuted(c, p, firstOrDash(item.Proxy))
 		return

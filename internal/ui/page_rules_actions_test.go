@@ -39,6 +39,12 @@ func TestRulesPage_AddEditDeleteDialogsOpen(t *testing.T) {
 	if !sh.ruleEditorDlg.Open || sh.ruleEditorDlg.Editing {
 		t.Fatalf("新增弹窗状态异常：%+v", sh.ruleEditorDlg)
 	}
+	if tt.HasText(locales.RulesEditorTargetProfile()) {
+		t.Fatal("新增时高级设置应默认折叠")
+	}
+	if err := tt.Click(locales.RulesEditorAdvanced()); err != nil {
+		t.Fatalf("展开高级设置失败：%v", err)
+	}
 	if !tt.HasText(locales.RulesEditorTargetCustom()) || !tt.HasText(locales.RulesEditorTargetProfile()) {
 		t.Fatalf("新增弹窗缺少保存目标选项：%v", tt.Texts())
 	}

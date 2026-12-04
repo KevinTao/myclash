@@ -7,6 +7,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -176,7 +177,11 @@ func rulesManagerCell(
 	case 2:
 		widget.TableMono(c, p, nonEmptyOrDash(row.Payload))
 	case 3:
-		widget.TableMuted(c, p, nonEmptyOrDash(row.Proxy))
+		policy := row.Proxy
+		if policy == rules.FollowCurrentPolicy {
+			policy = locales.RulesFollowCurrentProxy()
+		}
+		widget.TableMuted(c, p, nonEmptyOrDash(policy))
 	case 4:
 		mygoui.Row(c).Gap(4).AlignItems(mygoui.Center).Children(func() {
 			if widget.SmallButton(c, p, nil, locales.RulesEdit(), false).Clicked() {

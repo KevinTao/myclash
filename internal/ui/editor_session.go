@@ -13,9 +13,13 @@ func (s *Shell) Navigate(path string) {
 		return
 	}
 	apply := func() {
+		previous := routeFor(s.router.Path()).Path
 		s.router.Push(path)
 		resolved := routeFor(path).Path
 		_ = s.app.SaveLastPage(resolved)
+		if s.win != nil && routeFor(s.router.Path()).Path != previous {
+			s.app.SchedulePageMemoryReclaim()
+		}
 	}
 	if path != "/profiles" && s.editor.Open {
 		s.leaveEditor(apply)
