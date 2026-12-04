@@ -350,7 +350,7 @@ func (a *App) TryRecoverRuntimeMode(ctx context.Context) {
 	if a.ModePreference() != ModeService || !a.ModeDegraded() {
 		return
 	}
-	if a.ModeActual() != ModeEmbedded {
+	if a.ModeActual() != ModeEmbedded || a.ModeReason() == DegradeCoreStartFailed {
 		return
 	}
 	if err := a.validateServiceReady(ctx); err != nil {
@@ -361,8 +361,15 @@ func (a *App) TryRecoverRuntimeMode(ctx context.Context) {
 	}
 }
 
-// RestoreRuntimeMode 在启动时按偏好确定引擎；服务不可用则降级但不阻塞启动。
+// RestoreRuntimeMode 在启动时按 TUN 偏好与模式确定引擎；未开启 TUN 时保持进程内模式，
+// 仅在需要 TUN 时进入服务模式，服务不可用则降级但不阻塞启动。
 func (a *App) RestoreRuntimeMode(ctx context.Context) {
+	if !a.tunPreferenceEnabled() {
+		a.setModePreference(ModeEmbedded)
+		a.activateRuntimeMode(ModeEmbedded)
+		a.setModeView(ModeEmbedded, false, "")
+		return
+	}
 	a.setModePreference(a.ModePreference())
 	if a.ModePreference() != ModeService {
 		a.activateRuntimeMode(ModeEmbedded)

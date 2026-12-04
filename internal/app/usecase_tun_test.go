@@ -112,12 +112,12 @@ func TestEnableTun_ServiceUnavailableRollsBack(t *testing.T) {
 	if got := f.app.ModeActual(); got != ModeEmbedded {
 		t.Fatalf("回滚后模式 = %q", got)
 	}
-	// 降级保留「服务模式」偏好，实际运行在进程内（data-model §3）。
-	if got := f.app.ModePreference(); got != ModeService {
-		t.Fatalf("回滚后偏好 = %q, want service", got)
+	// 开启 TUN 失败后应还原回进程内偏好并清除降级态，避免无 TUN 时持续重连服务。
+	if got := f.app.ModePreference(); got != ModeEmbedded {
+		t.Fatalf("回滚后偏好 = %q, want embedded", got)
 	}
-	if got := f.app.ModeReason(); got != DegradeNotRunning {
-		t.Fatalf("降级原因 = %q", got)
+	if f.app.ModeDegraded() {
+		t.Fatalf("回滚后不应保持降级态：reason=%q", f.app.ModeReason())
 	}
 	if len(f.app.Failures()) == 0 {
 		t.Fatal("失败应写入失败项")
@@ -218,6 +218,12 @@ func TestDisableTun_Succeeds(t *testing.T) {
 	if tunMarkerExists(t, f.dir) {
 		t.Fatal("关闭后标记未清理")
 	}
+	if got := f.app.ModeActual(); got != ModeEmbedded {
+		t.Fatalf("关闭 TUN 后应自动切回进程内模式，got %q", got)
+	}
+	if got := f.app.ModePreference(); got != ModeEmbedded {
+		t.Fatalf("关闭 TUN 后模式偏好应切回 embedded，got %q", got)
+	}
 }
 
 func TestDisableTun_KernelFailureDegradesWithTunOff(t *testing.T) {
@@ -231,16 +237,14 @@ func TestDisableTun_KernelFailureDegradesWithTunOff(t *testing.T) {
 	if err := f.app.enableTunBlocking(context.Background()); err != nil {
 		t.Fatalf("开启 TUN: %v", err)
 	}
-	f.service.err = errors.New("restart failed")
+	f.embed.err = errors.New("restart failed")
 	if err := f.app.disableTunBlocking(context.Background()); err == nil {
 		t.Fatal("关闭失败应返回错误")
 	}
-	waitRuntimeMode(t, f.app, ModeEmbedded, true)
-	waitKernelReadyPhase(t, f.app)
 	f.app.flush()
 	tun := f.app.Snapshot().System.Tun
-	if tun.Enabled || tun.Active {
-		t.Fatalf("降级后不得保留 TUN 开启：%+v", tun)
+	if tun.Active {
+		t.Fatalf("关闭失败后不得保留 TUN 接管：%+v", tun)
 	}
 	if tun.FailureKind != TunFailureKernelRejected {
 		t.Fatalf("FailureKind = %q", tun.FailureKind)

@@ -367,6 +367,11 @@ func TestRestoreRuntimeMode_PreferenceServiceUnavailableFallsBack(t *testing.T) 
 	t.Parallel()
 
 	f := newRuntimeModeFixture(t)
+	cfg := verge.Default()
+	cfg.EnableTunMode = true
+	if err := verge.Save(verge.Path(f.dir), cfg); err != nil {
+		t.Fatalf("写 verge.yaml: %v", err)
+	}
 	state := uistate.Default()
 	state.System.Mode = uistate.SystemModeService
 	if err := uistate.Save(uistate.Path(f.dir), state); err != nil {
@@ -385,6 +390,33 @@ func TestRestoreRuntimeMode_PreferenceServiceUnavailableFallsBack(t *testing.T) 
 	}
 	if got := f.app.ModePreference(); got != ModeService {
 		t.Fatalf("偏好应保留 service，得到 %q", got)
+	}
+}
+
+func TestRestoreRuntimeMode_TunOffResetsServicePreferenceToEmbedded(t *testing.T) {
+	t.Parallel()
+
+	f := newRuntimeModeFixture(t)
+	state := uistate.Default()
+	state.System.Mode = uistate.SystemModeService
+	if err := uistate.Save(uistate.Path(f.dir), state); err != nil {
+		t.Fatalf("写 ui_state: %v", err)
+	}
+	f.app.SetDataDir(f.dir)
+	f.priv.setPingErr(errs.Wrap(errs.KindServiceAbsent, "ping", errors.New("no service")))
+
+	f.app.RestoreRuntimeMode(context.Background())
+	if got := f.app.ModeActual(); got != ModeEmbedded {
+		t.Fatalf("未开 TUN 时应停留在进程内模式，ModeActual = %q", got)
+	}
+	if got := f.app.ModePreference(); got != ModeEmbedded {
+		t.Fatalf("未开 TUN 时偏好应回到 embedded，ModePreference = %q", got)
+	}
+	if f.app.ModeDegraded() {
+		t.Fatalf("未开 TUN 时不应触发降级：reason=%q", f.app.ModeReason())
+	}
+	if len(f.notify.list()) != 0 {
+		t.Fatalf("未开 TUN 时不应发降级系统通知：%v", f.notify.list())
 	}
 }
 

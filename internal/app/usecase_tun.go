@@ -118,7 +118,10 @@ func (a *App) restartForTun(ctx context.Context) error {
 
 // disableTunBlocking 是同步关闭实现：写偏好 → 非 TUN 重启 → 核实关闭。
 
-// disableTunBlocking 是同步关闭实现：写偏好 → 非 TUN 重启 → 核实关闭。
+// disableTunBlocking 是同步关闭实现：写偏好 → 切回进程内模式重启 → 核实关闭。
+//
+// 平时停留在进程内模式，只有开启 TUN 时才进入服务模式；关闭 TUN 时自动切回
+// 进程内模式，避免无 TUN 时仍依赖提权服务并反复触发降级提示。
 func (a *App) disableTunBlocking(ctx context.Context) error {
 	if !a.beginTunSwitch() {
 		return ErrTunBusy
@@ -134,7 +137,13 @@ func (a *App) disableTunBlocking(ctx context.Context) error {
 	}
 	a.publishTunPreference(false, before.settings)
 
-	if err := a.restartKernelForMode(ctx, a.ModeActual()); err != nil {
+	var err error
+	if a.ModeActual() == ModeService || a.ModePreference() == ModeService {
+		err = a.switchRuntimeMode(ctx, ModeEmbedded)
+	} else {
+		err = a.restartKernelForMode(ctx, ModeEmbedded)
+	}
+	if err != nil {
 		a.rollbackTun(before, TunFailureKernelRejected, err)
 		return err
 	}
@@ -147,11 +156,21 @@ func (a *App) disableTunBlocking(ctx context.Context) error {
 		s.System.Tun = TunView{Enabled: false, Active: false, Settings: before.settings}
 	})
 	a.ResolveFailure(failureTunEnable)
-	a.sendSystemNotification("TUN 已关闭", "流量不再由内核接管，系统代理设置保持不变。")
+	a.sendSystemNotification("TUN 已关闭", "流量不再由内核接管，已切回进程内模式。")
 	return nil
 }
 
 // verifyTun 用注入的实现或默认实现核实接管。
+
+// tunPreferenceEnabled 报告 verge.yaml 中的 TUN 偏好是否为开启。
+func (a *App) tunPreferenceEnabled() bool {
+	dir := a.DataDir()
+	if dir == "" {
+		return false
+	}
+	cfg, err := verge.Load(verge.Path(dir))
+	return err == nil && cfg.EnableTunMode
+}
 
 // captureTunSnapshot 记录开启/关闭前的偏好与模式。
 func (a *App) captureTunSnapshot() tunSnapshot {
@@ -272,6 +291,12 @@ func (a *App) rollbackTun(before tunSnapshot, kind string, cause error) {
 		} else {
 			_ = a.restartKernelForMode(ctx, a.ModeActual())
 		}
+	} else if !before.enabled && before.mode == ModeEmbedded && a.ModeActual() == ModeEmbedded {
+		// 从进程内模式开启 TUN 失败后，还原模式偏好为进程内并清除降级态，
+		// 避免后台持续重试服务模式并重复弹出降级通知。
+		a.setModePreference(ModeEmbedded)
+		a.setModeView(ModeEmbedded, false, "")
+		a.ResolveFailure(failureModeDegrade)
 	}
 	// 降级后不得保留「TUN 已开启」的假象（data-model §3.1）。
 	enabled := before.enabled
