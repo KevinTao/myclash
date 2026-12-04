@@ -105,8 +105,10 @@ github.com/josharian/native v1.1.0 h1:uuaP0hAbW7Y4l0ZRQ6C9zfb7Mg1mbFKry/xzDAfmtL
 github.com/josharian/native v1.1.0/go.mod h1:7X/raswPFr05uY3HiLlYeyQntB6OO7E/d2Cu7qoaN2w=
 github.com/jsimonetti/rtnetlink v1.4.0 h1:Z1BF0fRgcETPEa0Kt0MRk3yV5+kF1FWTni6KUFKrq2I=
 github.com/jsimonetti/rtnetlink v1.4.0/go.mod h1:5W1jDvWdnthFJ7fxYX1GMK07BUpI4oskfOqvPteYS6E=
-github.com/kevintao/goglass v0.0.0-20261201125625-a1e8fb6ff9e2 h1:TqSVl67q0aplJ6kEX2wYxCpsPx6kPMIOJDqeb2n/eKQ=
-github.com/kevintao/goglass v0.0.0-20261201125625-a1e8fb6ff9e2/go.mod h1:xb57zFyT6rmJy0FLRD2NUOxFYxEJcqdYWhaHiQ4sST4=
+github.com/kevintao/goglass v0.0.0-20261202143749-34fad53e56a7 h1:dfGGe/aFp7SJxaL3WbREQkYGCQ4thoE5LPK6vBDxzC0=
+github.com/kevintao/goglass v0.0.0-20261202143749-34fad53e56a7/go.mod h1:xb57zFyT6rmJy0FLRD2NUOxFYxEJcqdYWhaHiQ4sST4=
+github.com/kevintao/goglass v0.1.1-0.20261203130513-f32801de57b0 h1:Kp2h3HgTXK4GvxbEfRN0yspKYnPjzXQFpOFt7z0vzpo=
+github.com/kevintao/goglass v0.1.1-0.20261203130513-f32801de57b0/go.mod h1:xb57zFyT6rmJy0FLRD2NUOxFYxEJcqdYWhaHiQ4sST4=
 github.com/klauspost/compress v1.20.2 h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo=
 github.com/klauspost/compress v1.20.2/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/klauspost/cpuid/v2 v2.2.6 h1:ndNyv040zDGIDh8thGkXYjnFtiN02M1PVVF+JE/48xc=

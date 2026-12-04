@@ -8,7 +8,7 @@ MyClash 以 GPL-3.0 发布。下列第三方组件随源码或构建产物分发
 | 组件 | 版本 | 许可证 | 用途 |
 |---|---|---|---|
 | `github.com/egoist/mygo` | v0.10.0 | MIT | 原生 UI、窗口、托盘、i18n |
-| `github.com/kevintao/goglass` | v0.0.0（`replace` → `../goglass`） | MIT | 顶栏的 Solid 按钮与 Liquid 标签栏（ADR-0005）；模块尚未发布，本地开发期指向同级仓库 |
+| `github.com/kevintao/goglass` | v0.0.0-20261202143749-34fad53e56a7 | MIT | 玻璃界面组件，包括顶栏按钮、标签栏、首页节点 Liquid Popup |
 | `github.com/metacubex/mihomo` | v1.19.33 | GPL-3.0 | 代理内核（以 Go 库嵌入） |
 | `gopkg.in/yaml.v3` | v3.0.1 | MIT / Apache-2.0（双许可，取 MIT） | YAML 解析与保真写回 |
 | `github.com/dop251/goja` | v0.0.0-20261110204830-f493a2b600d6 | MIT | Clash Verge 兼容的 JS 覆写脚本 |
