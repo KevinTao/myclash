@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -235,7 +236,7 @@ func (a *App) queueSysproxy(enabled, revalidate bool) {
 		if err == nil {
 			a.writeSysproxyMarker(enabled)
 		}
-		a.finishSysproxyApply(seq, enabled, err)
+		a.finishSysproxyApply(seq, enabled, revalidate, err)
 	}()
 }
 
@@ -258,12 +259,14 @@ func (a *App) applySysproxyWithFallback(ctx context.Context, enabled bool) error
 }
 
 // finishSysproxyApply 根据最新请求的写入结果更新快照、用户意图与失败项。
-func (a *App) finishSysproxyApply(seq uint64, enabled bool, err error) {
+func (a *App) finishSysproxyApply(seq uint64, enabled, revalidate bool, err error) {
 	a.mu.Lock()
 	if a.sysproxySeq.Load() != seq {
 		a.mu.Unlock()
 		return
 	}
+	// 写入过程中发起的读取也可能返回旧系统状态，使其在结果发布前全部过期。
+	seq = a.sysproxySeq.Add(1)
 	if err == nil {
 		a.proxyDesired.Store(enabled)
 	}
@@ -289,12 +292,20 @@ func (a *App) finishSysproxyApply(seq uint64, enabled bool, err error) {
 		return
 	}
 	slog.Info("系统代理已更新", "enabled", enabled, "host", host, "port", port)
+	prevEnabled := a.Snapshot().Sysproxy.Enabled
 	a.publish(func(s *Snapshot) {
 		if a.sysproxySeq.Load() != seq {
 			return
 		}
 		s.Sysproxy = SysproxyView{Enabled: enabled, Host: host, Port: port}
 	})
+	if !revalidate && prevEnabled != enabled {
+		if enabled {
+			a.sendSystemNotification("系统代理已开启", fmt.Sprintf("代理地址：%s:%d", host, port))
+		} else {
+			a.sendSystemNotification("系统代理已关闭", "已停止通过系统代理转发流量。")
+		}
+	}
 	a.maybeAutoCloseConnections("sysproxy")
 	a.triggerAutoNetDiag()
 }

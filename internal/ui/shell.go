@@ -14,6 +14,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	ggtabs "github.com/kevintao/goglass/components/tabs"
+	ggtoast "github.com/kevintao/goglass/components/toast"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/profiles"
@@ -27,6 +28,8 @@ import (
 type Shell struct {
 	app    *app.App
 	router *mygoui.Router
+	// renderedPage 记录上一帧使用的主页面，用于释放离页后失效的数据引用。
+	renderedPage string
 
 	// importDlg 是订阅导入对话框的界面状态，只在主线程读写。
 	importDlg dialog.Import
@@ -141,6 +144,9 @@ type Shell struct {
 	filter string
 	// homeGroup 是首页快捷控制正在操作的策略组名。
 	homeGroup string
+	// toasts 是右下角自动消失的堆叠提示队列；toastIDs 记录已同步的 Notice.ID。
+	toasts   ggtoast.Stack
+	toastIDs map[string]int
 	// homePendingGroup 与 homePendingNode 是已提交但尚未被快照确认的节点选择。
 	homePendingGroup string
 	homePendingNode  string
@@ -156,6 +162,8 @@ type Shell struct {
 	homeNodePopoverOpen bool
 	// homeNodeSearch 是首页「切换节点」弹出层内的搜索词。
 	homeNodeSearch string
+	// homeNodeFavoritesOnly 保留首页节点浮层的收藏筛选。
+	homeNodeFavoritesOnly bool
 	// popover 是托盘快捷面板的纯视图状态，只在弹层窗口的主线程读写。
 	popover popoverViewState
 }
@@ -175,12 +183,8 @@ func (s *Shell) Attach(win *mygo.Window) {
 	if win == nil {
 		s.setVisibleSamplers(false, false)
 		s.earthGeo = earthGeoCache{}
-		s.profileIcons = profileIconCache{}
-		s.proxies.cards = nil
-		for _, state := range s.proxies.grids {
-			state.Key, state.Label = nil, nil
-		}
-		s.proxies.groups = nil
+		s.releasePageData(s.renderedPage)
+		s.renderedPage = ""
 	}
 }
 
@@ -228,7 +232,6 @@ func (s *Shell) ToggleVisible() {
 // View 绘制整窗。它每帧被调用，因此只允许读取快照与调用控件。
 func (s *Shell) View(c *mygoui.Context) {
 	snap := s.app.Snapshot()
-	s.proxies.prune(snap.Proxies.Groups)
 	theme.Apply(c)
 	p := theme.PaletteFor(c)
 	ts := snap.Settings.Config.ThemeSetting
@@ -262,6 +265,8 @@ func (s *Shell) View(c *mygoui.Context) {
 		// 让系统材质透出来，再覆盖一层统一氛围光底色。
 		c.Root().Background(mygoui.Transparent)
 	}
+	// 在收集地球航线前先解析首页策略组，确保新启动首帧与持久化活动组保持一致。
+	s.homeGroupView(snap)
 	pendingNode := ""
 	if s.homePendingGroup == s.homeGroup {
 		pendingNode = s.homePendingNode
@@ -270,8 +275,9 @@ func (s *Shell) View(c *mygoui.Context) {
 	sunColor := animateEarthSunColor(root, theme.PresetLightColor(ts.Preset))
 	onHome := path == "/"
 	homeDashboard := connected && onHome && snap.Home.Profile.HasProfile
+	// 其余页面在界面刷新时绘制地球，持续的自转与航线动画留在首页。
 	root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, visible, geoScene)
+		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, visible && onHome, geoScene)
 	})
 	root.Children(func() {
 		s.topbar(c, snap, p)
@@ -423,6 +429,10 @@ func (s *Shell) pageShell(
 // page 按当前路由绘制页面。已实现的页面走各自函数，其余走统一占位。
 func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	r := routeFor(s.router.Path())
+	if s.renderedPage != r.Path {
+		s.releasePageData(s.renderedPage)
+		s.renderedPage = r.Path
+	}
 	switch r.Path {
 	case "/":
 		s.homePage(c, snap, p)
@@ -442,7 +452,7 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 // overlay 绘制对话框等覆盖层。
 // 它必须在页面之后绘制，才能盖在内容之上。
 func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
-	s.obsOverlay(c)
+	s.obsOverlay(c, snap)
 	dialog.ConfirmDialog(c, &s.confirm, s.runPendingDelete)
 	dialog.ConfirmDialog(c, &s.serviceConfirm, func() { s.app.UninstallService() })
 	dialog.TunSettingsDialog(c, &s.tunDlg, dialog.TunSettingsActions{Save: s.saveTunSettings})
@@ -455,7 +465,7 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	s.advancedOverlay(c)
 	s.m6Overlay(c, snap)
 	s.migrationOverlay(c, snap)
-	s.chainsOverlay(c)
+	s.chainsOverlay(c, snap)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{
 		Update: func() { s.app.ImportURLWith(s.pendingImport, s.importDlg.AddOnly) },
 		Create: func() { s.app.ImportURLNewWith(s.pendingImport, s.importDlg.AddOnly) },

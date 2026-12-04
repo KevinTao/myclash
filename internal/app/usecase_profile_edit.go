@@ -193,7 +193,12 @@ func (a *App) LoadProfileEditor(uid string) (EditorVM, error) {
 //
 // 顺序固定为「管道校验 → 内核应用 → 写正文 → 写索引」：任一步失败都不
 // 落盘，避免内核收到半成品或正文与运行配置不一致。
-func (a *App) SaveProfileBody(uid, text string) error {
+func (a *App) SaveProfileBody(uid, text string) (retErr error) {
+	defer func() {
+		if retErr != nil {
+			a.notify("error", "保存配置失败", logger.Sanitize(retErr.Error()), "")
+		}
+	}()
 	dir := a.DataDir()
 	if dir == "" {
 		return errs.Wrap(errs.KindUnknown, "保存配置正文", errors.New("数据目录未初始化"))
@@ -210,14 +215,13 @@ func (a *App) SaveProfileBody(uid, text string) error {
 	if err != nil {
 		return errs.Wrap(errs.KindInvalidConfig, "读取配置索引", err)
 	}
-	item, at := idx.Find(uid)
+	_, at := idx.Find(uid)
 	if at < 0 {
 		return errs.Wrap(errs.KindInvalidConfig, "保存配置正文", errors.New("找不到要保存的配置"))
 	}
 	if err := a.saveProfileBodyLocked(dir, idx, at, []byte(text)); err != nil {
 		return err
 	}
-	a.notify("success", "配置已保存", savedBodyNotice(item), "")
 	return nil
 }
 
@@ -236,7 +240,7 @@ func (a *App) saveProfileBodyLocked(dir string, idx profiles.Index, at int, body
 		slog.Warn("保存配置校验失败", "uid", item.UID, "err", logger.Sanitize(err.Error()))
 		return err
 	}
-	if err := a.applyEditedBody(ctx, item.UID, idx.Current == item.UID, item.Selected, out); err != nil {
+	if err := a.applyEditedBody(ctx, item, idx.Current == item.UID, out); err != nil {
 		slog.Error("应用编辑配置失败", "uid", item.UID, "err", logger.Sanitize(err.Error()))
 		return err
 	}
@@ -279,20 +283,20 @@ func savedBodyNotice(item profiles.Item) string {
 
 // applyEditedBody 在当前项保存成功时下发配置；非当前项只落盘正文。
 func (a *App) applyEditedBody(
-	ctx context.Context, uid string, current bool, selected map[string]string, out enhance.Output,
+	ctx context.Context, item profiles.Item, current bool, out enhance.Output,
 ) error {
 	if !current {
 		return nil
 	}
 	eng, cli := a.kernelDeps()
 	if eng != nil {
-		return a.applyRuntimeConfig(ctx, eng, cli, uid, selected, out)
+		return a.applyRuntimeConfig(ctx, eng, cli, item, out)
 	}
 	// 内核尚未启动时仍落盘运行配置，供「运行时配置」查看与排障。
 	if err := a.writeRuntimeConfig(out.YAML); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入运行时配置", err)
 	}
-	a.publishRuntime(uid, out)
+	a.publishRuntime(item.UID, out)
 	return nil
 }
 
@@ -301,8 +305,7 @@ func (a *App) applyRuntimeConfig(
 	ctx context.Context,
 	eng kernelEngine,
 	cli kernelClient,
-	uid string,
-	selected map[string]string,
+	item profiles.Item,
 	out enhance.Output,
 ) error {
 	if err := eng.Start(ctx, out.YAML); err != nil {
@@ -311,22 +314,32 @@ func (a *App) applyRuntimeConfig(
 	if err := a.writeRuntimeConfig(out.YAML); err != nil {
 		return errs.Wrap(errs.KindUnknown, "写入运行时配置", err)
 	}
-	a.publishRuntime(uid, out)
+	a.publishAppliedRuntime(ctx, eng, cli, item, out)
+	return nil
+}
+
+// publishAppliedRuntime 在配置已下发并落盘后回放当前订阅的选择，更新界面与采样。
+func (a *App) publishAppliedRuntime(ctx context.Context, eng kernelEngine, cli kernelClient,
+	item profiles.Item, out enhance.Output,
+) {
+	a.publishRuntime(item.UID, out)
+	runtime := a.currentProxyRuntime()
 
 	if cli != nil {
 		if proxies, err := cli.Proxies(ctx); err != nil {
 			a.failRun(errs.KindOf(err), err.Error())
 		} else {
-			replaySelectedMap(cli, selected)
+			replaySelectedMap(cli, item.Selected)
 			if refreshed, ok := a.refreshAfterReplay(cli); ok {
 				proxies = refreshed
 			}
-			a.publishReady(ctx, cli, proxies)
+			follow := restoreFollowProxy(ctx, cli, runtime, item.FollowProxy, proxies)
+			a.publishReady(ctx, cli, proxies, follow)
+			a.notifyUnboundFollowProxy(runtime, follow)
 			a.startTraffic(cli)
 		}
 	}
 	a.syncMode(eng)
-	return nil
 }
 
 // ValidateProfileBody 返回正文的诊断；空表示可被管道与内核接受。

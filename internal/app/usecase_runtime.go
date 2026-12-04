@@ -74,7 +74,7 @@ func (a *App) CopyText(text string) error {
 		return nil
 	}
 	if err := fn(safe); err != nil {
-		a.notify("error", "复制失败", err.Error(), "")
+		a.notify("error", "复制失败", logger.Sanitize(err.Error()), "")
 		return err
 	}
 	return nil

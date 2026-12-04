@@ -10,6 +10,7 @@ import (
 	"github.com/myclash/myclash/internal/config/profiles"
 	"github.com/myclash/myclash/internal/config/store"
 	"github.com/myclash/myclash/internal/config/verge"
+	"github.com/myclash/myclash/internal/core/logger"
 	"github.com/myclash/myclash/internal/errs"
 )
 
@@ -73,7 +74,12 @@ func (a *App) LoadOverrides(uid string) (OverridesEdit, error) {
 //
 // 顺序与保存正文一致：管道校验 → 内核应用 → 写覆写文件 → 写启用状态。
 // 任一步失败都不落盘，避免内核加载半成品或开关与文件内容不一致。
-func (a *App) SaveOverrides(edit OverridesEdit) error {
+func (a *App) SaveOverrides(edit OverridesEdit) (retErr error) {
+	defer func() {
+		if retErr != nil {
+			a.notify("error", "保存覆写失败", logger.Sanitize(retErr.Error()), "")
+		}
+	}()
 	dir := a.DataDir()
 	if dir == "" {
 		return errNoDataDir
@@ -117,7 +123,6 @@ func (a *App) SaveOverrides(edit OverridesEdit) error {
 
 	a.RefreshProfiles()
 	a.WakeScheduler()
-	a.notify("success", "覆写已保存", "运行配置已按新的覆写规则重新生成。", "")
 	return nil
 }
 
@@ -179,7 +184,7 @@ func (a *App) applyOverridesToRuntime(
 		return runErr
 	}
 	isCurrent := target.UID == idx.Current
-	return a.applyEditedBody(ctx, target.UID, isCurrent, target.Selected, out)
+	return a.applyEditedBody(ctx, target, isCurrent, out)
 }
 
 // persistOverrideFiles 写入四份覆写内容；空白内容删除对应文件。

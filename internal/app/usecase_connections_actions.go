@@ -142,18 +142,13 @@ func FormatConnectionRuleSnippet(item ConnectionItem) string {
 	return strings.TrimSpace(logger.Sanitize(item.RuleSnippetText))
 }
 
-// CopyConnectionText 将连接详情或规则片段脱敏后写入系统剪贴板，并在结果变更时发出通知。
+// CopyConnectionText 将连接详情或规则片段脱敏后写入系统剪贴板；成功静默，仅失败时弹应用内提示。
 func (a *App) CopyConnectionText(raw string) error {
 	text := strings.TrimSpace(raw)
 	if text == "" {
 		return nil
 	}
-	if err := a.CopyText(text); err != nil {
-		a.notify("error", "复制失败", logger.Sanitize(err.Error()), "")
-		return err
-	}
-	a.notify("success", "已复制到剪贴板", logger.Sanitize(text), "")
-	return nil
+	return a.CopyText(text)
 }
 
 // extractIPAddr 解析纯 IP 字符串（支持方括号 IPv6 与 IPv4-mapped IPv6），无效则返回 false。

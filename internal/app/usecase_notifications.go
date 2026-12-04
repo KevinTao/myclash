@@ -28,6 +28,12 @@ func (a *App) notifyEvent(key, title, body string) {
 	a.notified[key] = now
 	a.notifyMu.Unlock()
 
+	a.sendSystemNotification(title, body)
+}
+
+// sendSystemNotification 直接发送一条系统通知，不做事件去重；
+// 仅用于用户显式触发的关键状态切换（如系统代理、TUN 开启/关闭）。
+func (a *App) sendSystemNotification(title, body string) {
 	a.mu.RLock()
 	send := a.sysNotify
 	a.mu.RUnlock()

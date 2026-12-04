@@ -147,7 +147,7 @@ func (a *App) disableTunBlocking(ctx context.Context) error {
 		s.System.Tun = TunView{Enabled: false, Active: false, Settings: before.settings}
 	})
 	a.ResolveFailure(failureTunEnable)
-	a.notify("info", "TUN 已关闭", "流量不再由内核接管，系统代理设置保持不变。", "")
+	a.sendSystemNotification("TUN 已关闭", "流量不再由内核接管，系统代理设置保持不变。")
 	return nil
 }
 
@@ -243,7 +243,7 @@ func (a *App) finishTunOn(iface string, settings TunSettingsView) {
 		}
 	})
 	a.ResolveFailure(failureTunEnable)
-	a.notify("success", "TUN 已开启", "全部流量将由内核接管。", "")
+	a.sendSystemNotification("TUN 已开启", "全部流量将由内核接管。")
 	a.triggerAutoNetDiag()
 }
 

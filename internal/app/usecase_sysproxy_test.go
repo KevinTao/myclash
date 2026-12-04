@@ -268,10 +268,12 @@ func TestRefreshSysproxyAndNetworkRevalidate_DoNotReenableAfterDisable(t *testin
 	a.ApplySysproxy(false)
 	<-f.disableStarted
 	a.RevalidateNetworkState(context.Background())
+	<-f.currentStarted // 网络重校验已在关闭期间发起第二次读取。
 
 	// 3. 放行 Disable，再放行之前过期的 RefreshSysproxy。
 	close(f.releaseDisable)
 	<-f.done
+	waitSnapshot(t, a, func(s Snapshot) bool { return !s.Sysproxy.Busy && !s.Sysproxy.Enabled })
 	close(f.releaseCurrent)
 	time.Sleep(30 * time.Millisecond)
 	a.flush()
