@@ -69,9 +69,13 @@ func (s *Shell) obsFailedActions(c *mygoui.Context, p theme.Palette, onViewLogs 
 }
 
 // obsOverlay 绘制运行态观测页面关联的独立浮层（连接列管理、规则管理与规则增删改弹窗）。
-func (s *Shell) obsOverlay(c *mygoui.Context) {
+func (s *Shell) obsOverlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.ConnColumnsDialog(c, &s.connColsDlg, s.connColumnsActions())
 	dialog.RulesManagerDialog(c, &s.rulesManagerDlg, s.rulesManagerActions())
+	s.ruleEditorDlg.FollowProxy = snap.FollowProxy
+	if snap.Run.Phase != app.PhaseReady {
+		s.ruleEditorDlg.FollowProxy = app.FollowProxyView{}
+	}
 	dialog.RuleEditorDialog(c, &s.ruleEditorDlg, s.ruleEditorActions())
 	dialog.RuleDeleteDialog(c, &s.ruleDeleteDlg, s.ruleDeleteActions())
 }

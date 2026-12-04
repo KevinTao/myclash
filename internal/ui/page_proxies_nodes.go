@@ -4,6 +4,9 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/components/button"
+	ggcard "github.com/kevintao/goglass/components/card"
+	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
@@ -11,9 +14,12 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// proxiesNestedEnterRight 是嵌套组卡片「进入」按钮距卡片右缘的距离：
-// 让开右侧 10 DIP 内边距与 58 DIP 的延时胶囊。
-const proxiesNestedEnterRight float32 = 74
+const (
+	proxyNodeInset      float32 = 10
+	proxyNodeActionSize float32 = 24
+	proxyNodeActionGap  float32 = 4
+	proxyNodeDelayMin   float32 = 56
+)
 
 // proxyCardInput 是一张节点卡片的绘制输入。字段较多，集中成结构避免
 // 逐层传参时错位。
@@ -26,107 +32,103 @@ type proxyCardInput struct {
 	childNow      string
 	hasChild      bool
 	nestedBlocked bool
+	delay         string
+	delayWidth    float32
 	// index 是成员在组内的显示下标，方向键据此换算相邻卡片。
 	index int
 }
 
-// proxyNodeCard 绘制一个节点卡片：详细密度是两行（名称 + 协议/地区 chips），
-// 紧凑密度只保留名称与延时。只读组不呈现可选语义（无勾选、无选中竖条、
-// 悬停不提示、主体点击不发选择）；嵌套组成员额外提供「进入」入口。
-
-// proxyNodeCard 绘制一个节点卡片：详细密度是两行（名称 + 协议/地区 chips），
-// 紧凑密度只保留名称与延时。只读组不呈现可选语义（无勾选、无选中竖条、
-// 悬停不提示、主体点击不发选择）；嵌套组成员额外提供「进入」入口。
+// proxyNodeCard 绘制详细卡片或紧凑列表单元；嵌套组成员额外提供「进入」入口。
 func (s *Shell) proxyNodeCard(
 	c *mygoui.Context, snap app.Snapshot, g app.GroupView, n app.NodeView, p theme.Palette,
 	height float32, detailed, showFlag bool, index int,
 ) {
 	nested := n.GroupType != ""
+	delay := proxyDelayText(n)
+	delayTextWidth, _ := c.MeasureText(0, mygoui.Span{Text: delay, Size: theme.TextBody})
 	in := proxyCardInput{
 		group: g, node: n, palette: p,
 		detailed: detailed, showFlag: showFlag, index: index,
+		delay: delay, delayWidth: max(proxyNodeDelayMin, delayTextWidth+8),
 	}
 	if nested {
 		in.childNow, in.hasChild = nestedGroupNow(snap, n.Name)
 		in.nestedBlocked = s.proxyNavBlocks(g, n.Name)
 	}
-	// 卡片与「进入」按钮做成兄弟节点：按钮绝对定位浮在卡片右侧。
-	// 若把按钮嵌进卡片里，卡片作为按钮在可达性树中是叶子，读屏器就
-	// 无法单独聚焦「进入」。
+	// 测速、收藏和「进入」作为独立按钮在卡片右侧接收点击和焦点。
 	cell := mygoui.Box(c).Height(height).Grow(1).Basis(0).MinWidth(0)
 	cell.Children(func() {
 		s.proxyCard(c, in)
-		if nested {
-			s.nestedEnterButton(c, in).
-				Absolute().
-				Right(proxiesNestedEnterRight).
-				Top((height - 20) / 2)
-		}
+		mygoui.Row(c).Absolute().Right(proxyNodeInset).Top((height - proxyNodeActionSize) / 2).
+			Gap(proxyNodeActionGap).Children(func() {
+			if nested {
+				s.nestedEnterButton(c, in)
+			} else {
+				s.proxyFavoriteButton(c, p, n).Background(p.Fill)
+			}
+			s.latencyPill(c, in)
+		})
 	})
 }
 
 // proxyCard 绘制卡片本体：选中/只读外观、卡片内容与主体点击语义。
 //
 // 键盘：卡片可获得焦点（Tab 与方向键），Enter 选择、Space 只测速；方向键
-// 在网格内移动焦点。焦点环自己画（2 DIP 强调色），因为方向键换焦点不是
-// 框架的「键盘来源」焦点，默认焦点环不会亮。
-
-// proxyCard 绘制卡片本体：选中/只读外观、卡片内容与主体点击语义。
-//
-// 键盘：卡片可获得焦点（Tab 与方向键），Enter 选择、Space 只测速；方向键
-// 在网格内移动焦点。焦点环自己画（2 DIP 强调色），因为方向键换焦点不是
-// 框架的「键盘来源」焦点，默认焦点环不会亮。
+// 在网格内移动焦点。内描边也覆盖方向键设置的程序化焦点。
 func (s *Shell) proxyCard(c *mygoui.Context, in proxyCardInput) {
 	n, p := in.node, in.palette
 	selected := n.Name == in.group.Now
 	readonly := !in.group.Selectable
 	nested := n.GroupType != ""
-	card := mygoui.ButtonBase(c).
-		Fill().
-		Radius(theme.RadiusBox).
-		Padding(0, 10).
-		Gap(theme.SpaceXS).
-		AlignItems(mygoui.Center).
-		Background(p.Card).
-		Border(1, p.CardBorder).
+	radius := float32(0)
+	content := func() { s.proxyCardContent(c, in, selected) }
+	var card mygoui.Element
+	if in.detailed {
+		radius = ggtheme.Resolve(c).Radius * 1.4
+		card = ggcard.New(c, cardSkin(p), ggcard.Interactive(true)).Element.
+			Padding(0, proxyNodeInset).Justify(mygoui.Center).Children(content)
+	} else {
+		card = ggbutton.New(c, "", ggbutton.Ghost, ggbutton.MD, ggbutton.Content(content)).Element.
+			Radius(0)
+		if selected {
+			card.Background(p.AccentSoft)
+		}
+	}
+	card.Fill().
 		Tooltip(n.Name).
-		FocusRing(false).
 		Label(nodeCardLabel(n, selected, nested, in.childNow, in.hasChild)).
 		Bind(s.proxyCardHandle(in.group.Name, n.Name))
-	switch {
-	case selected:
-		card.Background(p.AccentSoft).Border(1, p.AccentBorder)
-	case card.Hovered() && !readonly:
-		card.Background(p.FillStrong)
+	if !readonly {
+		card.AccessSelected(selected)
 	}
 	s.proxyCardKeys(c, card, in)
 	focused := card.Focused()
-	card.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		if selected && !readonly {
-			bar := mygoui.Rect{X: r.X, Y: r.Y + (r.H-22)/2, W: 3, H: 22}
-			pt.Fill(bar, p.Accent, 1.5)
-		}
-		if focused {
-			ring := mygoui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}
-			pt.Stroke(ring, p.Accent, theme.RadiusBox, 2)
-		}
-	})
-	card.Children(func() { s.proxyCardContent(c, in, selected) })
+	if focused || (in.detailed && selected) {
+		card.DrawOver(func(pt *mygoui.Painter, r mygoui.Rect) {
+			if in.detailed && selected {
+				pt.Stroke(r, p.AccentBorder, radius, 1)
+				if !readonly {
+					bar := mygoui.Rect{X: r.X, Y: r.Y + (r.H-22)/2, W: 3, H: 22}
+					pt.Fill(bar, p.Accent, 1.5)
+				}
+			}
+			if focused {
+				ring := mygoui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}
+				pt.Stroke(ring, p.Accent, radius, 2)
+			}
+		})
+	}
 	if card.Clicked() {
 		s.cancelLocate()
 		if !readonly {
+			s.homeGroup = in.group.Name
 			s.app.SelectProxy(in.group.Name, n.Name)
 		}
 	}
 }
 
 // proxyCardKeys 给卡片挂上方向键与 Space：方向键把焦点移向相邻卡片，Space
-// 只测速不改变选择（按住 Space 会顶掉 ButtonBase 的「点击」语义）。
-// 嵌套组成员不是具体出口，Space 保持 ButtonBase 的点击，即选择该子组。
-
-// proxyCardKeys 给卡片挂上方向键与 Space：方向键把焦点移向相邻卡片，Space
-// 只测速不改变选择（按住 Space 会顶掉 ButtonBase 的「点击」语义）。
-// 嵌套组成员不是具体出口，Space 保持 ButtonBase 的点击，即选择该子组。
+// 为具体节点测速，或按默认按钮行为选择嵌套组。
 func (s *Shell) proxyCardKeys(c *mygoui.Context, card mygoui.Element, in proxyCardInput) {
 	card.OnShortcut(0, mygoui.KeyLeft, func() { s.focusProxyCard(c, in, -1) })
 	card.OnShortcut(0, mygoui.KeyRight, func() { s.focusProxyCard(c, in, 1) })
@@ -141,40 +143,33 @@ func (s *Shell) proxyCardKeys(c *mygoui.Context, card mygoui.Element, in proxyCa
 	})
 }
 
-// proxyCardContent 绘制卡片内容行：选中勾、组类型图标、名称列与延时胶囊。
-// 只读组不画选中勾，避免呈现「可手动选择」的暗示。
-
-// proxyCardContent 绘制卡片内容行：选中勾、组类型图标、名称列与延时胶囊。
-// 只读组不画选中勾，避免呈现「可手动选择」的暗示。
+// proxyCardContent 绘制选中勾、组类型图标和名称列，并为右侧按钮留出位置。
 func (s *Shell) proxyCardContent(c *mygoui.Context, in proxyCardInput, selected bool) {
 	n, p := in.node, in.palette
-	readonly := !in.group.Selectable
 	nested := n.GroupType != ""
-	if selected && !readonly {
-		mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
-	}
-	if nested {
-		kind, _ := groupKind(n.GroupType)
-		mygoui.Icon(c, groupTypeIcon(kind)).FontSize(14).
-			TextColor(railIconColor(kind, selected, p))
-	}
-	column := mygoui.Column(c).Grow(1).MinWidth(0).Gap(1)
-	if nested {
-		// 给右侧浮层按钮让出位置，长名字不会穿到按钮底下。
-		column.Padding(0, 24, 0, 0)
-	}
-	column.Children(func() {
-		nodeCardName(c, n, selected, p)
-		if !in.detailed {
-			return
+	actionWidth := in.delayWidth + theme.SpaceXS + proxyNodeActionSize + proxyNodeActionGap
+	mygoui.Row(c).FillWidth().MinWidth(0).Padding(0, actionWidth, 0, 0).
+		Gap(theme.SpaceXS).AlignItems(mygoui.Center).Children(func() {
+		if selected && in.group.Selectable {
+			mygoui.Icon(c, icons.Check).FontSize(12).TextColor(p.Accent)
 		}
 		if nested {
-			nodeNestedChips(c, n, in.childNow, in.hasChild, in.nestedBlocked, p)
-			return
+			kind, _ := groupKind(n.GroupType)
+			mygoui.Icon(c, groupTypeIcon(kind)).FontSize(14).
+				TextColor(railIconColor(kind, selected, p))
 		}
-		nodeChips(c, n, p, in.showFlag)
+		mygoui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			nodeCardName(c, n, selected, in.detailed, p)
+			if !in.detailed {
+				return
+			}
+			if nested {
+				nodeNestedChips(c, n, in.childNow, in.hasChild, in.nestedBlocked, p)
+				return
+			}
+			nodeChips(c, n, p, in.showFlag)
+		})
 	})
-	s.latencyPill(c, in.group.Name, n, p)
 }
 
 // nestedGroupNow 返回嵌套组成员指向的子组当前成员；子组不在快照里时报告 false。
@@ -222,49 +217,33 @@ func nodeNestedChips(
 
 // nestedEnterButton 绘制嵌套组卡片上的「进入」按钮：切换工作台到子组，
 // 不改变父组的当前成员。循环引用时禁用并用提示说明原因。
-
-// nestedEnterButton 绘制嵌套组卡片上的「进入」按钮：切换工作台到子组，
-// 不改变父组的当前成员。循环引用时禁用并用提示说明原因。
-func (s *Shell) nestedEnterButton(c *mygoui.Context, in proxyCardInput) mygoui.Element {
-	p := in.palette
-	blocked := in.nestedBlocked
-	btn := mygoui.ButtonBase(c).
-		Width(20).
-		Height(20).
-		Radius(5).
-		Center().
-		Label(locales.ProxiesEnterGroup()).
-		Tooltip(locales.ProxiesEnterGroup()).
-		Disabled(blocked)
-	fg, bg := p.TextMuted, p.Fill
-	switch {
-	case blocked:
-		fg, bg = p.TextFaint, mygoui.Transparent
-		btn.Tooltip(locales.ProxiesEnterLoop())
-	case btn.Hovered():
-		fg, bg = p.Text, p.FillStrong
+func (s *Shell) nestedEnterButton(c *mygoui.Context, in proxyCardInput) {
+	tip := locales.ProxiesEnterGroup()
+	if in.nestedBlocked {
+		tip = locales.ProxiesEnterLoop()
 	}
-	btn.Background(bg)
-	btn.Children(func() {
-		mygoui.Icon(c, icons.ArrowRight).FontSize(11).TextColor(fg)
-	})
-	if btn.Clicked() && !blocked {
-		s.cancelLocate()
-		s.enterNestedGroup(in.group.Name, in.node.Name)
-	}
-	return btn
+	ggbutton.New(c, "", ggbutton.Ghost, ggbutton.IconXS,
+		ggbutton.Leading(icons.ArrowRight), ggbutton.IconSize(11),
+		ggbutton.Name(locales.ProxiesEnterGroup()), ggbutton.Tooltip(tip),
+		ggbutton.Disabled(in.nestedBlocked), ggbutton.OnClick(func() {
+			s.cancelLocate()
+			s.enterNestedGroup(in.group.Name, in.node.Name)
+		}))
 }
 
-// nodeCardName 绘制节点名；不可用时一并弱化颜色。
-
-// nodeCardName 绘制节点名；不可用时一并弱化颜色。
-func nodeCardName(c *mygoui.Context, n app.NodeView, selected bool, p theme.Palette) {
-	mygoui.Text(c, n.Name).
+// nodeCardName 绘制节点名；紧凑模式优先保留名称两端的地区和编号。
+func nodeCardName(c *mygoui.Context, n app.NodeView, selected, detailed bool, p theme.Palette) {
+	name := mygoui.Text(c, n.Name).
 		FontSize(theme.TextRow).
 		FontWeight(b2i(selected, 500, 400)).
 		TextColor(nodeNameColor(n, p)).
 		SingleLine().
+		Ellipsis("…").
+		MinWidth(0).
 		Grow(1)
+	if !detailed {
+		name.TruncateMiddle()
+	}
 }
 
 // nodeChips 绘制详细密度卡片第二行：协议 chip 与地区 chip。卡片较窄时
@@ -388,37 +367,18 @@ func nodeStatusText(n app.NodeView, selected bool) string {
 }
 
 // latencyPill 绘制延时胶囊；点它只测这一个节点，不改当前选择。
-
-// latencyPill 绘制延时胶囊；点它只测这一个节点，不改当前选择。
-func (s *Shell) latencyPill(
-	c *mygoui.Context, group string, n app.NodeView, p theme.Palette,
-) {
-	fg, bg := latencyLook(n, p)
-	wrap := mygoui.Row(c).
-		OnClick(func() {
+func (s *Shell) latencyPill(c *mygoui.Context, in proxyCardInput) {
+	fg, bg := latencyLook(in.node, in.palette)
+	test := locales.ProxiesTestNode()
+	ggbutton.New(c, "", ggbutton.Ghost, ggbutton.IconXS,
+		ggbutton.Name(strings.Join([]string{test, in.node.Name, in.delay}, "，")), ggbutton.Tooltip(test),
+		ggbutton.Content(func() {
+			mygoui.Text(c, in.delay).FontSize(theme.TextBody).
+				TextColor(fg).SingleLine()
+		}), ggbutton.OnClick(func() {
 			s.cancelLocate()
-			s.app.TestNode(group, n.Name)
-		}).
-		Tooltip(locales.ProxiesTestNode())
-	if wrap.Hovered() && bg == mygoui.Transparent {
-		bg = p.Fill
-	}
-	wrap.Children(func() {
-		mygoui.Row(c).
-			Height(22).
-			MinWidth(58).
-			Padding(0, 7).
-			Radius(6).
-			Justify(mygoui.End).
-			AlignItems(mygoui.Center).
-			Background(bg).
-			Children(func() {
-				mygoui.Text(c, proxyDelayText(n)).
-					FontSize(theme.TextBody).
-					TextColor(fg).
-					SingleLine()
-			})
-	})
+			s.app.TestNode(in.group.Name, in.node.Name)
+		})).Width(in.delayWidth).Background(bg)
 }
 
 // latencyLook 按可用性与延时档位返回胶囊前景与底色；测速中使用中性色。

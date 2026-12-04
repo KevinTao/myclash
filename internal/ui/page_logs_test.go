@@ -28,6 +28,31 @@ func newLogsPageTester(t *testing.T, a *app.App) *mygoui.Tester {
 	}, 1180, 760)
 }
 
+func TestLogsPage_ReleasesRowCallbacksOnNavigation(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile.HasProfile = true
+	snap.Run.Phase = app.PhaseReady
+	snap.Logs.Entries = []app.LogEntryVM{{Seq: 7, Message: "日志测试"}}
+	shell := New(app.NewWithState(snap))
+	shell.Navigate("/logs")
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+	if !tt.HasText("日志测试") || shell.logsList.Key == nil || shell.logsList.Label == nil {
+		t.Fatal("日志页应绑定行数据")
+	}
+
+	shell.Navigate("/rules")
+	tt.Frame()
+	if shell.logsList.Key != nil || shell.logsList.Label != nil {
+		t.Fatal("离开日志页后不应继续引用旧日志")
+	}
+
+	shell.Navigate("/logs")
+	tt.Frame()
+	if !tt.HasText("日志测试") || shell.logsList.Key == nil || shell.logsList.Label == nil {
+		t.Fatal("返回日志页后应重新绑定行数据")
+	}
+}
+
 func TestLogsPage_ToolbarBannersPauseClearOrderAndAll4EmptyStates(t *testing.T) {
 	snap := app.DefaultSnapshot()
 	snap.Home.Profile = app.ProfileView{HasProfile: true, Name: "P1", Usable: true}

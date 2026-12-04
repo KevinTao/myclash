@@ -144,13 +144,24 @@ func headMeta(c *mygoui.Context, g app.GroupView, p theme.Palette) {
 	})
 }
 
-// proxiesGrid 绘制单组节点网格：按可用宽度自适应列数，只构建可视行。
+// proxiesGrid 按可用宽度布置详细卡片或紧凑列表，只构建可视行。
 func (s *Shell) proxiesGrid(
 	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
 ) {
 	host := mygoui.Column(c).Grow(1).MinHeight(0).Padding(proxiesGridInset, proxiesGridInset)
 	width := s.gridWidth(host)
 	cols := proxiesColumns(width)
+	compact := snap.Proxies.Prefs.Density == uistate.ProxyDensityCompact
+	if compact {
+		// 以这一帧的窗口尺寸计算列数，避免拖动后仍沿用上一帧的工作台宽度。
+		if windowWidth, _ := c.Size(); windowWidth > 0 {
+			width = windowWidth - 2*theme.PagePaddingX
+			if !s.proxies.narrow {
+				width -= theme.ProxiesRailWidth + theme.SpaceL
+			}
+		}
+		cols = proxiesCompactColumns(width, s.proxies.narrow)
+	}
 	if cols != s.proxies.cols {
 		s.proxies.cols = cols
 		c.Invalidate()
@@ -168,9 +179,15 @@ func (s *Shell) proxiesGrid(
 	s.resetGridScrollOnFilter(snap.Proxies.Prefs, state)
 
 	host.Children(func() {
-		mygoui.List(c, state, rows, func(i int) {
+		list := mygoui.List(c, state, rows, func(i int) {
 			s.proxiesGridRow(c, snap, g, p, i, cols)
-		}).MaxHeightPercent(100).Grow(1)
+		}).MaxHeightPercent(100)
+		if compact {
+			list.Height(float32(rows) * theme.TableRowHeight).Shrink(1).
+				Background(p.Card).Radius(theme.RadiusBox).Clip()
+		} else {
+			list.Grow(1)
+		}
 	})
 }
 
@@ -201,14 +218,16 @@ func gridRowLabel(nodes []app.NodeView, row, cols int) string {
 	return strings.Join(names, "，")
 }
 
-// resetGridScrollOnFilter 在搜索词或地区筛选变化后把网格回到首行，
+// resetGridScrollOnFilter 在筛选条件变化后把网格回到首行，
 // 避免旧滚动位置落到新的结果集之外。
 func (s *Shell) resetGridScrollOnFilter(prefs app.ProxiesPrefs, state *mygoui.ListState) {
-	if s.proxies.lastQuery == prefs.Query && s.proxies.lastRegion == prefs.Region {
+	if s.proxies.lastQuery == prefs.Query && s.proxies.lastRegion == prefs.Region &&
+		s.proxies.lastFilter == prefs.Filter {
 		return
 	}
 	s.proxies.lastQuery = prefs.Query
 	s.proxies.lastRegion = prefs.Region
+	s.proxies.lastFilter = prefs.Filter
 	state.ScrollTo(0, mygoui.Start)
 }
 
@@ -236,7 +255,7 @@ func (s *Shell) gridState(group string) *mygoui.ListState {
 	return st
 }
 
-// proxiesGridRow 绘制网格的一行卡片；末行用等宽空位补齐。
+// proxiesGridRow 绘制一行等宽节点；末行用空位补齐，保持各列对齐。
 func (s *Shell) proxiesGridRow(
 	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
 	row, cols int,
@@ -245,19 +264,33 @@ func (s *Shell) proxiesGridRow(
 	height := proxiesCardHeight(prefs)
 	detailed := prefs.Density != uistate.ProxyDensityCompact
 	showFlag := s.proxies.showFlag
-	mygoui.Row(c).
-		Gap(theme.ProxiesCardGap).
-		Padding(0, 0, theme.ProxiesCardGap, 0).
-		Children(func() {
-			start := row * cols
-			for i := start; i < start+cols; i++ {
-				if i >= len(g.Nodes) {
-					mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Height(height)
-					continue
-				}
-				s.proxyNodeCard(c, snap, g, g.Nodes[i], p, height, detailed, showFlag, i)
+	start := row * cols
+	line := mygoui.Row(c)
+	if detailed {
+		line.Gap(theme.ProxiesCardGap).Padding(0, 0, theme.ProxiesCardGap, 0)
+	} else {
+		occupied := min(cols, len(g.Nodes)-start)
+		line.DrawOver(func(pt *mygoui.Painter, r mygoui.Rect) {
+			columnWidth := r.W / float32(cols)
+			for col := 1; col < occupied; col++ {
+				x := r.X + columnWidth*float32(col)
+				pt.Line(x, r.Y, x, r.Y+r.H, 1, p.Separator)
+			}
+			if start+cols < len(g.Nodes) {
+				y := r.Y + r.H - 0.5
+				pt.Line(r.X, y, r.X+r.W, y, 1, p.Separator)
 			}
 		})
+	}
+	line.Children(func() {
+		for i := start; i < start+cols; i++ {
+			if i >= len(g.Nodes) {
+				mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Height(height)
+				continue
+			}
+			s.proxyNodeCard(c, snap, g, g.Nodes[i], p, height, detailed, showFlag, i)
+		}
+	})
 }
 
 // proxiesCardWidth 按列数与实测宽度换算单张卡片的宽度；宽度未知时按
@@ -280,10 +313,19 @@ func proxiesColumns(hostWidth float32) int {
 	return max(1, min(cols, 4))
 }
 
+// proxiesCompactColumns 给长节点名和延时预留宽度。组栏折叠时限制列数，避免窄窗反而增加列数。
+func proxiesCompactColumns(hostWidth float32, narrow bool) int {
+	maxCols := 4
+	if narrow {
+		maxCols = 2
+	}
+	return max(1, min(maxCols, int((hostWidth-2*proxiesGridInset)/theme.ProxiesCardNarrowMinWidth)))
+}
+
 // proxiesCardHeight 按密度偏好返回卡片高度。
 func proxiesCardHeight(prefs app.ProxiesPrefs) float32 {
 	if prefs.Density == uistate.ProxyDensityCompact {
-		return theme.ProxiesCardCompactHeight
+		return theme.TableRowHeight
 	}
 	return theme.ProxiesCardDetailedHeight
 }
@@ -302,6 +344,8 @@ func (s *Shell) proxiesGridEmpty(c *mygoui.Context, snap app.Snapshot, p theme.P
 		case prefs.Query != "":
 			s.messageBlock(c, p, icons.Search,
 				locales.ProxiesNoMatch(prefs.Query), "", clear)
+		case prefs.Filter == uistate.ProxyFilterFavorite && prefs.Region == "":
+			s.messageBlock(c, p, icons.Star, locales.ProxiesNoFavorites(), "", clear)
 		case prefs.Region != "" || prefs.Filter != uistate.ProxyFilterAll:
 			s.messageBlock(c, p, icons.Search,
 				locales.ProxiesFilterNoMatch(), "", clear)

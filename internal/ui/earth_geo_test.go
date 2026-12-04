@@ -233,3 +233,56 @@ func TestEarthGlobe_QuickFocusOnNodeSwitch(t *testing.T) {
 		t.Fatalf("聚焦结束后应精确对准新节点经度：got=%v want=%v", yawEnd, wantTarget)
 	}
 }
+
+func TestEarthGeo_StartupActiveGroupAndChainExitGeoName(t *testing.T) {
+	// 新启动时 GLOBAL 按字典序排在业务策略组之前；首页与 3D 地球应优先沿用持久化的
+	// ActiveGroup，同时链式出口节点即使名称包含入口地名（如「香港-洛杉矶」），也应以
+	// GeoName（原落地跳点）解析坐标并完整画出多跳弧线。
+	snap := app.DefaultSnapshot()
+	snap.Home.Profile.HasProfile = true
+	snap.NetDiag = app.NetDiagView{HasLocalGeo: true, LocalLat: 31.23, LocalLon: 121.47, LocalLocation: "上海"}
+	snap.Proxies.ActiveGroup = "🚀 节点选择"
+	snap.Proxies.Groups = []app.GroupView{
+		{Name: "GLOBAL", Now: "DIRECT"},
+		{Name: "🚀 节点选择", Now: "香港-洛杉矶"},
+	}
+	snap.Proxies.RouteNodes = map[string]app.ProxyRouteNode{
+		"香港-洛杉矶": {
+			Region:      app.RegionRef{Code: "US", Label: "美国"},
+			DialerProxy: "东京 01 [香港-洛杉矶 #1]",
+			GeoName:     "洛杉矶 01",
+		},
+		"东京 01 [香港-洛杉矶 #1]": {
+			Region:      app.RegionRef{Code: "JP", Label: "日本"},
+			DialerProxy: "香港 01",
+			GeoName:     "东京 01",
+		},
+		"香港 01": {
+			Region: app.RegionRef{Code: "HK", Label: "香港"},
+		},
+	}
+
+	shell := New(app.NewWithState(snap))
+	if _, ok := shell.homeGroupView(snap); !ok || shell.homeGroup != "🚀 节点选择" {
+		t.Fatalf("新启动应优先选中持久化活动组，got %q", shell.homeGroup)
+	}
+
+	scene := shell.earthGeo.collectEarthGeoScene(snap, shell.homeGroup, "")
+	keys := make([]string, 0, len(scene.route))
+	for _, hop := range scene.route {
+		keys = append(keys, hop.key)
+	}
+	if want := []string{"HK", "JP-TYO", "US-LA"}; !slices.Equal(keys, want) {
+		t.Fatalf("链式航线跳点 = %v，期望 %v", keys, want)
+	}
+
+	r := mygoui.Rect{W: 1180, H: 760}
+	frame, ok := frameEarthRoute(computeEarthPose(r, 1, 0, 0), scene)
+	if !ok {
+		t.Fatal("切入连接态后应计算出地平线航线朝向")
+	}
+	layout := resolveHorizonRouteLayout(r, newEarthProjection(frame), scene, 1)
+	if len(layout.arcs) != 3 {
+		t.Fatalf("地平线态应画出 3 段跳转弧线，实际 %d", len(layout.arcs))
+	}
+}

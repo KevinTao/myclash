@@ -192,7 +192,11 @@ func (c *earthGeoCache) resolveEarthRoute(
 			break
 		}
 		marker := earthNodeMarker{}
-		if c, ok := resolveNodeGeo(app.NodeView{Name: name, Region: node.Region}); ok {
+		geoName := node.GeoName
+		if geoName == "" {
+			geoName = name
+		}
+		if c, ok := resolveNodeGeo(app.NodeView{Name: geoName, Region: node.Region}); ok {
 			marker = c.marker()
 			marker.active = len(route) == 0
 			marker.relay = !marker.active

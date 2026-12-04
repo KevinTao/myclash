@@ -22,7 +22,7 @@ func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	groups := snap.Proxies.Groups
 	s.syncRailSelection(snap)
 	mygoui.Column(c).Width(theme.ProxiesRailWidth).Children(func() {
-		widget.List(c, p, &s.proxies.rail, widget.ListOptions{
+		list := widget.List(c, p, &s.proxies.rail, widget.ListOptions{
 			Rows:        len(groups),
 			AccessLabel: locales.TrayGroups(),
 			Key: func(i int) any {
@@ -49,6 +49,7 @@ func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 				s.pickProxyGroup(groups[row].Name)
 			},
 		})
+		proxyGroupSurface(c, p, list, theme.RadiusBox)
 	})
 }
 
@@ -227,6 +228,7 @@ func (s *Shell) proxiesGroupSelectField(
 	o.trigger(sel)
 	sel.Popup(func(panel mygoui.Element) {
 		widget.SelectPanel(panel, p, o.panelWidth)
+		proxyGroupSurface(c, p, panel, theme.RadiusPopover)
 		widget.SelectHead(c, p, locales.ProxiesGroupMenuTitle())
 		for _, g := range snap.Proxies.Groups {
 			s.proxiesGroupMenuItem(c, snap, p, sel, g)

@@ -3,7 +3,6 @@ package ui
 import (
 	"strconv"
 	"strings"
-	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 	ggalert "github.com/kevintao/goglass/components/alert"
@@ -16,6 +15,7 @@ import (
 	ggtoggle "github.com/kevintao/goglass/components/toggle"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/errs"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/internal/ui/widget"
@@ -29,17 +29,11 @@ const (
 	// QuickPanelHeight 是弹层高度（DIP）；节点区占满剩余高度并内部滚动。
 	QuickPanelHeight = 520
 	// quickPanelChartHeight 是迷你流量折线图的固定高度（DIP）。
-	quickPanelChartHeight = 72
+	quickPanelChartHeight = 32
 	// quickPanelModeWidth 是分流模式分段控件的宽度（DIP）。
 	quickPanelModeWidth = 196
-	// quickPanelGroupScrollHeight 是策略组选择条的固定高度（DIP）。
-	quickPanelGroupScrollHeight = 26
-	// quickPanelRateMinWidth 是单个速率列的最小宽度（DIP），防止数值变化导致横向抖动。
-	quickPanelRateMinWidth = 86
 	// quickPanelSearchThreshold 是触发紧凑节点搜索框的节点数量阈值。
 	quickPanelSearchThreshold = 8
-	// popoverPendingTimeout 是节点切换待确认高亮的超时上限，防止失败时永久卡住。
-	popoverPendingTimeout = 3 * time.Second
 	// globalGroupName 是全局模式下自动定位的策略组名。
 	globalGroupName = "GLOBAL"
 )
@@ -47,27 +41,18 @@ const (
 // popoverViewState 是托盘快捷面板的纯视图状态。
 //
 // 它只在弹层窗口的主线程读写，不持久化、不进入 ui.Local：面板每次打开都
-// 沿用主窗口进程里的上一次选择，但绝不持有业务状态，也不与主窗口共享
-// 模式切换待确认状态。
+// 沿用进程里的上一次策略组选择；业务操作进度由快照提供。
 type popoverViewState struct {
 	// selectedGroup 是当前查看的策略组名；空时回退到当前出口所在组。
 	selectedGroup string
 	// lastMode 是上一帧观察到的分流模式，用于检测切到 global 时只定位一次。
 	lastMode string
-	// pendingMode 是托盘面板发起但尚未被快照确认的分流模式。
-	pendingMode string
-	// modeRejectSeen 是托盘面板已消费的模式切换拒绝序号。
-	modeRejectSeen int
-	// pendingGroup 是已发出 SelectProxy 但尚未被快照确认的组名。
-	pendingGroup string
-	// pendingNode 是已发出 SelectProxy 但尚未被快照确认的节点名。
-	pendingNode string
-	// pendingAt 是发出 SelectProxy 的时间戳，用于超时自动回退。
-	pendingAt time.Time
 	// nodeSearch 是节点数量较多时的紧凑过滤关键词。
-	nodeSearch string
-	// inlineError 是面板内的局部拒绝原因，收起面板或下次点击时自动清空。
-	inlineError string
+	nodeSearch        string
+	nodeFavoritesOnly bool
+	nodeList          mygoui.ListState
+	listQuery         string
+	listFavoritesOnly bool
 	// onDismiss 是关闭弹层的回调，由 tray.go 注入；点击「打开主窗口」前先收起。
 	onDismiss func()
 }
@@ -78,14 +63,12 @@ type popoverViewState struct {
 // 根包 tray.go 持有，因此以回调方式注入。
 func (s *Shell) SetPopoverDismiss(fn func()) { s.popover.onDismiss = fn }
 
-// ResetPopoverTransient 在托盘快捷面板关闭时清理瞬态错误、悬空待确认与搜索词。
+// ResetPopoverTransient 在托盘快捷面板关闭时清理搜索词和节点滚动位置。
 func (s *Shell) ResetPopoverTransient() {
-	s.popover.inlineError = ""
-	s.popover.pendingGroup = ""
-	s.popover.pendingNode = ""
-	s.popover.pendingAt = time.Time{}
-	s.popover.pendingMode = ""
 	s.popover.nodeSearch = ""
+	s.popover.listQuery = ""
+	s.popover.listFavoritesOnly = s.popover.nodeFavoritesOnly
+	s.popover.nodeList = mygoui.ListState{}
 }
 
 // QuickPanel 绘制托盘图标下方的深空主题快捷面板。
@@ -94,6 +77,11 @@ func (s *Shell) ResetPopoverTransient() {
 // 节点动作都走 app 的单一通道。面板使用深空主题和静态背景。
 func (s *Shell) QuickPanel(c *mygoui.Context) {
 	snap := s.app.Snapshot()
+	previousGroup := s.popover.selectedGroup
+	group, hasGroup := s.resolvePopoverGroup(snap)
+	if group.Name != previousGroup || snap.Run.Mode == "direct" {
+		s.ResetPopoverTransient()
+	}
 	theme.Apply(c)
 	base := theme.DarkPalette()
 	base.GlassStyle = snap.Verge.GlassStyle
@@ -112,10 +100,10 @@ func (s *Shell) QuickPanel(c *mygoui.Context) {
 	})
 	root.Children(func() {
 		s.quickHeader(c, snap, p)
-		s.quickCoreNotice(c, snap, p)
+		quickCoreNotice(c, snap, p)
 		s.quickTraffic(c, snap, p)
 		s.quickControls(c, snap, p)
-		s.quickNodes(c, snap, p)
+		s.quickNodes(c, snap, group, hasGroup, p)
 	})
 }
 
@@ -162,39 +150,65 @@ func paintPopoverBackdrop(pt *mygoui.Painter, r mygoui.Rect, p theme.Palette) {
 // quickHeader 绘制固定头部：运行状态、当前出口摘要与「打开主窗口」入口。
 func (s *Shell) quickHeader(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	text, fg, bg, dot := runStatus(snap, p)
-	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-		widget.Pill(c, p, text, fg, bg, dot)
-		mygoui.Spacer(c)
-		mygoui.Column(c).Grow(1).Shrink(1).Clip().AlignItems(mygoui.End).Gap(theme.SpaceHair).Children(func() {
-			node := snap.Proxies.ActiveNode
-			if node == "" {
-				node = locales.HomeNoNode()
+	mygoui.Column(c).Gap(theme.SpaceXS).Children(func() {
+		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+			widget.Pill(c, p, text, fg, bg, dot)
+			mygoui.Spacer(c)
+			if ggbutton.New(c, locales.QuickPanelOpenMain(), ggbutton.Outline, ggbutton.SM,
+				buttonSkin(p), ggbutton.Leading(icons.Home), ggbutton.Name(locales.QuickPanelOpenMain()),
+			).Clicked() {
+				s.openMainFromPopover()
 			}
+		})
+		if snap.Run.Phase != app.PhaseReady {
+			return
+		}
+		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Baseline).Children(func() {
+			node, detail := quickOutbound(snap)
 			mygoui.Text(c, node).
 				FontSize(theme.TextRow).
 				FontWeight(600).
 				TextColor(p.Text).
+				Grow(1).
+				Shrink(1).
 				SingleLine().
 				Ellipsis("…")
-			detail := popoverModeText(snap.Run.Mode)
-			if snap.Proxies.ActiveDelay > 0 {
-				detail = locales.ProxiesDelay(snap.Proxies.ActiveDelay)
+			if detail != "" {
+				mygoui.Text(c, detail).
+					FontSize(theme.TextMicro).
+					TextColor(p.TextMuted).
+					Shrink(0).
+					SingleLine()
 			}
-			mygoui.Text(c, detail).
-				FontSize(theme.TextMicro).
-				TextColor(p.TextMuted).
-				SingleLine().
-				Ellipsis("…")
 		})
-		open := ggbutton.New(c, locales.QuickPanelOpenMain(), ggbutton.Outline, ggbutton.SM,
-			buttonSkin(p),
-			ggbutton.Leading(icons.Home),
-			ggbutton.Name(locales.QuickPanelOpenMain()),
-		)
-		if open.Clicked() {
-			s.openMainFromPopover()
-		}
 	})
+}
+
+// quickOutbound 返回托盘快捷面板顶部展示的当前出口摘要与延时文本。
+func quickOutbound(snap app.Snapshot) (string, string) {
+	mode := popoverModeText(snap.Run.Mode)
+	if snap.Run.Mode == "direct" {
+		return mode, ""
+	}
+	node, delay := snap.Proxies.ActiveNode, snap.Proxies.ActiveDelay
+	if snap.Run.Mode == "global" {
+		if group, ok := popoverGlobalGroup(snap.Proxies.AllGroups); ok && group.Name != snap.Proxies.ActiveGroup {
+			node, delay = group.Now, 0
+			for _, member := range group.Nodes {
+				if member.Name == node {
+					delay = member.Delay
+					break
+				}
+			}
+		}
+	}
+	if node == "" {
+		node = locales.HomeNoNode()
+	}
+	if delay > 0 {
+		return node, locales.ProxiesDelay(delay)
+	}
+	return node, mode
 }
 
 // openMainFromPopover 先收起快捷面板，再唤起并聚焦主窗口。
@@ -206,36 +220,40 @@ func (s *Shell) openMainFromPopover() {
 }
 
 // quickCoreNotice 在内核未就绪时展示阶段说明或失败原因，并保留打开主窗口入口。
-func (s *Shell) quickCoreNotice(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+func quickCoreNotice(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if snap.Run.Phase == app.PhaseReady {
 		return
 	}
 	title := locales.QuickPanelCoreNotReady()
 	desc := locales.QuickPanelCoreRetry()
-	variant := ggalert.Warning
+	fg, bg := p.OrangeText, p.OrangeSoft
 	if snap.Run.Phase == app.PhaseFailed {
 		title = locales.CoreFailedTitle()
-		variant = ggalert.Destructive
+		fg, bg = p.RedText, p.RedSoft
 		if snap.Run.FailureDetail != "" {
 			desc = snap.Run.FailureDetail
 		} else if snap.Run.Failure != "" {
 			desc = snap.Run.Failure
 		}
 	}
-	ggalert.New(c, title, variant,
-		alertSkin(p),
-		ggalert.Description(desc),
-		ggalert.Action(locales.QuickPanelOpenMain(), s.openMainFromPopover),
-	)
+	mygoui.Column(c).Gap(theme.SpaceHair).Padding(theme.SpaceS, theme.SpaceS).
+		Radius(theme.RadiusButton).Background(bg).Role(mygoui.RoleAlert).Children(func() {
+		mygoui.Text(c, title).FontSize(theme.TextSmall).FontWeight(600).TextColor(fg).MaxLines(2)
+		mygoui.Text(c, desc).FontSize(theme.TextMicro).TextColor(p.TextMuted).
+			MaxLines(2).Tooltip(desc)
+	})
 }
 
 // quickTraffic 绘制固定流量概览卡：实时速率、活跃连接数与迷你折线图。
 func (s *Shell) quickTraffic(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	tv := snap.Traffic
+	if snap.Run.Phase != app.PhaseReady {
+		tv.Ready = false
+	}
 	homeCard(c, p, p.ChartDown,
 		ggcard.Small(true),
 		ggcard.Content(func() {
-			mygoui.Column(c).Gap(theme.SpaceS).Children(func() {
+			mygoui.Column(c).Gap(theme.SpaceXS).Children(func() {
 				quickTrafficMetrics(c, tv, p)
 				quickTrafficChart(c, tv, p)
 			})
@@ -254,23 +272,12 @@ func quickTrafficMetrics(c *mygoui.Context, tv app.TrafficView, p theme.Palette)
 	} else {
 		active = strconv.Itoa(tv.Active)
 	}
-	mygoui.Row(c).Gap(theme.SpaceL).AlignItems(mygoui.Baseline).Children(func() {
-		quickRate(c, p, icons.ArrowDown, locales.TrafficDown(),
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		quickTrafficMetric(c, p, icons.ArrowDown, locales.TrafficDown(),
 			trafficRateText(downValue, downUnit), p.ChartDown)
-		quickRate(c, p, icons.ArrowUp, locales.TrafficUp(),
+		quickTrafficMetric(c, p, icons.ArrowUp, locales.TrafficUp(),
 			trafficRateText(upValue, upUnit), p.ChartUp)
-		mygoui.Spacer(c)
-		mygoui.Row(c).Gap(theme.SpaceXS).AlignItems(mygoui.Baseline).Children(func() {
-			mygoui.Text(c, active).
-				FontSize(theme.TextBody).
-				FontWeight(600).
-				TextColor(p.Text).
-				SingleLine()
-			mygoui.Text(c, locales.HomeActiveConnectionsSuffix()).
-				FontSize(theme.TextMicro).
-				TextColor(p.TextMuted).
-				SingleLine()
-		})
+		quickTrafficMetric(c, p, nil, locales.QuickPanelConnections(), active, p.TextMuted)
 	})
 }
 
@@ -297,7 +304,9 @@ func quickTrafficChart(c *mygoui.Context, tv app.TrafficView, p theme.Palette) {
 		gglinechart.ShowPoints(false),
 		gglinechart.ShowLegend(false),
 		gglinechart.LineWidth(2),
-		gglinechart.YTicks(2),
+		gglinechart.ShowXAxis(false),
+		gglinechart.ShowYAxis(false),
+		gglinechart.ShowGrid(false),
 		gglinechart.YMin(0),
 		gglinechart.YLabelFormatter(formatTrafficRateAxis),
 		gglinechart.Labels(labels),
@@ -307,18 +316,20 @@ func quickTrafficChart(c *mygoui.Context, tv app.TrafficView, p theme.Palette) {
 	)
 }
 
-// quickRate 绘制一个方向的实时速率：图标、标题与固定最小宽度的数值，防止横向抖动。
-func quickRate(
-	c *mygoui.Context, p theme.Palette, svg *mygoui.SVG, label, rate string, accent mygoui.Color,
+// quickTrafficMetric 用等宽列展示速率和连接数。
+func quickTrafficMetric(
+	c *mygoui.Context, p theme.Palette, svg *mygoui.SVG, label, value string, accent mygoui.Color,
 ) {
-	mygoui.Row(c).MinWidth(quickPanelRateMinWidth).Gap(theme.SpaceXS).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Icon(c, svg).Size(12, 12).TextColor(accent)
-		mygoui.Column(c).Gap(0).Children(func() {
+	mygoui.Row(c).Width(0).Grow(1).Gap(theme.SpaceXS).AlignItems(mygoui.Center).Children(func() {
+		if svg != nil {
+			mygoui.Icon(c, svg).Size(12, 12).Shrink(0).TextColor(accent)
+		}
+		mygoui.Column(c).Grow(1).Shrink(1).Children(func() {
 			mygoui.Text(c, label).
 				FontSize(theme.TextEyebrow).
 				TextColor(p.TextMuted).
 				SingleLine()
-			mygoui.Text(c, rate).
+			mygoui.Text(c, value).
 				FontSize(theme.TextBody).
 				FontWeight(600).
 				TextColor(p.Text).
@@ -372,20 +383,19 @@ func (s *Shell) quickSysproxyRow(
 			ggtoggle.Label(locales.SysproxyLabel()),
 			ggtoggle.Disabled(busy || !ready),
 			ggtoggle.OnChange(func(next bool) {
-				s.popover.inlineError = ""
 				s.app.ApplySysproxy(next)
 			}),
 		)
 	})
 }
 
-// quickTunRow 绘制 TUN 模式独立开关：提权服务不可用时就地拒绝并说明原因。
+// quickTunRow 绘制 TUN 接管状态；提权服务不可用时只允许关闭已运行的 TUN。
 func (s *Shell) quickTunRow(
 	c *mygoui.Context, snap app.Snapshot, p theme.Palette, ready bool,
 ) {
 	tun := snap.System.Tun
 	usable := snap.System.Service.Usable()
-	on := tun.Enabled || tun.Active
+	on := tun.Active
 	busy := tun.Starting || snap.System.Service.Busy
 	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
 		mygoui.Text(c, locales.TunLabel()).
@@ -401,13 +411,9 @@ func (s *Shell) quickTunRow(
 			toggleSkin(p),
 			ggtoggle.Tint(p.Purple),
 			ggtoggle.Label(locales.TunLabel()),
-			ggtoggle.Disabled(busy || !ready),
+			ggtoggle.Disabled(busy || !ready || snap.Run.ModePending != "" ||
+				snap.Proxies.Selection.Pending || (!on && !usable)),
 			ggtoggle.OnChange(func(next bool) {
-				if next && !usable {
-					s.popover.inlineError = locales.QuickPanelTunUnavailable()
-					return
-				}
-				s.popover.inlineError = ""
 				if next {
 					s.app.EnableTun()
 					return
@@ -418,21 +424,14 @@ func (s *Shell) quickTunRow(
 	})
 }
 
-// quickModeSegmented 绘制规则 / 全局 / 直连分流模式切换（与主窗口状态隔离）。
+// quickModeSegmented 绘制规则 / 全局 / 直连分流模式切换。
 func (s *Shell) quickModeSegmented(
 	c *mygoui.Context, snap app.Snapshot, p theme.Palette, ready bool,
 ) {
-	if snap.Run.ModeRejectSeq != s.popover.modeRejectSeen {
-		s.popover.modeRejectSeen = snap.Run.ModeRejectSeq
-		s.popover.pendingMode = ""
-	}
-	if s.popover.pendingMode != "" && s.popover.pendingMode == snap.Run.Mode {
-		s.popover.pendingMode = ""
-	}
 	current := modeIndex(snap.Run.Mode)
 	pendingIdx := -1
-	if s.popover.pendingMode != "" {
-		pendingIdx = modeIndex(s.popover.pendingMode)
+	if ready && snap.Run.ModePending != "" {
+		pendingIdx = modeIndex(snap.Run.ModePending)
 	}
 	ggsegmented.New(c, current, []ggsegmented.Item{
 		{Label: locales.TrayModeRule(), Tint: p.Accent},
@@ -443,20 +442,11 @@ func (s *Shell) quickModeSegmented(
 		ggsegmented.Equal(true),
 		ggsegmented.Pending(pendingIdx),
 		ggsegmented.Rejected(snap.Run.ModeRejectSeq),
-		ggsegmented.Disabled(!ready),
+		ggsegmented.Disabled(!ready || pendingIdx >= 0 || snap.System.Tun.Starting || snap.Proxies.Selection.Pending),
 		segmentedSkin(p),
 		ggsegmented.Name(locales.TrayMode()),
 		ggsegmented.OnSelect(func(i int) {
-			if !ready {
-				return
-			}
-			next := modeAt(i)
-			if next == snap.Run.Mode && s.popover.pendingMode == "" {
-				return
-			}
-			s.popover.inlineError = ""
-			s.popover.pendingMode = next
-			s.app.SetMode(next)
+			s.app.SetMode(modeAt(i))
 		}),
 	).Width(quickPanelModeWidth)
 }
@@ -464,9 +454,6 @@ func (s *Shell) quickModeSegmented(
 // quickControlErrors 把局部拒绝与快照里的失败原因就地展示在控制卡内。
 func (s *Shell) quickControlErrors(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	var lines []string
-	if s.popover.inlineError != "" {
-		lines = append(lines, s.popover.inlineError)
-	}
 	switch snap.Sysproxy.Kind {
 	case "":
 	case "noPrivilege":
@@ -476,213 +463,125 @@ func (s *Shell) quickControlErrors(c *mygoui.Context, snap app.Snapshot, p theme
 	default:
 		lines = append(lines, locales.SysproxyFailed())
 	}
-	if snap.System.Tun.Failure != "" {
-		lines = append(lines, snap.System.Tun.Failure)
+	tun := snap.System.Tun
+	switch {
+	case tun.FailureKind != "":
+		lines = append(lines, locales.TunFailed()+" · "+tunFailureLabel(tun.FailureKind))
+	case tun.Failure != "":
+		lines = append(lines, tun.Failure)
+	case snap.Run.Phase == app.PhaseReady && !tun.Active && !tun.Starting &&
+		!snap.System.Service.Busy && !snap.System.Service.Usable():
+		quickPanelMessage(c, locales.QuickPanelTunUnavailable(), p.TextMuted)
 	}
 	if snap.Run.ModeError != "" {
-		lines = append(lines, locales.QuickPanelModeFailed()+"："+snap.Run.ModeError)
+		line := locales.QuickPanelModeFailed()
+		if snap.Run.ModeError != string(errs.KindCoreNotReady) {
+			line += " · " + snap.Run.ModeError
+		}
+		lines = append(lines, line)
 	}
 	if len(lines) == 0 {
 		return
 	}
 	mygoui.Column(c).Gap(theme.SpaceHair).Children(func() {
 		for _, line := range lines {
-			mygoui.Text(c, line).
-				FontSize(theme.TextMicro).
-				TextColor(p.RedText).
-				Lines(0, 2)
+			quickPanelMessage(c, line, p.RedText)
 		}
 	})
 }
 
 // quickNodes 绘制弹性节点区：直连提示、空态或策略组 + 可滚动节点列表。
-func (s *Shell) quickNodes(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+func (s *Shell) quickNodes(
+	c *mygoui.Context, snap app.Snapshot, group app.GroupView, hasGroup bool, p theme.Palette,
+) {
 	if snap.Run.Mode == "direct" {
-		ggalert.New(c, locales.QuickPanelDirectHint(), ggalert.Info,
-			alertSkin(p),
-			ggalert.Action(locales.QuickPanelOpenMain(), s.openMainFromPopover),
-		)
+		ggalert.New(c, locales.QuickPanelDirectHint(), ggalert.Info, alertSkin(p))
 		return
 	}
-	group, ok := s.resolvePopoverGroup(snap)
-	if !ok || len(group.Nodes) == 0 {
-		s.quickNodesEmpty(c, p)
+	if !hasGroup {
+		quickNodesEmpty(c, p)
 		return
 	}
 
-	kind, readonly := groupKind(group.Type)
-	badgeText, badgeFg, badgeBg := groupBadge(kind, p)
-	mygoui.Row(c).Gap(theme.SpaceXS).AlignItems(mygoui.Center).Children(func() {
-		mygoui.Text(c, locales.QuickPanelGroupLabel()).
-			FontSize(theme.TextMicro).
-			FontWeight(600).
-			LetterSpacing(0.42).
-			TextColor(p.TextMuted)
-		widget.TypeBadge(c, p, badgeText, badgeFg, badgeBg)
-		mygoui.Spacer(c)
-		mygoui.Text(c, locales.QuickPanelNodesSummary(strconv.Itoa(len(group.Nodes)))).
-			FontSize(theme.TextMicro).
-			TextColor(p.TextFaint).
-			SingleLine()
-	})
-	s.quickGroupSelector(c, snap, p)
-	if len(group.Nodes) > quickPanelSearchThreshold {
+	_, automatic := groupKind(group.Type)
+	readonly := automatic || !group.Selectable
+	ready := compactNodeControlsReady(snap)
+	canTest := ready && !snap.Proxies.Testing.Testing
+	chosen := s.compactNodeTools(c, p, snap.Proxies.AllGroups, group, QuickPanelWidth-2*theme.SpaceL, canTest,
+		&s.popover.nodeFavoritesOnly)
+	if chosen != group.Name {
+		s.popover.selectedGroup = chosen
+		s.ResetPopoverTransient()
+	}
+	if len(group.Nodes) == 0 {
+		quickPanelMessage(c, locales.QuickPanelEmptyGroup(), p.TextMuted)
+		return
+	}
+	if len(group.Nodes) > quickPanelSearchThreshold || s.popover.nodeFavoritesOnly {
 		gginput.New(c, &s.popover.nodeSearch,
 			gginput.SM,
 			inputSkin(p),
-			gginput.Placeholder(locales.ProxiesSearchLabel()),
-			gginput.Name(locales.ProxiesSearchLabel()),
+			gginput.Placeholder(locales.QuickPanelSearchNodes()),
+			gginput.Name(locales.QuickPanelSearchNodes()),
 		).FillWidth()
 	} else if s.popover.nodeSearch != "" {
 		s.popover.nodeSearch = ""
 	}
 	if readonly {
-		mygoui.Text(c, locales.QuickPanelReadonlyGroup()).
-			FontSize(theme.TextMicro).
-			TextColor(p.TextMuted).
-			SingleLine()
+		quickPanelMessage(c, locales.QuickPanelReadonlyGroup(), p.TextMuted)
 	}
-	s.quickNodeList(c, group, readonly, p)
+	status := snap.Proxies.Selection
+	if status.Group == group.Name && status.Failed && snap.Run.Phase == app.PhaseReady {
+		quickPanelMessage(c, locales.QuickPanelNodeFailed(), p.RedText)
+	}
+	s.quickNodeList(c, group, status, readonly || !ready || status.Pending, canTest, p)
 }
 
-// quickGroupSelector 绘制横向滚动的策略组选择条。
-func (s *Shell) quickGroupSelector(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	mygoui.ScrollHorizontal(c).
-		Height(quickPanelGroupScrollHeight).
-		Shrink(0).
-		Children(func() {
-			mygoui.Row(c).Gap(theme.SpaceXS).AlignItems(mygoui.Center).Children(func() {
-				for _, g := range snap.Proxies.Groups {
-					s.quickGroupChip(c, p, g.Name, g.Name == s.popover.selectedGroup)
-				}
-			})
-		})
+// quickPanelMessage 渲染托盘快捷面板内的状态提示文案。
+func quickPanelMessage(c *mygoui.Context, message string, color mygoui.Color) {
+	mygoui.Text(c, message).FontSize(theme.TextMicro).TextColor(color).MaxLines(2)
 }
 
-// quickGroupChip 绘制一个策略组胶囊；点击只切换查看的组，不改动代理状态。
-func (s *Shell) quickGroupChip(c *mygoui.Context, p theme.Palette, name string, active bool) {
-	chip := mygoui.ButtonBase(c).
-		Height(quickPanelGroupScrollHeight).
-		Padding(0, 10).
-		Radius(theme.RadiusPill).
-		AlignItems(mygoui.Center)
-	switch {
-	case active:
-		chip.Background(p.AccentSoft).Border(1, p.AccentBorder)
-	case chip.Hovered():
-		chip.Background(p.Fill).Border(1, p.CardBorder)
-	default:
-		chip.Background(mygoui.Transparent).Border(1, p.CardBorder)
-	}
-	chip.Children(func() {
-		color := p.TextMuted
-		if active {
-			color = p.AccentInk
-		}
-		mygoui.Text(c, name).
-			FontSize(theme.TextSmall).
-			FontWeight(500).
-			TextColor(color).
-			SingleLine()
-	})
-	if chip.Clicked() && !active {
-		s.popover.selectedGroup = name
-		s.popover.nodeSearch = ""
-	}
-}
-
-// filterPopoverNodes 按搜索词过滤节点（不区分大小写，匹配节点名或地区名）。
-func filterPopoverNodes(nodes []app.NodeView, query string) []app.NodeView {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
-		return nodes
-	}
-	out := make([]app.NodeView, 0, len(nodes))
-	for _, n := range nodes {
-		if strings.Contains(strings.ToLower(n.Name), q) ||
-			strings.Contains(strings.ToLower(n.Region.Label), q) {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
-// quickNodeList 绘制占满剩余高度的可滚动节点列表。
-func (s *Shell) quickNodeList(c *mygoui.Context, group app.GroupView, readonly bool, p theme.Palette) {
-	nodes := filterPopoverNodes(group.Nodes, s.popover.nodeSearch)
-	mygoui.Scroll(c).Grow(1).Gap(1).Children(func() {
-		for _, node := range nodes {
-			s.quickNodeRow(c, p, group, node, readonly)
-		}
-	})
-}
-
-// quickNodeRow 绘制单个节点行：选中标记、名称、地区标签与延迟。
-func (s *Shell) quickNodeRow(
-	c *mygoui.Context, p theme.Palette, group app.GroupView,
-	node app.NodeView, readonly bool,
+// quickNodeList 在剩余高度内只构建可见和相邻的节点行。
+func (s *Shell) quickNodeList(
+	c *mygoui.Context, group app.GroupView, status app.ProxySelectionView, selectDisabled, canTest bool, p theme.Palette,
 ) {
-	displayed := s.popoverNodeName(c, group)
-	selected := node.Name == displayed
-	row := mygoui.ButtonBase(c).
-		Height(30).
-		Shrink(0).
-		Padding(0, theme.SpaceS).
-		Radius(theme.RadiusButton).
-		Gap(theme.SpaceS).
-		AlignItems(mygoui.Center)
-	switch {
-	case selected:
-		row.Background(p.AccentSoft)
-	case row.Hovered() && !readonly:
-		row.Background(p.Fill)
+	query := strings.TrimSpace(s.popover.nodeSearch)
+	favoritesOnly := s.popover.nodeFavoritesOnly
+	nodes := filterCompactNodes(group.Nodes, query, favoritesOnly)
+	list := &s.popover.nodeList
+	if query != s.popover.listQuery || favoritesOnly != s.popover.listFavoritesOnly {
+		s.popover.listQuery = query
+		s.popover.listFavoritesOnly = favoritesOnly
+		*list = mygoui.ListState{}
 	}
-	row.Disabled(readonly)
-	row.Children(func() {
-		check := mygoui.Icon(c, icons.Check).Size(13, 13).TextColor(p.Accent)
-		if !selected {
-			check.Opacity(0)
-		}
-		mygoui.Text(c, node.Name).
-			FontSize(theme.TextBody).
-			TextColor(p.Text).
-			SingleLine().
-			Ellipsis("…").
-			Grow(1).
-			Shrink(1)
-		if node.Region.Label != "" && node.Region.Label != "未标注" {
-			mygoui.Text(c, node.Region.Label).
-				FontSize(theme.TextEyebrow).
-				TextColor(p.TextFaint).
-				SingleLine()
-		}
-		mygoui.Text(c, nodeDelayText(node.Delay, node.Available, node.GroupType)).
-			FontSize(theme.TextMicro).
-			TextColor(delayColor(node.Delay, p)).
-			SingleLine()
-	})
-	if row.Clicked() && !readonly && node.Name != displayed {
-		s.popover.pendingGroup = group.Name
-		s.popover.pendingNode = node.Name
-		s.popover.pendingAt = c.Now()
-		s.app.SelectProxy(group.Name, node.Name)
+	if len(nodes) == 0 {
+		quickPanelMessage(c, compactNodeEmptyText(query, favoritesOnly), p.TextMuted)
+		return
 	}
+	list.RowHeight = compactNodeRowHeight
+	list.Key = func(i int) any { return nodes[i].Name }
+	mygoui.List(c, list, len(nodes), func(i int) {
+		node := nodes[i]
+		state := compactNodeState{
+			selected:  node.Name == group.Now,
+			selecting: status.Pending && status.Group == group.Name && status.Node == node.Name,
+			canSelect: !selectDisabled,
+			canTest:   canTest,
+		}
+		if s.compactNodeRow(c, p, group.Name, node, state) && !state.selected {
+			s.app.SelectProxy(group.Name, node.Name)
+		}
+	}).Grow(1).Label(locales.QuickPanelNodesSummary(strconv.Itoa(len(nodes))))
 }
 
 // quickNodesEmpty 绘制无配置或无节点时的空态与打开主窗口引导。
-func (s *Shell) quickNodesEmpty(c *mygoui.Context, p theme.Palette) {
+func quickNodesEmpty(c *mygoui.Context, p theme.Palette) {
 	ggempty.New(c, locales.QuickPanelNoNodes(),
 		ggempty.Description(locales.QuickPanelNoNodesHint()),
 		ggempty.Icon(icons.Sparkle),
 		ggempty.Small(true),
 		emptySkin(p),
-		ggempty.Action(func() {
-			if ggbutton.New(c, locales.QuickPanelOpenMain(), ggbutton.Outline, ggbutton.SM,
-				buttonSkin(p), ggbutton.Leading(icons.Home),
-			).Clicked() {
-				s.openMainFromPopover()
-			}
-		}),
 	)
 }
 
@@ -691,27 +590,22 @@ func (s *Shell) quickNodesEmpty(c *mygoui.Context, p theme.Palette) {
 // 切换到 global 模式时，若存在不区分大小写匹配 GLOBAL 的组则定位过去，
 // 否则保留原组；当前选择的组已不存在（如切换了订阅）时回退到当前出口组。
 func (s *Shell) resolvePopoverGroup(snap app.Snapshot) (app.GroupView, bool) {
-	groups := snap.Proxies.Groups
+	groups := snap.Proxies.AllGroups
 	mode := snap.Run.Mode
 	if len(groups) == 0 {
 		s.popover.selectedGroup = ""
 		s.popover.lastMode = mode
 		return app.GroupView{}, false
 	}
-	if mode == "global" && s.popover.lastMode != "global" {
-		for _, g := range groups {
-			if strings.EqualFold(g.Name, globalGroupName) {
-				s.popover.selectedGroup = g.Name
-				break
-			}
+	if mode == "global" && (s.popover.lastMode != "global" || s.popover.selectedGroup == "") {
+		if g, ok := popoverGlobalGroup(groups); ok {
+			s.popover.selectedGroup = g.Name
 		}
 	}
 	s.popover.lastMode = mode
 
-	for _, g := range groups {
-		if g.Name == s.popover.selectedGroup {
-			return g, true
-		}
+	if g, ok := findPopoverGroup(groups, s.popover.selectedGroup); ok {
+		return g, true
 	}
 	group, ok := popoverActiveGroup(snap)
 	if !ok {
@@ -725,16 +619,22 @@ func (s *Shell) resolvePopoverGroup(snap app.Snapshot) (app.GroupView, bool) {
 // popoverActiveGroup 返回面板应默认展示的策略组：优先当前出口组，其次首个
 // 已有选择的组，再次第一个组。
 func popoverActiveGroup(snap app.Snapshot) (app.GroupView, bool) {
-	if g, ok := findPopoverGroup(snap.Proxies.Groups, snap.Proxies.ActiveGroup); ok {
+	groups := snap.Proxies.AllGroups
+	if g, ok := findPopoverGroup(groups, snap.Proxies.ActiveGroup); ok && len(g.Nodes) > 0 {
 		return g, true
 	}
-	for _, g := range snap.Proxies.Groups {
-		if g.Now != "" {
+	for _, g := range groups {
+		if g.Now != "" && len(g.Nodes) > 0 {
 			return g, true
 		}
 	}
-	if len(snap.Proxies.Groups) > 0 {
-		return snap.Proxies.Groups[0], true
+	for _, g := range groups {
+		if len(g.Nodes) > 0 {
+			return g, true
+		}
+	}
+	if len(groups) > 0 {
+		return groups[0], true
 	}
 	return app.GroupView{}, false
 }
@@ -752,25 +652,14 @@ func findPopoverGroup(groups []app.GroupView, name string) (app.GroupView, bool)
 	return app.GroupView{}, false
 }
 
-// popoverNodeName 返回节点行应显示的节点：优先用等待内核确认的选择。
-//
-// 一旦快照确认了这次选择，或超过 popoverPendingTimeout 仍未确认（如切换失败），
-// 就清空待确认状态并回退到真实生效节点，避免虚假高亮永久卡住。
-func (s *Shell) popoverNodeName(c *mygoui.Context, group app.GroupView) string {
-	if s.popover.pendingGroup == group.Name && s.popover.pendingNode != "" {
-		if group.Now == s.popover.pendingNode {
-			s.popover.pendingGroup, s.popover.pendingNode = "", ""
-			s.popover.pendingAt = time.Time{}
-			return group.Now
+// popoverGlobalGroup 从策略组列表中查找全局模式对应的 GLOBAL 组。
+func popoverGlobalGroup(groups []app.GroupView) (app.GroupView, bool) {
+	for _, g := range groups {
+		if strings.EqualFold(g.Name, globalGroupName) {
+			return g, true
 		}
-		if !s.popover.pendingAt.IsZero() && c.Now().Sub(s.popover.pendingAt) > popoverPendingTimeout {
-			s.popover.pendingGroup, s.popover.pendingNode = "", ""
-			s.popover.pendingAt = time.Time{}
-			return group.Now
-		}
-		return s.popover.pendingNode
 	}
-	return group.Now
+	return app.GroupView{}, false
 }
 
 // popoverModeText 返回分流模式的展示名。

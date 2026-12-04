@@ -33,14 +33,16 @@ type proxiesViewState struct {
 	// showFlag 记录当前卡片宽度是否还放得下地区旗帜；宽度跨过阈值时
 	// 请求重绘，避免首帧估计宽度留下的旧排布。
 	showFlag bool
-	// lastQuery 与 lastRegion 记录上一帧的搜索词与地区筛选，变化时把活动
+	// lastQuery、lastRegion 与 lastFilter 记录上一帧的筛选条件，变化时把活动
 	// 网格的滚动位置复位，避免旧位置落到新结果集之外。
 	lastQuery  string
 	lastRegion string
-	// searchScope 记录上一次已经处理过的搜索作用域与搜索词，用于全部作用域
+	lastFilter string
+	// searchScope、searchQuery 与 searchFilter 记录上次处理过的搜索条件，用于全部作用域
 	// 下把工作台切到首个命中组（只处理一次，避免每帧重复下发命令）。
-	searchScope string
-	searchQuery string
+	searchScope  string
+	searchQuery  string
+	searchFilter string
 	// nav 是嵌套组导航栈：从根到当前组的父组，只存在于会话内，不写偏好。
 	// 空表示当前组是导航起点；返回时逐级弹出，上一组的网格滚动位置由
 	// grids 保留。
@@ -68,7 +70,11 @@ type proxyCardKey struct{ group, node string }
 
 // prune 缓存随策略组投影更新，释放旧节点句柄及引用旧成员切片的回调。
 func (s *proxiesViewState) prune(groups []app.GroupView) {
-	if len(s.groups) == len(groups) && (len(groups) == 0 || &s.groups[0] == &groups[0]) {
+	if len(groups) == 0 {
+		s.groups, s.grids, s.cards = nil, nil, nil
+		return
+	}
+	if len(s.groups) == len(groups) && &s.groups[0] == &groups[0] {
 		return
 	}
 	s.groups = groups
@@ -99,6 +105,7 @@ const proxiesBreadcrumbSep = " › "
 
 // proxiesPage 按状态给出空态、失败态，或双栏工作台。
 func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+	s.proxies.prune(snap.Proxies.Groups)
 	s.syncLocateState(c, snap)
 	s.syncProxyNav(snap)
 	s.syncAllScopeSearch(snap)
@@ -160,8 +167,8 @@ func (s *Shell) cancelLocate() { s.locate.group = "" }
 func (s *Shell) syncAllScopeSearch(snap app.Snapshot) {
 	prefs := snap.Proxies.Prefs
 	changed := s.proxies.searchScope != prefs.Scope ||
-		s.proxies.searchQuery != prefs.Query
-	s.proxies.searchScope, s.proxies.searchQuery = prefs.Scope, prefs.Query
+		s.proxies.searchQuery != prefs.Query || s.proxies.searchFilter != prefs.Filter
+	s.proxies.searchScope, s.proxies.searchQuery, s.proxies.searchFilter = prefs.Scope, prefs.Query, prefs.Filter
 	if !changed || prefs.Scope != uistate.ProxyScopeAll ||
 		strings.TrimSpace(prefs.Query) == "" {
 		return

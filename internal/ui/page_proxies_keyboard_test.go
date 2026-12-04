@@ -9,6 +9,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/config/uistate"
 	"github.com/myclash/myclash/internal/mihomo/client"
 	"github.com/myclash/myclash/locales"
 )
@@ -258,7 +259,15 @@ func TestProxiesPage_GridArrowKeysMoveFocus(t *testing.T) {
 // TestProxiesPage_EnterSelectsSpaceTests 覆盖卡片键盘语义：Enter 走选择，
 // Space 只对具体节点发起测速、不改变当前成员。
 func TestProxiesPage_EnterSelectsSpaceTests(t *testing.T) {
+	for _, density := range []string{uistate.ProxyDensityDetailed, uistate.ProxyDensityCompact} {
+		t.Run(density, func(t *testing.T) { checkProxyKeyboardActions(t, density) })
+	}
+}
+
+func checkProxyKeyboardActions(t *testing.T, density string) {
+	t.Helper()
 	snap := proxiesSnapshot()
+	snap.Proxies.Prefs.Density = density
 	shell, tt, cli := proxiesKeyboardTester(t, snap, proxiesWidth, proxiesHeight)
 	group := snap.Proxies.Groups[0]
 	picked := group.Nodes[1].Name

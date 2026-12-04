@@ -60,11 +60,22 @@ func (s *Shell) homeSpeedometerCard(c *mygoui.Context, snap app.Snapshot, p them
 		upVal, upUnit = "0.0", "B/s"
 	}
 
+	_, winH := c.Size()
+	compact := winH < homeDashboardCompactThreshold
+	dialW, dialH := float32(156), float32(134)
+	dialTopPad, valFont := float32(46), float32(20)
+	readoutGap := float32(8)
+	if compact {
+		dialW, dialH = 124, 98
+		dialTopPad, valFont = 30, 17
+		readoutGap = 5
+	}
+
 	return homeCard(c, p, p.ChartDown,
 		ggcard.Small(true),
 		ggcard.Content(func() {
 			mygoui.Row(c).Gap(14).AlignItems(mygoui.Center).Children(func() {
-				dial := mygoui.Box(c).Size(156, 134)
+				dial := mygoui.Box(c).Size(dialW, dialH)
 				animDown := dial.AnimateWith("home-speed-down", targetDown, 360*time.Millisecond, mygoui.EaseOut)
 				animUp := dial.AnimateWith("home-speed-up", targetUp, 360*time.Millisecond, mygoui.EaseOut)
 				dial.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
@@ -74,12 +85,12 @@ func (s *Shell) homeSpeedometerCard(c *mygoui.Context, snap app.Snapshot, p them
 				dial.Children(func() {
 					mygoui.Column(c).
 						Fill().
-						Padding(46, 0, 0, 0).
+						Padding(dialTopPad, 0, 0, 0).
 						Center().
 						Gap(1).
 						Children(func() {
 							mygoui.Text(c, downVal).
-								FontSize(20).
+								FontSize(valFont).
 								FontWeight(700).
 								LetterSpacing(-0.4).
 								TextColor(gt.Foreground).
@@ -93,7 +104,7 @@ func (s *Shell) homeSpeedometerCard(c *mygoui.Context, snap app.Snapshot, p them
 				})
 
 				// 右侧精确上下行速率读数栏。
-				mygoui.Column(c).Grow(1).Gap(8).Children(func() {
+				mygoui.Column(c).Grow(1).Gap(readoutGap).Children(func() {
 					speedometerReadout(c, locales.TrafficDown(), trafficRateText(downVal, downUnit), p.ChartDown, gt)
 					speedometerReadout(c, locales.TrafficUp(), trafficRateText(upVal, upUnit), p.ChartUp, gt)
 				})

@@ -99,7 +99,8 @@ func TestTrayFlyoutController_ToggleAndReopenDebounce(t *testing.T) {
 	closedCallbackCount := 0
 
 	ctrl := &trayFlyoutController{
-		now: func() time.Time { return now },
+		now:            func() time.Time { return now },
+		reopenDebounce: trayFlyoutReopenDebounce,
 		open: func(onClosed func()) trayFlyoutWindow {
 			w := &fakeFlyoutWindow{onClosed: onClosed}
 			opened = append(opened, w)
@@ -136,6 +137,28 @@ func TestTrayFlyoutController_ToggleAndReopenDebounce(t *testing.T) {
 	ctrl.toggle()
 	if got := opened[1].closeCount.Load(); got != 1 {
 		t.Fatalf("再次点击应关闭面板，closeCount = %d", got)
+	}
+}
+
+func TestTrayFlyoutController_LateCloseDoesNotResetNewPanel(t *testing.T) {
+	var opened []*fakeFlyoutWindow
+	resets := 0
+	ctrl := &trayFlyoutController{
+		now: time.Now,
+		open: func(onClosed func()) trayFlyoutWindow {
+			w := &fakeFlyoutWindow{onClosed: onClosed}
+			opened = append(opened, w)
+			return w
+		},
+		onClosed: func() { resets++ },
+	}
+	ctrl.toggle()
+	ctrl.close()
+	ctrl.toggle()
+	opened[0].triggerBlurClose()
+	ctrl.refresh()
+	if got := opened[1].invalidateCount.Load(); got != 1 || resets != 1 {
+		t.Fatalf("旧弹层的关闭回调影响了新弹层，刷新 %d 次，重置 %d 次", got, resets)
 	}
 }
 

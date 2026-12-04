@@ -159,7 +159,7 @@ func trayToolTip(active bool) string {
 	return locales.TrayProxyInactive()
 }
 
-// trayFlyoutReopenDebounce 是面板因失焦刚关闭后抑制托盘左键瞬间重弹的防抖窗口。
+// trayFlyoutReopenDebounce 抑制 Windows 托盘点击先触发失焦关闭、随后又打开面板。
 const trayFlyoutReopenDebounce = 220 * time.Millisecond
 
 // trayFlyoutWindow 抽象快捷面板窗口生命周期，便于并发安全控制与单元测试。
@@ -172,54 +172,74 @@ type trayFlyoutWindow interface {
 
 // trayFlyoutController 线程安全地管理托盘快捷面板的开关、防重弹与跨线程刷新。
 type trayFlyoutController struct {
-	mu           sync.Mutex
-	panel        trayFlyoutWindow
-	lastClosedAt time.Time
-	now          func() time.Time
-	open         func(onClosed func()) trayFlyoutWindow
-	onClosed     func()
-	runOnMain    func(func())
+	mu             sync.Mutex
+	panel          *trayFlyoutSession
+	lastClosedAt   time.Time
+	reopenDebounce time.Duration
+	now            func() time.Time
+	open           func(onClosed func()) trayFlyoutWindow
+	onClosed       func()
+	runOnMain      func(func())
 }
+
+type trayFlyoutSession struct{ window trayFlyoutWindow }
 
 // toggle 在弹出与收起之间切换；若面板刚在防抖窗口内失焦关闭，则视为本次点击已收起。
 func (c *trayFlyoutController) toggle() {
 	c.mu.Lock()
 	if c.panel != nil {
-		p := c.panel
-		c.panel = nil
-		c.lastClosedAt = c.now()
+		p := c.detach()
 		c.mu.Unlock()
-		p.Close()
+		if p != nil {
+			p.Close()
+		}
 		return
 	}
-	if !c.lastClosedAt.IsZero() && c.now().Sub(c.lastClosedAt) < trayFlyoutReopenDebounce {
+	if c.reopenDebounce > 0 && !c.lastClosedAt.IsZero() && c.now().Sub(c.lastClosedAt) < c.reopenDebounce {
 		c.mu.Unlock()
 		return
 	}
-	var created trayFlyoutWindow
-	created = c.open(func() {
+	session := &trayFlyoutSession{}
+	c.panel = session
+	c.mu.Unlock()
+
+	w := c.open(func() {
 		c.mu.Lock()
-		if c.panel == created {
-			c.panel = nil
+		if c.panel == session {
+			c.detach()
 			c.lastClosedAt = c.now()
 		}
 		c.mu.Unlock()
-		if c.onClosed != nil {
-			c.onClosed()
-		}
 	})
-	c.panel = created
+	c.mu.Lock()
+	if c.panel == session {
+		session.window = w
+		c.mu.Unlock()
+		return
+	}
 	c.mu.Unlock()
+	if w != nil {
+		w.Close()
+	}
+}
+
+// detach 清理当前弹层的视图状态并移交窗口；调用方持有 mu。
+func (c *trayFlyoutController) detach() trayFlyoutWindow {
+	if c.panel == nil {
+		return nil
+	}
+	w := c.panel.window
+	c.panel = nil
+	if c.onClosed != nil {
+		c.onClosed()
+	}
+	return w
 }
 
 // close 关闭当前已打开的快捷面板；未打开时无操作。
 func (c *trayFlyoutController) close() {
 	c.mu.Lock()
-	p := c.panel
-	c.panel = nil
-	if p != nil {
-		c.lastClosedAt = c.now()
-	}
+	p := c.detach()
 	c.mu.Unlock()
 	if p != nil {
 		p.Close()
@@ -229,14 +249,17 @@ func (c *trayFlyoutController) close() {
 // refresh 在主线程触发已打开面板重绘，避免快照回调跨 goroutine 直接访问窗口。
 func (c *trayFlyoutController) refresh() {
 	c.mu.Lock()
-	hasPanel := c.panel != nil
+	hasPanel := c.panel != nil && c.panel.window != nil
 	c.mu.Unlock()
 	if !hasPanel {
 		return
 	}
 	dispatch := func() {
 		c.mu.Lock()
-		p := c.panel
+		var p trayFlyoutWindow
+		if c.panel != nil {
+			p = c.panel.window
+		}
 		c.mu.Unlock()
 		if p != nil {
 			p.Invalidate()
@@ -273,6 +296,9 @@ func newTrayFlyout(tr *mygo.Tray, shell *appui.Shell) (toggle, close, refresh fu
 		},
 		onClosed:  shell.ResetPopoverTransient,
 		runOnMain: mygo.RunOnMain,
+	}
+	if runtime.GOOS == "windows" {
+		ctrl.reopenDebounce = trayFlyoutReopenDebounce
 	}
 	return ctrl.toggle, ctrl.close, ctrl.refresh
 }

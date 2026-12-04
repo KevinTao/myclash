@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 
@@ -88,42 +89,164 @@ func TestHomePage_ImportEntryOpensDialog(t *testing.T) {
 
 func TestHomePage_NodePopoverSelectsNode(t *testing.T) {
 	snap := layoutSnapshot()
+	group := snap.Proxies.Groups[0].Name
+	snap.Proxies.Groups[0].Selectable = true
 	shell := New(app.NewWithState(snap))
+	cli := &uiSelectClient{}
+	shell.app.SetKernel(&uiFakeEngine{}, cli, 7897)
 	tt := newTesterFor(t, shell, 1180, 760)
 
 	if err := tt.Click("切换节点"); err != nil {
 		t.Fatalf("展开节点浮层: %v", err)
 	}
-	if !tt.HasText("选择节点") {
+	tt.Advance(time.Second)
+	if _, ok := tt.AccessByRole(mygoui.RolePopup, "选择节点"); !ok {
 		t.Fatalf("节点浮层未展开；当前文本 %q", tt.Texts())
+	}
+	if trigger, ok := tt.AccessByRole(mygoui.RoleButton, locales.HomeNodeSelect()); !ok || !trigger.Expanded {
+		t.Fatalf("切换节点按钮应报告展开状态：%+v", trigger)
 	}
 	if err := tt.Click("🇯🇵 东京 01"); err != nil {
 		t.Fatalf("选择节点: %v", err)
 	}
-	if shell.homePendingNode != "🇯🇵 东京 01" {
-		t.Fatalf("待确认节点 = %q", shell.homePendingNode)
+	if calls := waitSelectCalls(t, cli, 1); calls[0] != [2]string{group, "🇯🇵 东京 01"} {
+		t.Fatalf("选择节点应提交到当前组，得到 %+v", calls)
 	}
 	if shell.homeNodePopoverOpen {
 		t.Fatal("选择节点后应关闭浮层")
+	}
+	tt.Advance(500 * time.Millisecond)
+	if _, ok := tt.AccessByRole(mygoui.RolePopup, "选择节点"); ok {
+		t.Fatal("收拢动画结束后浮层应从可访问性树中移除")
 	}
 	if !tt.HasText("🇯🇵 东京 01") {
 		t.Fatalf("节点字段未显示新选择；当前文本 %q", tt.Texts())
 	}
 }
 
+func TestHomePage_NodePopoverSwitchesGroupAndSelectsItsNode(t *testing.T) {
+	snap := layoutSnapshot()
+	target := app.GroupView{Name: "游戏", Type: "Selector", Selectable: true, Now: "新加坡 游戏", Nodes: []app.NodeView{
+		{Name: "新加坡 游戏", Available: true},
+		{Name: "东京 游戏", Available: true},
+	}}
+	snap.Proxies.Groups = append(snap.Proxies.Groups, app.GroupView{Name: "空组", Type: "Selector"}, target)
+	shell := New(app.NewWithState(snap))
+	cli := &uiSelectClient{}
+	shell.app.SetKernel(&uiFakeEngine{}, cli, 7897)
+	shell.app.SetProxyScope("all")
+	shell.app.SetProxyQuery("无匹配节点")
+	shell.app.FlushForTest()
+	if got := shell.app.Snapshot().Proxies.Groups[len(snap.Proxies.Groups)-1].Nodes; len(got) > 0 {
+		t.Fatalf("代理页筛选应隐藏目标组节点，得到 %+v", got)
+	}
+	tt := newTesterFor(t, shell, 900, 600)
+	tt.SetPreferences(mygoui.Preferences{ReduceMotion: true})
+
+	if err := tt.Click("切换节点"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(locales.QuickPanelSearchNodes()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("香港")
+	for _, name := range []string{"空组", target.Name} {
+		if err := tt.Click(locales.HomeGroupSelect()); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.Click(name); err != nil {
+			t.Fatal(err)
+		}
+		if shell.homeGroup != name || !shell.homeNodePopoverOpen || shell.homeNodeSearch != "" {
+			t.Fatalf("切组后应继续显示节点浮层，策略组=%q，打开=%v，搜索=%q", shell.homeGroup, shell.homeNodePopoverOpen, shell.homeNodeSearch)
+		}
+		if name == "空组" && !tt.HasText(locales.ProxiesGroupEmpty()) {
+			t.Fatalf("空组缺少提示：%q", tt.Texts())
+		}
+	}
+	if got := cli.selected(); len(got) != 0 {
+		t.Fatalf("浏览策略组时不应提交节点切换，得到 %+v", got)
+	}
+	if !tt.HasText("代理组："+target.Name) || !tt.HasText(target.Now) || tt.HasText("🇯🇵 东京 01") {
+		t.Fatalf("首页和列表应立即更新为目标组，当前文本 %q", tt.Texts())
+	}
+	if err := tt.Click("东京 游戏"); err != nil {
+		t.Fatal(err)
+	}
+	if calls := waitSelectCalls(t, cli, 1); calls[0] != [2]string{target.Name, "东京 游戏"} {
+		t.Fatalf("选节点应提交到目标组，得到 %+v", calls)
+	}
+}
+
 func TestHomePage_AutoGroupNodeIsReadOnly(t *testing.T) {
 	snap := layoutSnapshot()
 	shell := New(app.NewWithState(snap))
-	shell.homeGroup = "♻️ 自动选择"
 	tt := newTesterFor(t, shell, 1180, 760)
+	tt.SetPreferences(mygoui.Preferences{ReduceMotion: true})
 
 	if err := tt.Click("切换节点"); err != nil {
 		t.Fatalf("展开节点浮层: %v", err)
+	}
+	if err := tt.Click(locales.HomeGroupSelect()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, mygoui.KeyEscape)
+	if !shell.homeNodePopoverOpen {
+		t.Fatal("Escape 应先关闭分组下拉，保留节点浮层")
+	}
+	if err := tt.Click(locales.HomeGroupSelect()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, mygoui.KeyDown)
+	tt.Key(0, mygoui.KeyEnter)
+	if shell.homeGroup != "♻️ 自动选择" || !tt.HasText(locales.HomeAutoGroupNote()) {
+		t.Fatalf("键盘切组后应展示自动组和只读说明，策略组=%q，文本=%q", shell.homeGroup, tt.Texts())
 	}
 	// 只读组的选项被禁用；点击不改变待确认节点。
 	_ = tt.Click("🇯🇵 东京 02")
 	if shell.homePendingNode != "" {
 		t.Fatalf("自动组不应提交节点选择，得到 %q", shell.homePendingNode)
+	}
+	tt.Key(0, mygoui.KeyEscape)
+	if shell.homeNodePopoverOpen || tt.HasText(locales.HomeAutoGroupNote()) {
+		t.Fatal("减少动态效果时 Escape 应立即收起节点浮层")
+	}
+}
+
+func TestHomePage_NodePopoverTestsNodesWithoutSelecting(t *testing.T) {
+	snap := layoutSnapshot()
+	group := &snap.Proxies.Groups[0]
+	group.Nodes = group.Nodes[:2]
+	group.Selectable = true
+	first, second := group.Nodes[0].Name, group.Nodes[1].Name
+	shell := New(app.NewWithState(snap))
+	cli := &uiDelayClient{calls: make(map[string]int), delays: map[string]int{first: 38, second: 71}}
+	shell.app.SetKernel(&uiFakeEngine{}, cli, 7897)
+	tt := newTesterFor(t, shell, 900, 600)
+	tt.SetPreferences(mygoui.Preferences{ReduceMotion: true})
+	if err := tt.Click("切换节点"); err != nil {
+		t.Fatal(err)
+	}
+
+	node, nodeOK := tt.AccessByRole(mygoui.RoleButton, second)
+	button, testOK := tt.AccessByRole(mygoui.RoleButton, locales.ProxiesTestNode()+" · "+second)
+	if !nodeOK || !testOK || button.Disabled || node.Bounds.H != compactNodeRowHeight ||
+		node.Bounds.Y != button.Bounds.Y || node.Bounds.X+node.Bounds.W > button.Bounds.X {
+		t.Fatalf("紧凑节点行应有独立的选择和测速区域，选择 %+v，测速 %+v", node, button)
+	}
+	tt.ClickAt(button.Bounds.X+button.Bounds.W/2, button.Bounds.Y+button.Bounds.H/2)
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.AllGroups[0].Nodes[1].Delay == 71 })
+	tt.Frame()
+	if !tt.HasText(locales.HomeDelayMs(71)) || !shell.homeNodePopoverOpen {
+		t.Fatalf("单节点测速应在浮层内显示结果，文本 %q", tt.Texts())
+	}
+	if err := tt.Click(locales.HomeTestGroup()); err != nil {
+		t.Fatal(err)
+	}
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.AllGroups[0].Nodes[0].Delay == 38 })
+	tt.Frame()
+	if snap := shell.app.Snapshot(); snap.Proxies.AllGroups[0].Now != first || snap.Proxies.Selection.Node != "" || !shell.homeNodePopoverOpen {
+		t.Fatal("测速应在所查看的组内执行，保持节点浮层和当前出口")
 	}
 }
 

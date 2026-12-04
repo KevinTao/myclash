@@ -3,6 +3,8 @@ package ui
 import (
 	"testing"
 	"time"
+
+	"github.com/myclash/myclash/internal/config/uistate"
 )
 
 // proxiesFrameBudget 是单帧耗时的验收上限（60fps 为 16.7ms）。
@@ -58,7 +60,15 @@ func TestProxiesPage_FrameBudget(t *testing.T) {
 // TestProxiesPage_GridBuildsOnlyVisibleRows 确认网格按行虚拟化：
 // 500 个节点不会在一帧里全部进入文本树。
 func TestProxiesPage_GridBuildsOnlyVisibleRows(t *testing.T) {
+	for _, density := range []string{uistate.ProxyDensityDetailed, uistate.ProxyDensityCompact} {
+		t.Run(density, func(t *testing.T) { checkProxiesGridVisibleRows(t, density) })
+	}
+}
+
+func checkProxiesGridVisibleRows(t *testing.T, density string) {
+	t.Helper()
 	snap := proxiesScaleSnapshot(1, 500)
+	snap.Proxies.Prefs.Density = density
 	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 
 	seen := 0

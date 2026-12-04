@@ -329,8 +329,10 @@ type earthGlobeRenderer struct {
 
 const (
 	earthSpinRadPerSec         = 0.022
+	earthAmbientFPS            = 15
 	earthFocusDuration         = 650 * time.Millisecond
 	earthSunTransitionDuration = 420 * time.Millisecond
+	earthTextureUploadDelay    = 250 * time.Millisecond
 )
 
 // animateEarthSunColor 用同一个颜色值驱动太阳、地表、云层和大气散射。
@@ -356,7 +358,7 @@ func (u *earthTextureUpload) readyToRelease(now time.Time) bool {
 	if u.firstDraw.IsZero() {
 		u.firstDraw = now
 	}
-	if now.Sub(u.firstDraw) < 250*time.Millisecond {
+	if now.Sub(u.firstDraw) < earthTextureUploadDelay {
 		return false
 	}
 	u.released = true
@@ -515,8 +517,13 @@ func (g *earthGlobeRenderer) draw(
 	}
 
 	accelerated := pt.Accelerated()
-	if animate && accelerated && g.gpuUpload.readyToRelease(now) {
-		assets.ReleaseEarthPixels()
+	if accelerated && !g.gpuUpload.released {
+		if g.gpuUpload.readyToRelease(now) {
+			assets.ReleaseEarthPixels()
+		} else if !animate {
+			// 从其他标签启动时也安排一次绘制，及时释放贴图的 CPU 副本。
+			pt.After(earthTextureUploadDelay - now.Sub(g.gpuUpload.firstDraw))
+		}
 	}
 
 	projection := newEarthProjection(pose)
@@ -541,7 +548,8 @@ func (g *earthGlobeRenderer) draw(
 		if focusing || (connect > 0.001 && connect < 0.999) {
 			pt.AnimationFrameRate(60)
 		} else {
-			pt.AnimationFrameRate(30)
+			// 慢速自转和光点使用较低帧率，避免持续重绘整窗玻璃控件。
+			pt.AnimationFrameRate(earthAmbientFPS)
 		}
 	}
 	return true

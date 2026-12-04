@@ -4,6 +4,8 @@ import (
 	"hash/fnv"
 	"image"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -115,7 +117,7 @@ func TestQuickPanel_ShowsStatusTrafficAndSummary(t *testing.T) {
 		"1.2 MB/s",
 		"180 KB/s",
 		"12",
-		locales.HomeActiveConnectionsSuffix(),
+		locales.QuickPanelConnections(),
 		locales.SysproxyLabel(),
 		locales.TunLabel(),
 		locales.TrayModeRule(),
@@ -193,11 +195,10 @@ func TestQuickPanel_TunWithoutServiceShowsInlineError(t *testing.T) {
 	snap.System.Service = app.ServiceView{}
 	shell, tt := newPopoverTester(t, snap)
 
-	clickPopoverSwitch(t, tt, locales.TunLabel())
-
-	if got := shell.popover.inlineError; got != locales.QuickPanelTunUnavailable() {
-		t.Fatalf("inlineError = %q, want %q", got, locales.QuickPanelTunUnavailable())
+	if toggle, ok := tt.AccessByRole(mygoui.RoleSwitch, locales.TunLabel()); !ok || !toggle.Disabled {
+		t.Fatalf("提权服务缺失时应禁用 TUN 开关：%+v", toggle)
 	}
+	clickPopoverSwitch(t, tt, locales.TunLabel())
 	if !tt.HasText(locales.QuickPanelTunUnavailable()) {
 		t.Fatalf("面板缺少 TUN 不可用提示：%q", tt.Texts())
 	}
@@ -206,19 +207,25 @@ func TestQuickPanel_TunWithoutServiceShowsInlineError(t *testing.T) {
 	}
 }
 
-func TestQuickPanel_ModeSegmentedDispatchesAndKeepsPending(t *testing.T) {
-	shell, tt := newPopoverTester(t, popoverReadySnapshot())
+func TestQuickPanel_TunDisplaysActualState(t *testing.T) {
+	snap := popoverReadySnapshot()
+	snap.System.Tun.Enabled = true
+	_, tt := newPopoverTester(t, snap)
+	if toggle, ok := tt.AccessByRole(mygoui.RoleSwitch, locales.TunLabel()); !ok || toggle.Checked || toggle.Disabled {
+		t.Fatalf("TUN 尚未接管时应显示关闭并允许重试：%+v", toggle)
+	}
+}
 
+func TestQuickPanel_ModeSegmentedDispatchesAndReportsFailure(t *testing.T) {
+	shell, tt := newPopoverTester(t, popoverReadySnapshot())
 	if err := tt.Click(locales.TrayModeGlobal()); err != nil {
 		t.Fatalf("点击全局模式: %v", err)
 	}
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Run.ModeRejectSeq > 0 })
 	tt.Frame()
 
-	if got := shell.popover.pendingMode; got != "global" {
-		t.Fatalf("popover.pendingMode = %q, want global", got)
-	}
-	if shell.pendingMode != "" {
-		t.Fatalf("快捷面板切换模式不应污染主窗口 pendingMode：%q", shell.pendingMode)
+	if run := shell.app.Snapshot().Run; run.ModePending != "" || run.Mode != "rule" || !tt.HasText(locales.QuickPanelModeFailed()) {
+		t.Fatalf("失败后应恢复当前模式并显示原因：%+v，%q", run, tt.Texts())
 	}
 }
 
@@ -249,6 +256,14 @@ func TestQuickPanel_CoreNotReadyDisablesControls(t *testing.T) {
 	if !info.Disabled {
 		t.Fatal("内核异常时系统代理开关应禁用")
 	}
+	if node, ok := tt.AccessByRole(mygoui.RoleButton, "JP 01"); !ok || !node.Disabled {
+		t.Fatalf("内核异常时节点切换应禁用：%+v", node)
+	}
+	for _, name := range []string{locales.HomeTestGroup(), locales.ProxiesTestNode() + " · JP 01"} {
+		if button, ok := tt.AccessByRole(mygoui.RoleButton, name); !ok || !button.Disabled {
+			t.Fatalf("内核异常时应禁用测速入口 %q：%+v", name, button)
+		}
+	}
 	if !tt.HasText(locales.CoreFailedTitle()) {
 		t.Fatalf("面板缺少内核失败标题：%q", tt.Texts())
 	}
@@ -258,8 +273,21 @@ func TestQuickPanel_CoreNotReadyDisablesControls(t *testing.T) {
 	// 分段控件即使收到点击也不得派发模式切换。
 	if err := tt.Click(locales.TrayModeGlobal()); err == nil {
 		tt.Frame()
-		if shell.popover.pendingMode != "" || shell.pendingMode != "" {
-			t.Fatalf("内核异常时不应切换分流模式：popover=%q main=%q", shell.popover.pendingMode, shell.pendingMode)
+		if run := shell.app.Snapshot().Run; run.ModePending != "" || run.ModeRejectSeq != 0 {
+			t.Fatalf("内核异常时不应切换分流模式：%+v", run)
+		}
+	}
+}
+
+func TestQuickPanel_LongCoreFailureKeepsControlsVisible(t *testing.T) {
+	snap := popoverReadySnapshot()
+	snap.Run.Phase = app.PhaseFailed
+	snap.Run.FailureDetail = strings.Repeat("The local controller could not start because the socket is busy. ", 20)
+	_, tt := newPopoverTester(t, snap)
+	for _, name := range []string{locales.SysproxyLabel(), locales.TunLabel()} {
+		toggle, ok := tt.AccessByRole(mygoui.RoleSwitch, name)
+		if !ok || toggle.Bounds.H <= 0 || toggle.Bounds.Y+toggle.Bounds.H > QuickPanelHeight {
+			t.Fatalf("长错误详情遮挡开关 %q：%+v", name, toggle)
 		}
 	}
 }
@@ -272,7 +300,7 @@ func TestQuickPanel_DirectModeShowsHint(t *testing.T) {
 	if !tt.HasText(locales.QuickPanelDirectHint()) {
 		t.Fatalf("直连模式应显示提示：%q", tt.Texts())
 	}
-	if tt.HasText("US 01") {
+	if tt.HasText("HK 01") || tt.HasText("US 01") {
 		t.Fatalf("直连模式不应渲染节点列表：%q", tt.Texts())
 	}
 }
@@ -304,6 +332,9 @@ func TestQuickPanel_GlobalModeFocusesGlobalGroup(t *testing.T) {
 
 	if got := shell.popover.selectedGroup; got != "GLOBAL" {
 		t.Fatalf("切到 global 时应自动定位 GLOBAL 组，got %q", got)
+	}
+	if !tt.HasText(locales.ProxiesDelay(120)) {
+		t.Fatalf("全局模式应显示 GLOBAL 的当前出口延迟：%q", tt.Texts())
 	}
 }
 
@@ -342,10 +373,12 @@ func TestQuickPanel_GlobalModeAlreadyFocusedDoesNotJump(t *testing.T) {
 func TestQuickPanel_SwitchesGroupByName(t *testing.T) {
 	shell, tt := newPopoverTester(t, popoverReadySnapshot())
 
-	if err := tt.Click("Auto"); err != nil {
-		t.Fatalf("点击策略组 Auto: %v", err)
+	group, groupOK := tt.AccessByRole(mygoui.RolePopUpButton, locales.HomeGroupSelect())
+	test, testOK := tt.AccessByRole(mygoui.RoleButton, locales.HomeTestGroup())
+	if !groupOK || !testOK || group.Bounds.Y != test.Bounds.Y || group.Bounds.X+group.Bounds.W > test.Bounds.X {
+		t.Fatalf("分组下拉和整组测速应同排并且不重叠，组 %+v，测速 %+v", group, test)
 	}
-	tt.Frame()
+	chooseQuickPanelGroup(t, tt, "Auto")
 
 	if got := shell.popover.selectedGroup; got != "Auto" {
 		t.Fatalf("selectedGroup = %q, want Auto", got)
@@ -353,6 +386,17 @@ func TestQuickPanel_SwitchesGroupByName(t *testing.T) {
 	if !tt.HasText("US 01") {
 		t.Fatalf("切换策略组后应展示该组节点：%q", tt.Texts())
 	}
+}
+
+func chooseQuickPanelGroup(t *testing.T, tt *mygoui.Tester, name string) {
+	t.Helper()
+	if err := tt.Click(locales.HomeGroupSelect()); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(name); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 }
 
 func TestQuickPanel_NodeClickKeepsPanelOpen(t *testing.T) {
@@ -364,13 +408,83 @@ func TestQuickPanel_NodeClickKeepsPanelOpen(t *testing.T) {
 	if err := tt.Click("JP 01"); err != nil {
 		t.Fatalf("点击节点 JP 01: %v", err)
 	}
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.Selection.Failed })
 	tt.Frame()
 
-	if shell.popover.pendingGroup != "GLOBAL" || shell.popover.pendingNode != "JP 01" {
-		t.Fatalf("节点选择未记录待确认状态：%+v", shell.popover)
+	if !tt.HasText(locales.QuickPanelNodeFailed()) {
+		t.Fatalf("面板应展示节点切换失败：%q", tt.Texts())
+	}
+	if node, ok := tt.AccessByRole(mygoui.RoleButton, "JP 01"); !ok || node.Checked || node.Disabled {
+		t.Fatalf("失败后目标节点应该可重试且未选中：%+v", node)
 	}
 	if dismissed != 0 {
 		t.Fatalf("切换节点后应保持面板打开，dismissed = %d", dismissed)
+	}
+}
+
+func TestQuickPanel_TestNodeKeepsSelectionAndShowsDelay(t *testing.T) {
+	shell, tt := newPopoverTester(t, popoverReadySnapshot())
+	cli := &uiDelayClient{calls: make(map[string]int), delays: map[string]int{"JP 01": 42}}
+	gate := cli.hold("JP 01")
+	release := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(release)
+	shell.app.SetKernel(&uiFakeEngine{}, cli, 7897)
+	dismissed := 0
+	shell.SetPopoverDismiss(func() { dismissed++ })
+
+	name := locales.ProxiesTestNode() + " · JP 01"
+	button, ok := tt.AccessByRole(mygoui.RoleButton, name)
+	if !ok || button.Disabled {
+		t.Fatalf("单节点测速入口不可用：%+v", button)
+	}
+	tt.ClickAt(button.Bounds.X+button.Bounds.W/2, button.Bounds.Y+button.Bounds.H/2)
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.AllGroups[0].Nodes[1].Testing })
+	tt.Frame()
+	if button, ok = tt.AccessByRole(mygoui.RoleButton, name); !ok || !button.Disabled || !button.Busy || !tt.HasText(locales.ProxiesTesting()) {
+		t.Fatalf("测速中应有进度且不能重复点击：%+v", button)
+	}
+
+	release()
+	waitForApp(t, shell.app, func(s app.Snapshot) bool {
+		node := s.Proxies.AllGroups[0].Nodes[1]
+		return node.Delay == 42 && !node.Testing
+	})
+	tt.Frame()
+	if !tt.HasText(locales.HomeDelayMs(42)) {
+		t.Fatalf("面板应显示新的测速结果：%q", tt.Texts())
+	}
+	view := shell.app.Snapshot().Proxies
+	if view.AllGroups[0].Now != "HK 01" || view.Selection.Node != "" || dismissed != 0 {
+		t.Fatalf("单节点测速应保留原出口并保持面板打开，当前出口 %q，切换请求 %+v，关闭次数 %d",
+			view.AllGroups[0].Now, view.Selection, dismissed)
+	}
+}
+
+func TestQuickPanel_TestGroupWorksForAutomaticGroup(t *testing.T) {
+	shell, tt := newPopoverTester(t, popoverReadySnapshot())
+	cli := &uiDelayClient{calls: make(map[string]int), delays: map[string]int{"US 01": 56}}
+	gate := cli.hold("US 01")
+	release := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(release)
+	shell.app.SetKernel(&uiFakeEngine{}, cli, 7897)
+	chooseQuickPanelGroup(t, tt, "Auto")
+	if err := tt.Click(locales.HomeTestGroup()); err != nil {
+		t.Fatal(err)
+	}
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.AllGroups[1].Nodes[0].Testing })
+	tt.Frame()
+	if button, ok := tt.AccessByRole(mygoui.RoleButton, locales.HomeTestGroup()); !ok || !button.Disabled {
+		t.Fatalf("整组测速时应禁用重复提交：%+v", button)
+	}
+
+	release()
+	waitForApp(t, shell.app, func(s app.Snapshot) bool {
+		nodes := s.Proxies.AllGroups[1].Nodes
+		return nodes[0].Delay == 56 && !nodes[0].Testing && !nodes[1].Available && !nodes[1].Testing
+	})
+	tt.Frame()
+	if !tt.HasText(locales.HomeDelayMs(56)) || !tt.HasText(locales.HomeDelayTimeout()) {
+		t.Fatalf("整组测速应显示各节点的成功和超时结果：%q", tt.Texts())
 	}
 }
 
@@ -378,10 +492,7 @@ func TestQuickPanel_ReadonlyGroupRejectsNodeClick(t *testing.T) {
 	snap := popoverReadySnapshot()
 	shell, tt := newPopoverTester(t, snap)
 
-	if err := tt.Click("Auto"); err != nil {
-		t.Fatalf("点击策略组 Auto: %v", err)
-	}
-	tt.Frame()
+	chooseQuickPanelGroup(t, tt, "Auto")
 	if !tt.HasText(locales.QuickPanelReadonlyGroup()) {
 		t.Fatalf("自动组应标明只读：%q", tt.Texts())
 	}
@@ -389,8 +500,8 @@ func TestQuickPanel_ReadonlyGroupRejectsNodeClick(t *testing.T) {
 	if err := tt.Click("US 01"); err == nil {
 		tt.Frame()
 	}
-	if shell.popover.pendingNode != "" {
-		t.Fatalf("自动组不应派发节点选择：%+v", shell.popover)
+	if got := shell.app.Snapshot().Proxies.Selection; got.Node != "" {
+		t.Fatalf("自动组不应派发节点选择：%+v", got)
 	}
 }
 
@@ -445,6 +556,9 @@ func TestQuickPanel_LongNodeListScrolls(t *testing.T) {
 	snap.Proxies.Groups[0].Now = "Node 1"
 	shell, tt := newPopoverTester(t, snap)
 
+	if first, last := shell.popover.nodeList.Visible(); first != 0 || last < 4 {
+		t.Fatalf("长列表首屏应至少显示五行，实际 %d–%d", first, last)
+	}
 	before, ok := tt.Find("Node 2")
 	if !ok {
 		t.Fatalf("节点列表行未渲染：%q", tt.Texts())
@@ -461,44 +575,27 @@ func TestQuickPanel_LongNodeListScrolls(t *testing.T) {
 	}
 }
 
-func TestQuickPanel_PendingNodeExpiresAfterTimeout(t *testing.T) {
-	shell, tt := newPopoverTester(t, popoverReadySnapshot())
-
-	if err := tt.Click("JP 01"); err != nil {
-		t.Fatalf("点击节点 JP 01: %v", err)
+func TestQuickPanel_PendingNodeKeepsConfirmedSelection(t *testing.T) {
+	snap := popoverReadySnapshot()
+	snap.Proxies.Selection = app.ProxySelectionView{Group: "GLOBAL", Node: "JP 01", Pending: true}
+	_, tt := newPopoverTester(t, snap)
+	if node, ok := tt.AccessByRole(mygoui.RoleButton, "HK 01"); !ok || !node.Checked {
+		t.Fatalf("切换期间应保留当前节点的选中标记：%+v", node)
 	}
-	tt.Frame()
-	if shell.popover.pendingNode != "JP 01" {
-		t.Fatalf("pendingNode = %q, want JP 01", shell.popover.pendingNode)
-	}
-
-	// 模拟超时仍未收到快照确认：下一帧应自动清除待确认状态。
-	shell.popover.pendingAt = time.Now().Add(-popoverPendingTimeout - time.Second)
-	tt.Frame()
-
-	if shell.popover.pendingNode != "" || shell.popover.pendingGroup != "" {
-		t.Fatalf("超时后应清除待确认节点：%+v", shell.popover)
+	if node, ok := tt.AccessByRole(mygoui.RoleButton, "JP 01"); !ok || node.Checked || !node.Disabled || !node.Busy {
+		t.Fatalf("待确认节点应未选中且不能重复提交：%+v", node)
 	}
 }
 
 func TestQuickPanel_ResetPopoverTransientClearsState(t *testing.T) {
 	shell, _ := newPopoverTester(t, popoverReadySnapshot())
 	shell.popover.selectedGroup = "Auto"
-	shell.popover.inlineError = "临时错误"
-	shell.popover.pendingGroup = "GLOBAL"
-	shell.popover.pendingNode = "JP 01"
-	shell.popover.pendingAt = time.Now()
-	shell.popover.pendingMode = "global"
 	shell.popover.nodeSearch = "jp"
+	shell.popover.listQuery = "jp"
 
 	shell.ResetPopoverTransient()
 
-	if shell.popover.inlineError != "" ||
-		shell.popover.pendingGroup != "" ||
-		shell.popover.pendingNode != "" ||
-		!shell.popover.pendingAt.IsZero() ||
-		shell.popover.pendingMode != "" ||
-		shell.popover.nodeSearch != "" {
+	if shell.popover.nodeSearch != "" || shell.popover.listQuery != "" {
 		t.Fatalf("ResetPopoverTransient 未清空瞬态字段：%+v", shell.popover)
 	}
 	if shell.popover.selectedGroup != "Auto" {
@@ -539,7 +636,7 @@ func TestQuickPanel_NodeSearchFiltersLargeGroup(t *testing.T) {
 	snap.Proxies.ActiveNode = "HK Node 1"
 	shell, tt := newPopoverTester(t, snap)
 
-	if _, ok := tt.AccessByRole(mygoui.RoleTextField, locales.ProxiesSearchLabel()); !ok {
+	if _, ok := tt.AccessByRole(mygoui.RoleTextField, locales.QuickPanelSearchNodes()); !ok {
 		t.Fatalf("节点数超过阈值时应渲染搜索框；可访问节点 %+v", tt.AccessAll())
 	}
 
@@ -551,5 +648,34 @@ func TestQuickPanel_NodeSearchFiltersLargeGroup(t *testing.T) {
 	}
 	if tt.HasText("HK Node 2") {
 		t.Fatalf("过滤后不应显示不匹配的节点 HK Node 2：%q", tt.Texts())
+	}
+	shell.popover.nodeSearch = "no matching node"
+	tt.Frame()
+	if !tt.HasText(locales.ProxiesFilterNoMatch()) {
+		t.Fatalf("搜索无结果时应显示提示：%q", tt.Texts())
+	}
+}
+
+func TestQuickPanel_MainWindowFilterDoesNotHideNodes(t *testing.T) {
+	shell, tt := newPopoverTester(t, popoverReadySnapshot())
+	shell.app.SetProxyQuery("no matching node")
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return len(s.Proxies.Groups[0].Nodes) == 0 })
+	tt.Frame()
+	if !tt.HasText("JP 01") {
+		t.Fatalf("主窗口搜索不应过滤快捷面板的节点：%q", tt.Texts())
+	}
+}
+
+func TestQuickPanel_CanLeaveEmptyGroup(t *testing.T) {
+	snap := popoverReadySnapshot()
+	snap.Proxies.Groups[1].Nodes = nil
+	_, tt := newPopoverTester(t, snap)
+	chooseQuickPanelGroup(t, tt, "Auto")
+	if !tt.HasText(locales.QuickPanelEmptyGroup()) {
+		t.Fatalf("空策略组应显示提示：%q", tt.Texts())
+	}
+	chooseQuickPanelGroup(t, tt, "GLOBAL")
+	if !tt.HasText("JP 01") {
+		t.Fatalf("离开空策略组后应显示目标组的节点：%q", tt.Texts())
 	}
 }

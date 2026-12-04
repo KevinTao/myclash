@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image"
+	"image/draw"
 	"math"
 	"slices"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
+	"github.com/myclash/myclash/internal/config/verge"
 	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/locales"
 )
@@ -193,6 +196,72 @@ func TestProxiesPage_GridShowsThreeColumnsAt900(t *testing.T) {
 	names := groupMemberNames(snap, snap.Proxies.ActiveGroup)
 	if got := firstRowColumns(t, tt, names); got != 3 {
 		t.Fatalf("900 宽首行 %d 列，want 3；文本 %q", got, tt.Texts())
+	}
+}
+
+func TestProxiesPage_CompactListReflowsOnResize(t *testing.T) {
+	snap := proxiesScaleSnapshot(2, 40)
+	snap.Proxies.Prefs.Density = uistate.ProxyDensityCompact
+	group := snap.Proxies.Groups[0]
+	shell, tt := proxiesTester(t, snap, proxiesWidth, 600)
+	for _, size := range []struct{ width, columns int }{
+		{1180, 4}, {1040, 3}, {900, 3}, {830, 2}, {narrowProxyWidth, 2}, {1180, 4},
+	} {
+		tt.SetSize(size.width, 600)
+		if got := shell.proxies.cols; got != size.columns {
+			t.Fatalf("窗口宽 %d 时列数 = %d，want %d", size.width, got, size.columns)
+		}
+		first, firstOK := tt.AccessByRole(mygoui.RoleButton, proxyCardA11y(snap, group.Name, group.Nodes[0].Name))
+		last, lastOK := tt.AccessByRole(mygoui.RoleButton, proxyCardA11y(snap, group.Name, group.Nodes[size.columns-1].Name))
+		next, nextOK := tt.AccessByRole(mygoui.RoleButton, proxyCardA11y(snap, group.Name, group.Nodes[size.columns].Name))
+		if !firstOK || !lastOK || !nextOK || first.Bounds.H != theme.TableRowHeight ||
+			first.Bounds.Y != last.Bounds.Y || next.Bounds.Y != first.Bounds.Y+first.Bounds.H ||
+			last.Bounds.X+last.Bounds.W > float32(size.width) {
+			t.Fatalf("窗口宽 %d 时紧凑行应等高、连续且不溢出，首项 %+v，末项 %+v，下一行 %+v",
+				size.width, first.Bounds, last.Bounds, next.Bounds)
+		}
+	}
+}
+
+func TestProxiesPage_NodeModesKeepGroupSwitchAndLatencyActions(t *testing.T) {
+	for _, density := range []string{uistate.ProxyDensityDetailed, uistate.ProxyDensityCompact} {
+		t.Run(density, func(t *testing.T) { checkGroupSwitchAndLatencyActions(t, density) })
+	}
+}
+
+func checkGroupSwitchAndLatencyActions(t *testing.T, density string) {
+	t.Helper()
+	snap := proxiesScaleSnapshot(2, 16)
+	snap.Proxies.Prefs.Density = density
+	shell, tt := proxiesTester(t, snap, narrowProxyWidth, 600)
+	group := snap.Proxies.Groups[1]
+	first, second := group.Nodes[0], group.Nodes[1]
+	cli := &uiDelayClient{calls: make(map[string]int), delays: map[string]int{first.Name: 33, second.Name: 64}}
+	shell.app.SetKernel(&uiFakeEngine{}, cli, 7897)
+	if err := tt.Click(railLabel(snap.Proxies.Groups[0], snap.Proxies.Prefs)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(proxyGroupMenuLabel(group, snap.Proxies.Prefs)); err != nil {
+		t.Fatal(err)
+	}
+	settleProxies(shell, tt)
+	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != group.Name || !tt.HasText(second.Name) {
+		t.Fatalf("窄窗切组后应显示目标组节点，当前组 %q，文本 %q", got, tt.Texts())
+	}
+	if err := tt.Click(locales.ProxiesDelay(second.Delay)); err != nil {
+		t.Fatalf("点击延时测速: %v", err)
+	}
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.AllGroups[1].Nodes[1].Delay == 64 })
+	tt.Frame()
+	if !tt.HasText(locales.ProxiesDelay(64)) {
+		t.Fatalf("节点列表应更新测速结果，文本 %q", tt.Texts())
+	}
+	if err := tt.Click(locales.ProxiesTestGroup()); err != nil {
+		t.Fatalf("点击整组测速: %v", err)
+	}
+	waitForApp(t, shell.app, func(s app.Snapshot) bool { return s.Proxies.AllGroups[1].Nodes[0].Delay == 33 })
+	if got := shell.app.Snapshot().Proxies.AllGroups[1].Now; got != group.Now {
+		t.Fatalf("测速改变了所选节点，得到 %q，原节点 %q", got, group.Now)
 	}
 }
 
@@ -796,6 +865,48 @@ func gridNodeNames(g app.GroupView) []string {
 // narrowProxyWidth 是内容宽刚好小于 760 的窗口宽：减去左右页面内边距 44 后
 // 内容宽 716，组栏应折叠为工作台头部的组选择下拉。
 const narrowProxyWidth = 760
+
+func TestProxiesPage_GroupSurfaceFollowsGlassStyle(t *testing.T) {
+	for _, layout := range []struct {
+		name  string
+		width int
+	}{{"rail", proxiesWidth}, {"dropdown", narrowProxyWidth}} {
+		t.Run(layout.name, func(t *testing.T) {
+			snap := proxiesScaleSnapshot(6, 12)
+			shell, tt := proxiesTester(t, snap, layout.width, 600)
+			tt.SetPreferences(mygoui.Preferences{ReduceMotion: true})
+			group := snap.Proxies.Groups[2]
+			label := railLabel(group, snap.Proxies.Prefs)
+			if layout.width == narrowProxyWidth {
+				if err := tt.Click(railLabel(snap.Proxies.Groups[0], snap.Proxies.Prefs)); err != nil {
+					t.Fatal(err)
+				}
+				label = proxyGroupMenuLabel(group, snap.Proxies.Prefs)
+			}
+			seen := make(map[uint64]string)
+			for _, style := range []string{verge.GlassStyleSolid, verge.GlassStyleLiquid, verge.GlassStyleLens} {
+				if err := shell.app.SetGlassStyle(style); err != nil {
+					t.Fatal(err)
+				}
+				settleProxies(shell, tt)
+				row, ok := tt.Access(label)
+				if !ok || row.Offscreen {
+					t.Fatalf("切换组件风格后策略组行不可见：%+v", row)
+				}
+				// 只取行左侧的留白，避免文字或徽标导致误判。
+				r := row.Bounds
+				origin := image.Pt(int(r.X)+1, int(r.Y)+3)
+				patch := image.NewRGBA(image.Rect(0, 0, 5, int(r.H)-6))
+				draw.Draw(patch, patch.Bounds(), tt.Image(), origin, draw.Src)
+				hash := hashImage(patch)
+				if other, ok := seen[hash]; ok {
+					t.Fatalf("%s 和 %s 显示了同样的组列表底板", other, style)
+				}
+				seen[hash] = style
+			}
+		})
+	}
+}
 
 // TestProxiesPage_NarrowWindowCollapsesRailIntoHeadSelect 覆盖 FR-018：内容宽
 // 小于 760 时不再画 248 DIP 的组栏，改为头部组选择下拉，节点区占满宽度；

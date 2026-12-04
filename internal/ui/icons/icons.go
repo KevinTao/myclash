@@ -47,10 +47,12 @@ var (
 	Refresh = icon(
 		`<path d="M13.2 8A5.2 5.2 0 1 1 11.5 4.3M13.2 2.4v2.8h-2.8"/>`,
 	)
-	Check   = icon(`<path d="m3.4 8.3 3 3 6.2-6.6"/>`)
-	Chevron = icon(`<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>`)
-	Plus    = icon(`<path d="M8 3.2v9.6M3.2 8h9.6"/>`)
-	Power   = icon(
+	Check    = icon(`<path d="m3.4 8.3 3 3 6.2-6.6"/>`)
+	Star     = icon(`<path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/>`)
+	StarFill = icon(`<path fill="currentColor" d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/>`)
+	Chevron  = icon(`<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>`)
+	Plus     = icon(`<path d="M8 3.2v9.6M3.2 8h9.6"/>`)
+	Power    = icon(
 		`<path d="M8 2.2v5.6"/><path d="M5.2 3.8a5 5 0 1 0 5.6 0"/>`,
 	)
 	Download = icon(

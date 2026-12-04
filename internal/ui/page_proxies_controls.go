@@ -114,7 +114,7 @@ func (s *Shell) proxiesSortField(c *mygoui.Context, prefs app.ProxiesPrefs, p th
 	})
 }
 
-// proxiesFilterField 绘制状态筛选下拉：全部、仅可用、仅未测、需关注。
+// proxiesFilterField 绘制节点状态与收藏筛选下拉。
 func (s *Shell) proxiesFilterField(c *mygoui.Context, prefs app.ProxiesPrefs, p theme.Palette) {
 	s.proxySelectField(c, p, proxySelect{
 		key: "proxies.filter", width: 112, panel: 152,
@@ -270,7 +270,7 @@ var (
 	}
 	proxiesFilterOptions = []string{
 		uistate.ProxyFilterAll, uistate.ProxyFilterAvailable,
-		uistate.ProxyFilterUntested, uistate.ProxyFilterAttention,
+		uistate.ProxyFilterUntested, uistate.ProxyFilterAttention, uistate.ProxyFilterFavorite,
 	}
 )
 
@@ -297,6 +297,8 @@ func proxyFilterLabel(filter string) string {
 		return locales.ProxiesFilterUntested()
 	case uistate.ProxyFilterAttention:
 		return locales.ProxiesFilterAttention()
+	case uistate.ProxyFilterFavorite:
+		return locales.ProxiesFilterFavorite()
 	default:
 		return locales.ProxiesFilterAll()
 	}

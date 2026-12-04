@@ -74,8 +74,6 @@ const (
 	ProxiesCardGap float32 = 10
 	// ProxiesCardDetailedHeight 是详细密度卡片的高度。
 	ProxiesCardDetailedHeight float32 = 60
-	// ProxiesCardCompactHeight 是紧凑密度卡片的高度。
-	ProxiesCardCompactHeight float32 = 36
 	// PathbarHeight 是代理页当前链路条的高度。
 	PathbarHeight float32 = 40
 

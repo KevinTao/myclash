@@ -12,8 +12,9 @@ import (
 	ggdropdown "github.com/kevintao/goglass/components/dropdown"
 	ggempty "github.com/kevintao/goglass/components/empty"
 	gginput "github.com/kevintao/goglass/components/input"
-	ggpopover "github.com/kevintao/goglass/components/popover"
+	ggpopup "github.com/kevintao/goglass/components/popup"
 	ggprogress "github.com/kevintao/goglass/components/progress"
+	ggroute "github.com/kevintao/goglass/components/route"
 	ggsegmented "github.com/kevintao/goglass/components/segmented"
 	ggsidebar "github.com/kevintao/goglass/components/sidebar"
 	ggtabs "github.com/kevintao/goglass/components/tabs"
@@ -48,6 +49,28 @@ func cardSkin(p theme.Palette) ggcard.Option {
 		return ggcard.Lens(true)
 	default:
 		return ggcard.Liquid(true)
+	}
+}
+
+// proxyGroupSurface 给策略组栏及其窄窗下拉应用卡片材质，保留原有列表交互。
+func proxyGroupSurface(c *mygoui.Context, p theme.Palette, e mygoui.Element, radius float32) {
+	if c.Preferences().ReduceTransparency {
+		e.Material(solidFillMaterial{color: p.CardSolid})
+		return
+	}
+	// 普通窗口也可以在应用背景上绘制玻璃，只有降低透明度才禁用材质。
+	switch p.GlassStyle {
+	case verge.GlassStyleSolid:
+		t := ggtheme.Resolve(c)
+		pane := ggcard.Pane(t)
+		if pane == nil {
+			pane = solidFillMaterial{color: t.Card}
+		}
+		e.Material(pane).DrawOver(ggcard.Edge(t, radius))
+	case verge.GlassStyleLens:
+		e.Material(ggliquid.Material{Style: ggliquid.Regular, Refraction: 44, Bezel: 20, Specular: true})
+	default:
+		e.Material(glass.Glass{Style: glass.Regular, Clarity: theme.ListGlassClarity})
 	}
 }
 
@@ -99,15 +122,15 @@ func progressSkin(p theme.Palette) ggprogress.Option {
 	}
 }
 
-// popoverSkin 返回匹配当前材质风格的浮层选项。
-func popoverSkin(p theme.Palette) ggpopover.Option {
+// popupSkin 返回匹配当前材质风格的液态浮层选项。
+func popupSkin(p theme.Palette) ggpopup.Option {
 	switch effectiveGlassStyle(p) {
 	case verge.GlassStyleSolid:
-		return ggpopover.Solid(true)
+		return ggpopup.Solid(true)
 	case verge.GlassStyleLens:
-		return ggpopover.Lens(true)
+		return ggpopup.Lens(true)
 	default:
-		return ggpopover.Liquid(true)
+		return ggpopup.Liquid(true)
 	}
 }
 
@@ -263,5 +286,17 @@ func toggleSkin(p theme.Palette) ggtoggle.Option {
 		return ggtoggle.Lens(true)
 	default:
 		return ggtoggle.Liquid(true)
+	}
+}
+
+// routeSkin 返回匹配当前材质风格的链路轨选项。
+func routeSkin(p theme.Palette) ggroute.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggroute.Solid(true)
+	case verge.GlassStyleLens:
+		return ggroute.Lens(true)
+	default:
+		return ggroute.Liquid(true)
 	}
 }

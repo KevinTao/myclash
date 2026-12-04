@@ -2,6 +2,7 @@ package ui
 
 import (
 	mygoui "github.com/egoist/mygo/ui"
+	ggroute "github.com/kevintao/goglass/components/route"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/theme"
@@ -9,14 +10,21 @@ import (
 
 // 连接态首页仪表盘的固定布局尺寸。
 const (
-	homeDashboardTopHeight   float32 = 162
-	homeDashboardInfoHeight  float32 = 150
-	homeDashboardChartHeight float32 = 124
-	homeDashboardTopPad      float32 = 10
-	homeDashboardBottomPad   float32 = 8
-	homeDashboardGap         float32 = 10
-	homeStatusHeight         float32 = 40
-	homeNarrowWidth          float32 = 820
+	homeDashboardTopHeight         float32 = 162
+	homeDashboardTopCompactHeight  float32 = 124
+	homeDashboardRouteHeight       float32 = 96
+	homeDashboardRouteCompactH     float32 = 88
+	homeDashboardInfoHeight        float32 = 150
+	homeDashboardInfoCompactHeight float32 = 144
+	homeDashboardChartHeight       float32 = 124
+	homeDashboardChartCompactH     float32 = 104
+	homeDashboardTopPad            float32 = 10
+	homeDashboardBottomPad         float32 = 8
+	homeDashboardGap               float32 = 10
+	homeDashboardCompactGap        float32 = 6
+	homeDashboardCompactThreshold  float32 = 680
+	homeStatusHeight               float32 = 40
+	homeNarrowWidth                float32 = 820
 )
 
 // homePage 在代理接管时使用固定仪表盘，待机时展示快捷控制与订阅信息。
@@ -30,24 +38,40 @@ func (s *Shell) homePage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) 
 
 // homeDashboard 将上下两组组件放在同一可视区域，底部组件随窗口底边对齐。
 func (s *Shell) homeDashboard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	width, _ := c.Size()
+	width, height := c.Size()
 	contentWidth := width - 2*theme.PagePaddingX
 	proxyWidth := min(430, max(370, contentWidth*0.43))
 	trafficOpacity := lerp32(0.75, 1, s.homeConnectProgress)
+
+	compact := height < homeDashboardCompactThreshold
+	topH := homeDashboardTopHeight
+	routeH := homeDashboardRouteHeight
+	infoH := homeDashboardInfoHeight
+	chartH := homeDashboardChartHeight
+	gap := homeDashboardGap
+	if compact {
+		topH = homeDashboardTopCompactHeight
+		routeH = homeDashboardRouteCompactH
+		infoH = homeDashboardInfoCompactHeight
+		chartH = homeDashboardChartCompactH
+		gap = homeDashboardCompactGap
+	}
 
 	mygoui.Box(c).Fill().Children(func() {
 		mygoui.Column(c).Fill().
 			Padding(homeDashboardTopPad, theme.PagePaddingX, homeDashboardBottomPad, theme.PagePaddingX).
 			Children(func() {
-				mygoui.Row(c).Height(homeDashboardTopHeight).Shrink(0).Gap(homeDashboardGap).Children(func() {
-					s.homeProxyControlCard(c, snap, p).Width(proxyWidth).FillHeight()
+				mygoui.Row(c).Height(topH).Shrink(0).Gap(gap).AlignItems(mygoui.Start).Children(func() {
+					s.homeProxyControlCard(c, snap, p).Width(proxyWidth)
 					mygoui.Spacer(c)
 					s.homeSpeedometerCard(c, snap, p).Width(316).FillHeight().Opacity(trafficOpacity)
 				})
 				mygoui.Spacer(c)
-				s.homeDashboardDetails(c, snap, p)
-				mygoui.Box(c).Height(homeDashboardGap).Shrink(0)
-				s.homeVolumeCard(c, snap, p).Height(homeDashboardChartHeight).Opacity(trafficOpacity)
+				s.homeRouteCard(c, snap, p, ggroute.Horizontal).Height(routeH).Shrink(0)
+				mygoui.Box(c).Height(gap).Shrink(0)
+				s.homeDashboardDetails(c, snap, p, infoH, gap)
+				mygoui.Box(c).Height(gap).Shrink(0)
+				s.homeVolumeCard(c, snap, p).Height(chartH).Opacity(trafficOpacity)
 			})
 		if s.tunGuideOpen || snap.Run.Phase == app.PhaseFailed {
 			s.homeDashboardNotice(c, snap, p)
@@ -56,8 +80,10 @@ func (s *Shell) homeDashboard(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 }
 
 // homeDashboardDetails 绘制等高、等宽的系统信息、订阅与网络诊断。
-func (s *Shell) homeDashboardDetails(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	mygoui.Row(c).Height(homeDashboardInfoHeight).Shrink(0).Gap(homeDashboardGap).Children(func() {
+func (s *Shell) homeDashboardDetails(
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette, height, gap float32,
+) {
+	mygoui.Row(c).Height(height).Shrink(0).Gap(gap).Children(func() {
 		s.homeSystemInfoCard(c, snap, p).Grow(1).Basis(0).FillHeight()
 		s.homeSubscriptionCard(c, snap, p).Grow(1).Basis(0).FillHeight()
 		s.homeNetDiagCard(c, snap, p).Grow(1).Basis(0).FillHeight()
@@ -92,6 +118,7 @@ func (s *Shell) homeStandby(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 		}
 		if width < homeNarrowWidth {
 			s.homeProxyControlCard(c, snap, p)
+			s.homeRouteCard(c, snap, p, ggroute.Auto)
 			s.homeSystemInfoCard(c, snap, p)
 			s.homeSubscriptionCard(c, snap, p)
 			s.homeNetDiagCard(c, snap, p)
@@ -100,6 +127,7 @@ func (s *Shell) homeStandby(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 		mygoui.Row(c).AlignItems(mygoui.Start).Children(func() {
 			mygoui.Column(c).Width(min(374, max(354, width*0.33))).Gap(theme.SpaceM).Children(func() {
 				s.homeProxyControlCard(c, snap, p)
+				s.homeRouteCard(c, snap, p, ggroute.Auto)
 				s.homeSystemInfoCard(c, snap, p)
 			})
 			mygoui.Spacer(c)
