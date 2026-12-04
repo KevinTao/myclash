@@ -6,15 +6,17 @@
 
 ## R1. ZIP 备份格式、清单校验与原子回滚
 
-- **Decision**: 新建 `internal/backup` 纯 Go 包（仅用标准库 `archive/zip`、`crypto/sha256`、`encoding/json`），备份包内固定包含 `backup-manifest.json` 与最多 5 类相对路径文件：
+- **Decision**: 新建 `internal/backup` 纯 Go 包（仅用标准库 `archive/zip`、`crypto/sha256`、`encoding/json`），备份包内固定包含 `backup-manifest.json` 与最多 7 类相对路径文件：
   1. `clash-verge.yaml`（若存在）
   2. `verge.yaml`
   3. `dns_config.yaml`（若存在）
   4. `profiles.yaml`（若存在）
-  5. `profiles/*.yaml`（订阅正文及对应覆写文件）
+  5. `profiles/*.yaml`（订阅正文及对应 YAML 覆写文件）
+  6. `rules_config.yaml`（全局自定义规则，若存在）
+  7. `chains_config.yaml`（全局链式代理，若存在）
 - **Security & Rollback**:
   - 解压前严格校验每个 zip 条目路径为相对白名单路径，拒绝 `..`、绝对路径或符号链接（彻底防 zip-slip）。
-  - 校验 `manifest.SchemaVersion <= CurrentSchemaVersion`（当前为 `1`）以及每文件 SHA-256。
+  - 校验 `manifest.SchemaVersion == CurrentSchemaVersion`（当前为 `2`）以及每文件 SHA-256。若清单缺少某份全局规则或链式代理覆写，恢复时一并移除该本地覆写。
   - 恢复前先将当前数据目录同名目标文件备份到临时回滚目录；若任一文件写入失败，立即按回滚目录原样还原，保证半途失败不破坏现有配置。
   - 文件命名：`myclash-backup-YYYYMMDD-HHMMSS-<goos>[-auto].zip`，解析列表时兼容只读外部导入的合法 ZIP。
 

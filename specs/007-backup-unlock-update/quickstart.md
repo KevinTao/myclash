@@ -39,7 +39,7 @@ go test -count=1 ./internal/ui/... -run 'Backup|WebDAV|Unlock|Updater'
 
 | 编号 | 场景 | 验收要点 | 状态 |
 |---|---|---|---|
-| S1 | 本地备份与清单完整性 | 产出 ZIP 固定含 5 类文件与 `backup-manifest.json`（含版本号/平台/SHA-256），历史列表倒序展示 | 自动化通过（`internal/backup/archive_test.go`） |
+| S1 | 本地备份与清单完整性 | 产出 ZIP 包含已存在的配置文件（含自定义规则与链式代理）及 v2 清单 `backup-manifest.json`（含版本号/平台/SHA-256），历史列表倒序展示 | 自动化通过（`internal/backup/archive_test.go`） |
 | S2 | 二次确认恢复与失败回滚 | 恢复前二次确认、防 zip-slip、自动拍回滚快照；成功重载内核刷新界面，失败无损回滚 | 自动化通过（`archive_test.go`、`page_settings_backup_test.go`） |
 | S3 | 自动备份调度 | 定时与配置变更防抖均生成同格式 `-auto.zip`，超上限滚动清理旧自动备份 | 自动化通过（`usecase_backup_test.go`） |
 | S4 | WebDAV 配置与加密存储 | 测试连接明确反馈；密码经 AES-256-GCM 密文落盘无明文；上传/列表/恢复/删除全通 | 自动化通过（`secret_test.go`、`webdav_test.go`、`usecase_backup_test.go`） |

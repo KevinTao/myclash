@@ -21,13 +21,13 @@
 
 **Why this priority**: 备份与恢复是用户数据安全的底线能力（`ST-32`/`ST-34`/`ST-35`），同时也是后续 WebDAV 云端同步（US2）与 M7 迁移回退的共同底层引擎。
 
-**Independent Test**: 在临时数据目录中创建模拟运行配置、`verge.yaml`、`dns_config.yaml`、`profiles.yaml` 与多份订阅 YAML，执行 `CreateLocalBackup` 产出 ZIP 并校验清单（固定 5 类文件 + `backup-manifest.json` 含版本号与 SHA-256）；篡改目录后执行 `RestoreLocalBackup`，断言恢复前自动拍快照、恢复后 5 类文件完整还原、内核重载回调被触发；导入非法/跨不兼容大版本或含 `../` 路径穿越的 ZIP 时拒绝恢复且原数据零损伤。
+**Independent Test**: 在临时数据目录中创建模拟运行配置、`verge.yaml`、`dns_config.yaml`、`profiles.yaml`、两份全局覆写与多份订阅 YAML，执行 `CreateLocalBackup` 产出 ZIP 并校验清单（7 类文件 + `backup-manifest.json` 含版本号与 SHA-256）；篡改目录后执行 `RestoreLocalBackup`，断言恢复前自动拍快照、恢复后 7 类文件完整还原、内核重载回调被触发；遇到清单格式不是 v2 或含 `../` 路径穿越等非法 ZIP 时，拒绝导入并保留原数据。
 
 **Acceptance Scenarios**:
 
-1. **Given** 用户数据目录包含 `clash-verge.yaml`、`verge.yaml`、`dns_config.yaml`、`profiles.yaml` 与 2 个订阅 YAML，**When** 点击「立即备份」，**Then** 在 `<dataDir>/backups/` 生成带时间戳与平台标记（如 `myclash-backup-20261125-120000-darwin.zip`）的压缩包，列表立即出现新条目。
+1. **Given** 用户数据目录包含 `clash-verge.yaml`、`verge.yaml`、`dns_config.yaml`、`profiles.yaml`、自定义规则、链式代理与 2 个订阅 YAML，**When** 点击「立即备份」，**Then** 在 `<dataDir>/backups/` 生成带时间戳与平台标记（如 `myclash-backup-20261125-120000-darwin.zip`）的压缩包，列表立即出现新条目。
 2. **Given** 备份历史列表存在一条备份，**When** 点击「恢复」并完成二次确认弹窗，**Then** 先校验 ZIP 完整性与清单版本兼容性，恢复前自动创建回滚快照，原子覆盖目标文件后自动重载内核与刷新界面快照；若中途失败则自动回滚。
-3. **Given** 用户开启「配置变更即备份」或「每 24 小时自动备份」，**When** 修改设置/订阅或到达调度周期，**Then** 后台防抖生成同格式本地备份并出现在历史列表中，且不超过保留份数上限。
+3. **Given** 用户开启「配置变更即备份」或「每 24 小时自动备份」，**When** 修改设置、订阅或全局覆写，或到达调度周期，**Then** 后台防抖生成同格式本地备份并出现在历史列表中，且不超过保留份数上限。
 4. **Given** 用户尝试导入路径穿越（zip-slip）或缺失清单/校验和不匹配的损坏 ZIP，**When** 执行导入或恢复，**Then** 明确报错阻断，不改写现有任何配置文件。
 
 ---
@@ -84,7 +84,7 @@
 
 ## Functional Requirements
 
-- **FR-001（备份清单）**：本地与 WebDAV 备份包均采用标准 ZIP 格式，固定打包 5 类文件（`clash-verge.yaml`、`verge.yaml`、`dns_config.yaml`[若存在]、`profiles.yaml`、`profiles/*.yaml`）及 `backup-manifest.json`（含 `schema_version`、`app_version`、`platform`、`created_at`、各文件 SHA-256）。
+- **FR-001（备份清单）**：本地与 WebDAV 备份包均采用标准 ZIP 格式，包中包括实际存在的配置文件（`clash-verge.yaml`、`verge.yaml`、`dns_config.yaml`、`profiles.yaml`、`profiles/*.yaml`、`rules_config.yaml`、`chains_config.yaml`）及 `backup-manifest.json`（含 `schema_version`、`app_version`、`platform`、`created_at`、各文件 SHA-256）。仅接受清单格式 v2。恢复时，若该备份没有某份全局规则或链式代理覆写，须移除本地对应文件。
 - **FR-002（安全恢复）**：恢复前必须校验 ZIP 路径防穿越（zip-slip）、清单版本兼容性与文件 SHA-256；恢复前在临时区创建回滚快照，全部落盘成功后触发内核重载与设置/配置快照刷新；任意一步失败自动回滚。
 - **FR-003（自动备份）**：支持按小时/天定时自动备份与「配置变更即备份」（带防抖合并，避免连续保存产生风暴），自动备份落盘到 `<dataDir>/backups/` 并按最大保留份数滚动清理最旧自动备份。
 - **FR-004（WebDAV 同步）**：纯 Go `net/http` + `encoding/xml` 实现 `MKCOL`/`PROPFIND`/`PUT`/`GET`/`DELETE` 与 Basic Auth；支持测试连接、上传、列表、下载恢复、删除；超时与鉴权错误转化为清晰中文/英文提示。

@@ -60,11 +60,13 @@
 
 **Acceptance Scenarios**:
 
-1. **Given** 托盘面板已打开且当前配置包含多个策略组与节点，**When** 用户选择某个可手动切换的策略组并点击列表中的目标节点，**Then** 该策略组的当前出口立即切换至目标节点，该节点显示已选中高亮标识，托盘面板保持打开便于用户确认状态或继续操作，且主窗口同步更新。
+1. **Given** 托盘面板已打开且当前配置包含多个策略组与节点，**When** 用户选择某个可手动切换的策略组并点击列表中的目标节点，**Then** 面板显示切换进度，内核确认后更新选中标记和主窗口状态。请求失败时保留原选中节点并显示重试提示，面板保持打开。
 2. **Given** 当前配置包含大量节点（如超过 30 个），**When** 用户在托盘面板中浏览节点列表，**Then** 节点区域支持流畅的内部纵向滚动，面板整体高度保持紧凑不超出屏幕，头部状态与代理开关区保持固定可见。
 3. **Given** 用户查看一个自动测速或故障转移类型的策略组，**When** 在托盘面板中选中该策略组，**Then** 面板清晰展示该组当前自动选定的出口节点，并标明该组不支持手动指定节点（或阻止无效点击），避免用户误解。
 4. **Given** 当前尚未导入任何订阅配置或配置中无可用节点，**When** 用户打开托盘面板，**Then** 节点区域展示友好的空状态提示，并引导用户通过「打开主窗口」导入或启用配置。
 5. **Given** 托盘面板已打开且用户将分流模式切换为「全局」或「直连」，**When** 切换生效，**Then** 全局模式下若存在 `GLOBAL` 策略组则自动定位到该组（不存在时保持原选中组不变）；直连模式下节点区域明确提示当前为直连模式、所有流量不经过代理节点。
+6. **Given** 主窗口已筛选节点或面板选中了空策略组，**When** 用户在快捷面板里浏览其他策略组或搜索节点，**Then** 策略组选择器始终可用，节点候选仅应用快捷面板内的搜索条件，搜索无结果时显示提示。
+7. **Given** 内核已就绪且快捷面板显示策略组，**When** 用户点击「测速本组」或某个节点右侧的延时按钮，**Then** 面板显示测速进度和结果，保持当前出口与面板打开状态。整组测速覆盖当前组的完整成员。
 
 ---
 
@@ -111,8 +113,8 @@
 - **FR-009**: Users MUST be able to toggle System Proxy and TUN mode directly from the popover, with immediate visual feedback reflecting the true effective state.
 - **FR-010**: Users MUST be able to switch the proxy routing mode (Rule, Global, Direct) directly from the popover.
 - **FR-011**: System MUST display a clear, actionable inline error message and revert the control to its actual state if toggling System Proxy, TUN mode, or switching routing mode fails, without disrupting currently working connections.
-- **FR-012**: Users MUST be able to view proxy groups and their nodes inside the popover, seeing each node's name, region label (when available), selection state, and latest latency value (when measured). When switching to Global mode, the popover MUST automatically focus the `GLOBAL` group if present and keep the currently selected group unchanged if absent; when in Direct mode, the popover MUST clearly indicate that all traffic bypasses proxy nodes.
-- **FR-013**: Users MUST be able to switch the active node within any manually selectable proxy group by clicking a node in the popover, with immediate update of the selected indicator while keeping the popover open for verification or further actions.
+- **FR-012**: Users MUST be able to switch proxy groups with the dropdown beside the group latency test and view their nodes in compact single-line rows. Each row shows the node name, selection state, and latency, with the full name and region available in its tooltip. When switching to Global mode, the popover MUST automatically focus the `GLOBAL` group if present and keep the currently selected group unchanged if absent. In Direct mode, the popover MUST clearly indicate that all traffic bypasses proxy nodes.
+- **FR-013**: Users MUST be able to switch the active node within any manually selectable proxy group. The popover MUST show progress, update the selected indicator upon confirmation, and show inline feedback if the request fails. The popover remains open throughout.
 - **FR-014**: System MUST support internal vertical scrolling for the node list while keeping the status summary, live traffic overview, and quick proxy controls fixed and visible when the number of nodes exceeds the popover's compact height.
 - **FR-015**: System MUST clearly indicate read-only or automatically managed proxy groups (such as auto-test or fallback groups) by showing their currently resolved node while preventing misleading manual override interactions.
 - **FR-016**: System MUST provide a quick action within the popover to open and focus the main application window (automatically dismissing the popover upon activation).
