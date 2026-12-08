@@ -475,11 +475,16 @@ func (a *App) SetInstaller(inst serviceInstaller) {
 	a.mu.Unlock()
 }
 
-// SetExpectedVersion 设置应用版本，用于与服务版本比对。
+// SetExpectedVersion 设置应用版本，用于与服务版本比对并同步到设置快照。
 func (a *App) SetExpectedVersion(version string) {
 	a.mu.Lock()
 	a.expectedVersion = version
 	a.mu.Unlock()
+	if version != "" {
+		a.publish(func(s *Snapshot) {
+			s.Settings.AppVersion = version
+		})
+	}
 }
 
 // SetNotifyFunc 替换系统通知实现，供测试记录通知而不真正弹出。

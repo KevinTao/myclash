@@ -104,11 +104,11 @@ func (msgs Messages) NavLogs() string {
 	return Catalog.Format(msgs.locale, "navLogs", nil)
 }
 
-// NavUnlock says "Unlock"
+// NavUnlock says "Sites"
 // in the language the app shows.
 func NavUnlock() string { return In(i18n.Locale()).NavUnlock() }
 
-// NavUnlock says "Unlock"
+// NavUnlock says "Sites"
 // in the language of msgs.
 func (msgs Messages) NavUnlock() string {
 	return Catalog.Format(msgs.locale, "navUnlock", nil)
@@ -7150,21 +7150,21 @@ func (msgs Messages) WebdavSave() string {
 	return Catalog.Format(msgs.locale, "webdavSave", nil)
 }
 
-// UnlockTitle says "Media & AI unlock check"
+// UnlockTitle says "Site connectivity check"
 // in the language the app shows.
 func UnlockTitle() string { return In(i18n.Locale()).UnlockTitle() }
 
-// UnlockTitle says "Media & AI unlock check"
+// UnlockTitle says "Site connectivity check"
 // in the language of msgs.
 func (msgs Messages) UnlockTitle() string {
 	return Catalog.Format(msgs.locale, "unlockTitle", nil)
 }
 
-// UnlockBody says "All probes run through your active local mixed proxy port and stream results per service."
+// UnlockBody says "Check proxy connectivity for streaming, AI, and custom sites, and pin sites to the Home dashboard."
 // in the language the app shows.
 func UnlockBody() string { return In(i18n.Locale()).UnlockBody() }
 
-// UnlockBody says "All probes run through your active local mixed proxy port and stream results per service."
+// UnlockBody says "Check proxy connectivity for streaming, AI, and custom sites, and pin sites to the Home dashboard."
 // in the language of msgs.
 func (msgs Messages) UnlockBody() string {
 	return Catalog.Format(msgs.locale, "unlockBody", nil)
@@ -7230,11 +7230,11 @@ func (msgs Messages) UnlockStatusChecking() string {
 	return Catalog.Format(msgs.locale, "unlockStatusChecking", nil)
 }
 
-// UnlockStatusUnlocked says "Unlocked"
+// UnlockStatusUnlocked says "Reachable"
 // in the language the app shows.
 func UnlockStatusUnlocked() string { return In(i18n.Locale()).UnlockStatusUnlocked() }
 
-// UnlockStatusUnlocked says "Unlocked"
+// UnlockStatusUnlocked says "Reachable"
 // in the language of msgs.
 func (msgs Messages) UnlockStatusUnlocked() string {
 	return Catalog.Format(msgs.locale, "unlockStatusUnlocked", nil)
@@ -7288,6 +7288,126 @@ func UnlockCatAI() string { return In(i18n.Locale()).UnlockCatAI() }
 // in the language of msgs.
 func (msgs Messages) UnlockCatAI() string {
 	return Catalog.Format(msgs.locale, "unlockCatAI", nil)
+}
+
+// UnlockCatCustom says "Custom site"
+// in the language the app shows.
+func UnlockCatCustom() string { return In(i18n.Locale()).UnlockCatCustom() }
+
+// UnlockCatCustom says "Custom site"
+// in the language of msgs.
+func (msgs Messages) UnlockCatCustom() string {
+	return Catalog.Format(msgs.locale, "unlockCatCustom", nil)
+}
+
+// UnlockAddSite says "Add site"
+// in the language the app shows.
+func UnlockAddSite() string { return In(i18n.Locale()).UnlockAddSite() }
+
+// UnlockAddSite says "Add site"
+// in the language of msgs.
+func (msgs Messages) UnlockAddSite() string {
+	return Catalog.Format(msgs.locale, "unlockAddSite", nil)
+}
+
+// UnlockAddDialogTitle says "Add custom site"
+// in the language the app shows.
+func UnlockAddDialogTitle() string { return In(i18n.Locale()).UnlockAddDialogTitle() }
+
+// UnlockAddDialogTitle says "Add custom site"
+// in the language of msgs.
+func (msgs Messages) UnlockAddDialogTitle() string {
+	return Catalog.Format(msgs.locale, "unlockAddDialogTitle", nil)
+}
+
+// UnlockAddDialogBody says "Enter a display name and URL to check connectivity through your active proxy."
+// in the language the app shows.
+func UnlockAddDialogBody() string { return In(i18n.Locale()).UnlockAddDialogBody() }
+
+// UnlockAddDialogBody says "Enter a display name and URL to check connectivity through your active proxy."
+// in the language of msgs.
+func (msgs Messages) UnlockAddDialogBody() string {
+	return Catalog.Format(msgs.locale, "unlockAddDialogBody", nil)
+}
+
+// UnlockSiteName says "Site name"
+// in the language the app shows.
+func UnlockSiteName() string { return In(i18n.Locale()).UnlockSiteName() }
+
+// UnlockSiteName says "Site name"
+// in the language of msgs.
+func (msgs Messages) UnlockSiteName() string {
+	return Catalog.Format(msgs.locale, "unlockSiteName", nil)
+}
+
+// UnlockSiteNamePlaceholder says "e.g. GitHub"
+// in the language the app shows.
+func UnlockSiteNamePlaceholder() string { return In(i18n.Locale()).UnlockSiteNamePlaceholder() }
+
+// UnlockSiteNamePlaceholder says "e.g. GitHub"
+// in the language of msgs.
+func (msgs Messages) UnlockSiteNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "unlockSiteNamePlaceholder", nil)
+}
+
+// UnlockSiteUrl says "Probe URL"
+// in the language the app shows.
+func UnlockSiteUrl() string { return In(i18n.Locale()).UnlockSiteUrl() }
+
+// UnlockSiteUrl says "Probe URL"
+// in the language of msgs.
+func (msgs Messages) UnlockSiteUrl() string {
+	return Catalog.Format(msgs.locale, "unlockSiteUrl", nil)
+}
+
+// UnlockSiteUrlPlaceholder says "https://example.com"
+// in the language the app shows.
+func UnlockSiteUrlPlaceholder() string { return In(i18n.Locale()).UnlockSiteUrlPlaceholder() }
+
+// UnlockSiteUrlPlaceholder says "https://example.com"
+// in the language of msgs.
+func (msgs Messages) UnlockSiteUrlPlaceholder() string {
+	return Catalog.Format(msgs.locale, "unlockSiteUrlPlaceholder", nil)
+}
+
+// UnlockAddConfirm says "Add"
+// in the language the app shows.
+func UnlockAddConfirm() string { return In(i18n.Locale()).UnlockAddConfirm() }
+
+// UnlockAddConfirm says "Add"
+// in the language of msgs.
+func (msgs Messages) UnlockAddConfirm() string {
+	return Catalog.Format(msgs.locale, "unlockAddConfirm", nil)
+}
+
+// UnlockDeleteSite says "Remove site"
+// in the language the app shows.
+func UnlockDeleteSite() string { return In(i18n.Locale()).UnlockDeleteSite() }
+
+// UnlockDeleteSite says "Remove site"
+// in the language of msgs.
+func (msgs Messages) UnlockDeleteSite() string {
+	return Catalog.Format(msgs.locale, "unlockDeleteSite", nil)
+}
+
+// UnlockPin says "Pin to Home"
+// in the language the app shows.
+func UnlockPin() string { return In(i18n.Locale()).UnlockPin() }
+
+// UnlockPin says "Pin to Home"
+// in the language of msgs.
+func (msgs Messages) UnlockPin() string {
+	return Catalog.Format(msgs.locale, "unlockPin", nil)
+}
+
+// UnlockUnpin says "Unpin from Home"
+// in the language the app shows.
+func UnlockUnpin() string { return In(i18n.Locale()).UnlockUnpin() }
+
+// UnlockUnpin says "Unpin from Home"
+// in the language of msgs.
+func (msgs Messages) UnlockUnpin() string {
+	return Catalog.Format(msgs.locale, "unlockUnpin", nil)
 }
 
 // UpdaterTitle says "Software update"

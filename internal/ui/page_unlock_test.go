@@ -30,6 +30,52 @@ func TestUnlockPage_RendersTwelveServicesAndStreamingState(t *testing.T) {
 		}
 	}
 	if !tt.HasText(locales.UnlockStatusUnlocked() + " · US") {
-		t.Fatalf("缺少 Netflix 已解锁地区徽章；文本 %q", tt.Texts())
+		t.Fatalf("缺少 Netflix 状态地区徽章；文本 %q", tt.Texts())
+	}
+	if !tt.HasText(locales.UnlockAddSite()) {
+		t.Fatalf("缺少添加站点按钮 %q；文本 %q", locales.UnlockAddSite(), tt.Texts())
+	}
+}
+
+func TestUnlockPage_AddCustomSiteDialogAndPinToggle(t *testing.T) {
+	a := app.New()
+	s := New(a)
+	s.Navigate("/unlock")
+
+	tt := mygoui.NewTester(s.View, 1180, 760)
+	tt.Frame()
+
+	// 点击「添加站点」打开弹窗。
+	if err := tt.Click(locales.UnlockAddSite()); err != nil {
+		t.Fatalf("点击添加站点: %v", err)
+	}
+	if !tt.HasText(locales.UnlockAddDialogTitle()) {
+		t.Fatalf("未打开添加自定义站点弹窗；文本 %q", tt.Texts())
+	}
+	s.customSiteDlg.Open = false
+	tt.Frame()
+
+	// 点击 ChatGPT 的 Pin 按钮，验证其被固定到首页站点检测。
+	pinBtn, ok := tt.AccessByRole(mygoui.RoleButton, locales.UnlockPin()+" ChatGPT")
+	if !ok {
+		t.Fatalf("缺少 ChatGPT 固定按钮")
+	}
+	tt.ClickAt(pinBtn.Bounds.X+pinBtn.Bounds.W/2, pinBtn.Bounds.Y+pinBtn.Bounds.H/2)
+	a.FlushForTest()
+	tt.Frame()
+
+	if !a.Snapshot().Unlock.IsPinned("chatgpt") {
+		t.Fatalf("点击 Pin 后 ChatGPT 应已固定")
+	}
+	unpinBtn, ok := tt.AccessByRole(mygoui.RoleButton, locales.UnlockUnpin()+" ChatGPT")
+	if !ok {
+		t.Fatalf("固定后按钮文案应切换为取消固定")
+	}
+	tt.ClickAt(unpinBtn.Bounds.X+unpinBtn.Bounds.W/2, unpinBtn.Bounds.Y+unpinBtn.Bounds.H/2)
+	a.FlushForTest()
+	tt.Frame()
+
+	if a.Snapshot().Unlock.IsPinned("chatgpt") {
+		t.Fatalf("再次点击后 ChatGPT 应已取消固定")
 	}
 }

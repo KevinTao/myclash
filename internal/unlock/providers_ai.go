@@ -9,10 +9,10 @@ import (
 // aiProviders 返回 4 项 AI 与动漫服务的解锁探测器（UL-01）。
 func aiProviders() []provider {
 	return []provider{
-		{id: "chatgpt", name: "ChatGPT", category: CategoryAI, check: checkChatGPT},
-		{id: "claude", name: "Claude", category: CategoryAI, check: checkClaude},
-		{id: "gemini", name: "Gemini", category: CategoryAI, check: checkGemini},
-		{id: "muse", name: "Muse", category: CategoryMedia, check: checkMuse},
+		{id: "chatgpt", name: "ChatGPT", probeURL: "https://chatgpt.com/", category: CategoryAI, check: checkChatGPT},
+		{id: "claude", name: "Claude", probeURL: "https://claude.ai/", category: CategoryAI, check: checkClaude},
+		{id: "gemini", name: "Gemini", probeURL: "https://gemini.google.com/", category: CategoryAI, check: checkGemini},
+		{id: "muse", name: "Muse", probeURL: "https://www.youtube.com/watch?v=MuseUnlockCheck", category: CategoryMedia, check: checkMuse},
 	}
 }
 

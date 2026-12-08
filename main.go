@@ -117,6 +117,7 @@ func coreArgs(argv []string) []string {
 
 // setupRuntime 准备数据目录、系统代理与内嵌内核。
 func setupRuntime(a *app.App) {
+	a.SetExpectedVersion(mygo.App.Version())
 	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
 		slog.Warn("无法获取数据目录，导入功能不可用", "err", err)

@@ -8,7 +8,7 @@ import (
 	"github.com/myclash/myclash/internal/ui/theme"
 )
 
-// FieldSelect 返回设计稿里的下拉字段：28 DIP 高、7 DIP 圆角、内嵌浅底，
+// FieldSelect 返回 28 DIP 高、带内嵌浅底的胶囊形下拉触发器，
 // 触发器内容由调用方用 Trigger.Children 填充。
 //
 // 只负责触发器的外观；选项与浮层由调用方按同一套令牌继续构建。
@@ -19,7 +19,7 @@ func FieldSelect[T comparable](
 	sel.Trigger.
 		Height(theme.ControlHeight).
 		Padding(0, 9).
-		Radius(theme.RadiusButton).
+		Radius(theme.ControlHeight/2).
 		Gap(theme.SpaceXS).
 		AlignItems(mygoui.Center).
 		FillWidth().
@@ -67,7 +67,7 @@ func SelectFoot(c *mygoui.Context, p theme.Palette, text string) mygoui.Element 
 
 // MenuAction 使用 goglass/button 返回浮层底部的一行动作按钮。
 func MenuAction(c *mygoui.Context, p theme.Palette, label string) mygoui.Element {
-	return ggbutton.New(c, label, ggbutton.Secondary, ggbutton.SM, buttonSkin(p)).
+	return CapsuleButton(c, label, ggbutton.Secondary, ggbutton.SM, buttonSkin(p)).
 		FillWidth().
 		Margin(theme.SpaceTiny, 0, 0, 0)
 }

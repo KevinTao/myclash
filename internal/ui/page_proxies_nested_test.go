@@ -68,18 +68,18 @@ func nestedCardA11y(name, now string) string {
 	return strings.Join([]string{name, locales.ProxiesGroupNode(), now}, "，")
 }
 
-// showNestedCard 把父组网格滚到嵌套组成员所在的第 15 行，模拟用户滚动
-// 到它；返回该组的网格状态，便于随后断言滚动位置。
-func showNestedCard(t *testing.T, shell *Shell, tt *mygoui.Tester, parent string) *mygoui.ListState {
+// showNestedCard 把父组滚动到嵌套组成员所在行，模拟用户滚动到它；
+// 返回该组的滚动状态，便于随后断言滚动位置。
+func showNestedCard(t *testing.T, shell *Shell, tt *mygoui.Tester, parent string) *mygoui.ScrollState {
 	t.Helper()
-	state := shell.proxies.grids[parent]
+	state := shell.proxies.gridScrolls[parent]
 	if state == nil {
-		t.Fatalf("父组网格状态缺失；文本 %q", tt.Texts())
+		t.Fatalf("父组滚动状态缺失；文本 %q", tt.Texts())
 	}
-	state.ScrollTo(10, mygoui.Start)
+	state.Y = 58 * 36
 	tt.Frame()
-	if first, last := state.Visible(); first != 10 {
-		t.Fatalf("父组网格未滚到第 10 行：可见 %d..%d", first, last)
+	if state.Y <= 0 {
+		t.Fatalf("父组滚动位置未更新：%v", state.Y)
 	}
 	return state
 }
@@ -265,7 +265,7 @@ func TestProxiesPage_EnterNestedGroupShowsBreadcrumbAndReturns(t *testing.T) {
 	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 
 	state := showNestedCard(t, shell, tt, parent)
-	before, _ := state.Visible()
+	before := state.Y
 
 	enter := locales.ProxiesEnterGroup()
 	if info, ok := tt.Access(enter); !ok || info.Disabled {
@@ -294,8 +294,8 @@ func TestProxiesPage_EnterNestedGroupShowsBreadcrumbAndReturns(t *testing.T) {
 	if len(shell.proxies.nav) != 0 {
 		t.Fatalf("返回后导航栈未清空：%v", shell.proxies.nav)
 	}
-	if after, _ := state.Visible(); after != before {
-		t.Fatalf("返回后父组滚动位置 %d → %d", before, after)
+	if after := state.Y; after != before {
+		t.Fatalf("返回后父组滚动位置 %.1f → %.1f", before, after)
 	}
 
 	// 再次进入后从组栏直接选父组：面包屑与会话内导航一起复位。

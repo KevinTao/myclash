@@ -271,6 +271,8 @@ type State struct {
 	System SystemState `json:"system"`
 	// Settings 保存上次访问路由与上次打开的设置分组。
 	Settings SettingsState `json:"settings"`
+	// Unlock 保存站点检测页的自定义站点与首页固定站点。
+	Unlock UnlockState `json:"unlock"`
 	// Unknown 保存来自未来版本或外部修改的顶层 JSON 字段。
 	Unknown map[string]json.RawMessage `json:"-"`
 }
@@ -304,6 +306,7 @@ func Default() State {
 		Proxies:  DefaultProxies(),
 		System:   DefaultSystem(),
 		Settings: DefaultSettings(),
+		Unlock:   DefaultUnlock(),
 	}
 }
 
@@ -338,6 +341,7 @@ func (s State) Normalize() State {
 		Proxies:  s.Proxies.Normalize(),
 		System:   s.System.Normalize(),
 		Settings: s.Settings.Normalize(),
+		Unlock:   s.Unlock.Normalize(),
 		Unknown:  cloneRawMap(s.Unknown),
 	}
 	return out

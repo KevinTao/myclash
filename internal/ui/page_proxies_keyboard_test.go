@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -218,46 +219,32 @@ func TestProxiesPage_EscapeClearsSearchThenLeavesFocus(t *testing.T) {
 	}
 }
 
-// TestProxiesPage_GridArrowKeysMoveFocus 覆盖 FR-020 的网格部分：方向键按
-// 列数在卡片之间移动焦点，越界时停在原地。
+// TestProxiesPage_GridArrowKeysMoveFocus 覆盖 goglass/listbox 的键盘导航：
+// 在紧凑多列网格中，方向键按列数在节点之间切换选中项。
 func TestProxiesPage_GridArrowKeysMoveFocus(t *testing.T) {
 	snap := proxiesSnapshot()
-	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
-	group := snap.Proxies.ActiveGroup
-	nodes := groupMemberNames(snap, group)
-	// 1180 宽为 4 列：下移一行正好跳过 4 张卡片。
-	const cols = 4
+	snap.Proxies.Prefs.Density = uistate.ProxyDensityCompact
+	shell, tt, cli := proxiesKeyboardTester(t, snap, proxiesWidth, proxiesHeight)
+	group := snap.Proxies.Groups[0]
+	nodes := groupMemberNames(snap, group.Name)
 
 	if err := tt.Click(nodes[0]); err != nil {
-		t.Fatalf("聚焦第一张卡片: %v", err)
+		t.Fatalf("点击首个节点: %v", err)
 	}
-	settleProxies(shell, tt)
-	if !tt.Focused(proxyCardA11y(snap, group, nodes[0])) {
-		t.Fatalf("点击后焦点不在首张卡片；文本 %q", tt.Texts())
-	}
+	waitProxiesSnapshot(t, shell, tt, func(s app.Snapshot) bool {
+		return activeNow(s, group.Name) == nodes[0]
+	})
 
 	tt.Key(0, mygoui.KeyRight)
-	settleProxies(shell, tt)
-	if !tt.Focused(proxyCardA11y(snap, group, nodes[1])) {
-		t.Fatalf("右移后焦点未到第二张卡片；文本 %q", tt.Texts())
-	}
-
-	tt.Key(0, mygoui.KeyDown)
-	settleProxies(shell, tt)
-	if !tt.Focused(proxyCardA11y(snap, group, nodes[1+cols])) {
-		t.Fatalf("下移后焦点未到 index %d；文本 %q", 1+cols, tt.Texts())
-	}
-
-	// 首列左移与首行上移都应停在原地，焦点不会跑到组栏。
-	tt.Key(0, mygoui.KeyLeft)
-	settleProxies(shell, tt)
-	if !tt.Focused(proxyCardA11y(snap, group, nodes[cols])) {
-		t.Fatalf("越界左移改变了焦点；文本 %q", tt.Texts())
+	waitProxiesSnapshot(t, shell, tt, func(s app.Snapshot) bool {
+		return activeNow(s, group.Name) == nodes[1]
+	})
+	if cli.selectCount(nodes[1]) != 1 {
+		t.Fatalf("右移后应选中第二项 %q：%+v", nodes[1], cli.selects)
 	}
 }
 
-// TestProxiesPage_EnterSelectsSpaceTests 覆盖卡片键盘语义：Enter 走选择，
-// Space 只对具体节点发起测速、不改变当前成员。
+// TestProxiesPage_EnterSelectsSpaceTests 验证详细与紧凑模式下节点切换和单独测速互不干扰。
 func TestProxiesPage_EnterSelectsSpaceTests(t *testing.T) {
 	for _, density := range []string{uistate.ProxyDensityDetailed, uistate.ProxyDensityCompact} {
 		t.Run(density, func(t *testing.T) { checkProxyKeyboardActions(t, density) })
@@ -271,35 +258,32 @@ func checkProxyKeyboardActions(t *testing.T, density string) {
 	shell, tt, cli := proxiesKeyboardTester(t, snap, proxiesWidth, proxiesHeight)
 	group := snap.Proxies.Groups[0]
 	picked := group.Nodes[1].Name
-	target := group.Nodes[2].Name
+	target := group.Nodes[2]
 
-	if err := tt.Click(group.Nodes[0].Name); err != nil {
-		t.Fatalf("聚焦第一张卡片: %v", err)
+	if err := tt.Click(picked); err != nil {
+		t.Fatalf("点击选择节点: %v", err)
 	}
-	settleProxies(shell, tt)
-
-	tt.Key(0, mygoui.KeyRight)
-	settleProxies(shell, tt)
-	tt.Key(0, mygoui.KeyEnter)
 	waitProxiesSnapshot(t, shell, tt, func(s app.Snapshot) bool {
 		return s.Proxies.ActiveGroup == group.Name && activeNow(s, group.Name) == picked
 	})
 	if cli.selectCount(picked) != 1 {
-		t.Fatalf("Enter 未对 %q 发起一次选择：%+v", picked, cli.selects)
+		t.Fatalf("未对 %q 发起一次选择：%+v", picked, cli.selects)
 	}
 
-	// Space 只测速：选中成员保持 Enter 选中的节点。
-	tt.Key(0, mygoui.KeyRight)
-	settleProxies(shell, tt)
-	tt.Key(0, mygoui.KeySpace)
+	// 点击延迟按钮只测速，不改变当前选择。
+	target = shell.app.Snapshot().Proxies.Groups[0].Nodes[2]
+	delayLabel := strings.Join([]string{locales.ProxiesTestNode(), target.Name, proxyDelayText(target)}, "，")
+	if err := tt.Click(delayLabel); err != nil {
+		t.Fatalf("点击延迟测速: %v", err)
+	}
 	waitProxiesSnapshot(t, shell, tt, func(app.Snapshot) bool {
-		return cli.delayCount(target) > 0
+		return cli.delayCount(target.Name) > 0
 	})
-	if cli.selectCount(target) != 0 {
-		t.Fatalf("Space 意外选择了节点 %q：%+v", target, cli.selects)
+	if cli.selectCount(target.Name) != 0 {
+		t.Fatalf("点击延迟意外选择了节点 %q：%+v", target.Name, cli.selects)
 	}
 	if got := activeNow(shell.app.Snapshot(), group.Name); got != picked {
-		t.Fatalf("Space 后当前成员 = %q，want %q", got, picked)
+		t.Fatalf("测速后当前成员 = %q，want %q", got, picked)
 	}
 }
 

@@ -12,11 +12,14 @@ import (
 	ggdropdown "github.com/kevintao/goglass/components/dropdown"
 	ggempty "github.com/kevintao/goglass/components/empty"
 	gginput "github.com/kevintao/goglass/components/input"
+	gglistbox "github.com/kevintao/goglass/components/listbox"
 	ggpopup "github.com/kevintao/goglass/components/popup"
 	ggprogress "github.com/kevintao/goglass/components/progress"
 	ggroute "github.com/kevintao/goglass/components/route"
 	ggsegmented "github.com/kevintao/goglass/components/segmented"
 	ggsidebar "github.com/kevintao/goglass/components/sidebar"
+	ggsitecheck "github.com/kevintao/goglass/components/sitecheck"
+	ggtable "github.com/kevintao/goglass/components/table"
 	ggtabs "github.com/kevintao/goglass/components/tabs"
 	ggtextarea "github.com/kevintao/goglass/components/textarea"
 	ggtoggle "github.com/kevintao/goglass/components/toggle"
@@ -298,5 +301,46 @@ func routeSkin(p theme.Palette) ggroute.Option {
 		return ggroute.Lens(true)
 	default:
 		return ggroute.Liquid(true)
+	}
+}
+
+// siteCheckSkin 返回匹配当前材质风格的站点检测卡片选项。
+func siteCheckSkin(p theme.Palette) ggsitecheck.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return ggsitecheck.Solid(true)
+	case verge.GlassStyleLens:
+		return ggsitecheck.Lens(true)
+	default:
+		return ggsitecheck.Liquid(true)
+	}
+}
+
+// listboxSkin 返回匹配当前材质风格的列表网格选项。
+func listboxSkin(p theme.Palette) gglistbox.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return gglistbox.Solid(true)
+	case verge.GlassStyleLens:
+		return gglistbox.Lens(true)
+	default:
+		return gglistbox.Liquid(true)
+	}
+}
+
+// tableSkin 返回匹配当前材质风格的数据表格选项。
+func tableSkin(c *mygoui.Context, p theme.Palette) ggtable.Option {
+	if c.Preferences().ReduceTransparency {
+		return ggtable.Solid(true)
+	}
+	switch p.GlassStyle {
+	case verge.GlassStyleSolid:
+		return ggtable.Solid(true)
+	case verge.GlassStyleLens:
+		return ggtable.LiquidWith(ggliquid.Material{
+			Style: ggliquid.Regular, Refraction: 44, Bezel: 20, Specular: true,
+		})
+	default:
+		return ggtable.LiquidWith(glass.Glass{Style: glass.Regular, Clarity: theme.ListGlassClarity})
 	}
 }

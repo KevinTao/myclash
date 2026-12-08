@@ -14,6 +14,7 @@ import (
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -24,7 +25,7 @@ func (s *Shell) homeSubscriptionCard(c *mygoui.Context, snap app.Snapshot, p the
 	return homeCard(c, p, p.Purple, ggcard.Small(true), ggcard.Content(func() {
 		mygoui.Column(c).Gap(7).Children(func() {
 			homeInfoHeading(c, "当前订阅", gt, func() {
-				if ggbutton.New(c, locales.HomeImportAction(), ggbutton.Outline, ggbutton.XS,
+				if widget.CapsuleButton(c, locales.HomeImportAction(), ggbutton.Outline, ggbutton.XS,
 					buttonSkin(p), ggbutton.Leading(icons.Plus),
 				).Clicked() {
 					s.importDlg.Open = true
@@ -56,7 +57,7 @@ func (s *Shell) homeSubscriptionName(
 			mygoui.Text(c, subscriptionUpdatedText(prof.UpdatedAt)).FontSize(theme.TextMicro).
 				TextColor(gt.MutedText).SingleLine()
 		})
-		if ggbutton.New(c, "更新", ggbutton.Outline, ggbutton.XS,
+		if widget.CapsuleButton(c, "更新", ggbutton.Outline, ggbutton.XS,
 			buttonSkin(p), ggbutton.Leading(icons.Refresh),
 			ggbutton.Loading(updating), ggbutton.Disabled(uid == ""),
 		).Clicked() && uid != "" {

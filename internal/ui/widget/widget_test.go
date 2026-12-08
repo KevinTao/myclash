@@ -4,10 +4,24 @@ import (
 	"testing"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/components/button"
 
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
 )
+
+func TestCapsuleButton_RadiusFollowsHeight(t *testing.T) {
+	mygoui.NewTester(func(c *mygoui.Context) {
+		text := CapsuleButton(c, "Apply", ggbutton.SM)
+		icon := CapsuleButton(c, "", ggbutton.IconXS, ggbutton.Leading(icons.Settings))
+		if got := text.CornerRadius(); got != 14 {
+			t.Errorf("28 DIP 高的文字按钮圆角 = %g，期望 14", got)
+		}
+		if got := icon.CornerRadius(); got != 12 {
+			t.Errorf("24 DIP 圆形图标按钮圆角 = %g，期望 12", got)
+		}
+	}, 220, 100)
+}
 
 func TestWidgets_Render(t *testing.T) {
 	tt := mygoui.NewTester(func(c *mygoui.Context) {

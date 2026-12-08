@@ -12,6 +12,15 @@ import (
 // ColorFade 是控件在默认态与悬停态之间换色的时长，取自设计稿的 transition。
 const ColorFade = 150 * time.Millisecond
 
+var capsuleButtonShape = ggbutton.Circle(true)
+
+// CapsuleButton 使用按钮高度的一半作为圆角，等宽高的图标按钮显示为圆形。
+func CapsuleButton(c *mygoui.Context, label string, opts ...ggbutton.Option) ggbutton.Button {
+	var options [12]ggbutton.Option
+	withShape := append(options[:0], opts...)
+	return ggbutton.New(c, label, append(withShape, capsuleButtonShape)...)
+}
+
 // IconButton 返回 28×28 的圆形玻璃图标按钮。
 func IconButton(
 	c *mygoui.Context, p theme.Palette, svg *mygoui.SVG, label string, active bool,
@@ -20,9 +29,8 @@ func IconButton(
 	if active {
 		variant = ggbutton.Primary
 	}
-	return ggbutton.New(c, "", variant, ggbutton.IconSM,
+	return CapsuleButton(c, "", variant, ggbutton.IconSM,
 		buttonSkin(p),
-		ggbutton.Circle(true),
 		ggbutton.Name(label),
 		ggbutton.Leading(svg),
 	).Tooltip(label)
@@ -54,11 +62,8 @@ func smallButton(
 	case primary:
 		variant = ggbutton.Primary
 	}
-	if svg != nil {
-		return ggbutton.New(c, label, variant, ggbutton.SM,
-			buttonSkin(p), ggbutton.Leading(svg)).Element
-	}
-	return ggbutton.New(c, label, variant, ggbutton.SM, buttonSkin(p)).Element
+	return CapsuleButton(c, label, variant, ggbutton.SM,
+		buttonSkin(p), ggbutton.Leading(svg)).Element
 }
 
 // buttonSkin 返回匹配当前材质风格的按钮选项。

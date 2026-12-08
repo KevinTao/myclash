@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggtable "github.com/kevintao/goglass/components/table"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -14,42 +15,153 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// proxiesRail 绘制左侧组总览：固定宽度的玻璃列表，只构建可视行。
-//
-// 列表同时承载键盘选择：Selected 指向 railSel，方向键在焦点进入组栏后切换
-// 选择，Choose 把选择写回活动组，因此键盘与单击走同一条 pickProxyGroup。
+// proxiesRail 使用 goglass/table 绘制左侧「策略组」可拖拽排序表格。
 func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	groups := snap.Proxies.Groups
+	groups := s.orderedProxyGroups(snap.Proxies.Groups)
+	selectedIdx := groupIndex(groups, snap.Proxies.ActiveGroup)
 	s.syncRailSelection(snap)
-	mygoui.Column(c).Width(theme.ProxiesRailWidth).Children(func() {
-		list := widget.List(c, p, &s.proxies.rail, widget.ListOptions{
-			Rows:        len(groups),
-			AccessLabel: locales.TrayGroups(),
-			Key: func(i int) any {
-				if i < 0 || i >= len(groups) {
-					return i
-				}
-				return groups[i].Name
+
+	host := mygoui.Column(c).Width(theme.ProxiesRailWidth).MinHeight(0)
+	maxH := s.railTableHeight(host)
+	host.Children(func() {
+		cols := []ggtable.Column{
+			{
+				Title: locales.TrayGroups(),
+				Render: func(c *mygoui.Context, row int) {
+					if row < 0 || row >= len(groups) {
+						return
+					}
+					s.proxiesRailTableCell(c, snap, groups[row], p)
+				},
 			},
-			Label: func(i int) string {
-				if i < 0 || i >= len(groups) {
-					return ""
-				}
-				return railLabel(groups[i], snap.Proxies.Prefs)
-			},
-			Row: func(i int) { s.proxiesRailRow(c, snap, groups[i], p) },
-			Choose: func(row int) {
+		}
+		rows := make([]ggtable.Row, len(groups))
+		for i, g := range groups {
+			rows[i] = ggtable.Row{
+				ID:    g.Name,
+				Cells: []string{railLabel(g, snap.Proxies.Prefs)},
+			}
+		}
+		sel := selectedIdx
+		tbl := ggtable.New(c, cols, rows,
+			tableSkin(c, p),
+			ggtable.Small(true),
+			ggtable.Selected(&sel),
+			ggtable.Reorderable(true),
+			ggtable.MaxHeight(maxH),
+			ggtable.OnSelect(func(row int) {
 				if row < 0 || row >= len(groups) {
 					return
 				}
-				// 单击已经切过的组不再重复下发命令；方向键换到新组时才切换。
 				if groups[row].Name == s.app.Snapshot().Proxies.ActiveGroup {
 					return
 				}
 				s.pickProxyGroup(groups[row].Name)
-			},
+			}),
+			ggtable.OnReorder(func(from, to int) {
+				ggtable.Reorder(s.proxies.railOrder, from, to)
+			}),
+		)
+		tbl.Grow(1).Focusable().Bind(&s.proxies.railFocus)
+		tbl.OnShortcut(0, mygoui.KeyDown, func() {
+			if len(groups) == 0 {
+				return
+			}
+			next := min(len(groups)-1, max(0, selectedIdx+1))
+			if next != selectedIdx {
+				s.pickProxyGroup(groups[next].Name)
+			}
 		})
-		proxyGroupSurface(c, p, list, theme.RadiusBox)
+		tbl.OnShortcut(0, mygoui.KeyUp, func() {
+			if len(groups) == 0 {
+				return
+			}
+			next := max(0, selectedIdx-1)
+			if next != selectedIdx {
+				s.pickProxyGroup(groups[next].Name)
+			}
+		})
+	})
+}
+
+// orderedProxyGroups 按用户拖拽后的顺序排列策略组，并在策略组增删时自动同步。
+func (s *Shell) orderedProxyGroups(groups []app.GroupView) []app.GroupView {
+	if len(groups) == 0 {
+		s.proxies.railOrder = nil
+		return groups
+	}
+	if len(s.proxies.railOrder) == len(groups) {
+		same := true
+		for i, g := range groups {
+			if s.proxies.railOrder[i] != g.Name {
+				same = false
+				break
+			}
+		}
+		if same {
+			return groups
+		}
+	}
+	byName := make(map[string]app.GroupView, len(groups))
+	for _, g := range groups {
+		byName[g.Name] = g
+	}
+	ordered := make([]app.GroupView, 0, len(groups))
+	seen := make(map[string]struct{}, len(groups))
+	kept := make([]string, 0, len(groups))
+	for _, name := range s.proxies.railOrder {
+		if g, ok := byName[name]; ok {
+			ordered = append(ordered, g)
+			seen[name] = struct{}{}
+			kept = append(kept, name)
+		}
+	}
+	for _, g := range groups {
+		if _, ok := seen[g.Name]; !ok {
+			ordered = append(ordered, g)
+			kept = append(kept, g.Name)
+		}
+	}
+	s.proxies.railOrder = kept
+	return ordered
+}
+
+// railTableHeight 返回左侧策略组表格滚动体的最大高度（扣除表头）。
+func (s *Shell) railTableHeight(host mygoui.Element) float32 {
+	const headerH float32 = 32
+	if h := host.Bounds().H; h > headerH+80 {
+		s.proxies.railHeight = h - headerH
+		return s.proxies.railHeight
+	}
+	if s.proxies.railHeight > 0 {
+		return s.proxies.railHeight
+	}
+	return 520
+}
+
+// proxiesRailTableCell 绘制策略组表格单行内容：类型图标、组名与当前成员、只读标识与成员数。
+func (s *Shell) proxiesRailTableCell(
+	c *mygoui.Context, snap app.Snapshot, g app.GroupView, p theme.Palette,
+) {
+	active := g.Name == snap.Proxies.ActiveGroup
+	mygoui.Row(c).FillWidth().MinWidth(0).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		kind, _ := groupKind(g.Type)
+		mygoui.Icon(c, groupTypeIcon(kind)).Size(15, 15).
+			TextColor(railIconColor(kind, active, p)).Shrink(0)
+		railNames(c, g, snap.Proxies.Prefs, active, p)
+		if !g.Selectable {
+			mygoui.Icon(c, icons.Lock).Size(11, 11).
+				TextColor(p.TextFaint).
+				Label(locales.ProxiesReadonly()).
+				Tooltip(locales.ProxiesReadonlyNote()).
+				Shrink(0)
+		}
+		mygoui.Text(c, railCountText(g, snap.Proxies.Prefs)).
+			FontSize(theme.TextSmall).
+			FontWeight(500).
+			TextColor(p.TextMuted).
+			SingleLine().
+			Shrink(0)
 	})
 }
 
@@ -95,22 +207,34 @@ func (s *Shell) proxiesRailRow(
 func railNames(
 	c *mygoui.Context, g app.GroupView, prefs app.ProxiesPrefs, active bool, p theme.Palette,
 ) {
-	mygoui.Column(c).Grow(1).Gap(1).Children(func() {
-		mygoui.Row(c).Gap(theme.SpaceTiny).AlignItems(mygoui.Center).Children(func() {
+	mygoui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+		if hit, ok := railHitCount(g, prefs); ok {
+			mygoui.Row(c).Gap(theme.SpaceTiny).AlignItems(mygoui.Center).Children(func() {
+				mygoui.Text(c, g.Name).
+					FontSize(theme.TextBody).
+					FontWeight(b2i(active, 600, 500)).
+					TextColor(p.Text).
+					SingleLine().
+					Ellipsis("…").
+					MinWidth(0).
+					Grow(1)
+				railHitBadge(c, p, hit)
+			})
+		} else {
 			mygoui.Text(c, g.Name).
 				FontSize(theme.TextBody).
 				FontWeight(b2i(active, 600, 500)).
 				TextColor(p.Text).
 				SingleLine().
-				Grow(1)
-			if hit, ok := railHitCount(g, prefs); ok {
-				railHitBadge(c, p, hit)
-			}
-		})
+				Ellipsis("…").
+				MinWidth(0)
+		}
 		mygoui.Text(c, railNow(g)).
 			FontSize(theme.TextMicro).
 			TextColor(p.TextMuted).
-			SingleLine()
+			SingleLine().
+			Ellipsis("…").
+			MinWidth(0)
 	})
 }
 
@@ -224,7 +348,7 @@ func (s *Shell) proxiesGroupSelectField(
 	})
 	*current = snap.Proxies.ActiveGroup
 	sel := widget.FieldSelect(c, p, current)
-	sel.Trigger.Label(o.label)
+	sel.Trigger.Label(o.label).Radius(999)
 	o.trigger(sel)
 	sel.Popup(func(panel mygoui.Element) {
 		widget.SelectPanel(panel, p, o.panelWidth)
@@ -300,6 +424,7 @@ func proxyGroupMenuLabel(g app.GroupView, prefs app.ProxiesPrefs) string {
 func (s *Shell) proxiesHeadGroupSelect(
 	c *mygoui.Context, snap app.Snapshot, g app.GroupView, highlighted bool, p theme.Palette,
 ) {
+	const triggerHeight = 40
 	label := railLabel(g, snap.Proxies.Prefs)
 	if highlighted {
 		label += "，" + locales.ProxiesLocated()
@@ -309,7 +434,8 @@ func (s *Shell) proxiesHeadGroupSelect(
 		s.proxiesGroupSelectField(c, snap, p, proxiesGroupSelect{
 			key: "proxies.headGroup", label: label, panelWidth: 300,
 			trigger: func(sel mygoui.SelectParts[string]) {
-				sel.Trigger.Height(40).Padding(0, 8).Bind(&s.proxies.headGroupFocus)
+				sel.Trigger.Height(triggerHeight).Radius(triggerHeight/2).
+					Padding(0, 8).Bind(&s.proxies.headGroupFocus)
 				sel.Trigger.Children(func() {
 					mygoui.Icon(c, groupTypeIcon(kind)).FontSize(15).
 						TextColor(railIconColor(kind, true, p))
@@ -410,6 +536,7 @@ func drawRailRow(
 	switch {
 	case active:
 		pt.FillRadii(inner, theme.Radii(theme.RadiusRow), p.AccentSoft)
+		pt.Stroke(inner, p.AccentBorder, theme.RadiusRow, 1)
 		bar := mygoui.Rect{X: r.X + 6, Y: r.Y + 12, W: 3, H: r.H - 24}
 		pt.Fill(bar, p.Accent, 1.5)
 	case highlighted:

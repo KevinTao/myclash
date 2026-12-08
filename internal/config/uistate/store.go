@@ -71,6 +71,11 @@ func decodeState(path string, data []byte) (State, error) {
 		return Default(), err
 	}
 
+	unlockSt, err := decodeUnlock(path, raw["unlock"])
+	if err != nil {
+		return Default(), err
+	}
+
 	unknown := splitUnknown(raw)
 
 	st := State{
@@ -78,20 +83,34 @@ func decodeState(path string, data []byte) (State, error) {
 		Proxies:     proxies,
 		System:      system,
 		Settings:    settings,
+		Unlock:      unlockSt,
 		Unknown:     unknown,
 	}
 	return st.Normalize(), nil
 }
 
-// splitUnknown 收集除四个已知段以外的顶层字段。
+// splitUnknown 收集除已知段以外的顶层字段。
 func splitUnknown(raw map[string]json.RawMessage) map[string]json.RawMessage {
 	unknown := make(map[string]json.RawMessage, len(raw))
 	for k, v := range raw {
-		if k != "connections" && k != "proxies" && k != "system" && k != "settings" {
+		if k != "connections" && k != "proxies" && k != "system" && k != "settings" && k != "unlock" {
 			unknown[k] = append([]byte(nil), v...)
 		}
 	}
 	return unknown
+}
+
+// decodeUnlock 解析 unlock 段；缺省时返回默认站点检测状态。
+func decodeUnlock(path string, raw json.RawMessage) (UnlockState, error) {
+	if len(raw) == 0 {
+		return DefaultUnlock(), nil
+	}
+	var st UnlockState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		slog.Warn("解析站点检测段失败，回退默认配置", "path", path, "err", err)
+		return DefaultUnlock(), fmt.Errorf("解析 %s unlock: %w", filepath.Base(path), err)
+	}
+	return st, nil
 }
 
 // decodeSettings 解析 settings 段；缺省时返回默认设置状态。
@@ -151,6 +170,12 @@ func Save(path string, s State) error {
 		return fmt.Errorf("编码 %s settings: %w", filepath.Base(path), err)
 	}
 	out["settings"] = settingsBytes
+
+	unlockBytes, err := json.Marshal(norm.Unlock)
+	if err != nil {
+		return fmt.Errorf("编码 %s unlock: %w", filepath.Base(path), err)
+	}
+	out["unlock"] = unlockBytes
 
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

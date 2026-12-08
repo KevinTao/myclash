@@ -94,6 +94,7 @@ func (s *Shell) proxySelectField(c *mygoui.Context, p theme.Palette, o proxySele
 	}
 	dd := ggdropdown.New(c, &idx, items,
 		ggdropdown.SM,
+		ggdropdown.Pill(true),
 		dropdownSkin(p),
 		ggdropdown.Name(o.label),
 	)
@@ -136,6 +137,7 @@ func (s *Shell) proxiesDensitySegment(c *mygoui.Context, snap app.Snapshot, p th
 		{Label: proxiesDensityLabel(uistate.ProxyDensityCompact)},
 	},
 		ggsegmented.SM,
+		ggsegmented.Pill(true),
 		segmentedSkin(p),
 		ggsegmented.Name(locales.ProxiesDensityLabel()),
 		ggsegmented.OnSelect(func(i int) {
@@ -164,7 +166,7 @@ func (s *Shell) proxiesRegionBar(c *mygoui.Context, snap app.Snapshot, p theme.P
 		shown, rest = facets[:proxiesRegionChips], facets[proxiesRegionChips:]
 	}
 	row := mygoui.Row(c).
-		Padding(0, proxiesGridInset, theme.SpaceS, proxiesGridInset).
+		Padding(0, proxiesGridInset, 2, proxiesGridInset).
 		Gap(theme.SpaceXS).
 		AlignItems(mygoui.Center)
 	row.Label(locales.ProxiesRegionLabel())
@@ -214,7 +216,7 @@ func (s *Shell) proxyRegionChip(
 	if active {
 		variant = ggbutton.Primary
 	}
-	ggbutton.New(c, text, variant, ggbutton.XS,
+	widget.CapsuleButton(c, text, variant, ggbutton.XS,
 		buttonSkin(p),
 		ggbutton.Name(text),
 		ggbutton.OnClick(onClick),
@@ -237,6 +239,7 @@ func (s *Shell) proxyRegionMore(
 	ggdropdown.New(c, &selIdx,
 		ggdropdown.Labels(labels...),
 		ggdropdown.SM,
+		ggdropdown.Pill(true),
 		dropdownSkin(p),
 		ggdropdown.Placeholder(locales.ProxiesRegionMore(len(rest))),
 		ggdropdown.Name(locales.ProxiesRegionMenuTitle()),

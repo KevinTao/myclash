@@ -5,8 +5,10 @@ import (
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/components/button"
 	gginput "github.com/kevintao/goglass/components/input"
 	ggsegmented "github.com/kevintao/goglass/components/segmented"
+	ggseparator "github.com/kevintao/goglass/components/separator"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/uistate"
@@ -26,10 +28,15 @@ type proxyLocateState struct {
 // proxiesViewState 是代理页的纯视图状态：组栏与每个组各自保留的滚动位置，
 // 以及上一帧测得的网格宽度与列数。它们都不进入快照，也不持久化。
 type proxiesViewState struct {
-	rail      mygoui.ListState
-	grids     map[string]*mygoui.ListState
-	gridWidth float32
-	cols      int
+	rail        mygoui.ListState
+	railOrder   []string
+	railHeight  float32
+	railFocus   mygoui.Handle
+	grids       map[string]*mygoui.ListState
+	gridScrolls map[string]*mygoui.ScrollState
+	gridWidth   float32
+	gridHeight  float32
+	cols        int
 	// showFlag 记录当前卡片宽度是否还放得下地区旗帜；宽度跨过阈值时
 	// 请求重绘，避免首帧估计宽度留下的旧排布。
 	showFlag bool
@@ -71,7 +78,7 @@ type proxyCardKey struct{ group, node string }
 // prune 缓存随策略组投影更新，释放旧节点句柄及引用旧成员切片的回调。
 func (s *proxiesViewState) prune(groups []app.GroupView) {
 	if len(groups) == 0 {
-		s.groups, s.grids, s.cards = nil, nil, nil
+		s.groups, s.grids, s.gridScrolls, s.cards = nil, nil, nil, nil
 		return
 	}
 	if len(s.groups) == len(groups) && &s.groups[0] == &groups[0] {
@@ -83,6 +90,11 @@ func (s *proxiesViewState) prune(groups []app.GroupView) {
 			delete(s.grids, name)
 		} else {
 			state.Key, state.Label = nil, nil
+		}
+	}
+	for name := range s.gridScrolls {
+		if groupIndex(groups, name) < 0 {
+			delete(s.gridScrolls, name)
 		}
 	}
 	if len(s.cards) == 0 {
@@ -106,6 +118,7 @@ const proxiesBreadcrumbSep = " › "
 // proxiesPage 按状态给出空态、失败态，或双栏工作台。
 func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	s.proxies.prune(snap.Proxies.Groups)
+	s.updateProxyNarrow(c)
 	s.syncLocateState(c, snap)
 	s.syncProxyNav(snap)
 	s.syncAllScopeSearch(snap)
@@ -247,13 +260,18 @@ func (s *Shell) leaveNestedGroup() {
 // 搜索框非空时 Esc 清空；已经为空时 Esc 把焦点交给组栏或窄窗组下拉。
 func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	before := s.filter
+	searchW := float32(200)
+	if s.proxies.narrow {
+		searchW = 140
+	}
 	field := gginput.New(c, &s.filter,
 		gginput.SM,
 		inputSkin(p),
+		gginput.Pill(true),
 		gginput.Placeholder(locales.ProxiesFilterPlaceholder()),
 		gginput.Name(locales.ProxiesSearchLabel()),
 	)
-	field.Width(200).Bind(&s.proxies.searchFocus)
+	field.Width(searchW).Bind(&s.proxies.searchFocus)
 	s.proxies.searchFocused = field.Focused()
 	// 空态（启动中/失败/无订阅）没有组栏也没有头部下拉，Esc 不注册退出焦点，
 	// 免得把焦点请求挂到一个永远不出现的控件上。
@@ -274,6 +292,7 @@ func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 		{Label: locales.ProxiesScopeAll()},
 	},
 		ggsegmented.SM,
+		ggsegmented.Pill(true),
 		segmentedSkin(p),
 		ggsegmented.Name(locales.ProxiesScopeLabel()),
 		ggsegmented.OnSelect(func(i int) {
@@ -287,6 +306,9 @@ func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 			}
 		}),
 	)
+	if !s.proxies.narrow {
+		ggseparator.New(c, ggseparator.Vertical(true), ggseparator.Length(18))
+	}
 }
 
 // proxiesActions 绘制模式切换、错误提示与全部测速。
@@ -318,6 +340,7 @@ func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 		{Label: locales.TrayModeDirect(), Tint: p.Green},
 	},
 		ggsegmented.SM,
+		ggsegmented.Pill(true),
 		ggsegmented.Pending(pendingIdx),
 		ggsegmented.Rejected(snap.Run.ModeRejectSeq),
 		segmentedSkin(p),
@@ -334,7 +357,13 @@ func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 	)
 
 	if len(snap.Proxies.Groups) > 0 {
-		if widget.SmallButton(c, p, icons.Link, locales.ProxiesChains(), false).Clicked() {
+		if !s.proxies.narrow {
+			ggseparator.New(c, ggseparator.Vertical(true), ggseparator.Length(18))
+		}
+		if widget.CapsuleButton(c, locales.ProxiesChains(), ggbutton.Outline, ggbutton.SM,
+			buttonSkin(p), ggbutton.Leading(icons.Link),
+			ggbutton.Name(locales.ProxiesChains()),
+		).Clicked() {
 			s.cancelLocate()
 			s.openChainsManager("")
 		}
@@ -342,18 +371,21 @@ func (s *Shell) proxiesActions(c *mygoui.Context, snap app.Snapshot, p theme.Pal
 	}
 }
 
-// proxiesTestAllButton 绘制「全部测速」：进行中显示 完成/总数 并禁用，
-// 避免重复触发去重测速。
+// proxiesTestAllButton 绘制胶囊形「全部测速」按钮，进行中显示进度。
 func (s *Shell) proxiesTestAllButton(
 	c *mygoui.Context, snap app.Snapshot, p theme.Palette,
 ) {
 	progress := snap.Proxies.Testing
-	label := locales.ProxiesTestAll()
+	name := locales.ProxiesTestAll()
+	label := "测速"
 	if progress.Testing {
-		label = locales.ProxiesTestAllProgress(progress.Done, progress.Total)
+		name = locales.ProxiesTestAllProgress(progress.Done, progress.Total)
+		label = name
 	}
-	btn := widget.SmallButton(c, p, icons.Refresh, label, false)
-	btn.Disabled(progress.Testing)
+	btn := widget.CapsuleButton(c, label, ggbutton.Outline, ggbutton.SM,
+		buttonSkin(p), ggbutton.Leading(icons.GroupAuto),
+		ggbutton.Name(name), ggbutton.Tooltip(name), ggbutton.Loading(progress.Testing),
+	)
 	if btn.Clicked() && !progress.Testing {
 		s.cancelLocate()
 		s.app.TestAll()
@@ -370,7 +402,6 @@ func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	s.updateProxyNarrow(c)
 	mygoui.Column(c).Grow(1).Children(func() {
 		s.portFallbackNotice(c, snap, p)
-		s.proxiesPath(c, snap, p)
 		mygoui.Row(c).
 			Grow(1).
 			MinHeight(0).
@@ -378,7 +409,7 @@ func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 			// 裁掉头部，网格也无法滚动。
 			AlignItems(mygoui.Stretch).
 			Gap(theme.SpaceL).
-			Padding(0, theme.PagePaddingX, theme.PagePaddingBottom).
+			Padding(0, theme.PagePaddingX, theme.SpaceM).
 			Children(func() {
 				if !s.proxies.narrow {
 					s.proxiesRail(c, snap, p)
@@ -404,7 +435,10 @@ func (s *Shell) portFallbackNotice(c *mygoui.Context, snap app.Snapshot, p theme
 		return
 	}
 	mygoui.Row(c).
-		Padding(theme.SpaceS, theme.PagePaddingX).
+		Margin(0, theme.PagePaddingX, theme.SpaceS, theme.PagePaddingX).
+		Padding(theme.SpaceS, 12).
+		Radius(theme.RadiusBox).
+		Border(1, p.Orange.Alpha(0.35)).
 		Gap(theme.SpaceS).
 		AlignItems(mygoui.Center).
 		Background(p.OrangeSoft).
@@ -432,9 +466,7 @@ func (s *Shell) leaveProxySearch(c *mygoui.Context) {
 		s.proxies.headGroupFocus.Focus(c)
 		return
 	}
-	if !s.proxies.rail.Focus(c) {
-		s.proxies.headGroupFocus.Focus(c)
-	}
+	s.proxies.railFocus.Focus(c)
 }
 
 // proxyCardHandle 返回一张卡片的焦点句柄，按组名与节点名缓存：同名节点在
@@ -450,23 +482,6 @@ func (s *Shell) proxyCardHandle(group, node string) *mygoui.Handle {
 		s.proxies.cards[key] = h
 	}
 	return h
-}
-
-// focusProxyCard 把键盘焦点移向网格里相邻的卡片，delta 是成员列表中的偏移
-// （左右为 ±1，上下为 ±列数）。越界时焦点留在原地，并把目标行滚进可视区。
-func (s *Shell) focusProxyCard(c *mygoui.Context, in proxyCardInput, delta int) {
-	nodes := in.group.Nodes
-	to := in.index + delta
-	if delta == 0 || in.index < 0 || in.index >= len(nodes) || to < 0 || to >= len(nodes) {
-		return
-	}
-	s.proxyCardHandle(in.group.Name, nodes[to].Name).Focus(c)
-	if s.proxies.cols <= 0 {
-		return
-	}
-	if st := s.proxies.grids[in.group.Name]; st != nil {
-		st.ScrollIntoView(to / s.proxies.cols)
-	}
 }
 
 // groupIndex 返回组在组总览中的下标；找不到时返回 -1。

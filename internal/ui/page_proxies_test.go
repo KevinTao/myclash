@@ -33,17 +33,17 @@ func TestProxiesView_PrunesRemovedNodesAndGroups(t *testing.T) {
 	keep := s.proxyCardHandle("保留组", "保留节点")
 	s.proxyCardHandle("保留组", "旧节点")
 	s.proxyCardHandle("旧组", "旧节点")
-	s.gridState("旧组")
-	grid := s.gridState("保留组")
-	grid.Key = func(row int) any { return row }
+	s.gridScroll("旧组")
+	scroll := s.gridScroll("保留组")
+	scroll.Y = 120
 
 	s.proxies.prune([]app.GroupView{{Name: "保留组", Nodes: []app.NodeView{{Name: "保留节点"}}}})
 
 	if len(s.proxies.cards) != 1 || s.proxyCardHandle("保留组", "保留节点") != keep {
 		t.Fatal("应释放旧节点的焦点句柄，并保留有效节点的句柄")
 	}
-	if len(s.proxies.grids) != 1 || s.gridState("保留组") != grid || grid.Key != nil {
-		t.Fatal("应释放旧组和旧成员回调，并保留有效组的滚动状态")
+	if len(s.proxies.gridScrolls) != 1 || s.gridScroll("保留组") != scroll {
+		t.Fatal("应释放旧组，并保留有效组的滚动状态")
 	}
 }
 
@@ -183,19 +183,25 @@ func TestProxiesPage_GridShowsFourColumnsAt1180(t *testing.T) {
 	snap := proxiesSnapshot()
 	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 
+	for _, col := range []string{"节点", "协议", "地区", "延迟", "收藏"} {
+		if !tt.HasText(col) {
+			t.Fatalf("详细表格缺少表头 %q；文本 %q", col, tt.Texts())
+		}
+	}
 	names := groupMemberNames(snap, snap.Proxies.ActiveGroup)
-	if got := firstRowColumns(t, tt, names); got != 4 {
-		t.Fatalf("1180 宽首行 %d 列，want 4；文本 %q", got, tt.Texts())
+	if got := firstRowColumns(t, tt, names); got != 1 {
+		t.Fatalf("详细模式应为单列表格，得到首行 %d 列；文本 %q", got, tt.Texts())
 	}
 }
 
 func TestProxiesPage_GridShowsThreeColumnsAt900(t *testing.T) {
 	snap := proxiesSnapshot()
-	_, tt := proxiesTester(t, snap, 900, 600)
+	snap.Proxies.Prefs.Density = uistate.ProxyDensityCompact
+	_, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
 
 	names := groupMemberNames(snap, snap.Proxies.ActiveGroup)
 	if got := firstRowColumns(t, tt, names); got != 3 {
-		t.Fatalf("900 宽首行 %d 列，want 3；文本 %q", got, tt.Texts())
+		t.Fatalf("1180 宽紧凑模式首行 %d 列，want 3；文本 %q", got, tt.Texts())
 	}
 }
 
@@ -205,17 +211,17 @@ func TestProxiesPage_CompactListReflowsOnResize(t *testing.T) {
 	group := snap.Proxies.Groups[0]
 	shell, tt := proxiesTester(t, snap, proxiesWidth, 600)
 	for _, size := range []struct{ width, columns int }{
-		{1180, 4}, {1040, 3}, {900, 3}, {830, 2}, {narrowProxyWidth, 2}, {1180, 4},
+		{1180, 3}, {1040, 3}, {900, 2}, {830, 2}, {narrowProxyWidth, 2}, {1180, 3},
 	} {
 		tt.SetSize(size.width, 600)
 		if got := shell.proxies.cols; got != size.columns {
 			t.Fatalf("窗口宽 %d 时列数 = %d，want %d", size.width, got, size.columns)
 		}
-		first, firstOK := tt.AccessByRole(mygoui.RoleButton, proxyCardA11y(snap, group.Name, group.Nodes[0].Name))
-		last, lastOK := tt.AccessByRole(mygoui.RoleButton, proxyCardA11y(snap, group.Name, group.Nodes[size.columns-1].Name))
-		next, nextOK := tt.AccessByRole(mygoui.RoleButton, proxyCardA11y(snap, group.Name, group.Nodes[size.columns].Name))
-		if !firstOK || !lastOK || !nextOK || first.Bounds.H != theme.TableRowHeight ||
-			first.Bounds.Y != last.Bounds.Y || next.Bounds.Y != first.Bounds.Y+first.Bounds.H ||
+		first, firstOK := tt.AccessByRole(mygoui.RoleOption, group.Nodes[0].Name)
+		last, lastOK := tt.AccessByRole(mygoui.RoleOption, group.Nodes[size.columns-1].Name)
+		next, nextOK := tt.AccessByRole(mygoui.RoleOption, group.Nodes[size.columns].Name)
+		if !firstOK || !lastOK || !nextOK ||
+			first.Bounds.Y != last.Bounds.Y || next.Bounds.Y <= first.Bounds.Y ||
 			last.Bounds.X+last.Bounds.W > float32(size.width) {
 			t.Fatalf("窗口宽 %d 时紧凑行应等高、连续且不溢出，首项 %+v，末项 %+v，下一行 %+v",
 				size.width, first.Bounds, last.Bounds, next.Bounds)
@@ -308,37 +314,25 @@ func TestProxiesPage_CardClickDoesNotFailOnSelectableGroup(t *testing.T) {
 func TestProxiesPage_PathBarShowsChainAndUpdatesOnSwitch(t *testing.T) {
 	snap := proxiesSnapshot()
 	active := snap.Proxies.Groups[0]
-	snap.Proxies.Chain = app.ChainView{
-		Steps: []app.ChainStep{
-			{Name: "CHAIN-ROOT", Kind: app.ChainStepGroup, Available: true},
-			{Name: "CHAIN-LEAF", Kind: app.ChainStepNode, Delay: 42, Available: true},
-		},
-		Terminal: app.NodeView{Name: "CHAIN-LEAF", Delay: 42, Available: true},
-		Depth:    1,
-	}
-	snap.Proxies.ActiveNode = active.Now
-	snap.Proxies.ActiveDelay = 42
-	snap.Proxies.ActiveAvailable = true
-
 	shell, tt := proxiesTester(t, snap, proxiesWidth, proxiesHeight)
-	for _, want := range []string{"CHAIN-ROOT", "CHAIN-LEAF", proxiesChainSep} {
+	for _, want := range []string{"当前节点", active.Now} {
 		if !tt.HasText(want) {
-			t.Fatalf("链路条缺少 %q；文本 %q", want, tt.Texts())
+			t.Fatalf("工作台头部缺少当前节点信息 %q；文本 %q", want, tt.Texts())
 		}
 	}
 
-	target := snap.Proxies.Groups[2].Name
-	if err := tt.Click(target); err != nil {
-		t.Fatalf("点击组 %q: %v", target, err)
+	target := snap.Proxies.Groups[2]
+	if err := tt.Click(target.Name); err != nil {
+		t.Fatalf("点击组 %q: %v", target.Name, err)
 	}
 	settleProxies(shell, tt)
 
-	if tt.HasText("CHAIN-ROOT") || tt.HasText("CHAIN-LEAF") {
-		t.Fatalf("切组后链路条仍是旧链路；文本 %q", tt.Texts())
+	if !tt.HasText(target.Now) {
+		t.Fatalf("切组后工作台头部未更新当前节点 %q；文本 %q", target.Now, tt.Texts())
 	}
 	if got := shell.app.Snapshot().Proxies.Chain.Steps; len(got) == 0 ||
-		got[0].Name != target {
-		t.Fatalf("切组后链路条未更新：%+v", got)
+		got[0].Name != target.Name {
+		t.Fatalf("切组后链路状态未更新：%+v", got)
 	}
 }
 
@@ -355,9 +349,6 @@ func TestProxiesPage_PathBarReportsChainError(t *testing.T) {
 
 	if !tt.HasText(locales.ProxiesChainError()) {
 		t.Fatalf("链路异常未提示；文本 %q", tt.Texts())
-	}
-	if !tt.HasText("CHAIN-ROOT") {
-		t.Fatalf("链路异常时应保留已解析的层级；文本 %q", tt.Texts())
 	}
 }
 
@@ -442,8 +433,8 @@ func TestProxiesPage_LocateClearsConflictingFiltersAndScrollsRail(t *testing.T) 
 	if got := shell.app.Snapshot().Proxies.ActiveGroup; got != target {
 		t.Fatalf("定位后活动组 = %q，want %q", got, target)
 	}
-	if first, visibleLast := shell.proxies.rail.Visible(); last < first || last > visibleLast {
-		t.Fatalf("组栏未滚到目标行：目标 %d，可见 %d–%d", last, first, visibleLast)
+	if !tt.HasText(target) {
+		t.Fatalf("定位后策略组表格缺少目标组 %q；文本 %q", target, tt.Texts())
 	}
 	if !tt.HasText(proxyNodeName(last, 0)) {
 		t.Fatalf("放宽筛选后目标组成员仍不可见；文本 %q", tt.Texts())
@@ -471,10 +462,15 @@ func TestProxiesPage_ToolbarShowsModesAndFilter(t *testing.T) {
 
 	for _, want := range []string{
 		locales.TrayModeRule(), locales.TrayModeGlobal(), locales.TrayModeDirect(),
-		locales.ProxiesTestAll(),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("工具栏缺少 %q；文本 %q", want, tt.Texts())
+		}
+	}
+	for _, name := range []string{locales.ProxiesTestAll(), locales.ProxiesTestGroup()} {
+		if btn, ok := tt.AccessByRole(mygoui.RoleButton, name); !ok ||
+			btn.Disabled || btn.Bounds.W <= 0 || btn.Bounds.H <= 0 {
+			t.Fatalf("应有可操作的测速按钮 %q：%+v", name, btn)
 		}
 	}
 }
@@ -526,14 +522,13 @@ func TestProxiesPage_TwoColumnGeometry(t *testing.T) {
 		first, ok1 := tt.Find(proxyNodeName(0, 0))
 		second, ok2 := tt.Find(proxyNodeName(0, 1))
 		if !ok1 || !ok2 {
-			t.Fatalf("%d 宽：网格缺少首行卡片；文本 %q", tc.width, tt.Texts())
+			t.Fatalf("%d 宽：表格缺少前两行节点；文本 %q", tc.width, tt.Texts())
 		}
-		gap := second.X - first.X
-		if gap < tc.minGap {
-			t.Fatalf("%d 宽：相邻卡片起点间距 %.1f，want ≥ %.1f", tc.width, gap, tc.minGap)
+		if second.Y <= first.Y {
+			t.Fatalf("%d 宽：详细表格两行未纵向排列 first=%+v second=%+v", tc.width, first, second)
 		}
 		if second.X+second.W > float32(tc.width)-theme.PagePaddingX+1 {
-			t.Fatalf("%d 宽：卡片越出右边缘 %+v", tc.width, second)
+			t.Fatalf("%d 宽：表格行越出右边缘 %+v", tc.width, second)
 		}
 	}
 }

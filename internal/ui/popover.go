@@ -154,7 +154,7 @@ func (s *Shell) quickHeader(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
 			widget.Pill(c, p, text, fg, bg, dot)
 			mygoui.Spacer(c)
-			if ggbutton.New(c, locales.QuickPanelOpenMain(), ggbutton.Outline, ggbutton.SM,
+			if widget.CapsuleButton(c, locales.QuickPanelOpenMain(), ggbutton.Outline, ggbutton.SM,
 				buttonSkin(p), ggbutton.Leading(icons.Home), ggbutton.Name(locales.QuickPanelOpenMain()),
 			).Clicked() {
 				s.openMainFromPopover()

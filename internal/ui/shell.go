@@ -88,6 +88,8 @@ type Shell struct {
 	lwDlg dialog.Lightweight
 	// m6Dlgs 是 M6 备份确认、WebDAV 与应用更新弹窗状态。
 	m6Dlgs m6Dialogs
+	// customSiteDlg 是站点检测页「添加自定义站点」弹窗状态。
+	customSiteDlg dialog.CustomSite
 	// migration 是迁移/修复向导的界面状态。
 	migration dialog.ServiceMigration
 	// migrationFingerprint 是向导已同步的指纹，避免每帧重置草稿。
@@ -257,9 +259,10 @@ func (s *Shell) View(c *mygoui.Context) {
 	s.homeConnectProgress = connectProgress
 	visible := !c.WindowHidden()
 	path := routeFor(s.router.Path()).Path
+	onHome := path == "/"
 	s.setVisibleSamplers(
 		visible && path == "/connections",
-		visible && s.win != nil && path == "/" && snap.Home.Profile.HasProfile,
+		visible && s.win != nil && onHome && snap.Home.Profile.HasProfile,
 	)
 	if c.Vibrancy() {
 		// 让系统材质透出来，再覆盖一层统一氛围光底色。
@@ -273,11 +276,10 @@ func (s *Shell) View(c *mygoui.Context) {
 	}
 	geoScene := s.earthGeo.collectEarthGeoScene(snap, s.homeGroup, pendingNode)
 	sunColor := animateEarthSunColor(root, theme.PresetLightColor(ts.Preset))
-	onHome := path == "/"
 	homeDashboard := connected && onHome && snap.Home.Profile.HasProfile
-	// 其余页面在界面刷新时绘制地球，持续的自转与航线动画留在首页。
+	// 地球是整个窗口的背景，重绘跟随窗口可见状态，避免切页后退回偶发的数据刷新。
 	root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, visible && onHome, geoScene)
+		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, visible, geoScene)
 	})
 	root.Children(func() {
 		s.topbar(c, snap, p)
@@ -464,6 +466,12 @@ func (s *Shell) overlay(c *mygoui.Context, snap app.Snapshot) {
 	s.generalOverlay(c)
 	s.advancedOverlay(c)
 	s.m6Overlay(c, snap)
+	dialog.CustomSiteDialog(c, &s.customSiteDlg, dialog.CustomSiteActions{
+		Submit: func(name, rawURL string) error {
+			_, err := s.app.AddCustomUnlockSite(name, rawURL)
+			return err
+		},
+	})
 	s.migrationOverlay(c, snap)
 	s.chainsOverlay(c, snap)
 	dialog.DuplicateDialog(c, &s.duplicate, dialog.DuplicateActions{

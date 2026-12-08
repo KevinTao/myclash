@@ -70,7 +70,7 @@ func (s *Shell) appearancePresetAndDialogs(c *mygoui.Context, cfg verge.Config, 
 				}
 				swatch := theme.PresetLightColor(preset)
 				label := theme.PresetLabel(preset)
-				btn := ggbutton.New(c, label, variant, ggbutton.SM,
+				btn := widget.CapsuleButton(c, label, variant, ggbutton.SM,
 					buttonSkin(p),
 					ggbutton.Name(label),
 					ggbutton.Content(func() {

@@ -9,14 +9,14 @@ import (
 // mediaProviders 返回 8 项流媒体服务的解锁探测器（UL-01）。
 func mediaProviders() []provider {
 	return []provider{
-		{id: "netflix", name: "Netflix", category: CategoryMedia, check: checkNetflix},
-		{id: "disney", name: "Disney+", category: CategoryMedia, check: checkDisney},
-		{id: "youtube", name: "YouTube", category: CategoryMedia, check: checkYouTube},
-		{id: "primevideo", name: "Prime Video", category: CategoryMedia, check: checkPrimeVideo},
-		{id: "bahamut", name: "Bahamut", category: CategoryMedia, check: checkBahamut},
-		{id: "bilibili", name: "Bilibili", category: CategoryMedia, check: checkBilibili},
-		{id: "spotify", name: "Spotify", category: CategoryMedia, check: checkSpotify},
-		{id: "tiktok", name: "TikTok", category: CategoryMedia, check: checkTikTok},
+		{id: "netflix", name: "Netflix", probeURL: "https://www.netflix.com", category: CategoryMedia, check: checkNetflix},
+		{id: "disney", name: "Disney+", probeURL: "https://www.disneyplus.com/", category: CategoryMedia, check: checkDisney},
+		{id: "youtube", name: "YouTube", probeURL: "https://www.youtube.com/generate_204", category: CategoryMedia, check: checkYouTube},
+		{id: "primevideo", name: "Prime Video", probeURL: "https://www.primevideo.com/", category: CategoryMedia, check: checkPrimeVideo},
+		{id: "bahamut", name: "Bahamut", probeURL: "https://ani.gamer.com.tw/", category: CategoryMedia, check: checkBahamut},
+		{id: "bilibili", name: "Bilibili", probeURL: "https://www.bilibili.com/", category: CategoryMedia, check: checkBilibili},
+		{id: "spotify", name: "Spotify", probeURL: "https://www.spotify.com/", category: CategoryMedia, check: checkSpotify},
+		{id: "tiktok", name: "TikTok", probeURL: "https://www.tiktok.com/", category: CategoryMedia, check: checkTikTok},
 	}
 }
 

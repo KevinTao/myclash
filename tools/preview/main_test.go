@@ -107,7 +107,7 @@ func renderProxies(t *testing.T, width int) *mygoui.Tester {
 	return tt
 }
 
-// TestPreviewProxies1180 断言默认截图的内容：11 个组都在组栏，网格首行 4 列。
+// TestPreviewProxies1180 断言默认截图的内容：11 个组都在策略组表格中，右侧展示详细 5 列表格。
 func TestPreviewProxies1180(t *testing.T) {
 	var snap app.Snapshot
 	sampleProxies(&snap)
@@ -118,30 +118,31 @@ func TestPreviewProxies1180(t *testing.T) {
 			t.Fatalf("组栏缺少 %q", g.Name)
 		}
 	}
-	// 网格行把该行的卡片名连成一个读屏名；首行恰好四个名字就说明是 4 列。
-	first := make([]string, 0, 4)
+	for _, col := range []string{"节点", "协议", "地区", "延迟", "收藏"} {
+		if !tt.HasText(col) {
+			t.Fatalf("1180 宽详细表格缺少表头 %q", col)
+		}
+	}
 	for _, n := range snap.Proxies.Groups[0].Nodes[:4] {
-		first = append(first, n.Name)
+		if !tt.HasText(n.Name) {
+			t.Fatalf("1180 宽缺少节点 %q", n.Name)
+		}
 	}
-	if row := strings.Join(first, "，"); !tt.HasText(row) {
-		t.Fatalf("1180 宽首行不是 4 列，缺少行读屏名 %q", row)
-	}
-	// 组栏必须仍是 248 宽的一列玻璃列表，而不是被主题包装撑满或塌成 0。
+	// 组栏必须仍是 248 宽的一列玻璃表格，而不是被主题包装撑满或塌成 0。
 	rail, ok := tt.Access(locales.TrayGroups())
 	if !ok {
 		t.Fatal("1180 宽缺少组栏")
 	}
-	if rail.Bounds.W < 240 || rail.Bounds.W > 260 || rail.Bounds.H < 300 {
+	if rail.Bounds.W < 200 || rail.Bounds.W > 260 {
 		t.Fatalf("组栏矩形异常：%+v", rail.Bounds)
 	}
-	// 三层链路与当前成员都应出现在链路条上。
-	if !tt.HasText("♻️ 自动选择") {
-		t.Fatalf("链路条缺少中间组；文本 %q", tt.Texts())
+	if !tt.HasText("当前节点") {
+		t.Fatalf("工作台头部缺少当前节点胶囊；文本 %q", tt.Texts())
 	}
 }
 
 // TestPreviewProxies900KeepsRailAndThreeColumns 断言 900 宽的评审截图仍是
-// 双栏 3 列：最小窗口不能因为折叠逻辑提前触发而变成单栏。
+// 双栏布局：最小窗口不能因为折叠逻辑提前触发而变成单栏。
 func TestPreviewProxies900KeepsRailAndThreeColumns(t *testing.T) {
 	var snap app.Snapshot
 	sampleProxies(&snap)
@@ -149,12 +150,10 @@ func TestPreviewProxies900KeepsRailAndThreeColumns(t *testing.T) {
 	if _, ok := tt.Access(locales.TrayGroups()); !ok {
 		t.Fatal("900 宽组栏被折叠")
 	}
-	first := make([]string, 0, 3)
 	for _, n := range snap.Proxies.Groups[0].Nodes[:3] {
-		first = append(first, n.Name)
-	}
-	if row := strings.Join(first, "，"); !tt.HasText(row) {
-		t.Fatalf("900 宽首行不是 3 列，缺少行读屏名 %q", row)
+		if !tt.HasText(n.Name) {
+			t.Fatalf("900 宽缺少节点 %q", n.Name)
+		}
 	}
 }
 

@@ -329,7 +329,7 @@ type earthGlobeRenderer struct {
 
 const (
 	earthSpinRadPerSec         = 0.022
-	earthAmbientFPS            = 15
+	earthAmbientFPS            = 30
 	earthFocusDuration         = 650 * time.Millisecond
 	earthSunTransitionDuration = 420 * time.Millisecond
 	earthTextureUploadDelay    = 250 * time.Millisecond
@@ -521,7 +521,7 @@ func (g *earthGlobeRenderer) draw(
 		if g.gpuUpload.readyToRelease(now) {
 			assets.ReleaseEarthPixels()
 		} else if !animate {
-			// 从其他标签启动时也安排一次绘制，及时释放贴图的 CPU 副本。
+			// 没有持续动画时也安排一次绘制，及时释放贴图的 CPU 副本。
 			pt.After(earthTextureUploadDelay - now.Sub(g.gpuUpload.firstDraw))
 		}
 	}
@@ -548,7 +548,7 @@ func (g *earthGlobeRenderer) draw(
 		if focusing || (connect > 0.001 && connect < 0.999) {
 			pt.AnimationFrameRate(60)
 		} else {
-			// 慢速自转和光点使用较低帧率，避免持续重绘整窗玻璃控件。
+			// 自转和航线光点使用稳定的背景帧率，交互过渡可用更高帧率。
 			pt.AnimationFrameRate(earthAmbientFPS)
 		}
 	}

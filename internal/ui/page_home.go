@@ -14,11 +14,13 @@ import (
 	ggpopup "github.com/kevintao/goglass/components/popup"
 	ggsegmented "github.com/kevintao/goglass/components/segmented"
 	ggseparator "github.com/kevintao/goglass/components/separator"
+	ggsitecheck "github.com/kevintao/goglass/components/sitecheck"
 	ggtheme "github.com/kevintao/goglass/theme"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -34,6 +36,9 @@ const (
 	homeControlTabsWidth float32 = 228
 	homeNodePopoverWidth float32 = 300
 )
+
+// homeInfoNeutralStatus 使用站点卡片的中性材质，适用于读数和待检测状态。
+const homeInfoNeutralStatus = ggsitecheck.Status(255)
 
 // homeCard 构造首页使用的 goglass 卡片，跟随当前组件风格设置并叠加顶部微光描边。
 func homeCard(c *mygoui.Context, p theme.Palette, accent mygoui.Color, opts ...ggcard.Option) ggcard.Card {
@@ -76,6 +81,42 @@ func homeInfoHeading(c *mygoui.Context, title string, gt ggtheme.Theme, action f
 	})
 }
 
+// homeInfoCaption 绘制首页信息卡内的次级微标签。
+func homeInfoCaption(c *mygoui.Context, text string, gt ggtheme.Theme) mygoui.Element {
+	return mygoui.Text(c, text).FontSize(theme.TextMicro).TextColor(gt.MutedText).SingleLine()
+}
+
+// homeInfoField 绘制带标签与可选操作的摘要字段，长值可悬停查看。
+func homeInfoField(c *mygoui.Context, label, value string, gt ggtheme.Theme, action func()) mygoui.Element {
+	if value == "" {
+		value = "—"
+	}
+	return mygoui.Column(c).Basis(0).Shrink(1).MinWidth(0).Children(func() {
+		homeInfoCaption(c, label, gt)
+		mygoui.Row(c).Height(22).Gap(2).AlignItems(mygoui.Center).Children(func() {
+			mygoui.Text(c, value).FontSize(theme.TextSmall).FontWeight(600).TextColor(gt.Foreground).
+				SingleLine().Ellipsis("…").Grow(1).Shrink(1).MinWidth(0).Tooltip(value)
+			if action != nil {
+				action()
+			}
+		})
+	})
+}
+
+// homeInfoTile 统一站点检测与资源读数的小卡片尺寸和材质。
+func homeInfoTile(c *mygoui.Context, hint string, status ggsitecheck.Status, face ggsitecheck.Option) mygoui.Element {
+	tile := mygoui.Column(c).Grow(1).Basis(0).Shrink(1).MinWidth(0).
+		Padding(3, 4).Gap(1).AlignItems(mygoui.Center).
+		Role(mygoui.RoleGroup).Label(hint).Tooltip(hint)
+	return ggsitecheck.ApplySurface(c, tile, status, face)
+}
+
+// homeInfoTileText 绘制首页信息小卡片内的单行截断文本。
+func homeInfoTileText(c *mygoui.Context, text string, weight int, color mygoui.Color) {
+	mygoui.Text(c, text).FontSize(10.5).FontWeight(weight).TextColor(color).
+		SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+}
+
 // homeProxyControlCard 绘制左上「代理控制」卡片：接管方式与分流模式。
 func (s *Shell) homeProxyControlCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) ggcard.Card {
 	gt := ggtheme.Resolve(c)
@@ -96,13 +137,10 @@ func (s *Shell) homeProxyControlCard(c *mygoui.Context, snap app.Snapshot, p the
 	)
 }
 
-// homeControlRow 返回代理控制卡片内的统一分组条容器。
-func homeControlRow(c *mygoui.Context, gt ggtheme.Theme) mygoui.Element {
+// homeControlRow 返回代理控制卡片内的统一控制行容器。
+func homeControlRow(c *mygoui.Context) mygoui.Element {
 	return mygoui.Row(c).
-		Padding(2, 9).
-		Radius(10).
-		Background(gt.Muted).
-		Border(gt.Hairline, gt.Border).
+		Padding(2, 0).
 		AlignItems(mygoui.Center).
 		Gap(theme.SpaceM)
 }
@@ -132,7 +170,7 @@ func (s *Shell) homeTakeoverRow(c *mygoui.Context, snap app.Snapshot, p theme.Pa
 		}
 	}
 
-	homeControlRow(c, gt).Children(func() {
+	homeControlRow(c).Children(func() {
 		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
 			mygoui.Text(c, "接管方式").
 				FontSize(theme.TextBody).
@@ -218,7 +256,7 @@ func (s *Shell) homeRoutingModeRow(c *mygoui.Context, snap app.Snapshot, p theme
 		pendingIdx = modeIndex(s.pendingMode)
 	}
 
-	homeControlRow(c, gt).Children(func() {
+	homeControlRow(c).Children(func() {
 		mygoui.Row(c).Gap(8).AlignItems(mygoui.Center).Children(func() {
 			mygoui.Text(c, "分流模式").
 				FontSize(theme.TextBody).
@@ -346,7 +384,7 @@ func homeProxyGroups(snap app.Snapshot) []app.GroupView {
 	return snap.Proxies.Groups
 }
 
-// homeStatusBar 绘制底部内核状态与混合端口条。
+// homeStatusBar 绘制底部内核状态、混合端口与版本号条。
 func (s *Shell) homeStatusBar(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	gt := ggtheme.Resolve(c)
 	statusLabel, _, _, dot := runStatus(snap, p)
@@ -354,6 +392,7 @@ func (s *Shell) homeStatusBar(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 		statusLabel += locales.ModeDegradedBadge()
 	}
 	coreText := statusLabel + " · Mihomo"
+	verText := statusBarVersion(snap.Settings.AppVersion)
 
 	mygoui.Column(c).Height(homeStatusHeight).Shrink(0).Children(func() {
 		ggseparator.New(c)
@@ -380,7 +419,7 @@ func (s *Shell) homeStatusBar(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 							FontWeight(500).
 							TextColor(gt.MutedText).
 							SingleLine()
-						if ggbutton.New(c, "", ggbutton.Ghost, ggbutton.IconXS,
+						if widget.CapsuleButton(c, "", ggbutton.Ghost, ggbutton.IconXS,
 							ggbutton.Leading(icons.Clipboard),
 							ggbutton.Name("复制混合端口"),
 							ggbutton.Tooltip("复制代理地址"),
@@ -390,8 +429,26 @@ func (s *Shell) homeStatusBar(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 						}
 					})
 				}
+				mygoui.Spacer(c)
+				mygoui.Text(c, verText).
+					FontSize(theme.TextSmall).
+					FontWeight(500).
+					TextColor(gt.MutedText).
+					SingleLine()
 			})
 	})
+}
+
+// statusBarVersion 格式化底部状态栏右下角显示的应用版本号。
+func statusBarVersion(version string) string {
+	v := strings.TrimSpace(version)
+	if v == "" {
+		return "dev"
+	}
+	if strings.HasPrefix(v, "v") || strings.HasPrefix(v, "V") || v == "dev" {
+		return v
+	}
+	return "v" + v
 }
 
 // homeGroupView 返回首页快捷控制正在操作的策略组。
@@ -437,12 +494,12 @@ func (s *Shell) homeEmpty(c *mygoui.Context, snap app.Snapshot, p theme.Palette)
 			ggempty.Icon(icons.Sparkle),
 			emptySkin(p),
 			ggempty.Action(func() {
-				if ggbutton.New(c, locales.HomeImportUrl(), ggbutton.Primary, ggbutton.SM,
+				if widget.CapsuleButton(c, locales.HomeImportUrl(), ggbutton.Primary, ggbutton.SM,
 					buttonSkin(p), ggbutton.Leading(icons.Link),
 				).Clicked() {
 					s.importDlg.Open = true
 				}
-				if ggbutton.New(c, locales.HomeImportFile(), ggbutton.Outline, ggbutton.SM,
+				if widget.CapsuleButton(c, locales.HomeImportFile(), ggbutton.Outline, ggbutton.SM,
 					buttonSkin(p), ggbutton.Leading(icons.File),
 				).Clicked() {
 					s.pickAndImport()

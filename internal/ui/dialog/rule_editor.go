@@ -227,7 +227,7 @@ func (d *RuleEditor) followProxyRoute() (string, bool) {
 func ruleEditorOptions(c *mygoui.Context, p theme.Palette, d *RuleEditor, draft rules.Rule, valid bool) {
 	mygoui.Column(c).Gap(theme.SpaceXS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Wrap().Children(func() {
-			advanced := ggbutton.New(c, locales.RulesEditorAdvanced(), ggbutton.Ghost, ggbutton.SM,
+			advanced := widget.CapsuleButton(c, locales.RulesEditorAdvanced(), ggbutton.Ghost, ggbutton.SM,
 				ggbutton.Leading(icons.Sliders)).Expanded(d.advanced)
 			if advanced.Clicked() {
 				d.advanced = !d.advanced
@@ -307,7 +307,7 @@ func ruleEditorFooter(
 		if widget.SmallButton(c, p, nil, locales.ActionCancel(), false).Clicked() {
 			d.Open = false
 		}
-		if ggbutton.New(c, locales.RulesEditorSave(), ggbutton.Primary, ggbutton.SM,
+		if widget.CapsuleButton(c, locales.RulesEditorSave(), ggbutton.Primary, ggbutton.SM,
 			ggbutton.Leading(icons.Check), ggbutton.Disabled(validation != "")).Clicked() {
 			submitRuleEditor(d, act, draft)
 		}

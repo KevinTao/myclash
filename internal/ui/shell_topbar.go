@@ -57,7 +57,7 @@ func (s *Shell) topbar(c *mygoui.Context, _ app.Snapshot, p theme.Palette) {
 						SingleLine()
 				})
 				mygoui.Spacer(c)
-				if ggbutton.New(c, locales.NavSettings(), settingsVariant, ggbutton.MD,
+				if widget.CapsuleButton(c, locales.NavSettings(), settingsVariant, ggbutton.MD,
 					buttonSkin(p),
 					ggbutton.Name(locales.NavSettings()),
 				).Clicked() {
@@ -106,7 +106,7 @@ func (s *Shell) tunGuide(c *mygoui.Context, p theme.Palette) {
 			}),
 		)
 		mygoui.Row(c).Padding(0, 4).Children(func() {
-			if ggbutton.New(c, locales.TunGuideWhy(), ggbutton.Ghost, ggbutton.XS,
+			if widget.CapsuleButton(c, locales.TunGuideWhy(), ggbutton.Ghost, ggbutton.XS,
 				buttonSkin(p),
 				ggbutton.Leading(icons.Info),
 			).Clicked() {

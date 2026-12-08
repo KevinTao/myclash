@@ -14,8 +14,9 @@ import (
 
 // 服务分类与检测状态常量。
 const (
-	CategoryMedia = "media"
-	CategoryAI    = "ai"
+	CategoryMedia  = "media"
+	CategoryAI     = "ai"
+	CategoryCustom = "custom"
 
 	StatusIdle       Status = "idle"
 	StatusChecking   Status = "checking"
@@ -35,14 +36,28 @@ const (
 // Status 表示单个服务的解锁检测状态。
 type Status string
 
+// CustomSite 描述用户自定义的连通性检测站点。
+type CustomSite struct {
+	// ID 是自定义站点的稳定标识。
+	ID string `json:"id"`
+	// Name 是站点展示名称。
+	Name string `json:"name"`
+	// URL 是站点探测地址。
+	URL string `json:"url"`
+}
+
 // ItemResult 表示单个服务的检测结果、地区标识、耗时与详情（UL-01）。
 type ItemResult struct {
-	// ID 是服务的稳定英文标识（如 netflix、chatgpt）。
+	// ID 是服务的稳定英文标识（如 netflix、chatgpt 或自定义站点 ID）。
 	ID string
 	// Name 是服务展示名称（如 Netflix、Disney+）。
 	Name string
-	// Category 是服务分类（media 或 ai）。
+	// URL 是用于首页连通性检测或自定义探测的目标地址。
+	URL string
+	// Category 是服务分类（media、ai 或 custom）。
 	Category string
+	// Custom 标识该条目是否为用户自定义站点。
+	Custom bool
 	// Status 是当前检测状态。
 	Status Status
 	// Region 是识别出的解锁地区码（如 US、JP、TW），未知时为空。
@@ -67,17 +82,21 @@ type Options struct {
 	TotalTimeout time.Duration
 	// Concurrency 是最大并发探测数；<= 0 时使用 4。
 	Concurrency int
+	// CustomSites 是附加的用户自定义检测站点列表。
+	CustomSites []CustomSite
 }
 
 // provider 描述单个服务的元数据与探测函数。
 type provider struct {
 	id       string
 	name     string
+	probeURL string
 	category string
+	custom   bool
 	check    func(ctx context.Context, cli *http.Client) (Status, string, string)
 }
 
-// Checker 执行 12 项流媒体与 AI 服务的并发解锁检测。
+// Checker 执行内置与自定义站点的并发连通检测。
 type Checker struct {
 	client       *http.Client
 	itemTimeout  time.Duration
@@ -86,27 +105,69 @@ type Checker struct {
 	providers    []provider
 }
 
-// allProviders 按稳定展示顺序注册全部 12 项解锁检测服务（UL-01）。
+// allProviders 按稳定展示顺序注册全部 12 项内置检测服务（UL-01）。
 func allProviders() []provider {
 	return append(mediaProviders(), aiProviders()...)
 }
 
-// DefaultItems 返回处于未检测（idle）状态的全部 12 项服务列表。
-func DefaultItems() []ItemResult {
+// providersWithCustom 返回内置服务与用户自定义站点合并后的探测器列表。
+func providersWithCustom(customs []CustomSite) []provider {
 	ps := allProviders()
+	for _, cs := range customs {
+		id := strings.TrimSpace(cs.ID)
+		name := strings.TrimSpace(cs.Name)
+		target := strings.TrimSpace(cs.URL)
+		if id == "" || name == "" || target == "" {
+			continue
+		}
+		urlCopy := target
+		ps = append(ps, provider{
+			id:       id,
+			name:     name,
+			probeURL: urlCopy,
+			category: CategoryCustom,
+			custom:   true,
+			check: func(ctx context.Context, cli *http.Client) (Status, string, string) {
+				return checkCustomSite(ctx, cli, urlCopy)
+			},
+		})
+	}
+	return ps
+}
+
+// DefaultItems 返回处于未检测（idle）状态的全部 12 项内置服务列表。
+func DefaultItems() []ItemResult {
+	return ItemsWithCustom(nil)
+}
+
+// ItemsWithCustom 返回包含内置服务与自定义站点的初始 idle 列表。
+func ItemsWithCustom(customs []CustomSite) []ItemResult {
+	ps := providersWithCustom(customs)
 	out := make([]ItemResult, 0, len(ps))
 	for _, p := range ps {
 		out = append(out, ItemResult{
 			ID:       p.id,
 			Name:     p.name,
+			URL:      p.probeURL,
 			Category: p.category,
+			Custom:   p.custom,
 			Status:   StatusIdle,
 		})
 	}
 	return out
 }
 
-// NewChecker 基于给定的代理与超时配置构造解锁检测器。
+// ProbeTargetFor 查找指定 ID 对应站点的名称与探测地址。
+func ProbeTargetFor(id string, customs []CustomSite) (name, probeURL string, ok bool) {
+	for _, p := range providersWithCustom(customs) {
+		if p.id == id {
+			return p.name, p.probeURL, true
+		}
+	}
+	return "", "", false
+}
+
+// NewChecker 基于给定的代理与超时配置构造检测器。
 func NewChecker(opts Options) *Checker {
 	itemTO := opts.ItemTimeout
 	if itemTO <= 0 {
@@ -129,7 +190,7 @@ func NewChecker(opts Options) *Checker {
 		itemTimeout:  itemTO,
 		totalTimeout: totalTO,
 		concurrency:  conc,
-		providers:    allProviders(),
+		providers:    providersWithCustom(opts.CustomSites),
 	}
 }
 
@@ -218,7 +279,9 @@ func (c *Checker) runProvider(ctx context.Context, p provider) ItemResult {
 	return ItemResult{
 		ID:       p.id,
 		Name:     p.name,
+		URL:      p.probeURL,
 		Category: p.category,
+		Custom:   p.custom,
 		Status:   st,
 		Region:   strings.ToUpper(strings.TrimSpace(region)),
 		Detail:   strings.TrimSpace(detail),
@@ -232,11 +295,28 @@ func canceledResult(p provider) ItemResult {
 	return ItemResult{
 		ID:       p.id,
 		Name:     p.name,
+		URL:      p.probeURL,
 		Category: p.category,
+		Custom:   p.custom,
 		Status:   StatusFailed,
 		Detail:   "已取消或超时",
 		Checked:  time.Now(),
 	}
+}
+
+// checkCustomSite 通过 GET 请求探测自定义站点的连通性。
+func checkCustomSite(ctx context.Context, cli *http.Client, target string) (Status, string, string) {
+	code, hdr, _, err := probeGET(ctx, cli, target)
+	if err != nil {
+		return StatusFailed, "", err.Error()
+	}
+	if code == http.StatusForbidden || code == http.StatusUnavailableForLegalReasons {
+		return StatusRestricted, "", fmt.Sprintf("HTTP %d", code)
+	}
+	if code >= 200 && code < 400 {
+		return StatusUnlocked, extractRegionHeader(hdr), ""
+	}
+	return StatusFailed, "", fmt.Sprintf("HTTP %d", code)
 }
 
 // buildProxyClient 构造强制经本地混合端口 HTTP 代理发出的 http.Client。

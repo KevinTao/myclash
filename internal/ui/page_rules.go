@@ -280,7 +280,7 @@ func (s *Shell) rulePolicyCell(c *mygoui.Context, p theme.Palette, item app.Rule
 		widget.TableMuted(c, p, firstOrDash(item.Proxy))
 		return
 	}
-	if ggbutton.New(c, item.Proxy, ggbutton.Link, ggbutton.XS, buttonSkin(p)).Clicked() {
+	if widget.CapsuleButton(c, item.Proxy, ggbutton.Link, ggbutton.XS, buttonSkin(p)).Clicked() {
 		s.app.LocateProxyGroup(item.Proxy)
 		s.Navigate("/proxies")
 	}

@@ -27,7 +27,7 @@ var Routes = []Route{
 	{Path: "/connections", Label: locales.NavConnections, Icon: icons.Connections},
 	{Path: "/rules", Label: locales.NavRules, Icon: icons.Rules},
 	{Path: "/logs", Label: locales.NavLogs, Icon: icons.Logs},
-	{Path: "/unlock", Label: locales.NavUnlock, Icon: icons.Unlock},
+	{Path: "/unlock", Label: locales.NavUnlock, Icon: icons.Globe},
 	{Path: "/settings", Label: locales.NavSettings, Icon: icons.Settings},
 }
 

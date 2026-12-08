@@ -14,6 +14,7 @@ import (
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -371,13 +372,13 @@ func (s *Shell) homeRouteCard(
 					}
 					mygoui.Spacer(c)
 					if hasGroup {
-						if ggbutton.New(c, "测速", ggbutton.Outline, ggbutton.XS,
-							buttonSkin(p),
-							ggbutton.Tooltip(locales.HomeTestGroup()),
+						if widget.CapsuleButton(c, "", ggbutton.Outline, ggbutton.IconXS,
+							buttonSkin(p), ggbutton.Leading(icons.GroupAuto),
+							ggbutton.Name(locales.ProxiesTestGroup()), ggbutton.Tooltip(locales.HomeTestGroup()),
 						).Clicked() {
 							s.app.TestGroup(group.Name)
 						}
-						switchBtn := ggbutton.New(c, "切换节点", ggbutton.Secondary, ggbutton.XS,
+						switchBtn := widget.CapsuleButton(c, "切换节点", ggbutton.Secondary, ggbutton.XS,
 							buttonSkin(p),
 							ggbutton.Trailing(icons.Chevron),
 							ggbutton.Name(locales.HomeNodeSelect()),

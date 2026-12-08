@@ -10,6 +10,7 @@ import (
 
 	"github.com/myclash/myclash/internal/config/rules"
 	"github.com/myclash/myclash/internal/ui/theme"
+	"github.com/myclash/myclash/internal/ui/widget"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -105,7 +106,7 @@ func ruleEditorChoiceButton(c *mygoui.Context, label string, selected, disabled 
 	if selected {
 		variant = ggbutton.Primary
 	}
-	return ggbutton.New(c, label, variant, ggbutton.SM, ggbutton.Disabled(disabled)).
+	return widget.CapsuleButton(c, label, variant, ggbutton.SM, ggbutton.Disabled(disabled)).
 		AccessSelected(selected)
 }
 

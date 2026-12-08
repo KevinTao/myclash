@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/myclash/myclash/internal/unlock"
 )
 
 // NetDiagStatus 表示单个站点的连通性检测状态。
@@ -28,6 +30,8 @@ const (
 
 // NetDiagSite 是首页网络诊断卡片中的单个站点检测项。
 type NetDiagSite struct {
+	// ID 是关联到站点检测模块的唯一标识；默认站点可为空或对应内置 ID。
+	ID string
 	// Name 是站点展示名称。
 	Name string
 	// URL 是用于连通性探测的目标地址。
@@ -68,19 +72,125 @@ type NetDiagView struct {
 	Sites []NetDiagSite
 }
 
-// defaultNetDiagSites 返回默认的常见站点探测列表。
+// defaultNetDiagSites 返回默认的固定基础站点探测列表（GitHub、Google）。
+// YouTube 与 Netflix 默认以 PinnedIDs 形式固定到首页，用户可在站点检测页取消固定。
 func defaultNetDiagSites() []NetDiagSite {
 	return []NetDiagSite{
 		{Name: "GitHub", URL: "https://github.com", Status: NetDiagIdle},
 		{Name: "Google", URL: "https://www.google.com/generate_204", Status: NetDiagIdle},
-		{Name: "YouTube", URL: "https://www.youtube.com/generate_204", Status: NetDiagIdle},
-		{Name: "Netflix", URL: "https://www.netflix.com", Status: NetDiagIdle},
 	}
+}
+
+// buildNetDiagSites 将基础默认站点与用户固定到首页的站点合并，并保留已有探测状态。
+func buildNetDiagSites(
+	existing []NetDiagSite, pinnedIDs []string, customs []unlock.CustomSite,
+) []NetDiagSite {
+	prevByKey := make(map[string]NetDiagSite, len(existing))
+	for _, s := range existing {
+		if s.ID != "" {
+			prevByKey["id:"+s.ID] = s
+		}
+		prevByKey["name:"+strings.ToLower(s.Name)] = s
+	}
+
+	out := defaultNetDiagSites()
+	seenID := make(map[string]bool, len(out)+len(pinnedIDs))
+	seenName := make(map[string]bool, len(out)+len(pinnedIDs))
+	for i := range out {
+		if out[i].ID != "" {
+			seenID[out[i].ID] = true
+		}
+		seenName[strings.ToLower(out[i].Name)] = true
+		if prev, ok := prevByKey["name:"+strings.ToLower(out[i].Name)]; ok {
+			out[i].Status = prev.Status
+			out[i].DelayMs = prev.DelayMs
+		}
+	}
+
+	for _, id := range pinnedIDs {
+		if seenID[id] {
+			continue
+		}
+		name, probeURL, ok := unlock.ProbeTargetFor(id, customs)
+		if !ok || seenName[strings.ToLower(name)] {
+			continue
+		}
+		seenID[id] = true
+		seenName[strings.ToLower(name)] = true
+		site := NetDiagSite{
+			ID:     id,
+			Name:   name,
+			URL:    probeURL,
+			Status: NetDiagIdle,
+		}
+		if prev, ok := prevByKey["id:"+id]; ok && prev.URL == probeURL {
+			site.Status = prev.Status
+			site.DelayMs = prev.DelayMs
+		}
+		out = append(out, site)
+	}
+	return out
 }
 
 // defaultNetDiagView 返回初始的网络诊断展示视图。
 func defaultNetDiagView() NetDiagView {
-	return NetDiagView{Sites: defaultNetDiagSites()}
+	return NetDiagView{
+		Sites: buildNetDiagSites(nil, []string{"youtube", "netflix"}, nil),
+	}
+}
+
+// probePinnedNetDiagSite 在后台探测单个新固定到首页的站点并回填结果。
+func (a *App) probePinnedNetDiagSite(id string) {
+	snap := a.Snapshot()
+	var target NetDiagSite
+	found := false
+	for _, s := range snap.NetDiag.Sites {
+		if s.ID == id {
+			target = s
+			found = true
+			break
+		}
+	}
+	if !found || target.URL == "" {
+		return
+	}
+	a.publish(func(s *Snapshot) {
+		next := append([]NetDiagSite(nil), s.NetDiag.Sites...)
+		for i := range next {
+			if next[i].ID == id {
+				next[i].Status = NetDiagChecking
+				break
+			}
+		}
+		s.NetDiag.Sites = next
+	})
+
+	a.m6.netDiagMu.Lock()
+	cli := a.m6.netDiagClient
+	a.m6.netDiagMu.Unlock()
+	customClient := cli != nil
+	if cli == nil {
+		cli, _ = a.newNetDiagClient()
+	}
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		if !customClient {
+			defer cli.CloseIdleConnections()
+		}
+		res := probeSite(ctx, cli, target)
+		a.publish(func(s *Snapshot) {
+			next := append([]NetDiagSite(nil), s.NetDiag.Sites...)
+			for i := range next {
+				if next[i].ID == id {
+					next[i] = res
+					break
+				}
+			}
+			s.NetDiag.Sites = next
+		})
+	}()
 }
 
 // SetNetDiagHTTPClient 注入自定义 HTTP 客户端供网络诊断单元测试使用。
@@ -173,7 +283,7 @@ func (a *App) StartNetDiag() {
 	snap := a.Snapshot()
 	tunEnabled := snap.System.Tun.Enabled || snap.System.Tun.Active
 
-	sites := defaultNetDiagSites()
+	sites := buildNetDiagSites(nil, snap.Unlock.PinnedIDs, snap.Unlock.CustomSites)
 	for i := range sites {
 		sites[i].Status = NetDiagChecking
 	}

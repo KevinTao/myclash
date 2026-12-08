@@ -76,21 +76,22 @@ func proxiesDelaySnapshot() app.Snapshot {
 	return snap
 }
 
-// assertGridOrder 断言这些节点名在网格首行按给定顺序从左到右排列。
+// assertGridOrder 断言这些节点名在网格/表格中按给定顺序排列（先上后下、同行先左后右）。
 func assertGridOrder(t *testing.T, tt *mygoui.Tester, want ...string) {
 	t.Helper()
-	x := make(map[string]float32, len(want))
+	rects := make(map[string]mygoui.Rect, len(want))
 	for _, name := range want {
 		r, ok := tt.Find(name)
 		if !ok || r.X <= proxiesGridLeft {
 			t.Fatalf("网格缺少节点 %q；文本 %q", name, tt.Texts())
 		}
-		x[name] = r.X
+		rects[name] = r
 	}
 	for i := 1; i < len(want); i++ {
-		if x[want[i-1]] >= x[want[i]] {
-			t.Fatalf("网格顺序不是 %v：%q X=%.1f，%q X=%.1f",
-				want, want[i-1], x[want[i-1]], want[i], x[want[i]])
+		prev, cur := rects[want[i-1]], rects[want[i]]
+		if prev.Y > cur.Y || (prev.Y == cur.Y && prev.X >= cur.X) {
+			t.Fatalf("网格顺序不是 %v：%q (%0.1f,%0.1f)，%q (%0.1f,%0.1f)",
+				want, want[i-1], prev.X, prev.Y, want[i], cur.X, cur.Y)
 		}
 	}
 }
@@ -115,7 +116,7 @@ func waitProxiesProgress(
 }
 
 // TestProxiesPage_TestingStateShowsProgressAndMarksNodes 断言进行中的全部测速
-// 在按钮上显示 完成/总数 并禁用，同时被测试的节点显示测速状态。
+// 在圆形按钮旁显示完成数与总数，同时禁用按钮并标记正在测速的节点。
 func TestProxiesPage_TestingStateShowsProgressAndMarksNodes(t *testing.T) {
 	snap := proxiesRichSnapshot()
 	snap.Proxies.Testing = app.TestProgress{Testing: true, Done: 3, Total: 74}
@@ -127,12 +128,12 @@ func TestProxiesPage_TestingStateShowsProgressAndMarksNodes(t *testing.T) {
 	if !tt.HasText(label) {
 		t.Fatalf("缺少测速进度 %q；文本 %q", label, tt.Texts())
 	}
-	info, ok := tt.Access(label)
+	info, ok := tt.AccessByRole(mygoui.RoleButton, label)
 	if !ok {
 		t.Fatalf("测速进度按钮不可达；文本 %q", tt.Texts())
 	}
-	if !info.Disabled {
-		t.Fatalf("测速进行中按钮未禁用：%+v", info)
+	if !info.Disabled || !info.Busy || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+		t.Fatalf("测速进行中按钮应保持忙碌并禁用：%+v", info)
 	}
 	if !findInGrid(t, tt, locales.ProxiesTesting()) {
 		t.Fatalf("测速中的节点没有测速状态；文本 %q", tt.Texts())
@@ -140,7 +141,7 @@ func TestProxiesPage_TestingStateShowsProgressAndMarksNodes(t *testing.T) {
 }
 
 // TestProxiesPage_TestAllProgressDisablesAndFreezesDelayOrder 驱动真实的全部
-// 测速：进行中按钮显示进度并禁用，按延时排序的顺序在结果陆续返回时保持不变，
+// 测速：进行中显示进度并禁用按钮，按延时排序的顺序在结果陆续返回时保持不变，
 // 完成后才按新延时重排一次。
 func TestProxiesPage_TestAllProgressDisablesAndFreezesDelayOrder(t *testing.T) {
 	cli := &uiDelayClient{

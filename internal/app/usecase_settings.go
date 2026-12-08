@@ -25,6 +25,7 @@ func (a *App) RefreshSettings() error {
 		}
 	}
 	a.publishSettingsConfig(cfg, st.Settings)
+	a.applyUnlockUIState(st.Unlock)
 	return nil
 }
 

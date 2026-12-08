@@ -9,7 +9,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261110204830-f493a2b600d6
 	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v0.10.0
-	github.com/kevintao/goglass v0.1.1-0.20261203130513-f32801de57b0
+	github.com/kevintao/goglass v0.1.5
 	github.com/metacubex/mihomo v1.19.33
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.62.0

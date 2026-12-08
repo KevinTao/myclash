@@ -49,8 +49,11 @@ func (s *Shell) compactNodeTools(
 		if len(group.Nodes) > 0 {
 			compactFavoritesToggle(c, p, favoritesOnly)
 			testing := slices.ContainsFunc(group.Nodes, func(n app.NodeView) bool { return n.Testing })
-			if ggbutton.New(c, locales.HomeTestGroup(), ggbutton.Outline, ggbutton.SM,
-				buttonSkin(p), ggbutton.Leading(icons.Refresh), ggbutton.Disabled(!canTest), ggbutton.Loading(testing),
+			label := locales.HomeTestGroup()
+			if widget.CapsuleButton(c, "", ggbutton.Outline, ggbutton.IconSM,
+				buttonSkin(p), ggbutton.Leading(icons.GroupAuto),
+				ggbutton.Name(label), ggbutton.Tooltip(label),
+				ggbutton.Disabled(!canTest), ggbutton.Loading(testing),
 			).Clicked() {
 				s.app.TestGroup(group.Name)
 			}
@@ -66,7 +69,7 @@ func compactFavoritesToggle(c *mygoui.Context, p theme.Palette, favoritesOnly *b
 		variant, icon = ggbutton.Primary, icons.StarFill
 	}
 	label := locales.ProxiesFilterFavorite()
-	button := ggbutton.New(c, "", variant, ggbutton.IconSM,
+	button := widget.CapsuleButton(c, "", variant, ggbutton.IconSM,
 		buttonSkin(p), ggbutton.Leading(icon), ggbutton.Name(label), ggbutton.Tooltip(label)).
 		AccessSelected(*favoritesOnly)
 	if button.Clicked() {
@@ -77,18 +80,29 @@ func compactFavoritesToggle(c *mygoui.Context, p theme.Palette, favoritesOnly *b
 
 // proxyFavoriteButton 添加或取消收藏，点击动作独立于选节点和测速。
 func (s *Shell) proxyFavoriteButton(c *mygoui.Context, p theme.Palette, node app.NodeView) mygoui.Element {
-	label, icon, fg := locales.ProxiesAddFavorite(node.Name), icons.Star, p.Text
+	label, icon, fg := locales.ProxiesAddFavorite(node.Name), icons.Star, p.TextMuted
 	if node.Favorite {
 		label, icon, fg = locales.ProxiesRemoveFavorite(node.Name), icons.StarFill, p.OrangeText
 	}
-	return ggbutton.New(c, "", ggbutton.Ghost, ggbutton.IconXS,
-		ggbutton.Name(label), ggbutton.Tooltip(label),
-		ggbutton.Content(func() {
-			mygoui.Icon(c, icon).Size(15, 15).TextColor(fg)
-		}),
-		ggbutton.OnClick(func() {
+	btn := mygoui.ButtonBase(c).
+		Size(24, 24).
+		Radius(12).
+		Center().
+		Shrink(0).
+		Cursor(mygoui.CursorPointer).
+		Label(label).
+		Tooltip(label).
+		AccessSelected(node.Favorite).
+		OnClick(func() {
 			logUIFailure("保存节点收藏失败", s.app.SetProxyFavorite(node.Name, !node.Favorite))
-		})).AccessSelected(node.Favorite)
+		})
+	if btn.Hovered() {
+		btn.Background(p.Fill)
+	}
+	btn.Children(func() {
+		mygoui.Icon(c, icon).Size(14, 14).TextColor(fg)
+	})
+	return btn
 }
 
 // compactNodeGroupSelect 渲染紧凑节点工具栏中的策略组下拉选择器。
@@ -210,7 +224,7 @@ func (s *Shell) compactNodeDelay(c *mygoui.Context, p theme.Palette, group strin
 	}
 
 	name := locales.ProxiesTestNode() + " · " + node.Name
-	button := ggbutton.New(c, "", ggbutton.Ghost, ggbutton.IconSM,
+	button := widget.CapsuleButton(c, "", ggbutton.Ghost, ggbutton.IconSM,
 		ggbutton.Name(name), ggbutton.Tooltip(name), ggbutton.Disabled(!enabled || node.Testing),
 		ggbutton.Content(func() {
 			mygoui.Row(c).FillWidth().MinWidth(0).Padding(0, theme.SpaceXS).
@@ -218,7 +232,7 @@ func (s *Shell) compactNodeDelay(c *mygoui.Context, p theme.Palette, group strin
 				if node.Testing {
 					mygoui.Spinner(c).Size(11, 11).Shrink(0)
 				} else {
-					mygoui.Icon(c, icons.Refresh).Size(11, 11).Shrink(0).TextColor(p.TextMuted)
+					mygoui.Icon(c, icons.GroupAuto).Size(11, 11).Shrink(0).TextColor(p.TextMuted)
 				}
 				mygoui.Text(c, label).FontSize(theme.TextMicro).TextColor(color).SingleLine().Ellipsis("…")
 			})

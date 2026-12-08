@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	mygoui "github.com/egoist/mygo/ui"
+	ggbutton "github.com/kevintao/goglass/components/button"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/ui/icons"
@@ -13,7 +14,7 @@ import (
 	"github.com/myclash/myclash/locales"
 )
 
-// unlockPage 绘制 `/unlock` 流媒体与 AI 服务解锁检测页（UL-01～UL-03）。
+// unlockPage 绘制 `/unlock` 站点连通检测页（UL-01～UL-03）。
 func (s *Shell) unlockPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	uv := snap.Unlock
 	s.pageShell(c, p, locales.UnlockTitle(),
@@ -30,9 +31,12 @@ func (s *Shell) unlockPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette
 	)
 }
 
-// unlockToolbarActions 绘制「检测全部/取消检测」与「复制报告」按钮。
+// unlockToolbarActions 绘制「添加站点」「检测全部/取消检测」与「复制报告」按钮。
 func (s *Shell) unlockToolbarActions(c *mygoui.Context, uv app.UnlockView, p theme.Palette) {
 	mygoui.Row(c).Gap(theme.SpaceS).Children(func() {
+		if widget.SmallButton(c, p, icons.Plus, locales.UnlockAddSite(), false).Clicked() {
+			s.customSiteDlg.Reset()
+		}
 		if uv.Running {
 			if widget.SmallButton(c, p, nil, locales.UnlockCancel(), false).Clicked() {
 				s.app.CancelUnlock()
@@ -44,12 +48,12 @@ func (s *Shell) unlockToolbarActions(c *mygoui.Context, uv app.UnlockView, p the
 		}
 		if widget.SmallButton(c, p, nil, locales.UnlockCopyReport(), false).Clicked() {
 			_, err := s.app.CopyUnlockReport()
-			logUIFailure("复制解锁报告失败", err)
+			logUIFailure("复制检测报告失败", err)
 		}
 	})
 }
 
-// unlockBody 绘制说明与响应宽窄屏的 12 服务检测卡片网格。
+// unlockBody 绘制说明与响应宽窄屏的站点检测卡片网格。
 func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette) {
 	w, _ := c.Size()
 	cols := 3
@@ -69,7 +73,7 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 				end := min(i+cols, len(uv.Items))
 				mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
 					for _, it := range uv.Items[i:end] {
-						s.unlockServiceCard(c, it, p)
+						s.unlockServiceCard(c, uv, it, p)
 					}
 					for pad := end - i; pad < cols; pad++ {
 						mygoui.Spacer(c)
@@ -79,23 +83,58 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 		})
 }
 
-// unlockServiceCard 绘制单个服务的解锁状态卡片与单项重测按钮。
-func (s *Shell) unlockServiceCard(c *mygoui.Context, it unlock.ItemResult, p theme.Palette) {
+// unlockServiceCard 绘制单个站点的连通状态卡片、固定到首页按钮与单项重测按钮。
+func (s *Shell) unlockServiceCard(c *mygoui.Context, uv app.UnlockView, it unlock.ItemResult, p theme.Palette) {
 	catLabel := locales.UnlockCatMedia()
-	if it.Category == unlock.CategoryAI {
+	switch it.Category {
+	case unlock.CategoryAI:
 		catLabel = locales.UnlockCatAI()
+	case unlock.CategoryCustom:
+		catLabel = locales.UnlockCatCustom()
 	}
 	badgeText, fg, bg := unlockBadge(it, p)
+	pinned := uv.IsPinned(it.ID)
+	pinIcon := icons.Pin
+	pinLabel := locales.UnlockPin()
+	pinVariant := ggbutton.Ghost
+	if pinned {
+		pinIcon = icons.PinFill
+		pinLabel = locales.UnlockUnpin()
+		pinVariant = ggbutton.Secondary
+	}
 
 	widget.Card(c, p).Grow(1).Padding(theme.SpaceM).Gap(theme.SpaceS).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
-			mygoui.Column(c).Grow(1).Gap(2).Children(func() {
+			mygoui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				mygoui.Text(c, it.Name).FontSize(theme.TextRow).FontWeight(600).
-					TextColor(p.Text).SingleLine()
-				mygoui.Text(c, catLabel).FontSize(theme.TextMicro).
-					TextColor(p.TextMuted).SingleLine()
+					TextColor(p.Text).SingleLine().Tooltip(it.URL)
+				sub := catLabel
+				if it.Custom && it.URL != "" {
+					sub = it.URL
+				}
+				mygoui.Text(c, sub).FontSize(theme.TextMicro).
+					TextColor(p.TextMuted).SingleLine().Tooltip(sub)
 			})
 			widget.Pill(c, p, badgeText, fg, bg, mygoui.Transparent)
+			if widget.CapsuleButton(c, "", pinVariant, ggbutton.IconXS,
+				buttonSkin(p),
+				ggbutton.Leading(pinIcon),
+				ggbutton.Name(pinLabel+" "+it.Name),
+				ggbutton.Tooltip(pinLabel),
+			).Clicked() {
+				_, err := s.app.ToggleUnlockPin(it.ID)
+				logUIFailure("切换站点首页固定失败", err)
+			}
+			if it.Custom {
+				if widget.CapsuleButton(c, "", ggbutton.Ghost, ggbutton.IconXS,
+					buttonSkin(p),
+					ggbutton.Leading(icons.Trash),
+					ggbutton.Name(locales.UnlockDeleteSite()+" "+it.Name),
+					ggbutton.Tooltip(locales.UnlockDeleteSite()),
+				).Clicked() {
+					logUIFailure("删除自定义站点失败", s.app.RemoveCustomUnlockSite(it.ID))
+				}
+			}
 		})
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
 			meta := unlockCardMeta(it)

@@ -67,11 +67,18 @@ func TestProxyFavoritesCanBeSearchedAndSelected(t *testing.T) {
 			if _, ok := tt.Access(locales.ProxiesRemoveFavorite(target)); !ok {
 				t.Fatalf("未找到匹配的收藏节点 %q", target)
 			}
-			if surface == uistate.ProxyDensityDetailed || surface == uistate.ProxyDensityCompact {
+			if surface == uistate.ProxyDensityDetailed {
 				label := proxyCardA11y(shell.app.Snapshot(), "GLOBAL", target)
-				card, ok := tt.AccessByRole(mygoui.RoleButton, label)
+				card, ok := tt.AccessByRole(mygoui.RoleOption, label)
 				if !ok {
-					t.Fatalf("找不到目标节点卡片：%q", label)
+					t.Fatalf("找不到目标节点行：%q", label)
+				}
+				r := card.Bounds
+				tt.ClickAt(r.X+r.W/4, r.Y+r.H/2)
+			} else if surface == uistate.ProxyDensityCompact {
+				card, ok := tt.AccessByRole(mygoui.RoleOption, target)
+				if !ok {
+					t.Fatalf("紧凑模式找不到目标节点项：%q", target)
 				}
 				r := card.Bounds
 				tt.ClickAt(r.X+r.W/4, r.Y+r.H/2)

@@ -40,7 +40,6 @@ func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
 		"代理组：🚀 节点选择",
 		"🇭🇰 香港 01 · IPLC",
 		"42 ms",
-		"测速",
 		"切换节点",
 		"当前订阅",
 		locales.HomeImportAction(),
@@ -73,6 +72,10 @@ func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Fatalf("缺少 %q；当前文本 %q", want, tt.Texts())
 		}
+	}
+	if btn, ok := tt.AccessByRole(mygoui.RoleButton, locales.ProxiesTestGroup()); !ok ||
+		btn.Disabled || btn.Bounds.W != btn.Bounds.H {
+		t.Fatalf("首页应有可操作的测速图标按钮：%+v", btn)
 	}
 }
 
@@ -277,7 +280,13 @@ func TestHomePage_ConnectedDashboardKeepsChartDocked(t *testing.T) {
 		Fraction: 0.213, Expire: "2026-12-13", ExpiringSoon: true, DaysLeft: 1,
 	}
 	chartLabel := locales.HomeVolumeChartSummary()
-	titles := []string{"系统信息", "当前订阅", "网络诊断"}
+	alignedRows := [][2]string{
+		{"系统信息", "当前订阅"},
+		{"系统信息", "网络诊断"},
+		{"系统版本", "公网出口 IP"},
+		{"内核版本", "归属地"},
+		{"进程资源", "站点连通性"},
+	}
 	statusLabel := locales.CoreReady() + " · Mihomo"
 	for _, size := range [][2]int{{1180, 760}, {900, 600}, {760, 640}} {
 		width, height := size[0], size[1]
@@ -292,18 +301,19 @@ func TestHomePage_ConnectedDashboardKeepsChartDocked(t *testing.T) {
 		if gutter := status.Y - plot.Y - plot.H; plot.H <= 0 || gutter < 0 || gutter > 45 {
 			t.Fatalf("%v 图表未贴靠状态栏上方，图表 %+v，状态栏 %+v", size, plot, status)
 		}
-		first, _ := tt.Find(titles[0])
-		for _, title := range titles[1:] {
-			box, ok := tt.Find(title)
-			if !ok || box.Y != first.Y {
-				t.Errorf("%v %q 与系统信息标题未对齐：%+v / %+v", size, title, first, box)
+		for _, row := range alignedRows {
+			left, leftOK := tt.Find(row[0])
+			right, rightOK := tt.Find(row[1])
+			if !leftOK || !rightOK || left.Y != right.Y {
+				t.Errorf("%v %q 与 %q 未对齐：%+v / %+v", size, row[0], row[1], left, right)
 			}
 		}
+		first, _ := tt.Find("系统信息")
 		tt.Scroll(float32(width)/2, first.Y+40, 0, 450)
 		if now, _ := tt.Find(chartLabel); now != plot {
 			t.Errorf("%v 滚轮移动了图表：%+v -> %+v", size, plot, now)
 		}
-		if now, _ := tt.Find(titles[0]); now != first {
+		if now, _ := tt.Find("系统信息"); now != first {
 			t.Errorf("%v 滚轮移动了首页卡片：%+v -> %+v", size, first, now)
 		}
 	}
@@ -350,7 +360,7 @@ func TestHomePage_NetDiagShowsIPAndSites(t *testing.T) {
 		Sites: []app.NetDiagSite{
 			{Name: "GitHub", Status: app.NetDiagReachable, DelayMs: 86},
 			{Name: "Google", Status: app.NetDiagReachable, DelayMs: 94},
-			{Name: "YouTube", Status: app.NetDiagReachable, DelayMs: 112},
+			{Name: "YouTube", Status: app.NetDiagReachable, DelayMs: 1490},
 			{Name: "Netflix", Status: app.NetDiagTimeout},
 		},
 	}
@@ -361,9 +371,10 @@ func TestHomePage_NetDiagShowsIPAndSites(t *testing.T) {
 		"中国香港",
 		"14:30 检测",
 		"可达",
+		"较慢",
 		"86 ms",
 		"94 ms",
-		"112 ms",
+		"1490 ms",
 		"超时",
 	} {
 		if !tt.HasText(want) {
@@ -389,5 +400,35 @@ func TestHomePage_ModeFailureClearsPendingAndShowsBadge(t *testing.T) {
 	}
 	if !tt.HasText("切换失败") {
 		t.Fatalf("缺少模式切换失败徽标；当前文本 %q", tt.Texts())
+	}
+}
+
+func TestHomeStatusBar_ShowsVersionAtBottomRight(t *testing.T) {
+	snap := layoutSnapshot()
+	snap.Settings.AppVersion = "0.1.0"
+	tt := newTester(t, snap)
+
+	statusRect, ok := tt.Find(locales.CoreReady() + " · Mihomo")
+	if !ok {
+		t.Fatalf("缺少底部状态栏核心状态文本；当前文本 %q", tt.Texts())
+	}
+	verRect, ok := tt.Find("v0.1.0")
+	if !ok {
+		t.Fatalf("缺少底部版本号 v0.1.0；当前文本 %q", tt.Texts())
+	}
+	statusMidY := statusRect.Y + statusRect.H/2
+	verMidY := verRect.Y + verRect.H/2
+	if diff := verMidY - statusMidY; diff < -1 || diff > 1 {
+		t.Fatalf("版本号未与底部状态栏对齐：status=%+v ver=%+v", statusRect, verRect)
+	}
+	if verRect.X <= 1180/2 || verRect.X+verRect.W > 1180.5 {
+		t.Fatalf("版本号未位于右下角：%+v", verRect)
+	}
+
+	emptySnap := layoutSnapshot()
+	emptySnap.Settings.AppVersion = ""
+	ttEmpty := newTester(t, emptySnap)
+	if !ttEmpty.HasText("dev") {
+		t.Fatalf("空版本号时应回退显示 dev；当前文本 %q", ttEmpty.Texts())
 	}
 }
