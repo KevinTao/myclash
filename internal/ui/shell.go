@@ -26,10 +26,11 @@ import (
 
 // Shell 是主窗口的骨架：顶部工具栏 + 标签导航 + 内容区。
 type Shell struct {
-	app    *app.App
-	router *mygoui.Router
-	// renderedPage 记录上一帧使用的主页面，用于释放离页后失效的数据引用。
-	renderedPage string
+	app            *app.App
+	router         *mygoui.Router
+	pageTransition pageTransition
+	// pageMotion 随正在构建的页面传给工具栏和主体容器。
+	pageMotion pageMotion
 
 	// importDlg 是订阅导入对话框的界面状态，只在主线程读写。
 	importDlg dialog.Import
@@ -185,8 +186,9 @@ func (s *Shell) Attach(win *mygo.Window) {
 	if win == nil {
 		s.setVisibleSamplers(false, false)
 		s.earthGeo = earthGeoCache{}
-		s.releasePageData(s.renderedPage)
-		s.renderedPage = ""
+		s.releasePageData(s.pageTransition.incoming.path)
+		s.releasePageData(s.pageTransition.outgoing.path)
+		s.pageTransition = pageTransition{}
 	}
 }
 
@@ -260,6 +262,7 @@ func (s *Shell) View(c *mygoui.Context) {
 	visible := !c.WindowHidden()
 	path := routeFor(s.router.Path()).Path
 	onHome := path == "/"
+	moduleCamera := animatePageEarthCamera(root, onHome)
 	s.setVisibleSamplers(
 		visible && path == "/connections",
 		visible && s.win != nil && onHome && snap.Home.Profile.HasProfile,
@@ -279,14 +282,14 @@ func (s *Shell) View(c *mygoui.Context) {
 	homeDashboard := connected && onHome && snap.Home.Profile.HasProfile
 	// 地球是整个窗口的背景，重绘跟随窗口可见状态，避免切页后退回偶发的数据刷新。
 	root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, visible, geoScene)
+		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, moduleCamera, visible, geoScene)
 	})
 	root.Children(func() {
 		s.topbar(c, snap, p)
 		if s.tunGuideOpen && !homeDashboard {
 			s.tunGuide(c, p)
 		}
-		s.content(c, snap, p)
+		s.content(c, snap, p, path)
 		s.homeStatusBar(c, snap, p)
 	})
 	s.overlay(c, snap)
@@ -300,9 +303,9 @@ func isProxyConnected(snap app.Snapshot) bool {
 // paintWindowBackdrop 绘制带预设光色的 3D 地球，着色器或贴图不可用时回退到静态底图。
 func (s *Shell) paintWindowBackdrop(
 	pt *mygoui.Painter, r mygoui.Rect, p theme.Palette, sunColor mygoui.Color,
-	connected bool, connectProgress float32, animateEarth bool, geo earthGeoScene,
+	connected bool, connectProgress, moduleCamera float32, animateEarth bool, geo earthGeoScene,
 ) {
-	if !testing.Testing() && s.earth.draw(pt, r, sunColor, connectProgress, animateEarth, geo) {
+	if !testing.Testing() && s.earth.draw(pt, r, sunColor, connectProgress, moduleCamera, animateEarth, geo) {
 		return
 	}
 	if img := assets.Backdrop(connected); img != nil {
@@ -386,33 +389,29 @@ func (s *Shell) returnFromSettings() {
 	s.Navigate("/")
 }
 
-// content 绘制与顶栏、导航栏共享同一玻璃底布的页面区域。
-func (s *Shell) content(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	mygoui.Column(c).Grow(1).AlignItems(mygoui.Stretch).Children(func() {
-		s.page(c, snap, p)
-	})
-}
-
 // pageToolbar 绘制页面标题栏：标题、左侧动作、弹性空隙、右侧动作。
 func (s *Shell) pageToolbar(c *mygoui.Context, p theme.Palette, title string, left, right func()) {
+	offset := s.pageMotion.side(c)
 	mygoui.Row(c).
 		Height(theme.ToolbarHeight).
 		Padding(0, theme.SpaceXL).
 		Gap(theme.SpaceM).
 		AlignItems(mygoui.Center).
 		Children(func() {
-			mygoui.Text(c, title).
-				FontSize(theme.TextRow).
-				FontWeight(600).
-				LetterSpacing(-0.065).
-				TextColor(p.TextMuted).
-				SingleLine()
-			if left != nil {
-				left()
-			}
+			mygoui.Row(c).Gap(theme.SpaceM).Translate(-offset, 0).Children(func() {
+				mygoui.Text(c, title).
+					FontSize(theme.TextRow).
+					FontWeight(600).
+					LetterSpacing(-0.065).
+					TextColor(p.TextMuted).
+					SingleLine()
+				if left != nil {
+					left()
+				}
+			})
 			mygoui.Spacer(c)
 			if right != nil {
-				right()
+				mygoui.Row(c).Gap(theme.SpaceM).Translate(offset, 0).Children(right)
 			}
 		})
 }
@@ -428,16 +427,9 @@ func (s *Shell) pageShell(
 	})
 }
 
-// page 按当前路由绘制页面。已实现的页面走各自函数，其余走统一占位。
-func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	r := routeFor(s.router.Path())
-	if s.renderedPage != r.Path {
-		s.releasePageData(s.renderedPage)
-		s.renderedPage = r.Path
-	}
-	switch r.Path {
-	case "/":
-		s.homePage(c, snap, p)
+// page 绘制首页以外的模块，未实现的页面使用统一占位。
+func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette, path string) {
+	switch path {
 	case "/proxies":
 		s.proxiesPage(c, snap, p)
 	case "/profiles":
@@ -447,7 +439,7 @@ func (s *Shell) page(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	case "/settings":
 		s.settingsPage(c, snap, p)
 	default:
-		s.obsOrPlaceholderPage(c, p, snap, r)
+		s.obsOrPlaceholderPage(c, p, snap, routeFor(path))
 	}
 }
 

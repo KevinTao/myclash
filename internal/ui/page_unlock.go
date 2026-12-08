@@ -62,6 +62,7 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 	} else if w < 1120 {
 		cols = 2
 	}
+	offset := s.pageMotion.side(c)
 	mygoui.Scroll(c).
 		Grow(1).
 		Padding(theme.PagePaddingY, theme.PagePaddingX, theme.PagePaddingBottom, theme.PagePaddingX).
@@ -72,8 +73,15 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 			for i := 0; i < len(uv.Items); i += cols {
 				end := min(i+cols, len(uv.Items))
 				mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
-					for _, it := range uv.Items[i:end] {
-						s.unlockServiceCard(c, uv, it, p)
+					for col, it := range uv.Items[i:end] {
+						x := offset
+						switch {
+						case cols > 1 && col == 0:
+							x = -offset
+						case col < cols-1:
+							x = 0
+						}
+						s.unlockServiceCard(c, uv, it, p, x)
 					}
 					for pad := end - i; pad < cols; pad++ {
 						mygoui.Spacer(c)
@@ -84,7 +92,7 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 }
 
 // unlockServiceCard 绘制单个站点的连通状态卡片、固定到首页按钮与单项重测按钮。
-func (s *Shell) unlockServiceCard(c *mygoui.Context, uv app.UnlockView, it unlock.ItemResult, p theme.Palette) {
+func (s *Shell) unlockServiceCard(c *mygoui.Context, uv app.UnlockView, it unlock.ItemResult, p theme.Palette, offset float32) {
 	catLabel := locales.UnlockCatMedia()
 	switch it.Category {
 	case unlock.CategoryAI:
@@ -103,7 +111,7 @@ func (s *Shell) unlockServiceCard(c *mygoui.Context, uv app.UnlockView, it unloc
 		pinVariant = ggbutton.Secondary
 	}
 
-	widget.Card(c, p).Grow(1).Padding(theme.SpaceM).Gap(theme.SpaceS).Children(func() {
+	widget.Card(c, p).Grow(1).Padding(theme.SpaceM).Gap(theme.SpaceS).Translate(offset, 0).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
 			mygoui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				mygoui.Text(c, it.Name).FontSize(theme.TextRow).FontWeight(600).

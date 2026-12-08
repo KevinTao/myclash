@@ -119,10 +119,12 @@ const proxiesBreadcrumbSep = " › "
 func (s *Shell) proxiesPage(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	s.proxies.prune(snap.Proxies.Groups)
 	s.updateProxyNarrow(c)
-	s.syncLocateState(c, snap)
-	s.syncProxyNav(snap)
-	s.syncAllScopeSearch(snap)
-	s.proxiesShortcuts(c)
+	if !s.pageMotion.leaving {
+		s.syncLocateState(c, snap)
+		s.syncProxyNav(snap)
+		s.syncAllScopeSearch(snap)
+		s.proxiesShortcuts(c)
+	}
 	s.pageShell(c, p, locales.NavProxies(), func() {
 		s.proxiesSearch(c, snap, p)
 	}, func() {
@@ -275,7 +277,7 @@ func (s *Shell) proxiesSearch(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 	s.proxies.searchFocused = field.Focused()
 	// 空态（启动中/失败/无订阅）没有组栏也没有头部下拉，Esc 不注册退出焦点，
 	// 免得把焦点请求挂到一个永远不出现的控件上。
-	if s.proxies.searchFocused && len(snap.Proxies.Groups) > 0 {
+	if !s.pageMotion.leaving && s.proxies.searchFocused && len(snap.Proxies.Groups) > 0 {
 		c.OnWindowShortcut(0, mygoui.KeyEscape, func() { s.leaveProxySearch(c) })
 	}
 	if s.filter != before {
@@ -396,7 +398,9 @@ func (s *Shell) proxiesTestAllButton(
 // 不画组栏，工作台占满宽度，并从头部下拉切换组。
 func (s *Shell) proxiesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if snap.Run.Phase == app.PhaseFailed || len(snap.Proxies.Groups) == 0 {
-		s.proxiesEmpty(c, snap, p)
+		mygoui.Column(c).Fill().Translate(s.pageMotion.list(c), 0).Children(func() {
+			s.proxiesEmpty(c, snap, p)
+		})
 		return
 	}
 	s.updateProxyNarrow(c)

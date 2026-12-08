@@ -92,6 +92,7 @@ func (s *Shell) rulesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette)
 		Fill().
 		Padding(theme.SpaceM, theme.PagePaddingX, theme.PagePaddingBottom).
 		Gap(theme.SpaceM).
+		Translate(s.pageMotion.list(c), 0).
 		Children(func() {
 			if snap.Rules.Error != "" {
 				s.rulesErrorBanner(c, snap.Rules.Error, p)

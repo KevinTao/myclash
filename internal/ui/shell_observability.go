@@ -16,7 +16,7 @@ func (s *Shell) obsNotReadyEmpty(
 	c *mygoui.Context, snap app.Snapshot, p theme.Palette,
 	pageIcon *mygoui.SVG, onViewLogs func(),
 ) {
-	mygoui.Column(c).Fill().Center().Padding(theme.SpaceXL).Children(func() {
+	mygoui.Column(c).Fill().Center().Padding(theme.SpaceXL).Translate(s.pageMotion.list(c), 0).Children(func() {
 		switch {
 		case !snap.Home.Profile.HasProfile:
 			widget.EmptyState(c, p, pageIcon,

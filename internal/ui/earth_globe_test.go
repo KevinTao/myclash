@@ -40,7 +40,7 @@ func TestEarthShader_CompilesAndRenders(t *testing.T) {
 		var g earthGlobeRenderer
 		view := func(c *mygoui.Context) {
 			mygoui.Box(c).Fill().Draw(func(pt *mygoui.Painter, rect mygoui.Rect) {
-				if !g.draw(pt, rect, theme.PresetLightColor(theme.PresetDefault), connect, false, earthGeoScene{}) {
+				if !g.draw(pt, rect, theme.PresetLightColor(theme.PresetDefault), connect, 0, false, earthGeoScene{}) {
 					t.Error("earthGlobeRenderer.draw 返回 false")
 				}
 			})
@@ -76,7 +76,7 @@ func TestEarthShader_CompilesAndRenders(t *testing.T) {
 			var g earthGlobeRenderer
 			view := func(c *mygoui.Context) {
 				mygoui.Box(c).Fill().Draw(func(pt *mygoui.Painter, rect mygoui.Rect) {
-					g.draw(pt, rect, theme.PresetLightColor(theme.PresetDefault), tc.connect, false, tc.geo)
+					g.draw(pt, rect, theme.PresetLightColor(theme.PresetDefault), tc.connect, 0, false, tc.geo)
 				})
 			}
 			tt := mygoui.NewTester(view, 1180, 760)
@@ -107,7 +107,7 @@ func TestEarthShader_PresetChangesDirectionalLighting(t *testing.T) {
 			sunColor := theme.PresetLightColor(theme.PresetNeon)
 			tt := mygoui.NewTester(func(c *mygoui.Context) {
 				mygoui.Box(c).Fill().Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-					if !g.draw(pt, r, sunColor, mode.connect, false, earthGeoScene{}) {
+					if !g.draw(pt, r, sunColor, mode.connect, 0, false, earthGeoScene{}) {
 						t.Fatal("地球着色器无法绘制")
 					}
 				})
@@ -147,7 +147,7 @@ func TestEarthShader_SunColorTransition(t *testing.T) {
 		root := mygoui.Column(c).Fill()
 		shown = animateEarthSunColor(root, target)
 		root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-			g.draw(pt, r, shown, 0, false, earthGeoScene{})
+			g.draw(pt, r, shown, 0, 0, false, earthGeoScene{})
 		})
 	}, 120, 80)
 	sample := func() [3]int {

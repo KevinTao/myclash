@@ -208,7 +208,7 @@ func (s *Shell) connsBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette)
 		Padding(theme.SpaceM, theme.PagePaddingX, theme.PagePaddingBottom).
 		Gap(theme.SpaceM).
 		Children(func() {
-			connsStatsStrip(c, snap.Conns.Stats, p)
+			connsStatsStrip(c, snap.Conns.Stats, p, s.pageMotion.side(c))
 			if snap.Conns.Error != "" {
 				s.connsErrorBanner(c, snap.Conns.Error, p)
 			}
@@ -217,21 +217,22 @@ func (s *Shell) connsBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette)
 }
 
 // connsStatsStrip 绘制全球唯一 4 项汇总统计卡，不受筛选词或已关闭切换影响。
-func connsStatsStrip(c *mygoui.Context, st app.ConnectionStats, p theme.Palette) {
+func connsStatsStrip(c *mygoui.Context, st app.ConnectionStats, p theme.Palette, offset float32) {
 	mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
-		connStatCard(c, p, locales.ConnsStatActive(), strconv.Itoa(st.ActiveCount))
-		connStatCard(c, p, locales.ConnsStatDownSpeed(), firstOrDash(st.DownloadSpeedText))
-		connStatCard(c, p, locales.ConnsStatUpSpeed(), firstOrDash(st.UploadSpeedText))
-		connStatCard(c, p, locales.ConnsStatMemory(), firstOrDash(st.MemoryText))
+		connStatCard(c, p, locales.ConnsStatActive(), strconv.Itoa(st.ActiveCount), -offset)
+		connStatCard(c, p, locales.ConnsStatDownSpeed(), firstOrDash(st.DownloadSpeedText), -offset)
+		connStatCard(c, p, locales.ConnsStatUpSpeed(), firstOrDash(st.UploadSpeedText), offset)
+		connStatCard(c, p, locales.ConnsStatMemory(), firstOrDash(st.MemoryText), offset)
 	})
 }
 
 // connStatCard 渲染连接统计栏中的单个数值摘要卡片。
-func connStatCard(c *mygoui.Context, p theme.Palette, label, value string) {
+func connStatCard(c *mygoui.Context, p theme.Palette, label, value string, offset float32) {
 	widget.Card(c, p).
 		Grow(1).
 		Padding(theme.SpaceS+2, theme.SpaceM).
 		Gap(theme.SpaceHair).
+		Translate(offset, 0).
 		Children(func() {
 			mygoui.Text(c, label).
 				FontSize(theme.TextMicro).
@@ -278,7 +279,7 @@ func (s *Shell) connsTableWrap(c *mygoui.Context, vm app.ConnectionsVM, p theme.
 	listState := &s.connsList
 	listState.KeepOffset = true
 
-	mygoui.Column(c).Grow(1).Children(func() {
+	mygoui.Column(c).Grow(1).Translate(s.pageMotion.list(c), 0).Children(func() {
 		widget.Table(c, p, listState, widget.TableOptions{
 			Columns:     cols,
 			Rows:        len(vm.Rows),

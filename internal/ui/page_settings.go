@@ -43,14 +43,16 @@ func (s *Shell) settingsPage(c *mygoui.Context, snap app.Snapshot, p theme.Palet
 	s.pageShell(c, p, locales.NavSettings(), nil, func() {
 		s.settingsSearchBar(c, p)
 	}, func() {
-		c.OnWindowShortcut(mygoui.Cmd, mygoui.KeyK, func() { s.settings.searchFocus.Focus(c) })
+		if !s.pageMotion.leaving {
+			c.OnWindowShortcut(mygoui.Cmd, mygoui.KeyK, func() { s.settings.searchFocus.Focus(c) })
+		}
 		if narrow {
 			s.settingsNarrowBody(c, snap, p)
 			return
 		}
 		mygoui.Row(c).Grow(1).AlignItems(mygoui.Stretch).Children(func() {
 			s.settingsRail(c, p)
-			s.settingsContentScroll(c, snap, p)
+			s.settingsContentScroll(c, snap, p, s.pageMotion.side(c))
 		})
 	})
 }
@@ -78,7 +80,7 @@ func (s *Shell) settingsSearchBar(c *mygoui.Context, p theme.Palette) {
 
 // settingsNarrowBody 在窄窗下把左侧分组栏折叠为顶部横向分组行。
 func (s *Shell) settingsNarrowBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
-	mygoui.Column(c).Grow(1).Children(func() {
+	mygoui.Column(c).Grow(1).Translate(s.pageMotion.side(c), 0).Children(func() {
 		mygoui.Row(c).
 			Padding(theme.SpaceS, theme.PagePaddingX).
 			Gap(theme.SpaceXS).
@@ -91,7 +93,7 @@ func (s *Shell) settingsNarrowBody(c *mygoui.Context, snap app.Snapshot, p theme
 					}
 				}
 			})
-		s.settingsContentScroll(c, snap, p)
+		s.settingsContentScroll(c, snap, p, 0)
 	})
 }
 
@@ -109,6 +111,7 @@ func (s *Shell) settingsRail(c *mygoui.Context, p theme.Palette) {
 
 	mygoui.Column(c).
 		Padding(theme.PagePaddingY, theme.SpaceS, theme.SpaceL, theme.SpaceL).
+		Translate(-s.pageMotion.side(c), 0).
 		Children(func() {
 			rail := ggsidebar.NewSections(c, &s.settings.railIdx, []ggsidebar.Section{
 				{Title: locales.SettingsGroupsTitle(), Items: items},
@@ -137,11 +140,12 @@ func (s *Shell) settingsRail(c *mygoui.Context, p theme.Palette) {
 }
 
 // settingsContentScroll 绘制右侧滚动内容区（搜索结果或当前分组）。
-func (s *Shell) settingsContentScroll(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
+func (s *Shell) settingsContentScroll(c *mygoui.Context, snap app.Snapshot, p theme.Palette, offset float32) {
 	mygoui.Scroll(c).
 		Grow(1).
 		Padding(theme.PagePaddingY, theme.SpaceXL, theme.PagePaddingBottom, theme.PagePaddingX).
 		Gap(theme.SpaceL).
+		Translate(offset, 0).
 		Children(func() {
 			if s.settings.query != "" {
 				s.settingsSearchResults(c, p)

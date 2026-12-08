@@ -42,8 +42,9 @@ func TestLogsPage_ReleasesRowCallbacksOnNavigation(t *testing.T) {
 
 	shell.Navigate("/rules")
 	tt.Frame()
+	tt.Advance(pageExitDuration + time.Second/60)
 	if shell.logsList.Key != nil || shell.logsList.Label != nil {
-		t.Fatal("离开日志页后不应继续引用旧日志")
+		t.Fatal("日志页离场动画结束后不应继续引用旧日志")
 	}
 
 	shell.Navigate("/logs")

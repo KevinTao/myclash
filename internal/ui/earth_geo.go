@@ -484,7 +484,10 @@ func resolveHorizonRouteLayout(
 		const maxFrontAz = 68 * deg
 
 		marginX := max(52.0, float64(r.W)*0.12)
-		maxSafeX := max(0.08, (float64(r.W)*0.5-marginX)/float64(projection.radius))
+		// 切页时球心会偏离窗口中线，按较近的边缘留出标点空间。
+		centerX := float64(projection.centerX - r.X)
+		halfVisibleWidth := min(centerX, float64(r.W)-centerX)
+		maxSafeX := max(0.08, (halfVisibleWidth-marginX)/float64(projection.radius))
 
 		elHigh := 74 * deg
 		elLow := 52 * deg

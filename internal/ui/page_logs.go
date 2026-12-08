@@ -147,6 +147,7 @@ func (s *Shell) logsBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) 
 		Fill().
 		Padding(theme.SpaceM, theme.PagePaddingX, theme.PagePaddingBottom).
 		Gap(theme.SpaceS).
+		Translate(s.pageMotion.list(c), 0).
 		Children(func() {
 			if snap.Logs.Source != app.LogSourceApp &&
 				(snap.Logs.StreamError != "" || snap.Logs.Reconnecting) {

@@ -41,6 +41,7 @@ const (
 func (s *Shell) proxiesWorkbench(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	group, ok := activeGroup(snap.Proxies)
 	card := ggcard.New(c, cardSkin(p), ggcard.Small(true))
+	card.Translate(s.pageMotion.side(c), 0)
 	card.Grow(1).Shrink(1).MinWidth(0).MinHeight(0).Padding(8, 12, 10, 12).Gap(6).Clip().Children(func() {
 		if !ok {
 			return

@@ -469,7 +469,7 @@ func (g *earthGlobeRenderer) stepYaw(now time.Time, geo earthGeoScene) (float32,
 // draw 在矩形 r 内绘制 3D 地球背景及其上的 IP/中转节点与发光连线；
 // 若着色器或贴图不可用返回 false 以回退静态底图。
 func (g *earthGlobeRenderer) draw(
-	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect float32, animate bool, geo earthGeoScene,
+	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect, moduleCamera float32, animate bool, geo earthGeoScene,
 ) bool {
 	prog, u := compiledEarthShader()
 	if prog == nil {
@@ -512,6 +512,7 @@ func (g *earthGlobeRenderer) draw(
 	} else {
 		g.frameTarget = earthPose{}
 	}
+	pose = frameModuleEarth(pose, r, moduleCamera)
 	if g.values == nil {
 		g.values = prog.NewValues()
 	}

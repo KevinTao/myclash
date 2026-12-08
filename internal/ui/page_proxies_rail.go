@@ -21,7 +21,7 @@ func (s *Shell) proxiesRail(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 	selectedIdx := groupIndex(groups, snap.Proxies.ActiveGroup)
 	s.syncRailSelection(snap)
 
-	host := mygoui.Column(c).Width(theme.ProxiesRailWidth).MinHeight(0)
+	host := mygoui.Column(c).Width(theme.ProxiesRailWidth).MinHeight(0).Translate(-s.pageMotion.side(c), 0)
 	maxH := s.railTableHeight(host)
 	host.Children(func() {
 		cols := []ggtable.Column{
