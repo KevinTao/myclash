@@ -99,8 +99,8 @@ func TestQuickPanel_ForcesDeepSpaceThemeWithoutGlobe(t *testing.T) {
 	if !dark {
 		t.Fatal("浅色外观下快捷面板应强制深空主题")
 	}
-	if !shell.earth.start.IsZero() || shell.earth.values != nil {
-		t.Fatalf("快捷面板不应绘制地球：start=%v values=%v", shell.earth.start, shell.earth.values)
+	if shell.earth.yawInitialized || shell.earth.values != nil {
+		t.Fatalf("快捷面板不应绘制地球：yawInitialized=%v values=%v", shell.earth.yawInitialized, shell.earth.values)
 	}
 	if shell.homeConnectProgress != 0 {
 		t.Fatalf("快捷面板不应推进首页连接动画：%v", shell.homeConnectProgress)

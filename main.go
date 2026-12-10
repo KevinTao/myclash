@@ -80,6 +80,8 @@ func main() {
 
 	mygo.Theme.SetSource(mygo.ThemeDark)
 	setupRuntime(a)
+	// 轻量模式会销毁主窗口，托盘仍需运行以便重新打开窗口。
+	mygo.App.OnWindowAllClosed(func() {})
 	wireQuit(a, shell)
 	mygo.App.WhenReady(func() { setupWindow(a, shell) })
 
@@ -206,17 +208,16 @@ func helperSourcePath() string {
 // createMainWindow 按统一窗口参数创建主窗口并挂载焦/失焦与关闭拦截回调。
 func createMainWindow(a *app.App, shell *appui.Shell, hidden bool) *mygo.Window {
 	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:         "MyClash",
-		Width:         1180,
-		Height:        760,
-		MinWidth:      900,
-		MinHeight:     600,
-		StateKey:      "main",
-		Hidden:        hidden,
-		Transparent:   true,
-		Vibrancy:      mygo.VibrancyGlass,
-		TitleBarStyle: mygo.TitleBarHiddenInset,
-		Content:       mygoui.View(shell.View),
+		Title:           "MyClash",
+		Width:           1180,
+		Height:          760,
+		MinWidth:        900,
+		MinHeight:       600,
+		StateKey:        "main",
+		Hidden:          hidden,
+		BackgroundColor: "#050813",
+		TitleBarStyle:   mygo.TitleBarHiddenInset,
+		Content:         mygoui.View(shell.View),
 	})
 	shell.Attach(win)
 	a.Attach(win)

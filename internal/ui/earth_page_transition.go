@@ -6,17 +6,41 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 )
 
-const earthPageCameraDuration = 440 * time.Millisecond
+const (
+	earthPageCameraDuration = 440 * time.Millisecond
+	earthTakeoverDuration   = 850 * time.Millisecond
+)
 
-// animatePageEarthCamera 在首页与模块页构图之间过渡，所有模块共用一个目标。
-func animatePageEarthCamera(root mygoui.Element, onHome bool) float32 {
-	target := float32(0)
-	if !onHome {
-		target = 1
+// earthTween holds a window-scoped animation so hiding can discard its pending frames.
+type earthTween struct {
+	ready    bool
+	start    time.Time
+	from, to float32
+}
+
+// advance samples the current pose before redirecting and reports whether another frame is needed.
+func (a *earthTween) advance(now time.Time, target float32, duration time.Duration, ease mygoui.Easing, instant bool) (float32, bool) {
+	if !a.ready || instant {
+		*a = earthTween{ready: true, from: target, to: target}
+		return target, false
 	}
-	return root.AnimateWith("earth-page-camera", target, earthPageCameraDuration, func(t float32) float32 {
-		return t * t * (3 - 2*t)
-	})
+	value := a.to
+	if !a.start.IsZero() {
+		p := clamp01(float32(now.Sub(a.start).Seconds() / duration.Seconds()))
+		value = lerp32(a.from, a.to, ease(p))
+		if p == 1 {
+			a.start = time.Time{}
+		}
+	}
+	if target != a.to {
+		a.from, a.to, a.start = value, target, now
+	}
+	return value, !a.start.IsZero()
+}
+
+// earthPageEase 保留既有首页与模块镜头之间的平滑缓动。
+func earthPageEase(t float32) float32 {
+	return t * t * (3 - 2*t)
 }
 
 // frameModuleEarth 将地球退到模块内容后方。以球体顶点为基准，

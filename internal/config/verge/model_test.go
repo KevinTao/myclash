@@ -151,3 +151,40 @@ func TestAutoCloseConnection_DefaultsAndRoundTrip(t *testing.T) {
 		t.Fatalf("未写入 auto_close_connection: false：%s", raw)
 	}
 }
+
+func TestSave_EarthRotationDisablePersistsAcrossSubsequentSaves(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "verge.yaml")
+	cfg := verge.Default()
+	cfg.EnableEarthRotation = true
+	cfg.ReduceMotion = true
+	if err := verge.Save(path, cfg); err != nil {
+		t.Fatalf("Save true: %v", err)
+	}
+	cfg.EnableEarthRotation = false
+	cfg.ReduceMotion = false
+	if err := verge.Save(path, cfg); err != nil {
+		t.Fatalf("Save false: %v", err)
+	}
+
+	// 模拟随后切换组件风格（重新 Load 并保存）：地球自转与减少动态效果必须保持关闭。
+	reloaded, err := verge.Load(path)
+	if err != nil {
+		t.Fatalf("Load after disable: %v", err)
+	}
+	if reloaded.EnableEarthRotation || reloaded.ReduceMotion {
+		t.Fatalf("关闭开关后重新加载仍为 true：EnableEarthRotation=%v ReduceMotion=%v", reloaded.EnableEarthRotation, reloaded.ReduceMotion)
+	}
+	reloaded.GlassStyle = verge.GlassStyleLens
+	if err := verge.Save(path, reloaded); err != nil {
+		t.Fatalf("Save glass style: %v", err)
+	}
+	final, err := verge.Load(path)
+	if err != nil {
+		t.Fatalf("Load final: %v", err)
+	}
+	if final.EnableEarthRotation || final.ReduceMotion || final.GlassStyle != verge.GlassStyleLens {
+		t.Fatalf("切换组件风格后状态异常：EnableEarthRotation=%v ReduceMotion=%v GlassStyle=%q", final.EnableEarthRotation, final.ReduceMotion, final.GlassStyle)
+	}
+}

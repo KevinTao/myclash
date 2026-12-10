@@ -144,8 +144,7 @@ func TestApplySysproxy_WritesAndClearsMarker(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	a := New()
-	a.schedule = func(*App) {}
+	a := newTestApp()
 	a.SetDataDir(dir)
 	f := &fakeProxy{done: make(chan struct{}, 4)}
 	a.SetSysproxy(f, "127.0.0.1", 7897)

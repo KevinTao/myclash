@@ -251,6 +251,35 @@ func TestDisableTun_KernelFailureDegradesWithTunOff(t *testing.T) {
 	}
 }
 
+func TestDisableTun_VerifiedActiveAfterRollback(t *testing.T) {
+	t.Parallel()
+
+	f := newRuntimeModeFixture(t)
+	withVerifyTun(f)
+	if err := f.app.switchRuntimeMode(context.Background(), ModeService); err != nil {
+		t.Fatalf("切服务模式: %v", err)
+	}
+	if err := f.app.enableTunBlocking(context.Background()); err != nil {
+		t.Fatalf("开启 TUN: %v", err)
+	}
+	f.app.flush()
+	f.app.mu.Lock()
+	f.app.tunVerifyBudget = time.Nanosecond
+	f.app.mu.Unlock()
+	f.embedCli.configs = &client.Configs{Tun: client.TunConfig{Enable: true}}
+	if err := f.app.disableTunBlocking(context.Background()); err == nil {
+		t.Fatal("关闭核实失败应返回错误")
+	}
+	f.app.flush()
+	tun := f.app.Snapshot().System.Tun
+	if !tun.Active || tun.Interface != "utun3" || tun.Starting || tun.FailureKind != TunFailureVerify {
+		t.Fatalf("回滚核实仍接管时应保留实际状态：%+v", tun)
+	}
+	if !tunMarkerExists(t, f.dir) {
+		t.Fatal("仍接管时应保留 TUN 标记")
+	}
+}
+
 func TestEnableTun_SingleFlight(t *testing.T) {
 	t.Parallel()
 

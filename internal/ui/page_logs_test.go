@@ -2,9 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
+	"weak"
 
 	mygoui "github.com/egoist/mygo/ui"
 
@@ -52,6 +54,52 @@ func TestLogsPage_ReleasesRowCallbacksOnNavigation(t *testing.T) {
 	if !tt.HasText("日志测试") || shell.logsList.Key == nil || shell.logsList.Label == nil {
 		t.Fatal("返回日志页后应重新绑定行数据")
 	}
+}
+
+func TestLogsPage_NavigationLetsOldSnapshotBeCollected(t *testing.T) {
+	snap := layoutSnapshot()
+	snap.Settings.Config.ReduceMotion = true
+	snap.Logs.Source = app.LogSourceApp
+	snap.Logs.Paused = true
+	snap.Logs.Entries = make([]app.LogEntryVM, 5000)
+	for i := range snap.Logs.Entries {
+		snap.Logs.Entries[i] = app.LogEntryVM{Seq: uint64(i + 1), Message: "旧日志"}
+	}
+	rows := weak.Make(&snap.Logs.Entries[0])
+	shell := New(app.NewWithState(snap))
+	snap.Logs.Entries = nil
+	shell.Navigate("/logs")
+	tt := mygoui.NewTester(shell.View, 900, 600)
+	if !tt.HasText("旧日志") {
+		t.Fatal("应已显示旧日志")
+	}
+	shell.logsList.ScrollTo(200, mygoui.Start)
+	tt.Frame()
+	first, _ := shell.logsList.Visible()
+	if first != 200 {
+		t.Fatalf("预期首个可见行 %d，得到 %d", 200, first)
+	}
+
+	shell.Navigate("/settings")
+	tt.Frame()
+	tt.Advance(pageFadeDuration + time.Second/60)
+	shell.Navigate("/logs")
+	tt.Frame()
+	tt.Advance(pageFadeDuration + time.Second/60)
+	if restored, _ := shell.logsList.Visible(); restored != first {
+		t.Fatalf("返回日志页应从行 %d 继续，得到 %d", first, restored)
+	}
+	shell.Navigate("/settings")
+	tt.Frame()
+	tt.Advance(pageFadeDuration + time.Second/60)
+	shell.app.ClearLogs()
+	shell.app.FlushForTest()
+	tt.Frame()
+	runtime.GC()
+	if rows.Value() != nil {
+		t.Fatal("离开日志页并清空快照后，列表仍持有旧数据")
+	}
+	runtime.KeepAlive(tt)
 }
 
 func TestLogsPage_ToolbarBannersPauseClearOrderAndAll4EmptyStates(t *testing.T) {

@@ -78,7 +78,7 @@ func TestEarthGeo_HorizonPreservesScaleAndFitsTranspacificRoute(t *testing.T) {
 		{W: 760, H: 580},
 		{W: 1180, H: 560},
 	} {
-		horizon := computeEarthPose(r, 1, 0, 0)
+		horizon := computeEarthPose(r, 1, 0)
 		frame, ok := frameEarthRoute(horizon, scene)
 		if !ok {
 			t.Fatal("已连接航线应计算地平线朝向")
@@ -126,7 +126,7 @@ func TestEarthGeo_HorizonPreservesScaleAndFitsTranspacificRoute(t *testing.T) {
 	var shortCache earthGeoCache
 	shortScene := shortCache.collectEarthGeoScene(shortSnap, "上网", "")
 	rDef := mygoui.Rect{W: 1180, H: 760}
-	shortFrame, ok := frameEarthRoute(computeEarthPose(rDef, 1, 0, 0), shortScene)
+	shortFrame, ok := frameEarthRoute(computeEarthPose(rDef, 1, 0), shortScene)
 	if !ok {
 		t.Fatal("近距离航线应计算地平线朝向")
 	}
@@ -180,7 +180,7 @@ func TestEarthGeo_CollectsRegionsAndProjectsAccurately(t *testing.T) {
 	}
 
 	// 验证初始 Yaw 对准当前 IP 经度时，当前 IP 位于水平正中（x == centerX）。
-	pose := computeEarthPose(mygoui.Rect{X: 0, Y: 0, W: 1000, H: 600}, 0, 0, 121.47)
+	pose := computeEarthPose(mygoui.Rect{X: 0, Y: 0, W: 1000, H: 600}, 0, 121.47)
 	prOrigin := newEarthProjection(pose).project(geoToUnitVec(31.23, 121.47), 1.0)
 	if math.Abs(float64(prOrigin.x-pose.centerX)) > 0.5 || prOrigin.z <= 0 {
 		t.Fatalf("启动时当前 IP 应正对屏幕水平正中：pr=%+v centerX=%v", prOrigin, pose.centerX)
@@ -206,7 +206,7 @@ func TestEarthGlobe_QuickFocusOnNodeSwitch(t *testing.T) {
 		activeKey: "HK",
 		activeLon: 114.17,
 	}
-	yaw0, focusing0 := g.stepYaw(t0, s0)
+	yaw0, focusing0 := g.stepYaw(t0, s0, true)
 	if focusing0 {
 		t.Fatal("首帧不应触发切换聚焦动画")
 	}
@@ -219,18 +219,44 @@ func TestEarthGlobe_QuickFocusOnNodeSwitch(t *testing.T) {
 	s1 := s0
 	s1.activeKey = "US-LA"
 	s1.activeLon = -118.24
-	_, focusing1 := g.stepYaw(t0.Add(16*time.Millisecond), s1)
+	_, focusing1 := g.stepYaw(t0.Add(16*time.Millisecond), s1, true)
 	if !focusing1 {
 		t.Fatal("切换节点后应立即进入快速旋转聚焦状态")
 	}
 	// 动画完成后（>=650ms）应精确停靠在洛杉矶经度（模 2π 等价）。
-	yawEnd, focusingEnd := g.stepYaw(t0.Add(700*time.Millisecond), s1)
+	yawEnd, focusingEnd := g.stepYaw(t0.Add(700*time.Millisecond), s1, true)
 	if focusingEnd {
-		t.Fatal("650ms 后应结束聚焦动画并恢复缓慢自转")
+		t.Fatal("650ms 后应结束聚焦动画")
 	}
 	wantTarget := -118.24 * math.Pi / 180.0
 	if math.Abs(shortestAngleDelta(float64(yawEnd), wantTarget)) > 0.01 {
 		t.Fatalf("聚焦结束后应精确对准新节点经度：got=%v want=%v", yawEnd, wantTarget)
+	}
+	if yaw, focusing := g.stepYaw(t0.Add(2*time.Second), s1, true); focusing || yaw != yawEnd {
+		t.Fatalf("关闭自转时聚焦完成后应保持朝向：yaw=%v，目标=%v，聚焦=%v", yaw, yawEnd, focusing)
+	}
+
+	// 减少动态效果时，节点改变后直接到位；失败时恢复原有朝向。
+	yawReduced, moving := g.stepYaw(t0.Add(3*time.Second), s0, false)
+	if moving || math.Abs(shortestAngleDelta(float64(yawReduced), 114.17*math.Pi/180)) > 0.01 {
+		t.Fatalf("减少动态效果时应直接恢复到已生效节点：yaw=%v moving=%v", yawReduced, moving)
+	}
+}
+
+func TestEarthGeo_HomePreviewRejectsOldAndFailedSelections(t *testing.T) {
+	group := app.GroupView{Name: "上网", Now: "东京"}
+	s := &Shell{homeGroup: group.Name, homePendingGroup: group.Name, homePendingNode: "巴黎", homePendingSeq: 4}
+	s.syncHomeNodeSelection(app.ProxySelectionView{Seq: 2, Group: group.Name, Node: "巴黎", Failed: true})
+	if s.earthNodePreview(true) != "巴黎" || s.earthNodePreview(false) != "" {
+		t.Fatal("行程中应按当前路由和最新请求显示预览")
+	}
+	s.syncHomeNodeSelection(app.ProxySelectionView{Seq: 4, Group: group.Name, Node: "巴黎", Pending: true})
+	if got := s.homeNodeName(group); got != "巴黎" {
+		t.Fatalf("提交后应预览巴黎，得到 %q", got)
+	}
+	s.syncHomeNodeSelection(app.ProxySelectionView{Seq: 4, Group: group.Name, Node: "巴黎", Failed: true})
+	if s.earthNodePreview(true) != "" || s.homeNodeName(group) != "东京" {
+		t.Fatal("失败后应恢复已生效的东京节点")
 	}
 }
 
@@ -277,12 +303,28 @@ func TestEarthGeo_StartupActiveGroupAndChainExitGeoName(t *testing.T) {
 	}
 
 	r := mygoui.Rect{W: 1180, H: 760}
-	frame, ok := frameEarthRoute(computeEarthPose(r, 1, 0, 0), scene)
+	frame, ok := frameEarthRoute(computeEarthPose(r, 1, 0), scene)
 	if !ok {
 		t.Fatal("切入连接态后应计算出地平线航线朝向")
 	}
 	layout := resolveHorizonRouteLayout(r, newEarthProjection(frame), scene, 1)
 	if len(layout.arcs) != 3 {
 		t.Fatalf("地平线态应画出 3 段跳转弧线，实际 %d", len(layout.arcs))
+	}
+}
+
+func TestSliceEarthArcByDistance_TrimsBothEndpointsOutsideMarkerRings(t *testing.T) {
+	samples := []earthArcSample{
+		{x: 0, y: 0, front: true},
+		{x: 50, y: 0, front: true},
+		{x: 100, y: 0, front: true},
+	}
+	cumLen := []float32{0, 50, 100}
+	got := sliceEarthArcByDistance(samples, cumLen, 14, 85)
+	if len(got) != 3 {
+		t.Fatalf("裁剪后点数 = %d，期望 3：%#v", len(got), got)
+	}
+	if math.Abs(float64(got[0].x-14)) > 0.01 || math.Abs(float64(got[len(got)-1].x-85)) > 0.01 {
+		t.Fatalf("起终点未按留白裁剪：start=%+v end=%+v", got[0], got[len(got)-1])
 	}
 }

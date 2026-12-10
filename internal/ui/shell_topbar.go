@@ -57,10 +57,11 @@ func (s *Shell) topbar(c *mygoui.Context, _ app.Snapshot, p theme.Palette) {
 						SingleLine()
 				})
 				mygoui.Spacer(c)
-				if widget.CapsuleButton(c, locales.NavSettings(), settingsVariant, ggbutton.MD,
+				if widget.CapsuleButton(c, "", settingsVariant, ggbutton.Icon,
 					buttonSkin(p),
 					ggbutton.Name(locales.NavSettings()),
-				).Clicked() {
+					ggbutton.Leading(icons.Settings),
+				).Tooltip(locales.NavSettings()).Clicked() {
 					if inSettings {
 						s.returnFromSettings()
 					} else {

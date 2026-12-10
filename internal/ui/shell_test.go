@@ -317,3 +317,29 @@ func TestIsProxyConnected(t *testing.T) {
 		t.Fatal("TUN 生效时应返回 true")
 	}
 }
+
+func TestHorizonUsesConfirmedProxyTakeover(t *testing.T) {
+	for _, tc := range []struct {
+		name                                    string
+		system, enabled, active, starting, want bool
+	}{
+		{name: "system confirmed", system: true, want: true},
+		{name: "TUN enable pending", enabled: true, starting: true},
+		{name: "TUN preference after failed enable", enabled: true},
+		{name: "TUN confirmed", enabled: true, active: true, want: true},
+		{name: "TUN disable pending", active: true, starting: true, want: true},
+		{name: "system still active after TUN closes", system: true, want: true},
+		{name: "last takeover closed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snap := app.DefaultSnapshot()
+			snap.Sysproxy.Enabled = tc.system
+			snap.System.Tun.Enabled = tc.enabled
+			snap.System.Tun.Active = tc.active
+			snap.System.Tun.Starting = tc.starting
+			if got := isProxyTakeoverConfirmed(snap); got != tc.want {
+				t.Fatalf("地平线接管状态为 %t，预期 %t", got, tc.want)
+			}
+		})
+	}
+}

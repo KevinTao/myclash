@@ -89,8 +89,8 @@ var settingsCatalog = []settingItemDef{
 	{
 		id: "appearance.theme", group: settingsGroupAppearance,
 		title: locales.SettingsGroupAppearance,
-		keywords: "language theme dark earth lighting color radius density layout tray glass solid liquid lens " +
-			"语言 主题 深色 地球 光照 配色 布局 托盘 组件风格 玻璃 烟熏 液态 折射",
+		keywords: "language theme dark earth lighting motion animation reduce color radius density layout tray glass solid liquid lens " +
+			"语言 主题 深色 地球 光照 动画 动效 减少动态效果 配色 布局 托盘 组件风格 玻璃 烟熏 液态 折射",
 	},
 	{
 		id: "general.hotkeys", group: settingsGroupGeneral,

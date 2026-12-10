@@ -3,6 +3,7 @@ package ui
 import (
 	mygoui "github.com/egoist/mygo/ui"
 	ggbutton "github.com/kevintao/goglass/components/button"
+	ggtoggle "github.com/kevintao/goglass/components/toggle"
 
 	"github.com/myclash/myclash/internal/app"
 	"github.com/myclash/myclash/internal/config/verge"
@@ -29,6 +30,8 @@ func (s *Shell) settingsAppearanceGroup(c *mygoui.Context, snap app.Snapshot, p 
 		widget.Divider(c, p)
 		s.appearanceGlassStyleRow(c, cfg, p)
 		widget.Divider(c, p)
+		s.appearanceReduceMotionRow(c, cfg, p)
+		widget.Divider(c, p)
 		s.appearancePresetAndDialogs(c, cfg, p)
 	})
 }
@@ -52,6 +55,28 @@ func (s *Shell) appearanceGlassStyleRow(c *mygoui.Context, cfg verge.Config, p t
 		{verge.GlassStyleLens, "Lens 光学折射"},
 	}, func(style string) {
 		logUIFailure("切换组件风格失败", s.app.SetGlassStyle(style))
+	})
+}
+
+// appearanceReduceMotionRow 绘制「减少动态效果」开关。
+func (s *Shell) appearanceReduceMotionRow(c *mygoui.Context, cfg verge.Config, p theme.Palette) {
+	s.reduceMotionOn = cfg.ReduceMotion
+	want := s.reduceMotionOn
+	mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
+		ggtoggle.New(c, &s.reduceMotionOn,
+			ggtoggle.SM,
+			toggleSkin(p),
+			ggtoggle.Label("减少动态效果"),
+		)
+		if s.reduceMotionOn != want {
+			logUIFailure("切换减少动态效果失败", s.app.SetReduceMotion(s.reduceMotionOn))
+		}
+		mygoui.Column(c).Children(func() {
+			mygoui.Text(c, "减少动态效果").
+				FontSize(theme.TextBody).TextColor(p.Text).SingleLine()
+			mygoui.Text(c, "关闭切页过渡、仪表盘补间、地球聚焦与光色渐变等动画，进一步降低 GPU 占用").
+				FontSize(theme.TextMicro).TextColor(p.TextFaint).SingleLine()
+		})
 	})
 }
 

@@ -21,6 +21,11 @@ type Config struct {
 	ThemeMode string `yaml:"theme_mode"`
 	// GlassStyle 控制 goglass 组件材质风格：solid、liquid 或 lens。
 	GlassStyle string `yaml:"glass_style,omitempty"`
+	// EnableEarthRotation 控制背景 3D 地球是否持续缓慢自转（默认关闭以降低空闲 GPU 占用）。
+	// 不使用 omitempty，避免 MergeYAMLKeepingUnknown 在关闭时保留磁盘上旧的 true。
+	EnableEarthRotation bool `yaml:"enable_earth_rotation"`
+	// ReduceMotion 控制是否减少应用内动态效果（切页过渡、仪表盘补间、地球动效等）。
+	ReduceMotion bool `yaml:"reduce_motion"`
 	// Language 是 BCP 47 标签；空表示跟随系统。
 	Language string `yaml:"language"`
 	// StartPage 是启动时显示的页面路径。

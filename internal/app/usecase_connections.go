@@ -27,7 +27,9 @@ type connSource interface {
 // connsRuntime 持有连接观测页缓存、差分基线与搜索防抖计时器，受 obsMu 保护。
 type connsRuntime struct {
 	interval          time.Duration
-	sampling          bool
+	request           *connectionsRequest
+	pageReleased      bool
+	generation        uint64
 	initialized       bool
 	prevGlobalTime    time.Time
 	prevGlobalDown    int64
@@ -44,6 +46,13 @@ type connsRuntime struct {
 	columns           []ConnColumnVM
 	lastErr           string
 	searchTimer       *time.Timer
+	pendingQuery      string
+}
+
+// connectionsRequest owns cancellation of an in-flight connection sample.
+type connectionsRequest struct {
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 // FlushForTest 立即排空待合并快照，仅用于黑盒 UI 单元测试确定性等待。
@@ -76,17 +85,14 @@ func (a *App) SetConnectionsActive(active bool) {
 	a.connsActive = active
 	cancel := a.connsCancel
 	if !active {
-		a.connsCancel = nil
+		a.stopConnectionsSamplerLocked()
+	} else if rt := a.conns; rt != nil && rt.pageReleased {
+		rt.pageReleased = false
+		a.publishConnsLocked(rt)
 	}
 	a.obsMu.Unlock()
 
-	if !active {
-		if cancel != nil {
-			cancel()
-		}
-		return
-	}
-	if prev && cancel != nil {
+	if !active || prev && cancel != nil {
 		return
 	}
 	a.mu.RLock()
@@ -96,6 +102,35 @@ func (a *App) SetConnectionsActive(active bool) {
 	if ready && cli != nil {
 		a.startConnectionsIfActive(cli)
 	}
+}
+
+// ReleaseConnectionsPage 丢弃离场页的活动连接明细与差分基线，保留偏好和有上限的关闭历史。
+func (a *App) ReleaseConnectionsPage() {
+	seed := a.Snapshot().Conns
+	a.obsMu.Lock()
+	defer a.obsMu.Unlock()
+	a.connsActive = false
+	a.stopConnectionsSamplerLocked()
+	rt := a.ensureConnsLocked(seed)
+	if rt.pageReleased {
+		return
+	}
+	if rt.request != nil {
+		rt.request.cancel()
+		rt.request = nil
+	}
+	if rt.searchTimer != nil {
+		rt.searchTimer.Stop()
+		rt.searchTimer = nil
+		rt.query, rt.pendingQuery = rt.pendingQuery, ""
+	}
+	rt.generation++
+	rt.pageReleased = true
+	rt.active, rt.prevConns = nil, nil
+	rt.initialized = false
+	rt.prevGlobalTime = time.Time{}
+	rt.prevGlobalDown, rt.prevGlobalUp, rt.seededActiveTotal = 0, 0, 0
+	a.publishConnsLocked(rt)
 }
 
 // startConnectionsIfActive 在连接页激活时启动或重启 500ms 单飞轮询协程。
@@ -125,7 +160,12 @@ func (a *App) startConnectionsIfActive(cli kernelClient) {
 
 // runConnectionsSampler 立即首拍采样，随后按固定周期单飞轮询连接快照。
 func (a *App) runConnectionsSampler(ctx context.Context, src connSource, interval time.Duration) {
-	a.fetchAndApplyConnections(ctx, src)
+	fetch := func() {
+		if req := a.beginConnectionsFetch(ctx); req != nil {
+			a.fetchAndApplyConnections(req, src)
+		}
+	}
+	fetch()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -133,7 +173,7 @@ func (a *App) runConnectionsSampler(ctx context.Context, src connSource, interva
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			a.fetchAndApplyConnections(ctx, src)
+			fetch()
 		}
 	}
 }
@@ -144,55 +184,56 @@ func (a *App) RefreshConnections() {
 	if !ok {
 		return
 	}
-	go a.fetchAndApplyConnections(context.Background(), src)
+	if req := a.beginConnectionsFetch(context.Background()); req != nil {
+		go a.fetchAndApplyConnections(req, src)
+	}
+}
+
+// beginConnectionsFetch 在发起请求前登记身份，离场时可取消请求并丢弃迟到的结果。
+func (a *App) beginConnectionsFetch(ctx context.Context) *connectionsRequest {
+	seed := a.Snapshot().Conns
+	a.obsMu.Lock()
+	defer a.obsMu.Unlock()
+	rt := a.ensureConnsLocked(seed)
+	if rt.pageReleased || ctx.Err() != nil || rt.request != nil && rt.request.ctx.Err() == nil {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	req := &connectionsRequest{ctx: ctx, cancel: cancel}
+	rt.request = req
+	return req
 }
 
 // fetchAndApplyConnections 执行单飞连接拉取：失败时保留已有连接清单并写入错误提示。
-func (a *App) fetchAndApplyConnections(ctx context.Context, src connSource) {
-	seed := a.Snapshot().Conns
-	a.obsMu.Lock()
-	rt := a.ensureConnsLocked(seed)
-	if rt.sampling {
-		a.obsMu.Unlock()
-		return
-	}
-	rt.sampling = true
-	a.obsMu.Unlock()
-
-	defer func() {
-		a.obsMu.Lock()
-		if a.conns != nil {
-			a.conns.sampling = false
-		}
-		a.obsMu.Unlock()
-	}()
-
-	reqCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+func (a *App) fetchAndApplyConnections(req *connectionsRequest, src connSource) {
+	defer req.cancel()
+	reqCtx, cancel := context.WithTimeout(req.ctx, 2*time.Second)
 	defer cancel()
 	raw, err := src.ConnectionsDetail(reqCtx)
-	if ctx.Err() != nil {
+
+	a.mu.RLock()
+	groups := append([]GroupView(nil), a.allGroups...)
+	a.mu.RUnlock()
+	a.obsMu.Lock()
+	defer a.obsMu.Unlock()
+	rt := a.conns
+	if rt.request != req {
+		return
+	}
+	rt.request = nil
+	if req.ctx.Err() != nil {
 		return
 	}
 	if err != nil {
-		a.obsMu.Lock()
-		rt := a.ensureConnsLocked(seed)
 		rt.lastErr = err.Error()
 		a.publishConnsLocked(rt)
-		a.obsMu.Unlock()
 		return
 	}
-	a.applyConnectionsSample(raw, a.now())
+	a.applyConnectionsSampleLocked(rt, raw, groups, a.now())
 }
 
-// applyConnectionsSample 计算单条与全局差分、归档消失连接并更新基线与视图。
-func (a *App) applyConnectionsSample(raw client.ConnectionSnapshot, now time.Time) {
-	a.mu.RLock()
-	groups := append([]GroupView(nil), a.allGroups...)
-	seed := a.snap.Conns
-	a.mu.RUnlock()
-
-	a.obsMu.Lock()
-	rt := a.ensureConnsLocked(seed)
+// applyConnectionsSampleLocked 计算差分、归档消失连接并更新基线与视图。
+func (a *App) applyConnectionsSampleLocked(rt *connsRuntime, raw client.ConnectionSnapshot, groups []GroupView, now time.Time) {
 	hasPrev := rt.initialized
 	dt := 0.0
 	if hasPrev {
@@ -217,7 +258,6 @@ func (a *App) applyConnectionsSample(raw client.ConnectionSnapshot, now time.Tim
 	rt.seededClosedTotal = 0
 	rt.lastErr = ""
 	a.publishConnsLocked(rt)
-	a.obsMu.Unlock()
 }
 
 // SetConnectionsView 切换连接列表显示活动或已关闭归档，不影响全局 4 卡统计。
@@ -257,14 +297,18 @@ func (a *App) SetConnectionsSearch(query string) {
 	if rt.searchTimer != nil {
 		rt.searchTimer.Stop()
 	}
-	rt.searchTimer = time.AfterFunc(connSearchDebounce, func() {
+	rt.pendingQuery = query
+	var timer *time.Timer
+	timer = time.AfterFunc(connSearchDebounce, func() {
 		a.obsMu.Lock()
-		if a.conns != nil {
-			a.conns.query = query
-			a.publishConnsLocked(a.conns)
+		if rt.searchTimer == timer {
+			rt.searchTimer = nil
+			rt.query, rt.pendingQuery = rt.pendingQuery, ""
+			a.publishConnsLocked(rt)
 		}
 		a.obsMu.Unlock()
 	})
+	rt.searchTimer = timer
 	a.obsMu.Unlock()
 }
 
@@ -281,6 +325,7 @@ func (a *App) CloseConnection(id string) {
 	)
 	a.obsMu.Lock()
 	rt := a.ensureConnsLocked(seed)
+	generation := rt.generation
 	rt.active, found, removed = removeConnByID(rt.active, id)
 	if removed {
 		closedItem := markItemClosed(found, now)
@@ -299,7 +344,7 @@ func (a *App) CloseConnection(id string) {
 		reqCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		if err := src.CloseConnection(reqCtx, id); err != nil {
-			a.rollbackCloseOne(found, removed, now, err)
+			a.rollbackCloseOne(found, removed, now, generation, err)
 		}
 	}()
 }
@@ -310,6 +355,7 @@ func (a *App) CloseAllConnections() {
 	now := a.now()
 	a.obsMu.Lock()
 	rt := a.ensureConnsLocked(seed)
+	generation := rt.generation
 	snapshotActive := append([]ConnectionItem(nil), rt.active...)
 	if len(snapshotActive) > 0 {
 		archived := make([]ConnectionItem, len(snapshotActive))
@@ -332,7 +378,7 @@ func (a *App) CloseAllConnections() {
 		reqCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		if err := src.CloseAllConnections(reqCtx); err != nil {
-			a.rollbackCloseAll(snapshotActive, now, err)
+			a.rollbackCloseAll(snapshotActive, now, generation, err)
 		}
 	}()
 }
@@ -349,13 +395,13 @@ func (a *App) ClearClosedConnections() {
 }
 
 // rollbackCloseOne 在单条断开请求失败后把乐观归档的条目放回活动列表并写错误提示。
-func (a *App) rollbackCloseOne(orig ConnectionItem, hadItem bool, closedAt time.Time, err error) {
+func (a *App) rollbackCloseOne(orig ConnectionItem, hadItem bool, closedAt time.Time, generation uint64, err error) {
 	a.obsMu.Lock()
 	if a.conns != nil {
 		rt := a.conns
 		if hadItem {
 			rt.closed = removeArchivedByIDAndTime(rt.closed, orig.ID, closedAt)
-			if !hasConnID(rt.active, orig.ID) {
+			if rt.generation == generation && !hasConnID(rt.active, orig.ID) {
 				rt.active = append(rt.active, orig)
 			}
 			rt.stats.ActiveCount = len(rt.active)
@@ -367,13 +413,13 @@ func (a *App) rollbackCloseOne(orig ConnectionItem, hadItem bool, closedAt time.
 }
 
 // rollbackCloseAll 在全部断开请求失败后恢复原活动连接集合并报告错误。
-func (a *App) rollbackCloseAll(orig []ConnectionItem, closedAt time.Time, err error) {
+func (a *App) rollbackCloseAll(orig []ConnectionItem, closedAt time.Time, generation uint64, err error) {
 	a.obsMu.Lock()
 	if a.conns != nil {
 		rt := a.conns
 		for _, item := range orig {
 			rt.closed = removeArchivedByIDAndTime(rt.closed, item.ID, closedAt)
-			if !hasConnID(rt.active, item.ID) {
+			if rt.generation == generation && !hasConnID(rt.active, item.ID) {
 				rt.active = append(rt.active, item)
 			}
 		}
@@ -444,7 +490,10 @@ func (a *App) publishConnsLocked(rt *connsRuntime) {
 	if closedView {
 		src = rt.closed
 	}
-	rows := filterAndSortConnections(src, rt.query, rt.sortMode, closedView)
+	var rows []ConnectionItem
+	if !rt.pageReleased {
+		rows = filterAndSortConnections(src, rt.query, rt.sortMode, closedView)
+	}
 	activeTotal := len(rt.active)
 	if !rt.initialized && rt.seededActiveTotal > activeTotal {
 		activeTotal = rt.seededActiveTotal

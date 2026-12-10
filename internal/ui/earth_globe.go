@@ -13,15 +13,15 @@ import (
 
 // earthShaderSrc 是 3D 地球 GPU 片段着色器（Kage 语法）：
 // - 在同一球面上采样 NASA 地表、独立云层与夜间灯光；
-// - 支持自转（Yaw）、前滚（Pitch）、缩放与下移（Radius / CenterY）；
+// - 支持节点聚焦（Yaw / Pitch）、缩放与下移（Radius / CenterY）；
 // - 支持待机全球态（Connect=0）到连接地平线态（Connect=1）的连续过渡；
 // - 地球左上方的太阳用预设色照亮地表、云层和大气。
 const earthShaderSrc = `package main
 
-var Time float
 var Yaw vec2
 var Pitch vec2
 var Connect float
+var Layer float
 var SunColor vec3
 var CenterX float
 var CenterY float
@@ -33,7 +33,7 @@ func hash21(p vec2) float {
 	return fract(p.x * p.y)
 }
 
-func starField(pos vec2, t float) float {
+func starField(pos vec2) float {
 	cell := floor(pos / 34.0)
 	local := fract(pos / 34.0) - 0.5
 	rnd := hash21(cell)
@@ -42,8 +42,8 @@ func starField(pos vec2, t float) float {
 	}
 	offset := vec2(hash21(cell+11.7)-0.5, hash21(cell+29.3)-0.5) * 0.65
 	d := length(local - offset)
-	twinkle := 0.65 + 0.35*sin(t*1.6 + rnd*40.0)
-	return (1.0-smoothstep(0.0, 0.085, d)) * twinkle * (0.35 + 0.65*(rnd-0.86)/0.14)
+	brightness := 0.65 + 0.35*sin(rnd*40.0)
+	return (1.0-smoothstep(0.0, 0.085, d)) * brightness * (0.35 + 0.65*(rnd-0.86)/0.14)
 }
 
 func Fragment(dst vec4, pos vec2) vec4 {
@@ -53,7 +53,7 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	sky := smoothstep(0.0, 1.0, vertical)
 	bg := mix(vec3(0.020, 0.032, 0.075), vec3(0.045, 0.070, 0.145), sky)
 	if vertical < 0.85 {
-		stars := starField(pos, Time) * (1.0-smoothstep(0.05, 0.85, vertical))
+		stars := starField(pos) * (1.0-smoothstep(0.05, 0.85, vertical))
 		bg += vec3(0.70, 0.84, 1.0) * stars * 0.72
 	}
 
@@ -91,6 +91,9 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	bg += atmosColor*halo*mix(0.52, 0.88, Connect)
 	// 外缘覆盖率在 1.003 处已经归零。
 	if dist >= 1.003 {
+		if Layer > 0.0 {
+			return vec4(clamp(bg, 0.0, 1.0)*Connect, Connect)
+		}
 		return vec4(clamp(bg, 0.0, 1.0), 1.0)
 	}
 
@@ -119,9 +122,8 @@ func Fragment(dst vec4, pos vec2) vec4 {
 
 	dayTex := image0Sample(vec2(texU, texV) * image0Size()).rgb
 
-	// 云层独立缓慢漂移，纹理亮度保留薄云和风暴云带的细节。
-	cloudU := fract(texU + Time*0.00036)
-	cloudSample := image2Sample(vec2(cloudU, texV)*image2Size()).r
+	// 独立的云层纹理保留薄云和风暴云带的细节。
+	cloudSample := image2Sample(vec2(texU, texV)*image2Size()).r
 	clouds := smoothstep(0.10, 0.88, cloudSample)
 
 	incidence := dot(n, sunDirection)
@@ -148,6 +150,11 @@ func Fragment(dst vec4, pos vec2) vec4 {
 		planet += vec3(1.0, 0.73, 0.41)*city*0.88
 	}
 	edge := 1.0-smoothstep(0.995, 1.003, dist)
+	if Layer > 0.0 {
+		alpha := edge+(1.0-edge)*Connect
+		color := clamp(planet,0.0,1.0)*edge+clamp(bg,0.0,1.0)*(1.0-edge)*Connect
+		return vec4(color,alpha)
+	}
 	return vec4(clamp(mix(bg, planet, edge), 0.0, 1.0), 1.0)
 }
 `
@@ -160,10 +167,10 @@ var (
 
 // earthShaderUniforms 缓存 3D 地球着色器的所有 Uniform 句柄。
 type earthShaderUniforms struct {
-	time     shader.Uniform
 	yaw      shader.Uniform
 	pitch    shader.Uniform
 	connect  shader.Uniform
+	layer    shader.Uniform
 	sunColor shader.Uniform
 	centerX  shader.Uniform
 	centerY  shader.Uniform
@@ -179,10 +186,10 @@ func compiledEarthShader() (*shader.Shader, earthShaderUniforms) {
 		}
 		earthShaderProg = prog
 		earthUniforms = earthShaderUniforms{
-			time:     prog.Uniform("Time"),
 			yaw:      prog.Uniform("Yaw"),
 			pitch:    prog.Uniform("Pitch"),
 			connect:  prog.Uniform("Connect"),
+			layer:    prog.Uniform("Layer"),
 			sunColor: prog.Uniform("SunColor"),
 			centerX:  prog.Uniform("CenterX"),
 			centerY:  prog.Uniform("CenterY"),
@@ -201,10 +208,10 @@ type earthPose struct {
 	pitch   float32
 }
 
-// computeEarthPose 按窗口尺寸、连接动画进度（0..1）、运行时间与起始经度计算地球姿态：
-// - connect=0（待机）：完整球体居中悬浮于窗口中央，从当前 IP 所在经度正面朝向观察者开始极缓慢自转；
+// computeEarthPose 按窗口尺寸、连接动画进度（0..1）与起始经度计算地球姿态：
+// - connect=0（待机）：完整球体居中悬浮于窗口中央，初始朝向当前 IP 所在经度；
 // - connect=1（已连接）：球体向前滚动（Pitch 增大）并大幅放大下沉，呈现铺满窗口宽度的宽阔地平线。
-func computeEarthPose(r mygoui.Rect, connect float32, elapsedSec float64, originLonDeg float64) earthPose {
+func computeEarthPose(r mygoui.Rect, connect float32, originLonDeg float64) earthPose {
 	c := clamp01(connect)
 	minDim := min(r.W, r.H)
 	maxDim := max(r.W, r.H)
@@ -223,10 +230,7 @@ func computeEarthPose(r mygoui.Rect, connect float32, elapsedSec float64, origin
 	centerX := lerp32(cxStandby, cxHorizon, c)
 	centerY := lerp32(cyStandby, cyHorizon, c)
 
-	// 从当前 IP 所在经度正面开始缓慢自转（约 4.7 分钟一圈）；连接时伴随轻微偏航推进。
-	baseYaw := float32(originLonDeg * math.Pi / 180.0)
-	spinYaw := float32(math.Mod(elapsedSec*0.022, 2*math.Pi))
-	yaw := baseYaw + spinYaw + c*0.28
+	yaw := float32(originLonDeg*math.Pi/180.0) + c*0.28
 
 	// 纬度前滚：待机微倾展示北半球亚欧大陆（负 Pitch 倾北极朝向观察者），
 	// 连接时向前滚动（Pitch 增大）至地平线俯瞰视角。
@@ -305,12 +309,12 @@ func clamp01(v float32) float32 {
 	return v
 }
 
-// earthGlobeRenderer 持有单窗口的着色器 Uniform 缓冲区、自转状态与节点切换快速聚焦动画。
+// earthGlobeRenderer 持有单窗口的着色器 Uniform 缓冲区、自转与节点切换动画状态。
 type earthGlobeRenderer struct {
-	start        time.Time
-	lastTime     time.Time
-	curYaw       float64
-	originLocked bool
+	resumeAtNode   bool
+	yawInitialized bool
+	curYaw         float64
+	originLocked   bool
 
 	lastActiveKey string
 	focusing      bool
@@ -323,26 +327,16 @@ type earthGlobeRenderer struct {
 	frameTarget earthPose
 	frameStart  time.Time
 
-	values    *shader.Values
-	gpuUpload earthTextureUpload
+	values                *shader.Values
+	gpuUpload             earthTextureUpload
+	backdrop              earthBackdrop
+	shades, frameRequests uint64
 }
 
 const (
-	earthSpinRadPerSec         = 0.022
-	earthAmbientFPS            = 30
-	earthFocusDuration         = 650 * time.Millisecond
-	earthSunTransitionDuration = 420 * time.Millisecond
-	earthTextureUploadDelay    = 250 * time.Millisecond
+	earthFocusDuration      = 650 * time.Millisecond
+	earthTextureUploadDelay = 250 * time.Millisecond
 )
-
-// animateEarthSunColor 用同一个颜色值驱动太阳、地表、云层和大气散射。
-func animateEarthSunColor(root mygoui.Element, target mygoui.Color) mygoui.Color {
-	return root.AnimateColor("earth-sun-color", target, mygoui.Animation{
-		Duration: earthSunTransitionDuration,
-		Ease:     mygoui.EaseInOut,
-		Oklab:    true,
-	})
-}
 
 // earthTextureUpload 追踪 3D 地球贴图首帧上传时机，便于上传完成后释放 CPU 侧像素缓冲。
 type earthTextureUpload struct {
@@ -402,74 +396,70 @@ func (g *earthGlobeRenderer) stepRouteFrame(
 	return current, focusing
 }
 
-// stepYaw 推进地球当前经度朝向：
-// - 启动首帧从当前 IP 所在地经度开始缓慢自转；
-// - 切换选中节点时沿最短球面路径在 650ms 内快速平滑转至新节点所在经度，随后恢复缓慢自转。
-func (g *earthGlobeRenderer) stepYaw(now time.Time, geo earthGeoScene) (float32, bool) {
-	if g.start.IsZero() {
-		g.start = now
-		g.lastTime = now
-		initLon := 121.47
-		if geo.hasOrig {
-			initLon = geo.origin.lon
-			g.originLocked = true
+// stepYaw 初始朝向本机经度，节点或定位更新时向新目标聚焦，抵达后保持静止。
+func (g *earthGlobeRenderer) stepYaw(now time.Time, geo earthGeoScene, animate bool) (float32, bool) {
+	origin := 121.47
+	if geo.hasOrig {
+		origin = geo.origin.lon
+	}
+	if !g.yawInitialized {
+		g.yawInitialized, g.originLocked = true, geo.hasOrig
+		g.curYaw = origin * math.Pi / 180
+		if g.resumeAtNode && geo.hasActive {
+			g.curYaw = geo.activeLon * math.Pi / 180
 		}
-		g.curYaw = initLon * math.Pi / 180.0
 		g.lastActiveKey = geo.activeKey
 		return float32(g.curYaw), false
 	}
 
-	// 首次拿到真实 IP 探测经度且尚未主动切过节点时，快速对齐到当前 IP 所在地。
-	if !g.originLocked && geo.hasOrig {
-		g.originLocked = true
-		if !g.focusing {
-			target := geo.origin.lon * math.Pi / 180.0
-			g.focusFromYaw = g.curYaw
-			g.focusToYaw = g.curYaw + shortestAngleDelta(g.curYaw, target)
-			g.focusStart = now
-			g.focusing = true
-		}
-	}
+	g.advanceYaw(now, animate)
 
-	// 检测到选中节点地区变化，立即启动最短路径快速旋转至目标节点经度。
-	if geo.hasActive && geo.activeKey != "" && geo.activeKey != g.lastActiveKey {
+	firstOrigin := geo.hasOrig && !g.originLocked
+	g.originLocked = g.originLocked || geo.hasOrig
+	if geo.activeKey != g.lastActiveKey || firstOrigin && !g.focusing {
+		longitude := origin
+		if geo.hasActive {
+			longitude = geo.activeLon
+		}
 		g.lastActiveKey = geo.activeKey
-		target := geo.activeLon * math.Pi / 180.0
-		g.focusFromYaw = g.curYaw
-		g.focusToYaw = g.curYaw + shortestAngleDelta(g.curYaw, target)
-		g.focusStart = now
-		g.focusing = true
-	}
-
-	dt := now.Sub(g.lastTime).Seconds()
-	if dt < 0 {
-		dt = 0
-	} else if dt > 0.25 {
-		dt = 0.25
-	}
-	g.lastTime = now
-
-	if g.focusing {
-		u := now.Sub(g.focusStart).Seconds() / earthFocusDuration.Seconds()
-		if u >= 1.0 {
-			g.curYaw = g.focusToYaw
-			g.focusing = false
-		} else if u > 0 {
-			// Cubic EaseOut：起步迅捷、落点平稳停靠在目标节点上。
-			eased := 1.0 - math.Pow(1.0-u, 3)
-			g.curYaw = g.focusFromYaw + (g.focusToYaw-g.focusFromYaw)*eased
+		delta := shortestAngleDelta(g.curYaw, longitude*math.Pi/180)
+		g.focusing = animate && math.Abs(delta) > 1e-6
+		if g.focusing {
+			g.focusStart, g.focusFromYaw, g.focusToYaw = now, g.curYaw, g.curYaw+delta
+		} else {
+			g.curYaw += delta
 		}
-		return float32(g.curYaw), g.focusing
 	}
+	return float32(g.curYaw), g.focusing
+}
 
-	g.curYaw += dt * earthSpinRadPerSec
-	return float32(g.curYaw), false
+// advanceYaw samples in-flight focusing before inspecting a new active node.
+func (g *earthGlobeRenderer) advanceYaw(now time.Time, animate bool) {
+	if !g.focusing {
+		return
+	}
+	u := min(1, max(0, now.Sub(g.focusStart).Seconds()/earthFocusDuration.Seconds()))
+	if !animate {
+		u = 1
+	}
+	remaining := 1 - u
+	ease := 1 - remaining*remaining*remaining
+	g.curYaw = g.focusFromYaw + (g.focusToYaw-g.focusFromYaw)*ease
+	g.focusing = u < 1
 }
 
 // draw 在矩形 r 内绘制 3D 地球背景及其上的 IP/中转节点与发光连线；
 // 若着色器或贴图不可用返回 false 以回退静态底图。
 func (g *earthGlobeRenderer) draw(
-	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect, moduleCamera float32, animate bool, geo earthGeoScene,
+	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color,
+	connect, moduleCamera float32, animate bool, geo earthGeoScene,
+) bool {
+	return g.drawAt(pt, r, sunColor, connect, moduleCamera, animate, geo, nil, false)
+}
+
+// drawAt paints Earth as a layer in the solar scene and expands that projection into the original horizon.
+func (g *earthGlobeRenderer) drawAt(pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect, moduleCamera float32,
+	animate bool, geo earthGeoScene, disc *solarDisc, dynamic bool,
 ) bool {
 	prog, u := compiledEarthShader()
 	if prog == nil {
@@ -483,75 +473,99 @@ func (g *earthGlobeRenderer) draw(
 	}
 
 	now := pt.Now()
-	yaw, focusing := g.stepYaw(now, geo)
-	elapsed := now.Sub(g.start).Seconds()
-	if elapsed < 0 {
-		elapsed = 0
-	}
-
-	pose := computeEarthPose(r, connect, elapsed, 0)
-	pose.yaw = yaw
-	if connect > 0 {
-		horizon := computeEarthPose(r, 1, 0, 0)
-		if target, ok := frameEarthRoute(horizon, geo); ok {
-			framed, moving := g.stepRouteFrame(now, r, target)
-			focusing = focusing || moving
-			t := clamp01(connect)
-			pose.radius = lerp32(pose.radius, framed.radius, t)
-			pose.centerY = lerp32(pose.centerY, framed.centerY, t)
-			pose.pitch = lerp32(pose.pitch, framed.pitch, t)
-			if t == 1 {
-				// 固定镜头用同一个角度，避免每帧插值舍入误差改变航线的遮罩键。
-				pose.yaw = framed.yaw
-			} else {
-				pose.yaw += float32(shortestAngleDelta(float64(yaw), float64(framed.yaw))) * t
-			}
-		} else {
-			g.frameTarget = earthPose{}
-		}
-	} else {
-		g.frameTarget = earthPose{}
-	}
+	pose, focusing := g.poseForFrame(now, r, connect, animate, geo, disc)
 	pose = frameModuleEarth(pose, r, moduleCamera)
 	if g.values == nil {
 		g.values = prog.NewValues()
 	}
-
-	accelerated := pt.Accelerated()
-	if accelerated && !g.gpuUpload.released {
-		if g.gpuUpload.readyToRelease(now) {
-			assets.ReleaseEarthPixels()
-		} else if !animate {
-			// 没有持续动画时也安排一次绘制，及时释放贴图的 CPU 副本。
-			pt.After(earthTextureUploadDelay - now.Sub(g.gpuUpload.firstDraw))
-		}
+	if pt.Accelerated() {
+		g.releaseEarthUploadPixels(pt, now)
+	}
+	layer := float32(0)
+	if disc != nil {
+		layer = 1
 	}
 
 	projection := newEarthProjection(pose)
 	g.values.
-		Float(u.time, float32(elapsed)).
 		Vec2(u.yaw, float32(projection.cy), float32(projection.sy)).
 		Vec2(u.pitch, float32(projection.cp), float32(projection.sp)).
 		Float(u.connect, clamp01(connect)).
+		Float(u.layer, layer).
 		Color(u.sunColor, sunColor).
 		Float(u.centerX, pose.centerX-r.X).
 		Float(u.centerY, pose.centerY-r.Y).
 		Float(u.radius, pose.radius)
 
-	prog.Draw(pt, r, shader.Options{
-		Values: g.values,
-		Images: [4]*mygoui.Bitmap{dayBmp, nightBmp, cloudsBmp},
-	})
+	draw := func(painter *mygoui.Painter) {
+		g.shades++
+		prog.Draw(painter, r, shader.Options{
+			Values: g.values,
+			Images: [4]*mygoui.Bitmap{dayBmp, nightBmp, cloudsBmp},
+		})
+		drawEarthGeoOverlay(painter, r, projection, geo, connect)
+	}
+	if dynamic || focusing || connect > 0 && connect < 1 || moduleCamera > 0 && moduleCamera < 1 {
+		draw(pt)
+	} else {
+		key := earthFrameKey{rect: r, scale: pt.Scale(), pose: pose, color: sunColor, blend: connect, layer: layer}
+		g.backdrop.paint(pt, key, geo, draw)
+	}
 
-	drawEarthGeoOverlay(pt, r, projection, geo, connect, elapsed)
-
-	if animate && accelerated {
-		if focusing || (connect > 0.001 && connect < 0.999) {
-			pt.AnimationFrameRate(60)
-		} else {
-			// 自转和航线光点使用稳定的背景帧率，交互过渡可用更高帧率。
-			pt.AnimationFrameRate(earthAmbientFPS)
-		}
+	if animate && pt.Accelerated() && focusing {
+		g.frameRequests++
+		pt.AnimationFrameRate(60)
 	}
 	return true
+}
+
+// releaseEarthUploadPixels drops the CPU copy after the first native draw has had time to upload it.
+func (g *earthGlobeRenderer) releaseEarthUploadPixels(pt *mygoui.Painter, now time.Time) {
+	if g.gpuUpload.released {
+		return
+	}
+	if g.gpuUpload.readyToRelease(now) {
+		assets.ReleaseEarthPixels()
+		return
+	}
+	pt.After(earthTextureUploadDelay - now.Sub(g.gpuUpload.firstDraw))
+}
+
+// poseForFrame blends the globe and horizon and uses the active route to frame the horizon.
+func (g *earthGlobeRenderer) poseForFrame(
+	now time.Time, r mygoui.Rect, connect float32, animate bool, geo earthGeoScene, disc *solarDisc,
+) (earthPose, bool) {
+	yaw, focusing := g.stepYaw(now, geo, animate)
+	pose := computeEarthPose(r, connect, 0)
+	horizon := computeEarthPose(r, 1, 0)
+	if disc != nil {
+		pose.centerX = lerp32(disc.x, horizon.centerX, connect)
+		pose.centerY = lerp32(disc.y, horizon.centerY, connect)
+		pose.radius = lerp32(disc.radius, horizon.radius, connect)
+	}
+	pose.yaw = yaw
+	if connect <= 0 {
+		g.frameTarget = earthPose{}
+		return pose, focusing
+	}
+	target, ok := frameEarthRoute(horizon, geo)
+	if !ok {
+		g.frameTarget = earthPose{}
+		return pose, focusing
+	}
+	if !animate {
+		g.frameTarget = earthPose{}
+	}
+	framed, moving := g.stepRouteFrame(now, r, target)
+	t := clamp01(connect)
+	pose.radius = lerp32(pose.radius, framed.radius, t)
+	pose.centerY = lerp32(pose.centerY, framed.centerY, t)
+	pose.pitch = lerp32(pose.pitch, framed.pitch, t)
+	if t == 1 {
+		// 固定镜头用同一个角度，避免浮点插值改变航线遮罩键。
+		pose.yaw = framed.yaw
+	} else {
+		pose.yaw += float32(shortestAngleDelta(float64(yaw), float64(framed.yaw))) * t
+	}
+	return pose, focusing || moving
 }

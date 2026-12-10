@@ -46,13 +46,26 @@ type RulesManagerActions struct {
 
 // NewRulesManager 用加载到的配置规则视图初始化管理弹窗状态。
 func NewRulesManager(view app.ProfileRulesView) RulesManager {
-	return RulesManager{
-		Open:        true,
-		UID:         view.UID,
-		ProfileName: view.Name,
-		Rows:        view.Rules,
-		Policies:    view.Policies,
-	}
+	var manager RulesManager
+	manager.Load(view)
+	return manager
+}
+
+// Load 打开配置的规则管理弹窗，复用窗口内的列表绑定。
+func (m *RulesManager) Load(view app.ProfileRulesView) {
+	m.Reset()
+	m.ApplyView(view)
+	m.Open = true
+}
+
+// Reset 清除规则、搜索结果和滚动缓存，保留供下次打开使用的焦点绑定。
+func (m *RulesManager) Reset() {
+	*m = RulesManager{ListState: mygoui.ListState{Handle: m.ListState.Handle}}
+}
+
+// SuspendList 释放绘制缓存，保留仍打开的规则管理会话。
+func (m *RulesManager) SuspendList(detached bool) {
+	suspendList(&m.ListState, detached)
 }
 
 // ApplyView 在增删改完成后刷新弹窗内的规则与策略列表，保留搜索词与滚动位置。

@@ -62,6 +62,7 @@ func setupAutocloseApp(t *testing.T, autoClose *bool) (*App, *autocloseFakeClien
 	}
 
 	a := New()
+	a.SetNotifyFunc(nil)
 	a.SetDataDir(dir)
 	a.SetAppLogger(lg, logDir)
 	a.CreateLocalProfile("p1")

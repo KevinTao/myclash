@@ -292,6 +292,18 @@ func (s *Shell) homeRoutingModeRow(c *mygoui.Context, snap app.Snapshot, p theme
 	})
 }
 
+// homeNodeFilter identifies the rows shown in the home proxy picker.
+type homeNodeFilter struct {
+	group, query  string
+	favoritesOnly bool
+}
+
+// resetHomeNodeList drops visible rows while retaining the window focus binding.
+func (s *Shell) resetHomeNodeList() {
+	s.homeNodeList = mygoui.ListState{Handle: s.homeNodeList.Handle, RowHeight: compactNodeRowHeight}
+	s.homeNodeListKey = homeNodeFilter{}
+}
+
 // homeNodePopup 在液态浮层中选择策略组并查看该组节点。
 func (s *Shell) homeNodePopup(
 	c *mygoui.Context, trigger ggbutton.Button, snap app.Snapshot, group app.GroupView,
@@ -299,11 +311,12 @@ func (s *Shell) homeNodePopup(
 ) {
 	ready := compactNodeControlsReady(snap)
 	canTest := ready && !snap.Proxies.Testing.Testing
-	ggpopup.New(c, trigger, &s.homeNodePopoverOpen, func() {
+	popup := ggpopup.New(c, trigger, &s.homeNodePopoverOpen, func() {
 		chosen := s.compactNodeTools(c, p, homeProxyGroups(snap), group, homeNodePopoverWidth-24, canTest,
 			&s.homeNodeFavoritesOnly)
 		s.setHomeGroup(chosen)
 		if len(group.Nodes) == 0 {
+			s.resetHomeNodeList()
 			mygoui.Text(c, locales.ProxiesGroupEmpty()).FontSize(theme.TextSmall).TextColor(p.TextMuted)
 			return
 		}
@@ -327,18 +340,19 @@ func (s *Shell) homeNodePopup(
 		query := strings.TrimSpace(s.homeNodeSearch)
 		nodes := filterCompactNodes(group.Nodes, query, s.homeNodeFavoritesOnly)
 		if len(nodes) == 0 {
+			s.resetHomeNodeList()
 			mygoui.Text(c, compactNodeEmptyText(query, s.homeNodeFavoritesOnly)).
 				FontSize(theme.TextSmall).TextColor(p.TextMuted)
 			return
 		}
-		c.Key(struct {
-			group, query  string
-			favoritesOnly bool
-		}{group.Name, query, s.homeNodeFavoritesOnly})
+		key := homeNodeFilter{group.Name, query, s.homeNodeFavoritesOnly}
+		if s.homeNodeListKey != key {
+			s.resetHomeNodeList()
+			s.homeNodeListKey = key
+		}
+		c.Key(key)
 		host := mygoui.Column(c).Height(float32(min(len(nodes), 8) * compactNodeRowHeight))
-		list := mygoui.Local(host, "nodes", func() mygoui.ListState {
-			return mygoui.ListState{RowHeight: compactNodeRowHeight}
-		})
+		list := &s.homeNodeList
 		list.Key = func(i int) any { return nodes[i].Name }
 		selection := snap.Proxies.Selection
 		host.Children(func() {
@@ -364,6 +378,9 @@ func (s *Shell) homeNodePopup(
 		ggpopup.Width(homeNodePopoverWidth),
 		ggpopup.Padding(12),
 	)
+	if !popup.Element.Valid() {
+		s.resetHomeNodeList()
+	}
 }
 
 // setHomeGroup 切换首页节点浮层选中的策略组，并清空搜索词与待确认状态。
@@ -373,7 +390,7 @@ func (s *Shell) setHomeGroup(name string) {
 	}
 	s.homeGroup = name
 	s.homeNodeSearch = ""
-	s.homePendingGroup, s.homePendingNode = "", ""
+	s.clearHomeNodeSelection()
 }
 
 // homeProxyGroups 使用完整成员，独立于代理页的搜索和筛选。
@@ -460,6 +477,7 @@ func (s *Shell) homeGroupView(snap app.Snapshot) (app.GroupView, bool) {
 	if len(groups) == 0 {
 		s.setHomeGroup("")
 		s.homeNodePopoverOpen = false
+		s.resetHomeNodeList()
 		return app.GroupView{}, false
 	}
 	for _, g := range groups {

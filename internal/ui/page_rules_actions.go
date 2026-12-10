@@ -31,14 +31,11 @@ func (s *Shell) openRuleDelete(uid, raw string) {
 func (s *Shell) openRulesManager(uid string) {
 	view, err := s.app.LoadProfileRules(uid)
 	if err != nil {
-		s.rulesManagerDlg = dialog.RulesManager{
-			Open:  true,
-			UID:   uid,
-			Error: err.Error(),
-		}
+		s.rulesManagerDlg.Load(app.ProfileRulesView{UID: uid})
+		s.rulesManagerDlg.Error = err.Error()
 		return
 	}
-	s.rulesManagerDlg = dialog.NewRulesManager(view)
+	s.rulesManagerDlg.Load(view)
 }
 
 // refreshRulesManagerIfOpen 在增删改成功后同步刷新已打开的规则管理弹窗。

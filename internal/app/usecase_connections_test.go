@@ -294,12 +294,61 @@ func TestConnections_SortModesOptimisticCloseRollbackAndErrorRetain(t *testing.T
 	}
 }
 
+func TestConnections_ReleasePageDropsDetailsAndRejectsStaleSample(t *testing.T) {
+	a := newTestApp()
+	a.SetConnectionsActive(true)
+	cli := &fakeConnsClient{snap: client.ConnectionSnapshot{
+		Connections: []client.ConnectionRaw{
+			{ID: "archived", Metadata: client.ConnectionMetadata{Host: "keep.example"}},
+			{ID: "active", Download: 100, Metadata: client.ConnectionMetadata{Host: "drop.example"}},
+		},
+	}}
+	a.fetchAndApplyConnections(a.beginConnectionsFetch(context.Background()), cli)
+	cli.snap.Connections = cli.snap.Connections[1:]
+	a.fetchAndApplyConnections(a.beginConnectionsFetch(context.Background()), cli)
+	a.SetConnectionsView(ConnViewClosed)
+	a.flush()
+	if vm := a.Snapshot().Conns; vm.ActiveTotal != 1 || vm.ClosedTotal != 1 || len(vm.Rows) != 1 {
+		t.Fatalf("应已生成活动和归档数据：%+v", vm)
+	}
+	stale := a.beginConnectionsFetch(context.Background())
+	a.SetConnectionsSearch("keep")
+	a.ReleaseConnectionsPage()
+	a.flush()
+
+	if stale.ctx.Err() == nil || a.isConnectionsActive() || a.conns.active != nil ||
+		a.conns.prevConns != nil || a.conns.initialized || a.conns.searchTimer != nil {
+		t.Fatal("离场后仍有连接明细、差分基线或待运行任务")
+	}
+	if vm := a.Snapshot().Conns; vm.Rows != nil || vm.ActiveTotal != 0 ||
+		vm.ClosedTotal != 1 || vm.View != ConnViewClosed || vm.Query != "keep" {
+		t.Fatalf("应释放展示快照并保留归档与偏好：%+v", vm)
+	}
+
+	a.SetConnectionsActive(true)
+	defer a.SetConnectionsActive(false)
+	current := a.beginConnectionsFetch(context.Background())
+	// 模拟旧请求无视取消，在新一轮采样已登记之后返回。
+	a.fetchAndApplyConnections(stale, cli)
+	if a.conns.request != current || len(a.conns.active) != 0 {
+		t.Fatal("旧请求不应填回数据或清除新请求的登记")
+	}
+	cli.snap.Connections[0].Download = 1000
+	a.fetchAndApplyConnections(current, cli)
+	a.flush()
+	vm := a.Snapshot().Conns
+	if vm.ActiveTotal != 1 || len(vm.Rows) != 1 || vm.Rows[0].ID != "archived" ||
+		a.conns.active[0].DownloadSpeed != 0 {
+		t.Fatalf("返回后应恢复归档并重新建立差分基线：%+v", vm)
+	}
+}
+
 func triggerConnectionsRefresh(t *testing.T, a *App) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		a.obsMu.Lock()
-		busy := a.conns != nil && a.conns.sampling
+		busy := a.conns != nil && a.conns.request != nil
 		a.obsMu.Unlock()
 		if !busy {
 			a.RefreshConnections()

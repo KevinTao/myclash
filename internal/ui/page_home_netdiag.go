@@ -17,25 +17,32 @@ import (
 	"github.com/myclash/myclash/internal/ui/widget"
 )
 
-// homeNetDiagSlowMs 是站点检测将可达状态判定为较慢（Slow）的时延阈值（毫秒）。
-const homeNetDiagSlowMs = 1000
+const (
+	homeNetDiagSlowMs         = 1000
+	homeNetDiagSitesPerRow    = 4
+	homeNetDiagFourColumnMinW = 300
+	homeNetDiagSiteRowHeight  = 32
+	homeNetDiagSiteRowGap     = 4
+)
 
 // homeNetDiagCard 在同一卡片中显示出口 IP、归属地和基于 goglass/sitecheck 的站点检测结果。
-func (s *Shell) homeNetDiagCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette) ggcard.Card {
+// visibleRows 为 0 时由外层首页滚动容纳全部站点。
+func (s *Shell) homeNetDiagCard(c *mygoui.Context, snap app.Snapshot, p theme.Palette, columns, visibleRows int) ggcard.Card {
 	gt := ggtheme.Resolve(c)
 	diag := snap.NetDiag
 	return homeCard(c, p, p.Green, ggcard.Small(true), ggcard.Content(func() {
 		mygoui.Column(c).Gap(5).Children(func() {
 			homeInfoHeading(c, "网络诊断", gt, func() {
-				if widget.CapsuleButton(c, "重新检测", ggbutton.Outline, ggbutton.XS,
+				if widget.CapsuleButton(c, "", ggbutton.Outline, ggbutton.IconXS,
 					buttonSkin(p), ggbutton.Leading(icons.Refresh), ggbutton.Loading(diag.Running),
+					ggbutton.Name("重新检测"), ggbutton.Tooltip("重新检测"),
 				).Clicked() {
 					s.app.StartNetDiag()
 				}
 			})
 			s.homeNetDiagAddress(c, diag, gt)
 			ggseparator.New(c)
-			homeNetDiagSites(c, diag, p, gt)
+			homeNetDiagSites(c, diag, p, gt, columns, visibleRows)
 		})
 	}))
 }
@@ -57,7 +64,7 @@ func (s *Shell) homeNetDiagAddress(c *mygoui.Context, diag app.NetDiagView, gt g
 }
 
 // homeNetDiagSites 绘制站点标题、最近检测时间与 goglass/sitecheck 站点检测网格。
-func homeNetDiagSites(c *mygoui.Context, diag app.NetDiagView, p theme.Palette, gt ggtheme.Theme) {
+func homeNetDiagSites(c *mygoui.Context, diag app.NetDiagView, p theme.Palette, gt ggtheme.Theme, columns, visibleRows int) {
 	checked := "未检测"
 	switch {
 	case diag.Running:
@@ -70,19 +77,27 @@ func homeNetDiagSites(c *mygoui.Context, diag app.NetDiagView, p theme.Palette, 
 			homeInfoCaption(c, "站点连通性", gt)
 			homeInfoCaption(c, checked, gt).Key("checked-at").Role(mygoui.RoleStatus)
 		})
-		if len(diag.Sites) > 0 {
-			const maxPerRow = 4
-			face := siteCheckSkin(p)
-			mygoui.Column(c).Gap(4).Children(func() {
-				for chunk := range slices.Chunk(diag.Sites, maxPerRow) {
-					mygoui.Row(c).AlignItems(mygoui.Stretch).Gap(4).Children(func() {
-						for _, site := range chunk {
-							homeNetDiagSiteTile(c, site, face, p, gt)
-						}
-					})
-				}
-			})
+		if len(diag.Sites) == 0 {
+			return
 		}
+		face := siteCheckSkin(p)
+		rows := func() {
+			for chunk := range slices.Chunk(diag.Sites, columns) {
+				mygoui.Row(c).Height(homeNetDiagSiteRowHeight).Shrink(0).
+					AlignItems(mygoui.Stretch).Gap(homeNetDiagSiteRowGap).Children(func() {
+					for _, site := range chunk {
+						homeNetDiagSiteTile(c, site, face, p, gt)
+					}
+				})
+			}
+		}
+		if visibleRows > 0 && len(diag.Sites) > visibleRows*columns {
+			height := float32(visibleRows*homeNetDiagSiteRowHeight + (visibleRows-1)*homeNetDiagSiteRowGap)
+			mygoui.Scroll(c).Key("netdiag-sites").Height(height).Shrink(0).
+				KeepScrollbars(true).Padding(0, 8, 0, 0).Gap(homeNetDiagSiteRowGap).Children(rows)
+			return
+		}
+		mygoui.Column(c).Gap(homeNetDiagSiteRowGap).Children(rows)
 	})
 }
 

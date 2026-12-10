@@ -147,6 +147,8 @@ func hasRemoteProfile(rows []app.ProfileRow) bool {
 // profilesBody 绘制空态或订阅列表。
 func (s *Shell) profilesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if len(snap.Profiles.Rows) == 0 {
+		s.profileList.release()
+		s.profileIcons = profileIconCache{}
 		mygoui.Column(c).Grow(1).Center().Padding(24, 0, 48).Translate(s.pageMotion.list(c), 0).Children(func() {
 			widget.EmptyState(c, p, icons.Profiles,
 				locales.ProfilesEmptyTitle(), locales.ProfilesEmptyBody(), 520,
@@ -192,7 +194,7 @@ func (s *Shell) profilesList(
 		Translate(s.pageMotion.list(c), 0).
 		Children(func() {
 			widget.SectionTitle(c, p, locales.ProfilesSectionTitle())
-			widget.List(c, p, &s.profileList, widget.ListOptions{
+			options := widget.ListOptions{
 				Rows:        len(rows) + 1,
 				AccessLabel: locales.NavProfiles(),
 				Key: func(i int) any {
@@ -214,7 +216,8 @@ func (s *Shell) profilesList(
 					}
 					s.profileRow(c, rows[i], p, i)
 				},
-			})
+			}
+			widget.List(c, p, s.profileList.restore(options.Rows, options.Key), options)
 		})
 }
 

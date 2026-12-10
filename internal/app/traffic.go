@@ -16,8 +16,12 @@ type trafficSource interface {
 	Connections(ctx context.Context) (client.Connections, error)
 }
 
-// trafficInterval 是流量采样周期。
-const trafficInterval = time.Second
+const (
+	// trafficInterval 是流量折线与仪表盘速率的采样周期。
+	trafficInterval = time.Second
+	// volumePublishInterval 控制底部 60 分钟流量柱状图与总量的刷新间隔。
+	volumePublishInterval = 5 * time.Second
+)
 
 // minuteBuckets 把每秒的增量累加成分钟桶，保留最近 TrafficMinutes 个。
 type minuteBuckets struct {
@@ -87,6 +91,9 @@ func (a *App) sampleTraffic(ctx context.Context, src trafficSource) {
 		have             bool
 		downHist, upHist [TrafficSamples]float64
 		count            int
+		lastPublishedSpd [2]float64
+		lastVolumeMinKey int64
+		lastVolumeAt     time.Time
 
 		minutes minuteBuckets
 	)
@@ -96,11 +103,14 @@ func (a *App) sampleTraffic(ctx context.Context, src trafficSource) {
 		if err != nil || ctx.Err() != nil {
 			return
 		}
+		now := time.Now()
 		if !have {
 			prevDown, prevUp, have = got.DownloadTotal, got.UploadTotal, true
-			minutes.key = time.Now().Unix() / 60
+			minutes.key = now.Unix() / 60
+			lastVolumeMinKey = minutes.key
+			lastPublishedSpd = [2]float64{0, 0}
 			a.publishTraffic(got, 0, 0, downHist, upHist, count,
-				minutes.downHist, minutes.upHist, minutes.count)
+				minutes.downHist, minutes.upHist, minutes.count, true, true)
 			return
 		}
 
@@ -110,14 +120,21 @@ func (a *App) sampleTraffic(ctx context.Context, src trafficSource) {
 		down, up = max(down, 0), max(up, 0)
 
 		count = appendSamples(&downHist, &upHist, down, up, count)
-		minutes.add(time.Now(), down, up)
+		minutes.add(now, down, up)
 
 		if a.IsTrafficRenderPaused() {
 			return
 		}
+		refreshVolume := minutes.key != lastVolumeMinKey || now.Sub(lastVolumeAt) >= volumePublishInterval
+		if refreshVolume {
+			lastVolumeMinKey = minutes.key
+			lastVolumeAt = now
+		}
+		speedChanged := down != lastPublishedSpd[0] || up != lastPublishedSpd[1]
+		lastPublishedSpd = [2]float64{down, up}
 		minDown, minUp, minCount := minutes.snapshot()
 		a.publishTraffic(got, down, up, downHist, upHist, count,
-			minDown, minUp, minCount)
+			minDown, minUp, minCount, refreshVolume, speedChanged || refreshVolume)
 	}
 
 	sample()
@@ -150,15 +167,30 @@ func appendSamples(
 }
 
 // publishTraffic 计算展示文本并提交一次流量快照。
+// refreshVolume 为 false 时保留上一次发布的 60 分钟柱状图与总量字段，避免底部大图表每秒触发重绘；
+// visualChanged 为 false 时静默提交，避免速率持续为 0 时做无效重绘。
 func (a *App) publishTraffic(
 	c client.Connections, down, up float64,
 	downHist, upHist [TrafficSamples]float64, count int,
 	downMinutes, upMinutes [TrafficMinutes]float64, minuteCount int,
+	refreshVolume, visualChanged bool,
 ) {
 	peakDown, peakUp, avgDown, avgUp := trafficPeaks(downHist, upHist, count)
-	minuteYMax, minuteYLabels := minuteScale(downMinutes, upMinutes, minuteCount)
+	var (
+		minuteYMax    float64
+		minuteYLabels [5]string
+		minutePeak    string
+	)
+	if refreshVolume {
+		minuteYMax, minuteYLabels = minuteScale(downMinutes, upMinutes, minuteCount)
+		minutePeak = minutePeakText(downMinutes, upMinutes, minuteCount)
+	}
 
-	a.publish(func(s *Snapshot) {
+	publishFn := a.publishSilent
+	if visualChanged && a.dashboardVisible.Load() && !a.IsTrafficRenderPaused() {
+		publishFn = a.publish
+	}
+	publishFn(func(s *Snapshot) {
 		t := &s.Traffic
 		t.Ready = true
 		t.Down, t.Up = down, up
@@ -166,18 +198,20 @@ func (a *App) publishTraffic(
 		t.UpValue, t.UpUnit = rateParts(up)
 		t.DownHistory, t.UpHistory = downHist, upHist
 		t.Count = count
-		t.Active = c.Active
-		t.TotalDown, t.TotalUp = c.DownloadTotal, c.UploadTotal
-		t.TotalDownText, t.TotalUpText = formatBytes(c.DownloadTotal), formatBytes(c.UploadTotal)
-		t.TotalDownValue, t.TotalDownUnit = byteParts(c.DownloadTotal)
-		t.TotalUpValue, t.TotalUpUnit = byteParts(c.UploadTotal)
 		t.PeakDownText, t.PeakUpText = peakDown, peakUp
 		t.AvgDownText, t.AvgUpText = avgDown, avgUp
-		t.MinuteDown, t.MinuteUp = downMinutes, upMinutes
-		t.MinuteCount = minuteCount
-		t.MinutePeakText = minutePeakText(downMinutes, upMinutes, minuteCount)
-		t.MinuteYMax, t.MinuteYLabels = minuteYMax, minuteYLabels
 		t.YMax, t.YLabels = trafficScale(downHist, upHist, count)
+		if refreshVolume {
+			t.Active = c.Active
+			t.TotalDown, t.TotalUp = c.DownloadTotal, c.UploadTotal
+			t.TotalDownText, t.TotalUpText = formatBytes(c.DownloadTotal), formatBytes(c.UploadTotal)
+			t.TotalDownValue, t.TotalDownUnit = byteParts(c.DownloadTotal)
+			t.TotalUpValue, t.TotalUpUnit = byteParts(c.UploadTotal)
+			t.MinuteDown, t.MinuteUp = downMinutes, upMinutes
+			t.MinuteCount = minuteCount
+			t.MinutePeakText = minutePeak
+			t.MinuteYMax, t.MinuteYLabels = minuteYMax, minuteYLabels
+		}
 		if !a.isConnectionsActive() {
 			s.Conns.Stats = ConnectionStats{
 				ActiveCount:       c.Active,

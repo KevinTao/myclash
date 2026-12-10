@@ -36,3 +36,10 @@ MyClash 以 GPL-3.0 发布。下列第三方组件随源码或构建产物分发
 | `earth_night.jpg` | NASA Earth Observatory，[Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)，Suomi NPP VIIRS 夜间灯光图 |
 
 `bg_*.jpg` 静态壁纸由同一组贴图渲染。使用说明见 [NASA 图像与媒体指南](https://www.nasa.gov/nasa-brand-center/images-and-media/)。
+
+## 太阳系贴图
+
+`internal/ui/assets/solar_*.jpg` 的太阳、水星、金星大气、火星、木星、土星、
+海王星及月球等距柱状贴图由 [Solar System Scope / INOVE](https://cloud.solarsystemscope.com/textures/)
+制作，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
+内置版本从原始贴图缩放为 1024×512 并重新编码。星空和土星光环由应用绘制。

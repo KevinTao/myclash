@@ -52,8 +52,18 @@ func (st *ConnColumns) Load(cols []app.ConnColumnVM, labelFn func(string) string
 			Visible: c.Visible,
 		}
 	}
-	st.list = mygoui.ListState{KeepOffset: true}
+	st.list = mygoui.ListState{Handle: st.list.Handle, KeepOffset: true}
 	st.Open = true
+}
+
+// Reset 丢弃关闭后的列草稿与行回调，复用列表焦点绑定。
+func (st *ConnColumns) Reset() {
+	*st = ConnColumns{list: mygoui.ListState{Handle: st.list.Handle}}
+}
+
+// SuspendList 释放绘制缓存，保留仍打开的列编辑草稿。
+func (st *ConnColumns) SuspendList(detached bool) {
+	suspendList(&st.list, detached)
 }
 
 // resetDefaults 使用默认 13 列配置刷新弹窗中的编辑列表并保持弹窗打开。

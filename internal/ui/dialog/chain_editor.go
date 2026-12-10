@@ -56,6 +56,12 @@ type ChainEditorActions struct {
 	Test func(context.Context, app.ChainEditInput) (app.ChainTestResult, error)
 }
 
+// Reset 取消探测并释放编辑草稿与候选节点。
+func (d *ChainEditor) Reset() {
+	d.stopTest()
+	*d = ChainEditor{}
+}
+
 // NewChainEditorAdd 构造需要用户明确选择入口和出口的新草稿。
 func NewChainEditorAdd(view app.ProfileChainsView) ChainEditor {
 	return NewChainEditorEdit(view, app.ChainRow{Enabled: true})

@@ -196,6 +196,7 @@ func (s *Shell) connsToolbarRight(c *mygoui.Context, snap app.Snapshot, p theme.
 // connsBody 按运行阶段决定展示 4 种未就绪空态或完整的观测面板。
 func (s *Shell) connsBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if !snap.Home.Profile.HasProfile || snap.Run.Phase != app.PhaseReady {
+		s.connsList.release()
 		s.obsNotReadyEmpty(c, snap, p, icons.Connections, func() {
 			s.app.SetLogsSource(app.LogSourceApp)
 			s.Navigate("/logs")
@@ -280,7 +281,7 @@ func (s *Shell) connsTableWrap(c *mygoui.Context, vm app.ConnectionsVM, p theme.
 	listState.KeepOffset = true
 
 	mygoui.Column(c).Grow(1).Translate(s.pageMotion.list(c), 0).Children(func() {
-		widget.Table(c, p, listState, widget.TableOptions{
+		options := widget.TableOptions{
 			Columns:     cols,
 			Rows:        len(vm.Rows),
 			EmptyTitle:  emptyTitle,
@@ -306,7 +307,8 @@ func (s *Shell) connsTableWrap(c *mygoui.Context, vm app.ConnectionsVM, p theme.
 			Cell: func(row, col int) {
 				s.connsTableCell(c, p, colIDs, vm.Rows, row, col)
 			},
-		})
+		}
+		widget.Table(c, p, listState.restore(options.Rows, options.Key), options)
 	})
 }
 

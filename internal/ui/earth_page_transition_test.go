@@ -10,8 +10,19 @@ import (
 func TestPageEarthCamera_KeepsModuleFramingAndReversesWithoutJump(t *testing.T) {
 	path := "/proxies"
 	var progress float32
+	var tween earthTween
+	instant := false
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		progress = animatePageEarthCamera(mygoui.Column(c).Fill(), path == "/")
+		target := float32(1)
+		if path == "/" {
+			target = 0
+		}
+		var moving bool
+		progress, moving = tween.advance(c.Now(), target, earthPageCameraDuration, earthPageEase, instant)
+		mygoui.Box(c).Fill()
+		if moving {
+			c.Invalidate()
+		}
 	}, 900, 600)
 	if progress != 1 {
 		t.Fatalf("直接打开代理页的镜头 = %v，想 1", progress)
@@ -61,7 +72,7 @@ func TestPageEarthCamera_KeepsModuleFramingAndReversesWithoutJump(t *testing.T) 
 		t.Fatalf("更换模块后镜头未按原时间到位：%v", progress)
 	}
 
-	tt.SetPreferences(mygoui.Preferences{ReduceMotion: true})
+	instant = true
 	path = "/"
 	tt.Frame()
 	if progress != 0 {
@@ -69,11 +80,27 @@ func TestPageEarthCamera_KeepsModuleFramingAndReversesWithoutJump(t *testing.T) 
 	}
 }
 
+func TestEarthTakeoverStartsAtLatestStateAfterWindowWasHidden(t *testing.T) {
+	start := time.Unix(100, 0)
+	s := new(Shell)
+	s.earthTakeover.advance(start, 0, earthTakeoverDuration, mygoui.EaseInOut, false)
+	s.earthTakeover.advance(start, 1, earthTakeoverDuration, mygoui.EaseInOut, false)
+	half, moving := s.earthTakeover.advance(start.Add(425*time.Millisecond), 1, earthTakeoverDuration, mygoui.EaseInOut, false)
+	if !moving || half <= 0 || half >= 1 {
+		t.Fatalf("开始隐藏之前应处于过渡：%.3f %t", half, moving)
+	}
+	s.resetEarthBackdrop()
+	got, moving := s.earthTakeover.advance(start.Add(500*time.Millisecond), 1, earthTakeoverDuration, mygoui.EaseInOut, false)
+	if moving || got != 1 {
+		t.Fatalf("恢复后应直接显示已接管状态：%.3f %t", got, moving)
+	}
+}
+
 func TestPageEarthCamera_KeepsRouteOnScreen(t *testing.T) {
 	var cache earthGeoCache
 	scene := cache.collectEarthGeoScene(earthMultiHopSnapshot(), "上网", "")
 	r := mygoui.Rect{X: 40, Y: 25, W: 900, H: 600}
-	home, ok := frameEarthRoute(computeEarthPose(r, 1, 0, 0), scene)
+	home, ok := frameEarthRoute(computeEarthPose(r, 1, 0), scene)
 	if !ok {
 		t.Fatal("航线样例缺少地平线镜头")
 	}

@@ -222,6 +222,8 @@ type ProxyRouteNode struct {
 
 // ProxySelectionView 记录最新一次节点选择的目标和结果。
 type ProxySelectionView struct {
+	// Seq 是请求序号，0 表示还没有节点切换请求。
+	Seq uint64
 	// Group 和 Node 是用户请求切换到的策略组与成员。
 	Group, Node string
 	// Pending 和 Failed 表示请求尚未确认或已失败。

@@ -71,7 +71,7 @@ func (s Snapshot) CanSelectChain(group, name string) bool {
 
 // SelectChain 在指定订阅仍生效时，发起一次显式节点选择。
 func (a *App) SelectChain(uid, group, name string) bool {
-	return uid != "" && a.selectProxy(group, name, uid)
+	return uid != "" && a.selectProxy(group, name, uid) != 0
 }
 
 // LoadProfileChains 读取指定配置（空串表示当前生效配置）的链式代理列表与可用跳点候选。

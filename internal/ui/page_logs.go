@@ -137,6 +137,7 @@ func (s *Shell) logsOrderButton(c *mygoui.Context, desc bool, p theme.Palette) {
 func (s *Shell) logsBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if snap.Logs.Source != app.LogSourceApp &&
 		(!snap.Home.Profile.HasProfile || snap.Run.Phase != app.PhaseReady) {
+		s.logsList.release()
 		s.obsNotReadyEmpty(c, snap, p, icons.Logs, func() {
 			s.app.SetLogsSource(app.LogSourceApp)
 		})
@@ -204,6 +205,7 @@ func (s *Shell) logsDroppedBanner(c *mygoui.Context, dropped int, p theme.Palett
 // logsListWrap 渲染带空表占位与序列键锚定的虚拟化等宽日志列表。
 func (s *Shell) logsListWrap(c *mygoui.Context, vm app.LogsVM, p theme.Palette) {
 	if len(vm.Entries) == 0 {
+		s.logsList.release()
 		title, body := logsEmptyCopy(vm.Query)
 		mygoui.Column(c).Grow(1).Center().Children(func() {
 			widget.EmptyState(c, p, icons.Logs, title, body, 420, nil)
@@ -216,7 +218,7 @@ func (s *Shell) logsListWrap(c *mygoui.Context, vm app.LogsVM, p theme.Palette) 
 	listState.KeepOffset = vm.Paused || vm.Descending
 
 	mygoui.Column(c).Grow(1).Children(func() {
-		widget.List(c, p, listState, widget.ListOptions{
+		options := widget.ListOptions{
 			Rows:        len(vm.Entries),
 			AccessLabel: locales.LogsTitle(),
 			Key: func(row int) any {
@@ -237,7 +239,8 @@ func (s *Shell) logsListWrap(c *mygoui.Context, vm app.LogsVM, p theme.Palette) 
 				}
 				logEntryRow(c, p, vm.Entries[row], row)
 			},
-		})
+		}
+		widget.List(c, p, listState.restore(options.Rows, options.Key), options)
 	})
 }
 

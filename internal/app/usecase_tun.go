@@ -21,6 +21,7 @@ type TunVerifier func(ctx context.Context, settings TunSettingsView) (iface stri
 // tunSnapshot 是开启/关闭前的可回滚状态。
 type tunSnapshot struct {
 	enabled  bool
+	active   bool
 	settings TunSettingsView
 	mode     string
 }
@@ -182,7 +183,9 @@ func (a *App) captureTunSnapshot() tunSnapshot {
 			enabled = cfg.EnableTunMode
 		}
 	}
-	return tunSnapshot{enabled: enabled, settings: settings, mode: a.ModeActual()}
+	return tunSnapshot{
+		enabled: enabled, active: a.Snapshot().System.Tun.Active, settings: settings, mode: a.ModeActual(),
+	}
 }
 
 // currentTunSettings 读取已保存的 TUN 白名单设置。
@@ -244,10 +247,9 @@ func (a *App) publishTunPreference(enabled bool, settings TunSettingsView) {
 // publishTunFailure 在切换前失败时恢复偏好并记录分类。
 func (a *App) publishTunFailure(kind string, before tunSnapshot) {
 	a.publish(func(s *Snapshot) {
-		s.System.Tun = TunView{
-			Enabled: before.enabled, Active: false,
-			FailureKind: kind, Failure: tunFailureText(kind), Settings: before.settings,
-		}
+		tun := &s.System.Tun
+		tun.Enabled, tun.Starting, tun.Settings = before.enabled, false, before.settings
+		tun.FailureKind, tun.Failure = kind, tunFailureText(kind)
 	})
 }
 
@@ -281,15 +283,25 @@ func (a *App) rollbackTun(before tunSnapshot, kind string, cause error) {
 	_ = a.saveTunPreference(before.enabled, before.settings)
 	a.publishTunPreference(before.enabled, before.settings)
 
-	// 内核健康、只是配置/核实失败时，恢复操作前的模式并以非 TUN 配置重启；
+	// 内核健康、只是配置/核实失败时，恢复操作前的模式和偏好；
 	// 内核本身启动失败时不再强行回到服务模式，交给降级路径恢复进程内内核。
+	var iface string
+	var active bool
 	if tunFailureNeedsModeRestore(kind) {
 		ctx, cancel := context.WithTimeout(context.Background(), degradeRestartTimeout)
 		defer cancel()
+		var restoreErr error
 		if before.mode != a.ModeActual() {
-			_ = a.switchRuntimeMode(ctx, before.mode)
+			restoreErr = a.switchRuntimeMode(ctx, before.mode)
 		} else {
-			_ = a.restartKernelForMode(ctx, a.ModeActual())
+			restoreErr = a.restartKernelForMode(ctx, a.ModeActual())
+		}
+		if restoreErr == nil && before.active && a.ModeActual() == ModeService && !a.ModeDegraded() {
+			iface, restoreErr = a.verifyTun(ctx, before.settings)
+			active = restoreErr == nil
+		}
+		if restoreErr != nil {
+			logWarn("核实 TUN 回滚状态失败", restoreErr)
 		}
 	} else if !before.enabled && before.mode == ModeEmbedded && a.ModeActual() == ModeEmbedded {
 		// 从进程内模式开启 TUN 失败后，还原模式偏好为进程内并清除降级态，
@@ -301,12 +313,12 @@ func (a *App) rollbackTun(before tunSnapshot, kind string, cause error) {
 	// 降级后不得保留「TUN 已开启」的假象（data-model §3.1）。
 	enabled := before.enabled
 	if a.ModeDegraded() {
-		enabled = false
+		enabled, active, iface = false, false, ""
 	}
-	a.writeTunMarker(false)
+	a.writeTunMarker(active)
 	a.publish(func(s *Snapshot) {
 		s.System.Tun = TunView{
-			Enabled: enabled, Active: false,
+			Enabled: enabled, Active: active, Interface: iface,
 			FailureKind: kind, Failure: tunFailureText(kind), Settings: before.settings,
 		}
 	})

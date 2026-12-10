@@ -57,9 +57,10 @@ func (s *Shell) homeSubscriptionName(
 			mygoui.Text(c, subscriptionUpdatedText(prof.UpdatedAt)).FontSize(theme.TextMicro).
 				TextColor(gt.MutedText).SingleLine()
 		})
-		if widget.CapsuleButton(c, "更新", ggbutton.Outline, ggbutton.XS,
+		if widget.CapsuleButton(c, "", ggbutton.Outline, ggbutton.IconXS,
 			buttonSkin(p), ggbutton.Leading(icons.Refresh),
 			ggbutton.Loading(updating), ggbutton.Disabled(uid == ""),
+			ggbutton.Name("更新订阅"), ggbutton.Tooltip("更新订阅"),
 		).Clicked() && uid != "" {
 			go func() {
 				logUIFailure("更新订阅失败", s.app.UpdateProfile(uid))

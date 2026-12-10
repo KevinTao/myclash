@@ -72,7 +72,7 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 				FontSize(theme.TextSmall).TextColor(p.TextMuted).Lines(0, 2)
 			for i := 0; i < len(uv.Items); i += cols {
 				end := min(i+cols, len(uv.Items))
-				mygoui.Row(c).Gap(theme.SpaceM).Children(func() {
+				mygoui.Row(c).FillWidth().Gap(theme.SpaceM).Children(func() {
 					for col, it := range uv.Items[i:end] {
 						x := offset
 						switch {
@@ -81,10 +81,12 @@ func (s *Shell) unlockBody(c *mygoui.Context, uv app.UnlockView, p theme.Palette
 						case col < cols-1:
 							x = 0
 						}
-						s.unlockServiceCard(c, uv, it, p, x)
+						mygoui.Box(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+							s.unlockServiceCard(c, uv, it, p, x)
+						})
 					}
 					for pad := end - i; pad < cols; pad++ {
-						mygoui.Spacer(c)
+						mygoui.Box(c).Grow(1).Basis(0).MinWidth(0)
 					}
 				})
 			}
@@ -111,7 +113,7 @@ func (s *Shell) unlockServiceCard(c *mygoui.Context, uv app.UnlockView, it unloc
 		pinVariant = ggbutton.Secondary
 	}
 
-	widget.Card(c, p).Grow(1).Padding(theme.SpaceM).Gap(theme.SpaceS).Translate(offset, 0).Children(func() {
+	widget.Card(c, p).FillWidth().Padding(theme.SpaceM).Gap(theme.SpaceS).Translate(offset, 0).Children(func() {
 		mygoui.Row(c).Gap(theme.SpaceS).AlignItems(mygoui.Center).Children(func() {
 			mygoui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				mygoui.Text(c, it.Name).FontSize(theme.TextRow).FontWeight(600).

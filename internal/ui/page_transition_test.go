@@ -17,11 +17,11 @@ func TestPageTransition_HomeSpreadsAndDestinationRises(t *testing.T) {
 		width                               int
 		connected, reduceMotion, split      bool
 	}{
-		{"connected", "/proxies", locales.NavProxies(), locales.ProxiesTestAll(), "8.61 MB/s", 900, true, false, true},
-		{"connections", "/connections", locales.NavConnections(), locales.ConnsColumns(), "8.61 MB/s", 1180, true, false, true},
+		{"connected", "/proxies", locales.NavProxies(), locales.ProxiesTestAll(), locales.TrafficDown() + " 8.61 MB/s", 900, true, false, true},
+		{"connections", "/connections", locales.NavConnections(), locales.ConnsColumns(), locales.TrafficDown() + " 8.61 MB/s", 1180, true, false, true},
 		{"standby", "/profiles", locales.NavProfiles(), locales.ProfilesNew(), "当前订阅", 1180, false, false, true},
 		{"narrow-standby", "/profiles", locales.NavProfiles(), locales.ProfilesNew(), "当前订阅", 760, false, false, false},
-		{"reduced-motion", "/proxies", locales.NavProxies(), locales.ProxiesTestAll(), "8.61 MB/s", 900, true, true, false},
+		{"reduced-motion", "/proxies", locales.NavProxies(), locales.ProxiesTestAll(), locales.TrafficDown() + " 8.61 MB/s", 900, true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			snap := layoutSnapshot()
@@ -85,7 +85,7 @@ func TestPageTransition_HomeSpreadsAndDestinationRises(t *testing.T) {
 func TestPageTransition_ReturnsFromCurrentHomePosition(t *testing.T) {
 	shell := New(app.NewWithState(layoutSnapshot()))
 	tt := mygoui.NewTester(shell.View, 900, 600)
-	rightLabel := locales.TrafficDown()
+	rightLabel := locales.TrafficDown() + " 8.61 MB/s"
 	left, right := pageTransitionHomeBounds(t, tt, rightLabel)
 	shell.Navigate("/proxies")
 	tt.Frame()
@@ -117,15 +117,18 @@ func TestPageTransition_FromProfileListToConnections(t *testing.T) {
 		t.Fatal("配置列表应渲染末尾的添加行")
 	}
 
-	for _, label := range []string{locales.NavConnections(), locales.NavProfiles(), locales.NavConnections()} {
+	for i, label := range []string{locales.NavConnections(), locales.NavProfiles(), locales.NavConnections()} {
 		tab := navTab(t, tt, label).Bounds
 		tt.ClickAt(tab.X+tab.W/2, tab.Y+tab.H/2)
 		tt.Advance(50 * time.Millisecond)
 		if !navTab(t, tt, label).Selected {
 			t.Fatalf("未选中 %q 标签", label)
 		}
-		if label == locales.NavConnections() && !tt.HasText("api.example.test") {
-			t.Fatal("连接标签选中后应显示连接记录")
+		if i == 0 && !tt.HasText("api.example.test") {
+			t.Fatal("首次选择连接标签时应显示当前快照中的连接记录")
+		}
+		if i == 2 && !tt.HasText(locales.ConnsTitle()) {
+			t.Fatal("旧快照释放后，返回连接标签仍应显示连接页")
 		}
 	}
 }
@@ -241,6 +244,34 @@ func TestPageTransition_RapidNavigationKeepsLatestPage(t *testing.T) {
 	tt.Advance(pageRiseDuration + pageExitDuration)
 	if shell.pageTransition.outgoing.path != "" || tt.HasText("测试订阅") || shell.profileList.Key != nil {
 		t.Fatal("切换完成后应释放旧配置页和列表数据")
+	}
+}
+
+func TestPageTransition_HideReleasesBothLayers(t *testing.T) {
+	snap := layoutSnapshot()
+	snap.Logs.Source = app.LogSourceApp
+	snap.Logs.Entries = []app.LogEntryVM{{Seq: 1, Message: "离场日志"}}
+	snap.Conns.Rows = []app.ConnectionItem{{ID: "c1", Host: "connection.example.test"}}
+	shell := New(app.NewWithState(snap))
+	shell.Navigate("/logs")
+	tt := mygoui.NewTester(shell.View, 900, 600)
+	shell.Navigate("/connections")
+	tt.Frame()
+	if shell.pageTransition.outgoing.path != "/logs" || shell.logsList.Key == nil || shell.connsList.Key == nil {
+		t.Fatal("测试需要在两页仍在构建时隐藏窗口")
+	}
+
+	tt.SetWindowHidden(true)
+	shell.app.FlushForTest()
+	if shell.pageTransition.incoming.path != "" || shell.pageTransition.outgoing.path != "" ||
+		shell.logsList.Key != nil || shell.connsList.Key != nil ||
+		shell.app.ConnectionsPollingActiveForTest() || shell.app.Snapshot().Conns.Rows != nil {
+		t.Fatal("隐藏窗口时应结束过渡、释放两页数据并停止采样")
+	}
+	tt.SetWindowHidden(false)
+	if shell.pageTransition.incoming.path != "/connections" || shell.pageTransition.outgoing.path != "" ||
+		tt.HasText("离场日志") || !shell.app.ConnectionsPollingActiveForTest() {
+		t.Fatal("恢复窗口时只应重建目标页")
 	}
 }
 

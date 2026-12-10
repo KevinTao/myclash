@@ -329,7 +329,8 @@ func (s *Shell) homeRouteCard(
 	}
 
 	nodes, edges := buildHomeRouteNodes(snap, group, hasGroup, node, route, p)
-	connected := isProxyConnected(snap)
+	// 链路卡的流光会请求整窗以显示器刷新率连续绘制，只在接管过渡期间启用。
+	animateRoute := s.homeConnectProgress > 0 && s.homeConnectProgress < 1 && !s.pageMotion.leaving && c.WindowActive() && !s.reduceMotion(c, snap)
 	accent := p.Accent
 	if strings.EqualFold(snap.Run.Mode, "direct") {
 		accent = p.Green
@@ -395,7 +396,7 @@ func (s *Shell) homeRouteCard(
 					ggroute.SM,
 					ggroute.Direction(dir),
 					ggroute.AutoVerticalBelow(440),
-					ggroute.Animated(connected),
+					ggroute.Animated(animateRoute),
 					ggroute.Accent(accent),
 					ggroute.ShowIndex(len(route.RelayHops) >= 2),
 					ggroute.Name("代理链路"),

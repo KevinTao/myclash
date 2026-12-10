@@ -269,25 +269,44 @@ func formatTrafficVolumeAxis(v float64) string {
 
 // homeNodeChoose 把节点下拉里的新选择提交给内核；自动组由内核选节点，不提交。
 func (s *Shell) homeNodeChoose(group app.GroupView, readonly bool, node string) {
-	if readonly || node == "" || node == group.Now {
+	if readonly || node == "" {
 		return
 	}
-	if s.homePendingGroup == group.Name && s.homePendingNode == node {
+	if node == s.homeNodeName(group) {
 		return
 	}
-	s.homePendingGroup, s.homePendingNode = group.Name, node
-	s.app.SelectProxy(group.Name, node)
+	if seq := s.app.SelectProxyRequest(group.Name, node); seq != 0 {
+		s.homePendingGroup, s.homePendingNode, s.homePendingSeq = group.Name, node, seq
+	}
 }
 
 // homeNodeName 返回节点字段当前显示的节点：优先用等待内核确认的选择。
 func (s *Shell) homeNodeName(group app.GroupView) string {
 	if s.homePendingNode != "" && s.homePendingGroup == group.Name {
-		if group.Now != s.homePendingNode {
-			return s.homePendingNode
-		}
-		s.homePendingGroup, s.homePendingNode = "", ""
+		return s.homePendingNode
 	}
 	return group.Now
+}
+
+// syncHomeNodeSelection 清理已经终止或被取代的本地预览。
+func (s *Shell) syncHomeNodeSelection(selection app.ProxySelectionView) {
+	if s.homePendingSeq != 0 && (selection.Seq > s.homePendingSeq ||
+		selection.Seq == s.homePendingSeq && !selection.Pending) {
+		s.clearHomeNodeSelection()
+	}
+}
+
+// clearHomeNodeSelection discards a local preview without changing the selected proxy.
+func (s *Shell) clearHomeNodeSelection() {
+	s.homePendingGroup, s.homePendingNode, s.homePendingSeq = "", "", 0
+}
+
+// earthNodePreview 只在首页预览当页当前策略组的未确认选择。
+func (s *Shell) earthNodePreview(onHome bool) string {
+	if onHome && s.homePendingGroup == s.homeGroup {
+		return s.homePendingNode
+	}
+	return ""
 }
 
 // trafficRateText 把数值与单位拼成一句速率文本，单位为空时只留数值。

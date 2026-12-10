@@ -6,8 +6,6 @@ package ui
 
 import (
 	"strings"
-	"testing"
-	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -41,14 +39,14 @@ type Shell struct {
 	// proxies 是代理页组栏与各组网格的纯视图状态。
 	proxies proxiesViewState
 	// profileList 是配置页列表的滚动与选择状态。
-	profileList mygoui.ListState
+	profileList pageListState
 	// logsList、rulesList、connsList 是日志、规则、连接三页虚拟列表的滚动与
 	// 行高缓存。它们不放进 ui.Local：mygo dev 的热重载会序列化 Local，而
 	// ListState 的 heights.blocks 是框架私有指针切片、留不下来，ids 却会
 	// 恢复，导致恢复后首次布局越界；Shell 字段随进程重建，不参与这份序列化。
-	logsList  mygoui.ListState
-	rulesList mygoui.ListState
-	connsList mygoui.ListState
+	logsList  pageListState
+	rulesList pageListState
+	connsList pageListState
 	// profileSel 是配置页多选的稳定键（uid）；批量删除后清空。
 	profileSel mygoui.Selection[string]
 	// profileIcons 按 uid+hash 缓存配置页图标，避免每帧解码。
@@ -74,6 +72,8 @@ type Shell struct {
 	// autoLaunchOn 与 silentStartOn 是开机自启与静默启动开关的编辑值。
 	autoLaunchOn  bool
 	silentStartOn bool
+	// reduceMotionOn 是减少动态效果开关的编辑值。
+	reduceMotionOn bool
 	// settings 保存设置页当前分组、搜索词与 2 秒高亮状态。
 	settings settingsViewState
 	// sysproxyDlg 是系统代理细节与 PAC 编辑对话框状态。
@@ -103,6 +103,11 @@ type Shell struct {
 	profileFormOption profiles.Option
 	// earth 负责绘制 3D 地球 GPU 着色器背景与旋转计时。
 	earth earthGlobeRenderer
+	// earthTakeover 驱动首页地球与地平线之间的接管过渡。
+	earthTakeover earthTween
+	// solar 与 solarCamera 保存主窗口资源和当前太阳系镜头。
+	solar       *solarBackdrop
+	solarCamera solarCamera
 	// homeConnectProgress 同步连接动画中的地球背景与流量组件。
 	homeConnectProgress float32
 	// editor 是 YAML 编辑器会话；正文缓冲只在这里持有。
@@ -133,9 +138,10 @@ type Shell struct {
 	pendingDeleteChainName string
 	// win 是主窗口，供托盘与单实例唤醒使用。
 	win *mygo.Window
-	// 只在对应的主窗口页面可见时启用采样。
+	// 只在对应的主窗口页面可见且聚焦时启用采样与实时重绘。
 	connectionsWatching bool
 	sysInfoWatching     bool
+	dashboardWatching   bool
 	earthGeo            earthGeoCache
 	// logo 是顶栏显示的品牌标志；未设置时退回内置闪电图标。
 	logo *mygoui.SVG
@@ -153,6 +159,7 @@ type Shell struct {
 	// homePendingGroup 与 homePendingNode 是已提交但尚未被快照确认的节点选择。
 	homePendingGroup string
 	homePendingNode  string
+	homePendingSeq   uint64
 	// homeTakeoverTab 是首页「接管方式」分段控件的当前选中项（0=关闭, 1=系统代理, 2=TUN）。
 	homeTakeoverTab int
 	// homeTakeoverPending 是接管方式异步切换中的目标索引（-1 表示空闲）。
@@ -163,6 +170,8 @@ type Shell struct {
 	modeRejectSeen int
 	// homeNodePopoverOpen 控制首页「切换节点」弹出层的开关。
 	homeNodePopoverOpen bool
+	homeNodeList        mygoui.ListState
+	homeNodeListKey     homeNodeFilter
 	// homeNodeSearch 是首页「切换节点」弹出层内的搜索词。
 	homeNodeSearch string
 	// homeNodeFavoritesOnly 保留首页节点浮层的收藏筛选。
@@ -182,18 +191,28 @@ func New(a *app.App) *Shell {
 
 // Attach 绑定主窗口，供「显示窗口」等动作使用。
 func (s *Shell) Attach(win *mygo.Window) {
+	if s.solar != nil {
+		s.solar.release()
+		s.solar = nil
+	}
 	s.win = win
 	if win == nil {
-		s.setVisibleSamplers(false, false)
-		s.earthGeo = earthGeoCache{}
-		s.releasePageData(s.pageTransition.incoming.path)
-		s.releasePageData(s.pageTransition.outgoing.path)
-		s.pageTransition = pageTransition{}
+		s.releaseClosedDialogs()
+		s.releaseWindowPageData(true)
+		s.earth = earthGlobeRenderer{resumeAtNode: true}
+		return
 	}
+	backdrop := &solarBackdrop{win: win}
+	s.solar = backdrop
+	backdrop.offHide = win.OnHide(func() {
+		if s.win == win {
+			s.resetEarthBackdrop()
+		}
+	})
 }
 
-// setVisibleSamplers 按当前可见页面同步开关连接明细与系统信息后台采样。
-func (s *Shell) setVisibleSamplers(connections, sysInfo bool) {
+// setVisibleSamplers 按当前可见且聚焦的页面同步开关连接明细、系统信息后台采样与首页仪表盘重绘。
+func (s *Shell) setVisibleSamplers(connections, sysInfo, dashboard bool) {
 	if s.connectionsWatching != connections {
 		s.connectionsWatching = connections
 		s.app.SetConnectionsActive(connections)
@@ -201,6 +220,10 @@ func (s *Shell) setVisibleSamplers(connections, sysInfo bool) {
 	if s.sysInfoWatching != sysInfo {
 		s.sysInfoWatching = sysInfo
 		s.app.SetSysInfoActive(sysInfo)
+	}
+	if s.dashboardWatching != dashboard {
+		s.dashboardWatching = dashboard
+		s.app.SetDashboardVisible(dashboard)
 	}
 }
 
@@ -235,9 +258,20 @@ func (s *Shell) ToggleVisible() {
 
 // View 绘制整窗。它每帧被调用，因此只允许读取快照与调用控件。
 func (s *Shell) View(c *mygoui.Context) {
+	s.releaseClosedDialogs()
+	if c.WindowHidden() {
+		s.releaseWindowPageData(false)
+		return
+	}
 	snap := s.app.Snapshot()
 	theme.Apply(c)
-	p := theme.PaletteFor(c)
+	// 主窗口由不透明的 3D 地球/深空底图铺满，不依赖系统级窗口透明与 NSGlassEffectView；
+	// 只要未开启「减少透明度」，窗口内组件仍使用半透明玻璃色板，使 Solid/Liquid/Lens
+	// 材质在地球背景上正常生效。
+	p := theme.DarkPalette()
+	if !c.Preferences().ReduceTransparency {
+		p = theme.GlassPalette(p)
+	}
 	ts := snap.Settings.Config.ThemeSetting
 	p = theme.ApplyCustom(p, theme.CustomTokens{
 		PrimaryColor:   ts.PrimaryColor,
@@ -251,21 +285,33 @@ func (s *Shell) View(c *mygoui.Context) {
 	})
 	p.GlassStyle = snap.Verge.GlassStyle
 
-	connected := isProxyConnected(snap)
+	connected := isProxyTakeoverConfirmed(snap)
 	targetConnect := float32(0)
 	if connected {
 		targetConnect = 1
 	}
+	reduceMotion := s.reduceMotion(c, snap)
 	root := mygoui.Column(c).Fill()
-	connectProgress := root.AnimateWith("earth-connect", targetConnect, 850*time.Millisecond, mygoui.EaseInOut)
-	s.homeConnectProgress = connectProgress
-	visible := !c.WindowHidden()
+	focused := c.WindowActive()
+	animateEarth := focused && !reduceMotion
 	path := routeFor(s.router.Path()).Path
+	s.advancePageTransition(path, c.Now(), reduceMotion)
 	onHome := path == "/"
-	moduleCamera := animatePageEarthCamera(root, onHome)
+	homeDashboard := connected && onHome && snap.Home.Profile.HasProfile
+	targetBody := solarPageBody(path)
+	pose, originBody, flightProgress := s.solarCamera.advance(c.Now(), targetBody, reduceMotion)
+	earthInFlight := targetBody == solarEarth || originBody == solarEarth
+	connectProgress, connecting := s.earthTakeover.advance(c.Now(), targetConnect, earthTakeoverDuration,
+		mygoui.EaseInOut, reduceMotion || !earthInFlight)
+	s.homeConnectProgress = connectProgress
+	horizon := connectProgress * s.solarCamera.earthWeight
+	if s.solar == nil {
+		s.solar = &solarBackdrop{win: s.win}
+	}
 	s.setVisibleSamplers(
-		visible && path == "/connections",
-		visible && s.win != nil && onHome && snap.Home.Profile.HasProfile,
+		focused && path == "/connections",
+		focused && s.win != nil && onHome && snap.Home.Profile.HasProfile,
+		focused && homeDashboard,
 	)
 	if c.Vibrancy() {
 		// 让系统材质透出来，再覆盖一层统一氛围光底色。
@@ -273,17 +319,27 @@ func (s *Shell) View(c *mygoui.Context) {
 	}
 	// 在收集地球航线前先解析首页策略组，确保新启动首帧与持久化活动组保持一致。
 	s.homeGroupView(snap)
-	pendingNode := ""
-	if s.homePendingGroup == s.homeGroup {
-		pendingNode = s.homePendingNode
+	s.syncHomeNodeSelection(snap.Proxies.Selection)
+	if !onHome {
+		s.clearHomeNodeSelection()
 	}
-	geoScene := s.earthGeo.collectEarthGeoScene(snap, s.homeGroup, pendingNode)
-	sunColor := animateEarthSunColor(root, theme.PresetLightColor(ts.Preset))
-	homeDashboard := connected && onHome && snap.Home.Profile.HasProfile
-	// 地球是整个窗口的背景，重绘跟随窗口可见状态，避免切页后退回偶发的数据刷新。
+	pendingNode := s.earthNodePreview(onHome && flightProgress == 1)
+	var geoScene earthGeoScene
+	if earthInFlight {
+		geoScene = s.earthGeo.collectEarthGeoScene(snap, s.homeGroup, pendingNode)
+	} else if s.earth.yawInitialized {
+		s.earth.backdrop.invalidate()
+		s.earth.yawInitialized, s.earth.resumeAtNode = false, true
+	}
+	sunColor := theme.PresetLightColor(ts.Preset)
+	// 节点聚焦期间地球可以主动请求帧。切页和接管由外壳动画驱动。
 	root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-		s.paintWindowBackdrop(pt, r, p, sunColor, connected, connectProgress, moduleCamera, visible, geoScene)
+		s.paintWindowBackdrop(pt, r, pose, originBody, targetBody, flightProgress, sunColor, horizon, animateEarth, geoScene)
 	})
+	if connecting && earthInFlight || flightProgress < 1 {
+		s.solar.stats.frameRequests++
+		c.Invalidate()
+	}
 	root.Children(func() {
 		s.topbar(c, snap, p)
 		if s.tunGuideOpen && !homeDashboard {
@@ -295,38 +351,71 @@ func (s *Shell) View(c *mygoui.Context) {
 	s.overlay(c, snap)
 }
 
-// isProxyConnected 判断当前是否已开启代理接管（系统代理或 TUN 任一生效）。
+// resetEarthBackdrop discards hidden-window animation state and the retained surface.
+func (s *Shell) resetEarthBackdrop() {
+	backdrop := s.earth.backdrop
+	backdrop.invalidate()
+	s.earth = earthGlobeRenderer{resumeAtNode: true, backdrop: backdrop}
+	s.earthTakeover, s.solarCamera = earthTween{}, solarCamera{}
+	if s.solar != nil {
+		s.solar.suspend()
+	}
+	s.clearHomeNodeSelection()
+}
+
+// reduceMotion 报告当前是否应减少动态效果（系统无障碍偏好或应用设置任一开启）。
+func (s *Shell) reduceMotion(c *mygoui.Context, snap app.Snapshot) bool {
+	return c.Preferences().ReduceMotion || snap.Settings.Config.ReduceMotion
+}
+
+// isProxyConnected 报告现有前景状态使用的接管偏好与运行状态。
 func isProxyConnected(snap app.Snapshot) bool {
 	return snap.ProxyTakeoverEnabled()
 }
 
-// paintWindowBackdrop 绘制带预设光色的 3D 地球，着色器或贴图不可用时回退到静态底图。
-func (s *Shell) paintWindowBackdrop(
-	pt *mygoui.Painter, r mygoui.Rect, p theme.Palette, sunColor mygoui.Color,
-	connected bool, connectProgress, moduleCamera float32, animateEarth bool, geo earthGeoScene,
-) {
-	if !testing.Testing() && s.earth.draw(pt, r, sunColor, connectProgress, moduleCamera, animateEarth, geo) {
-		return
-	}
-	if img := assets.Backdrop(connected); img != nil {
-		pt.Image(img, r, mygoui.Cover)
-		// 叠加极轻薄纱以稳定文字与玻璃卡片的对比度。
-		scrim := mygoui.RGBA(10, 12, 24, 0.22)
-		if connected {
-			scrim = mygoui.RGBA(8, 12, 28, 0.24)
-		}
-		pt.Fill(r, scrim, 0)
-		return
-	}
+// isProxyTakeoverConfirmed 只在系统代理或 TUN 实际生效时允许进入地平线。
+func isProxyTakeoverConfirmed(snap app.Snapshot) bool {
+	return snap.Sysproxy.Enabled || snap.System.Tun.Active
+}
 
-	pt.FillGradient(r, mygoui.LinearGradient{
-		Angle: 135,
-		Stops: []mygoui.GradientStop{
-			{Color: p.BgFrom, At: 0},
-			{Color: p.BgMid, At: 0.52},
-			{Color: p.BgTo, At: 1},
-		},
-	}, 0)
+// paintWindowBackdrop draws the shared scene and preserves the home horizon's existing shading and routes.
+func (s *Shell) paintWindowBackdrop(
+	pt *mygoui.Painter, r mygoui.Rect, cam solarLook, from, to solarBody, progress float32,
+	sunColor mygoui.Color, horizon float32, animateEarth bool, geo earthGeoScene,
+) {
+	shades, requests, captures := s.earth.shades, s.earth.frameRequests, s.earth.backdrop.renders
+	defer func() {
+		s.solar.stats.earthShades += s.earth.shades - shades
+		s.solar.stats.frameRequests += s.earth.frameRequests - requests
+		s.solar.stats.earthSurfaceRenders += s.earth.backdrop.renders - captures
+	}()
+	disc := cam.project(r, solarEarth)
+	if progress == 1 && to == solarEarth {
+		disc = solarStationDisc(r, solarEarth)
+	}
+	earthVisible := (from == solarEarth || to == solarEarth) && (disc.onScreen(r, solarEarth) || horizon > 0)
+	earthLayer := earthVisible && pt.Accelerated()
+	if horizon == 1 {
+		s.solar.suspend()
+		if earthLayer && s.earth.draw(pt, r, sunColor, 1, 0, animateEarth, geo) {
+			return
+		}
+		if img := assets.Backdrop(true); img != nil {
+			pt.Image(img, r, mygoui.Cover)
+			pt.Fill(r, mygoui.RGBA(8, 12, 28, .24), 0)
+			return
+		}
+	}
+	var drawEarth func(*mygoui.Painter, solarDisc)
+	if earthLayer {
+		drawEarth = func(p *mygoui.Painter, d solarDisc) {
+			if d.radius <= 0 {
+				d = solarStationDisc(r, solarEarth)
+			}
+			s.earth.drawAt(p, r, sunColor, horizon, 0, animateEarth, geo, &d, progress < 1)
+		}
+	}
+	s.solar.paint(pt, r, cam, from, to, progress, drawEarth)
 }
 
 // navRoutes 返回居中导航栏展示的路由（不含右侧独立的「设置」按钮）。

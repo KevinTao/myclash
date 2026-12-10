@@ -103,11 +103,15 @@ func (a *App) onKernelReady(cli kernelClient) {
 // stopConnectionsSampler 停止连接页 500ms 轮询协程。
 func (a *App) stopConnectionsSampler() {
 	a.obsMu.Lock()
-	cancel := a.connsCancel
-	a.connsCancel = nil
-	a.obsMu.Unlock()
-	if cancel != nil {
-		cancel()
+	defer a.obsMu.Unlock()
+	a.stopConnectionsSamplerLocked()
+}
+
+// stopConnectionsSamplerLocked cancels the sampler while obsMu is held.
+func (a *App) stopConnectionsSamplerLocked() {
+	if a.connsCancel != nil {
+		a.connsCancel()
+		a.connsCancel = nil
 	}
 }
 

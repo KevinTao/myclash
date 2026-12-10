@@ -29,6 +29,7 @@ func TestAppLogging_LifecycleEventsVisibleInAppVMAndSanitizedOnDisk(t *testing.T
 	})
 
 	a := New()
+	a.SetNotifyFunc((&notificationRecorder{}).record)
 	a.SetDataDir(dir)
 	a.SetAppLogger(lg, logDir)
 	a.SetLogsBatchIntervalForTest(15 * time.Millisecond)

@@ -37,8 +37,7 @@ func TestShutdown_StopsKernelOnce(t *testing.T) {
 func TestShutdown_ClearsSysproxyWhenEnabled(t *testing.T) {
 	t.Parallel()
 
-	a := New()
-	a.schedule = func(*App) {}
+	a := newTestApp()
 	proxy := &fakeProxy{done: make(chan struct{}, 1)}
 	a.SetSysproxy(proxy, "127.0.0.1", 7897)
 

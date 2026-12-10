@@ -37,7 +37,7 @@ func TestShell_LayoutFitsWindow(t *testing.T) {
 		{"home-ready", "/", layoutSnapshot(), []string{
 			"代理控制", "接管方式", "分流模式", "🇭🇰 香港 01 · IPLC",
 			"当前订阅", "Airport · 主订阅",
-			locales.TrafficDown(), "8.61 MB/s", "1.24 MB/s",
+			locales.TrafficDown() + " 8.61 MB/s", locales.TrafficUp() + " 1.24 MB/s",
 			"网络诊断", "公网出口 IP", "站点连通性", "GitHub",
 			"混合端口 7890",
 		}, false},
@@ -190,7 +190,7 @@ func TestShell_NarrowLayoutFitsWindow(t *testing.T) {
 				labels = append(labels, "🚀 节点选择", locales.ProxiesTestAll())
 			} else {
 				labels = append(labels, "代理控制", "当前订阅",
-					locales.TrafficDown(), locales.TrafficUp(), "网络诊断")
+					locales.TrafficDown()+" 8.61 MB/s", locales.TrafficUp()+" 1.24 MB/s", "网络诊断")
 			}
 			checkLayout(t, tt, 900, 600, labels)
 		})

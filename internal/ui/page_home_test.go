@@ -8,6 +8,7 @@ import (
 	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/myclash/myclash/internal/app"
+	"github.com/myclash/myclash/internal/ui/theme"
 	"github.com/myclash/myclash/locales"
 )
 
@@ -15,6 +16,75 @@ import (
 func newTesterFor(t *testing.T, shell *Shell, width, height int) *mygoui.Tester {
 	t.Helper()
 	return mygoui.NewTester(shell.View, width, height)
+}
+
+func TestHomePage_ConnectedControlsStopRequestingIdleFrames(t *testing.T) {
+	shell := New(app.NewWithState(layoutSnapshot()))
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+	tt.Advance(time.Second)
+	// 无头外壳使用静态底图；这里隔离检查首页控件是否自行维持重绘循环。
+	if tt.FramePending() {
+		t.Fatal("已连接的首页控件在空闲时仍持续请求帧")
+	}
+
+	for _, path := range []string{"/proxies", "/"} {
+		shell.Navigate(path)
+		tt.Frame()
+		tt.Advance(time.Second)
+		if tt.FramePending() {
+			t.Fatalf("切换到 %q 结束后仍持续请求帧", path)
+		}
+	}
+}
+
+func TestHomePage_TrafficSampleUpdatesGaugeWithoutRequestingMoreFrames(t *testing.T) {
+	snap := layoutSnapshot()
+	shell := New(app.NewWithState(snap))
+	tt := mygoui.NewTester(func(c *mygoui.Context) {
+		shell.homeSpeedometerCard(c, snap, theme.GlassPalette(theme.DarkPalette())).Width(316)
+	}, 360, 180)
+	tt.Advance(time.Second)
+
+	snap.Traffic.Down = 52000
+	snap.Traffic.DownValue, snap.Traffic.DownUnit = "52.0", "KB/s"
+	tt.Frame()
+	if !tt.HasText(locales.TrafficDown() + " 52.0 KB/s") {
+		t.Fatal("新的流量采样未显示到下载仪表盘")
+	}
+	if tt.FramePending() {
+		t.Fatal("流量采样引发了后续动画帧")
+	}
+}
+
+func TestHomePage_DashboardVisibilityFollowsRouteAndFocus(t *testing.T) {
+	a := app.NewWithState(layoutSnapshot())
+	shell := New(a)
+	tt := mygoui.NewTester(shell.View, 1180, 760)
+	tt.Advance(time.Second)
+	if !a.IsDashboardVisible() {
+		t.Fatal("聚焦在已连接首页时应开启仪表盘可见标志")
+	}
+
+	// 切到代理页后，仪表盘不再显示，应关闭主窗口流量重绘标志。
+	shell.Navigate("/proxies")
+	tt.Frame()
+	if a.IsDashboardVisible() {
+		t.Fatal("离开首页后应关闭仪表盘可见标志")
+	}
+
+	// 回到首页后恢复开启。
+	shell.Navigate("/")
+	tt.Frame()
+	if !a.IsDashboardVisible() {
+		t.Fatal("返回首页后应恢复仪表盘可见标志")
+	}
+
+	// 窗口失焦后应关闭仪表盘可见标志。
+	tt.SetWindowActive(false)
+	tt.Frame()
+	if a.IsDashboardVisible() {
+		t.Fatal("窗口失焦后应关闭仪表盘可见标志")
+	}
 }
 
 func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
@@ -44,7 +114,6 @@ func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
 		"当前订阅",
 		locales.HomeImportAction(),
 		"Airport · 主订阅",
-		"更新",
 		locales.TrafficDown(),
 		"8.61 MB/s",
 		locales.TrafficUp(),
@@ -58,7 +127,6 @@ func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
 		locales.HomeActiveConnectionsSuffix(),
 		"180 MB " + locales.HomePerMinute(),
 		"网络诊断",
-		"重新检测",
 		"公网出口 IP",
 		"归属地",
 		"站点连通性",
@@ -76,6 +144,11 @@ func TestHomePage_ShowsFourCardsAndStatusBar(t *testing.T) {
 	if btn, ok := tt.AccessByRole(mygoui.RoleButton, locales.ProxiesTestGroup()); !ok ||
 		btn.Disabled || btn.Bounds.W != btn.Bounds.H {
 		t.Fatalf("首页应有可操作的测速图标按钮：%+v", btn)
+	}
+	for _, name := range []string{"更新订阅", "重新检测"} {
+		if btn, ok := tt.AccessByRole(mygoui.RoleButton, name); !ok || btn.Bounds.W != btn.Bounds.H {
+			t.Fatalf("首页 %q 应为圆形图标按钮：%+v", name, btn)
+		}
 	}
 }
 
@@ -380,6 +453,48 @@ func TestHomePage_NetDiagShowsIPAndSites(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Fatalf("网络诊断卡片缺少 %q；当前文本 %q", want, tt.Texts())
 		}
+	}
+}
+
+func TestHomePage_ConnectedNetDiagShowsFullRowsAndScrolls(t *testing.T) {
+	snap := layoutSnapshot()
+	snap.NetDiag.Sites = nil
+	for i, name := range []string{"GitHub", "Google", "Pinterest", "Gemini", "ChatGPT", "Disney+", "Bilibili", "TikTok", "Example"} {
+		snap.NetDiag.Sites = append(snap.NetDiag.Sites, app.NetDiagSite{
+			Name: name, Status: app.NetDiagReachable, DelayMs: 801 + i,
+		})
+	}
+
+	for _, size := range []struct {
+		name          string
+		width, height int
+		lastVisible   string
+	}{
+		{"default", 1180, 760, "808 ms"},
+		{"minimum", 900, 600, "803 ms"},
+	} {
+		t.Run(size.name, func(t *testing.T) {
+			shell := New(app.NewWithState(snap))
+			tt := newTesterFor(t, shell, size.width, size.height)
+			first, firstOK := tt.Find("801 ms")
+			last, lastOK := tt.Find(size.lastVisible)
+			if !firstOK || !lastOK {
+				t.Fatalf("可见站点行未完整显示：%q", tt.Texts())
+			}
+			chart, chartOK := tt.Find(locales.HomeVolumeTitle())
+			if !chartOK || last.Y+last.H > chart.Y {
+				t.Fatalf("站点结果 %+v 与流量图表 %+v 重叠", last, chart)
+			}
+			tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 450)
+			tt.Advance(time.Second)
+			tail, tailOK := tt.Find("809 ms")
+			if !tailOK || tail.Y < first.Y || tail.Y+tail.H > last.Y+last.H+1 {
+				t.Fatalf("滚动后最后一个站点的时延未完整显示：%+v，文本 %q", tail, tt.Texts())
+			}
+			if after, _ := tt.Find(locales.HomeVolumeTitle()); after != chart {
+				t.Fatalf("滚动站点时移动了流量图表：%+v -> %+v", chart, after)
+			}
+		})
 	}
 }
 

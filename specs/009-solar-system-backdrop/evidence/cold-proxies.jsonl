@@ -1,0 +1,2 @@
+{"accelerated":true,"case":"startup","firstDrawMs":132.31125,"path":"/proxies"}
+{"body":[0,2,0,0,0,0,0,0,2],"candidate":[0,3,0,0,0,0,0,0,3],"case":"cold-settled","connect":0,"drawCount":4,"earthCaptures":0,"earthWeight":0,"flight":false,"frames":0,"loaded":[0,1,0,0,0,0,0,0,1],"loads":2,"metalDeviceAllocatedBytes":52150272,"path":"/proxies","pending":2,"reuse":0,"rssKiB":182784,"shades":0,"skyCaptures":2,"slots":2,"uploads":2,"yaw":0}

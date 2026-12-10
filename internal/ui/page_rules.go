@@ -81,6 +81,7 @@ func (s *Shell) rulesToolbarRight(c *mygoui.Context, snap app.Snapshot, p theme.
 // rulesBody 按内核阶段渲染 4 种未就绪空态或规则集卡片 + 虚拟化规则表。
 func (s *Shell) rulesBody(c *mygoui.Context, snap app.Snapshot, p theme.Palette) {
 	if !snap.Home.Profile.HasProfile || snap.Run.Phase != app.PhaseReady {
+		s.rulesList.release()
 		s.obsNotReadyEmpty(c, snap, p, icons.Rules, func() {
 			s.app.SetLogsSource(app.LogSourceApp)
 			s.Navigate("/logs")
@@ -203,7 +204,7 @@ func (s *Shell) rulesTableWrap(c *mygoui.Context, vm app.RulesVM, p theme.Palett
 	}
 
 	mygoui.Column(c).Grow(1).Children(func() {
-		widget.Table(c, p, listState, widget.TableOptions{
+		options := widget.TableOptions{
 			Columns:     cols,
 			Rows:        len(vm.Rules),
 			EmptyTitle:  emptyTitle,
@@ -227,7 +228,8 @@ func (s *Shell) rulesTableWrap(c *mygoui.Context, vm app.RulesVM, p theme.Palett
 				}
 				s.ruleCell(c, p, vm.Rules[row], col)
 			},
-		})
+		}
+		widget.Table(c, p, listState.restore(options.Rows, options.Key), options)
 	})
 }
 

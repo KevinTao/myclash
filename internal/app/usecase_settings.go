@@ -107,6 +107,22 @@ func (a *App) SetGlassStyle(style string) error {
 	})
 }
 
+// SetEarthRotation 开启或关闭背景 3D 地球持续缓慢自转并持久化。
+func (a *App) SetEarthRotation(enabled bool) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.EnableEarthRotation = enabled
+		return nil
+	})
+}
+
+// SetReduceMotion 开启或关闭应用内「减少动态效果」并持久化。
+func (a *App) SetReduceMotion(enabled bool) error {
+	return a.UpdateSettings(func(cfg *verge.Config) error {
+		cfg.ReduceMotion = enabled
+		return nil
+	})
+}
+
 // SaveThemeSetting 校验并保存主题预设与自定义令牌（ST-22）。
 func (a *App) SaveThemeSetting(ts verge.ThemeSetting) error {
 	return a.UpdateSettings(func(cfg *verge.Config) error {
@@ -126,6 +142,16 @@ func (a *App) SaveLayoutSetting(ls verge.LayoutSetting) error {
 // SetWindowFocused 更新主窗口聚焦状态，供「失焦暂停流量渲染」判断（ST-23）。
 func (a *App) SetWindowFocused(focused bool) {
 	a.windowBlurred.Store(!focused)
+}
+
+// SetDashboardVisible 更新主窗口是否处于聚焦且正在展示首页仪表盘的状态。
+func (a *App) SetDashboardVisible(visible bool) {
+	a.dashboardVisible.Store(visible)
+}
+
+// IsDashboardVisible 报告主窗口当前是否需要响应实时流量仪表盘重绘。
+func (a *App) IsDashboardVisible() bool {
+	return a.dashboardVisible.Load()
 }
 
 // IsTrafficRenderPaused 报告当前是否因窗口失焦而暂停流量图重绘。

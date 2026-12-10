@@ -80,6 +80,8 @@ type App struct {
 	modeMu sync.Mutex
 	// proxySelectionTail 是最近一次节点选择的完成信号，由 mu 保护。
 	proxySelectionTail chan struct{}
+	// proxySelectionSeq 在 mu 下标识每次请求，包括连续选择同一节点。
+	proxySelectionSeq uint64
 
 	dir      string
 	importer importRunner
@@ -127,6 +129,8 @@ type App struct {
 	pacServer *pac.Server
 	// windowBlurred 记录主窗口是否处于失焦状态（供失焦暂停流量渲染使用，ST-23）。
 	windowBlurred atomic.Bool
+	// dashboardVisible 记录主窗口当前是否处于聚焦且正在展示首页仪表盘。
+	dashboardVisible atomic.Bool
 	// hotkeys 是全局热键注册器（生产为 mygo.GlobalShortcut，测试为替身）。
 	hotkeys hotkeyRegistrar
 	// toggleWindow 是全局热键触发的窗口显示/隐藏回调。
@@ -258,9 +262,10 @@ type App struct {
 	idleMemoryForPage bool
 	reclaimIdleMemory func(forPage bool)
 
-	queueMu   sync.Mutex
-	queue     []func(*Snapshot)
-	scheduled bool
+	queueMu        sync.Mutex
+	queue          []func(*Snapshot)
+	scheduled      bool
+	needInvalidate bool
 	// schedule 决定何时 flush；测试替换它以避免依赖墙钟时间。
 	schedule func(a *App)
 	// onPublish 在变更入队后调用，供测试等待「已入队」而不用 sleep。

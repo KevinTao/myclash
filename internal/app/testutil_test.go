@@ -16,6 +16,7 @@ import (
 func newTestApp() *App {
 	a := New()
 	a.schedule = func(*App) {} // 不注册定时器，测试手动 flush
+	a.SetNotifyFunc(nil)       // 无头测试没有主线程事件循环。
 	return a
 }
 

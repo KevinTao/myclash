@@ -129,19 +129,18 @@ type pageMotion struct {
 // side 返回双栏/侧栏页面在离场时的横向推开位移（DIP）。
 func (m pageMotion) side(c *mygoui.Context) float32 {
 	width, _ := c.Size()
-	return min(150, width*0.13) * m.spread
+	return float32(math.Round(float64(min(150, width*0.13) * m.spread)))
 }
 
 // list 返回单列列表页在离场时的横向位移（DIP）。
 func (m pageMotion) list(c *mygoui.Context) float32 {
-	return m.side(c) * 0.5
+	return float32(math.Round(float64(m.side(c) * 0.5)))
 }
 
 // content 每帧重建离场页，避免整页副本重放捕获上一帧 Element 的绘制回调。
 func (s *Shell) content(c *mygoui.Context, snap app.Snapshot, p theme.Palette, path string) {
 	now := c.Now()
-	reduceMotion := c.Preferences().ReduceMotion
-	s.advancePageTransition(path, now, reduceMotion)
+	reduceMotion := s.reduceMotion(c, snap)
 	t := &s.pageTransition
 	incoming, outgoing := t.poses(now, reduceMotion)
 	if t.outgoing.path != "" || incoming != visiblePage {
@@ -157,7 +156,9 @@ func (s *Shell) content(c *mygoui.Context, snap app.Snapshot, p theme.Palette, p
 
 // renderPageLayer 绘制单个页面过渡层，离场层忽略输入并隐藏于辅助功能树。
 func (s *Shell) renderPageLayer(c *mygoui.Context, snap app.Snapshot, p theme.Palette, path string, pose pagePose, leaving bool) {
-	layer := mygoui.Column(c).Key(path).Absolute().Fill().Translate(0, pose.rise).Opacity(pose.opacity)
+	// 整数位移让渲染器在整数缩放屏幕上复用文字和图片的快速绘制路径。
+	rise := float32(math.Round(float64(pose.rise)))
+	layer := mygoui.Column(c).Key(path).Absolute().Fill().Translate(0, rise).Opacity(pose.opacity)
 	layer.IgnoreInput(leaving).AccessHidden(leaving)
 	layer.Children(func() {
 		s.pageMotion = pageMotion{spread: pose.spread, leaving: leaving}

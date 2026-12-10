@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	mygoui "github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/shader"
 
 	"github.com/myclash/myclash/internal/app"
 )
@@ -604,7 +605,7 @@ func resolveHorizonRouteLayout(
 // drawEarthGeoOverlay 依次绘制航线、次级地点与沿途标点。
 func drawEarthGeoOverlay(
 	pt *mygoui.Painter, r mygoui.Rect, projection earthProjection, scene earthGeoScene,
-	connect float32, elapsedSec float64,
+	connect float32,
 ) {
 	if projection.radius < 20 {
 		return
@@ -619,7 +620,15 @@ func drawEarthGeoOverlay(
 		progress := clamp01((connect - 0.04) / 0.88)
 		for i, arc := range layout.arcs {
 			legProgress := clamp01(progress*float32(len(layout.arcs)) - float32(i))
-			drawEarthArc(pt, projection, arc, legProgress, connect, elapsedSec, float64(i)*0.31)
+			startPad := float32(12)
+			if i == 0 {
+				startPad = 14
+			}
+			endPad := float32(12)
+			if i == len(layout.arcs)-1 {
+				endPad = 15
+			}
+			drawEarthArc(pt, projection, arc, legProgress, connect, startPad, endPad)
 		}
 		for _, node := range scene.nodes {
 			if !node.active && !node.relay {
@@ -647,54 +656,194 @@ func earthArcInFront(pose earthPose, p projectedPoint) bool {
 	return p.z >= 0 || dx*dx+dy*dy >= pose.radius*pose.radius
 }
 
-// drawEarthArc 分层绘制弧线光晕、线芯与沿线移动的光点。
+// earthLightTipShader 复用 goglass/internal/light 的高斯光晕公式，用于弧线光斑。
+var earthLightTipShader = shader.MustCompile(`package main
+
+var Center vec2
+var Sigma float
+var Tint vec4
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	d := (pos - Center) / Sigma
+	r2 := dot(d, d)
+	halo := exp(-0.5*r2) * (1.0 - smoothstep(9.0, 16.0, r2))
+	alpha := Tint.a * halo
+	return vec4(Tint.rgb*alpha, alpha)
+}
+`)
+
+// drawEarthLightPolyline 按 goglass/internal/light 的 Glow 算法绘制弧线：
+// 6 层源覆盖补偿的高斯泛光 + 亮色线体 + 白热光芯，并遵循系统减少透明度/高对比度设置。
+func drawEarthLightPolyline(pt *mygoui.Painter, segment [][2]float32, width float32, col mygoui.Color, intensity float32) {
+	if len(segment) < 2 || intensity <= 0.004 {
+		return
+	}
+	if scale := pt.Scale(); scale > 0 {
+		width = max(width, 1/scale)
+	}
+	reduceTrans := pt.Preferences().ReduceTransparency || pt.Preferences().HighContrast
+	if !reduceTrans {
+		const bloomWidthScale float32 = 1.6
+		sigma := width * bloomWidthScale
+		peak := min(float32(1), 0.28*intensity) * float32(col.A) / 255
+		var previous float32
+		for i := 6; i > 0; i-- {
+			distance := float32(i) * 0.5
+			alpha := peak * float32(math.Exp(-0.5*float64(distance*distance)))
+			if alpha > previous && previous < 1 {
+				pt.StrokePolyline(segment, width+2*sigma*distance, col.Alpha((alpha-previous)/(1-previous)))
+				previous = alpha
+			}
+		}
+	}
+	baseAlpha := float32(col.A) / 255
+	pt.StrokePolyline(segment, width, col.Alpha(min(float32(1), 0.92*intensity)*baseAlpha))
+	core := col.Mix(mygoui.RGB(255, 255, 255), 0.52)
+	pt.StrokePolyline(segment, max(0.8, width*0.36), core.Alpha(min(float32(1), 0.80*intensity)*baseAlpha))
+}
+
+// drawEarthLightTipFlare 按 goglass/internal/light 的 DrawTipFlare 绘制高斯光晕与白热亮点。
+func drawEarthLightTipFlare(pt *mygoui.Painter, x, y, width float32, col mygoui.Color, intensity float32) {
+	if intensity <= 0.004 {
+		return
+	}
+	reduceTrans := pt.Preferences().ReduceTransparency || pt.Preferences().HighContrast
+	baseAlpha := float32(col.A) / 255
+	if !reduceTrans {
+		outerRadius := max(float32(12), width*4.5)
+		sigma := max(float32(0.5), outerRadius*0.28)
+		pad := 4 * sigma
+		box := mygoui.Rect{X: x - pad, Y: y - pad, W: 2 * pad, H: 2 * pad}
+		tint := col.Alpha(min(float32(1), 0.52*min(intensity, 2)) * baseAlpha)
+		earthLightTipShader.Draw(pt, box, shader.Options{
+			Uniforms: map[string]any{
+				"Center": [2]float32{pad, pad},
+				"Sigma":  sigma,
+				"Tint":   tint,
+			},
+		})
+	}
+	dotR := max(float32(1.3), width*0.42)
+	core := col.Mix(mygoui.RGB(255, 255, 255), 0.78)
+	pt.Fill(mygoui.Rect{X: x - dotR, Y: y - dotR, W: 2 * dotR, H: 2 * dotR}, core.Alpha(min(float32(1), 0.96*intensity)*baseAlpha), dotR)
+}
+
+// earthArcSample 记录投影到屏幕后的单个弧线采样点及其遮挡可见性。
+type earthArcSample struct {
+	x, y  float32
+	front bool
+}
+
+// sliceEarthArcByDistance 按屏幕像素弧长从完整投影折线中截取 [dStart, dEnd] 子段，
+// 使弧线起止点自然停在起终点圆环外侧，避免与地点光环重叠。
+func sliceEarthArcByDistance(
+	samples []earthArcSample, cumLen []float32, dStart, dEnd float32,
+) []earthArcSample {
+	if len(samples) < 2 || dEnd <= dStart {
+		return nil
+	}
+	interpAt := func(dist float32) (earthArcSample, int) {
+		for i := 1; i < len(cumLen); i++ {
+			if cumLen[i] >= dist {
+				segLen := cumLen[i] - cumLen[i-1]
+				t := float32(0)
+				if segLen > 1e-4 {
+					t = clamp01((dist - cumLen[i-1]) / segLen)
+				}
+				a, b := samples[i-1], samples[i]
+				return earthArcSample{
+					x:     lerp32(a.x, b.x, t),
+					y:     lerp32(a.y, b.y, t),
+					front: a.front && b.front,
+				}, i
+			}
+		}
+		return samples[len(samples)-1], len(samples) - 1
+	}
+
+	startPt, startIdx := interpAt(dStart)
+	endPt, endIdx := interpAt(dEnd)
+	out := make([]earthArcSample, 0, max(2, endIdx-startIdx+2))
+	out = append(out, startPt)
+	for i := startIdx; i < endIdx; i++ {
+		if cumLen[i] > dStart && cumLen[i] < dEnd {
+			out = append(out, samples[i])
+		}
+	}
+	out = append(out, endPt)
+	return out
+}
+
+// drawEarthArc 使用 goglass light 高斯泛光、白热光芯与尖端光斑绘制本地到代理地区的弧线，
+// 并在起终点按屏幕距离留白（startPad / endPad），避免与地点圆环重叠。
 func drawEarthArc(
 	pt *mygoui.Painter, projection earthProjection, arc earthRouteArc,
-	progress float32, connect float32, elapsedSec, phase float64,
+	progress, connect, startPad, endPad float32,
 ) {
 	if progress <= 0.01 {
 		return
 	}
-	const steps = 48
-	var points [steps + 1][2]float32
+	const (
+		steps    = 48
+		arcWidth = float32(2.4)
+	)
+	var samples [steps + 1]earthArcSample
+	var cumLen [steps + 1]float32
+	for i := range samples {
+		p := arc.project(projection, float64(i)/steps)
+		samples[i] = earthArcSample{
+			x:     p.x,
+			y:     p.y,
+			front: earthArcInFront(projection.earthPose, p),
+		}
+		if i > 0 {
+			dx := samples[i].x - samples[i-1].x
+			dy := samples[i].y - samples[i-1].y
+			cumLen[i] = cumLen[i-1] + float32(math.Hypot(float64(dx), float64(dy)))
+		}
+	}
+	totalLen := cumLen[steps]
+	usableLen := totalLen - startPad - endPad
+	if usableLen <= 4 {
+		return
+	}
+	dEnd := startPad + usableLen*clamp01(progress)
+	trimmed := sliceEarthArcByDistance(samples[:], cumLen[:], startPad, dEnd)
+	if len(trimmed) < 2 {
+		return
+	}
+
 	alpha := clamp01(connect * 1.3)
 	glow := mygoui.RGBA(61, 182, 255, alpha)
-	core := mygoui.RGBA(213, 250, 255, alpha)
+	pts := make([][2]float32, len(trimmed))
+	for i, s := range trimmed {
+		pts[i] = [2]float32{s.x, s.y}
+	}
 	flush := func(first, last int, front bool) {
 		if last <= first {
 			return
 		}
-		segment := points[first : last+1]
+		segment := pts[first : last+1]
 		if front {
-			pt.StrokePolyline(segment, 8, glow.Alpha(0.18))
-			pt.StrokePolyline(segment, 3.8, glow.Alpha(0.65))
-			pt.StrokePolyline(segment, 1.55, core)
+			drawEarthLightPolyline(pt, segment, arcWidth, glow, 1.0)
 		} else {
-			pt.StrokePolyline(segment, 1.3, glow.Alpha(0.46))
+			pt.StrokePolyline(segment, 1.3, glow.Alpha(0.46*alpha))
 		}
 	}
 
 	first := 0
-	front := earthArcInFront(projection.earthPose, arc.project(projection, 0))
-	for i := range points {
-		p := arc.project(projection, float64(progress)*float64(i)/steps)
-		points[i] = [2]float32{p.x, p.y}
-		if visible := earthArcInFront(projection.earthPose, p); visible != front {
+	front := trimmed[0].front
+	for i := 1; i < len(trimmed); i++ {
+		if trimmed[i].front != front {
 			flush(first, i, front)
-			first, front = i, visible
+			first, front = i, trimmed[i].front
 		}
 	}
-	flush(first, steps, front)
+	flush(first, len(trimmed)-1, front)
 
-	pulse := float64(progress)
-	if pulse >= 0.99 {
-		offset := elapsedSec*0.42 - phase
-		pulse = offset - math.Floor(offset)
-	}
-	p := arc.project(projection, pulse)
-	if earthArcInFront(projection.earthPose, p) {
-		pt.Fill(mygoui.Rect{X: p.x - 5, Y: p.y - 5, W: 10, H: 10}, glow.Alpha(0.34), 5)
-		pt.Fill(mygoui.Rect{X: p.x - 2, Y: p.y - 2, W: 4, H: 4}, core, 2)
+	tip := trimmed[len(trimmed)-1]
+	if progress < 1 && tip.front {
+		drawEarthLightTipFlare(pt, tip.x, tip.y, arcWidth, glow, 1.0)
 	}
 }
 

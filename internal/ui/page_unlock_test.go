@@ -79,3 +79,35 @@ func TestUnlockPage_AddCustomSiteDialogAndPinToggle(t *testing.T) {
 		t.Fatalf("再次点击后 ChatGPT 应已取消固定")
 	}
 }
+
+func TestUnlockPage_CustomSiteCardMatchesBuiltinWidth(t *testing.T) {
+	snap := app.DefaultSnapshot()
+	snap.Unlock.Items = append(snap.Unlock.Items, unlock.ItemResult{
+		ID:       "custom-1",
+		Name:     "MySite",
+		URL:      "https://very-long-custom-domain.example.com/health/check/endpoint",
+		Category: unlock.CategoryCustom,
+		Custom:   true,
+	})
+	snap.Unlock.Total = len(snap.Unlock.Items)
+
+	s := New(app.NewWithState(snap))
+	s.Navigate("/unlock")
+
+	tt := mygoui.NewTester(s.View, 1180, 760)
+	tt.Frame()
+
+	builtinBtn, ok := tt.AccessByRole(mygoui.RoleButton, locales.UnlockCheckOne()+" Netflix")
+	if !ok {
+		t.Fatalf("缺少 Netflix 检测按钮")
+	}
+	customBtn, ok := tt.AccessByRole(mygoui.RoleButton, locales.UnlockCheckOne()+" MySite")
+	if !ok {
+		t.Fatalf("缺少自定义站点检测按钮")
+	}
+	builtinRight := builtinBtn.Bounds.X + builtinBtn.Bounds.W
+	customRight := customBtn.Bounds.X + customBtn.Bounds.W
+	if diff := builtinRight - customRight; diff < -1 || diff > 1 {
+		t.Fatalf("自定义站点卡片右缘 %.1f 与内置站点 %.1f 未对齐（差 %.1f）", customRight, builtinRight, diff)
+	}
+}

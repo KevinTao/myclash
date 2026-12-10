@@ -72,9 +72,11 @@ func (s *Shell) obsFailedActions(c *mygoui.Context, p theme.Palette, onViewLogs 
 func (s *Shell) obsOverlay(c *mygoui.Context, snap app.Snapshot) {
 	dialog.ConnColumnsDialog(c, &s.connColsDlg, s.connColumnsActions())
 	dialog.RulesManagerDialog(c, &s.rulesManagerDlg, s.rulesManagerActions())
-	s.ruleEditorDlg.FollowProxy = snap.FollowProxy
-	if snap.Run.Phase != app.PhaseReady {
+	if s.ruleEditorDlg.Open {
 		s.ruleEditorDlg.FollowProxy = app.FollowProxyView{}
+		if snap.Run.Phase == app.PhaseReady {
+			s.ruleEditorDlg.FollowProxy = snap.FollowProxy
+		}
 	}
 	dialog.RuleEditorDialog(c, &s.ruleEditorDlg, s.ruleEditorActions())
 	dialog.RuleDeleteDialog(c, &s.ruleDeleteDlg, s.ruleDeleteActions())

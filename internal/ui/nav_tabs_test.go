@@ -110,8 +110,8 @@ func TestNavTabs_FitsNarrowWindow(t *testing.T) {
 			t.Fatalf("%q 超出窗口: %+v", r.Label(), info.Bounds)
 		}
 	}
-	if r, ok := tt.Find(locales.NavSettings()); !ok || r.X < 0 || r.X+r.W > 900 {
-		t.Fatalf("设置按钮缺失或超出窗口: %+v (ok=%v)", r, ok)
+	if r, ok := tt.Find(locales.NavSettings()); !ok || r.X < 0 || r.X+r.W > 900 || r.W != r.H {
+		t.Fatalf("设置按钮应为窗口内的圆形图标按钮: %+v (ok=%v)", r, ok)
 	}
 }
 

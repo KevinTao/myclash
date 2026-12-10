@@ -10,26 +10,25 @@ import (
 
 // 连接态首页仪表盘的固定布局尺寸。
 const (
-	homeDashboardTopHeight         float32 = 162
-	homeDashboardTopCompactHeight  float32 = 124
-	homeDashboardRouteHeight       float32 = 96
-	homeDashboardRouteCompactH     float32 = 88
-	homeDashboardInfoHeight        float32 = 150
-	homeDashboardInfoCompactHeight float32 = 144
-	homeDashboardChartHeight       float32 = 124
-	homeDashboardChartCompactH     float32 = 104
-	homeDashboardTopPad            float32 = 10
-	homeDashboardBottomPad         float32 = 8
-	homeDashboardGap               float32 = 10
-	homeDashboardCompactGap        float32 = 6
-	homeDashboardCompactThreshold  float32 = 680
-	homeStatusHeight               float32 = 40
-	homeNarrowWidth                float32 = 820
+	homeDashboardTopHeight        float32 = 162
+	homeDashboardTopCompactHeight float32 = 124
+	homeDashboardRouteHeight      float32 = 96
+	homeDashboardRouteCompactH    float32 = 88
+	homeDashboardInfoHeight       float32 = 154
+	homeDashboardChartHeight      float32 = 124
+	homeDashboardChartCompactH    float32 = 104
+	homeDashboardTopPad           float32 = 10
+	homeDashboardBottomPad        float32 = 8
+	homeDashboardGap              float32 = 10
+	homeDashboardCompactGap       float32 = 6
+	homeDashboardCompactThreshold float32 = 680
+	homeStatusHeight              float32 = 40
+	homeNarrowWidth               float32 = 820
 )
 
 // homePage 在代理接管时使用固定仪表盘，待机时展示快捷控制与订阅信息。
 func (s *Shell) homePage(c *mygoui.Context, snap app.Snapshot, p theme.Palette, spread float32) {
-	if isProxyConnected(snap) && snap.Home.Profile.HasProfile {
+	if isProxyTakeoverConfirmed(snap) && snap.Home.Profile.HasProfile {
 		s.homeDashboard(c, snap, p, spread)
 		return
 	}
@@ -46,15 +45,23 @@ func (s *Shell) homeDashboard(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 	compact := height < homeDashboardCompactThreshold
 	topH := homeDashboardTopHeight
 	routeH := homeDashboardRouteHeight
-	infoH := homeDashboardInfoHeight
+	siteRows := 2
 	chartH := homeDashboardChartHeight
 	gap := homeDashboardGap
 	if compact {
 		topH = homeDashboardTopCompactHeight
 		routeH = homeDashboardRouteCompactH
-		infoH = homeDashboardInfoCompactHeight
+		siteRows = 1
 		chartH = homeDashboardChartCompactH
 		gap = homeDashboardCompactGap
+	}
+	siteColumns := homeNetDiagSitesPerRow
+	if (contentWidth-2*gap)/3 < homeNetDiagFourColumnMinW {
+		siteColumns = 3
+	}
+	infoH := homeDashboardInfoHeight
+	if siteRows == 2 && len(snap.NetDiag.Sites) > siteColumns {
+		infoH += homeNetDiagSiteRowHeight + homeNetDiagSiteRowGap
 	}
 
 	mygoui.Box(c).Fill().Children(func() {
@@ -69,7 +76,7 @@ func (s *Shell) homeDashboard(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 				mygoui.Spacer(c)
 				s.homeRouteCard(c, snap, p, ggroute.Horizontal).Height(routeH).Shrink(0)
 				mygoui.Box(c).Height(gap).Shrink(0)
-				s.homeDashboardDetails(c, snap, p, infoH, gap, spread)
+				s.homeDashboardDetails(c, snap, p, infoH, gap, spread, siteColumns, siteRows)
 				mygoui.Box(c).Height(gap).Shrink(0)
 				s.homeVolumeCard(c, snap, p).Height(chartH).Opacity(trafficOpacity)
 			})
@@ -81,12 +88,12 @@ func (s *Shell) homeDashboard(c *mygoui.Context, snap app.Snapshot, p theme.Pale
 
 // homeDashboardDetails 绘制等高、等宽的系统信息、订阅与网络诊断。
 func (s *Shell) homeDashboardDetails(
-	c *mygoui.Context, snap app.Snapshot, p theme.Palette, height, gap, spread float32,
+	c *mygoui.Context, snap app.Snapshot, p theme.Palette, height, gap, spread float32, siteColumns, siteRows int,
 ) {
 	mygoui.Row(c).Height(height).Shrink(0).Gap(gap).Children(func() {
 		s.homeSystemInfoCard(c, snap, p).Grow(1).Basis(0).FillHeight().Translate(-spread, 0)
 		s.homeSubscriptionCard(c, snap, p).Grow(1).Basis(0).FillHeight()
-		s.homeNetDiagCard(c, snap, p).Grow(1).Basis(0).FillHeight().Translate(spread, 0)
+		s.homeNetDiagCard(c, snap, p, siteColumns, siteRows).Grow(1).Basis(0).FillHeight().Translate(spread, 0)
 	})
 }
 
@@ -121,7 +128,7 @@ func (s *Shell) homeStandby(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 			s.homeRouteCard(c, snap, p, ggroute.Auto)
 			s.homeSystemInfoCard(c, snap, p)
 			s.homeSubscriptionCard(c, snap, p)
-			s.homeNetDiagCard(c, snap, p)
+			s.homeNetDiagCard(c, snap, p, homeNetDiagSitesPerRow, 0)
 			return
 		}
 		mygoui.Row(c).AlignItems(mygoui.Start).Children(func() {
@@ -133,7 +140,7 @@ func (s *Shell) homeStandby(c *mygoui.Context, snap app.Snapshot, p theme.Palett
 			mygoui.Spacer(c)
 			mygoui.Column(c).Width(min(352, max(280, width*0.31))).Gap(theme.SpaceM).Translate(spread, 0).Children(func() {
 				s.homeSubscriptionCard(c, snap, p)
-				s.homeNetDiagCard(c, snap, p)
+				s.homeNetDiagCard(c, snap, p, homeNetDiagSitesPerRow, 0)
 			})
 		})
 	})

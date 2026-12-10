@@ -11,6 +11,7 @@ import (
 	ggcheckbox "github.com/kevintao/goglass/components/checkbox"
 	ggdropdown "github.com/kevintao/goglass/components/dropdown"
 	ggempty "github.com/kevintao/goglass/components/empty"
+	gggauge "github.com/kevintao/goglass/components/gauge"
 	gginput "github.com/kevintao/goglass/components/input"
 	gglistbox "github.com/kevintao/goglass/components/listbox"
 	ggpopup "github.com/kevintao/goglass/components/popup"
@@ -170,6 +171,18 @@ func alertSkin(p theme.Palette) ggalert.Option {
 		return ggalert.Lens(true)
 	default:
 		return ggalert.Liquid(true)
+	}
+}
+
+// gaugeSkin 返回匹配当前材质风格的仪表盘选项。
+func gaugeSkin(p theme.Palette) gggauge.Option {
+	switch effectiveGlassStyle(p) {
+	case verge.GlassStyleSolid:
+		return gggauge.Solid(true)
+	case verge.GlassStyleLens:
+		return gggauge.Lens(true)
+	default:
+		return gggauge.Liquid(true)
 	}
 }
 

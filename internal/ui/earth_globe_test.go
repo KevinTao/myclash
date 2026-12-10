@@ -23,8 +23,8 @@ func TestEarthShader_CompilesAndRenders(t *testing.T) {
 	}
 
 	r := mygoui.Rect{X: 0, Y: 0, W: 1180, H: 760}
-	standby := computeEarthPose(r, 0, 0, 121.47)
-	horizon := computeEarthPose(r, 1, 0, 121.47)
+	standby := computeEarthPose(r, 0, 121.47)
+	horizon := computeEarthPose(r, 1, 121.47)
 	if horizon.radius <= standby.radius*2 {
 		t.Fatalf("连接后地球应大幅放大为地平线：standby=%.1f horizon=%.1f", standby.radius, horizon.radius)
 	}
@@ -93,6 +93,35 @@ func TestEarthShader_CompilesAndRenders(t *testing.T) {
 	}
 }
 
+func TestEarthShader_IdleRedrawKeepsSameImage(t *testing.T) {
+	var cache earthGeoCache
+	geo := cache.collectEarthGeoScene(earthMultiHopSnapshot(), "上网", "")
+	for _, mode := range []struct {
+		name    string
+		connect float32
+	}{{"standby", 0}, {"connected", 1}} {
+		t.Run(mode.name, func(t *testing.T) {
+			var g earthGlobeRenderer
+			tt := mygoui.NewTester(func(c *mygoui.Context) {
+				mygoui.Box(c).Fill().Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
+					if !g.draw(pt, r, theme.PresetLightColor(theme.PresetDefault), mode.connect, 0, true, geo) {
+						t.Fatal("地球着色器无法绘制")
+					}
+				})
+			}, 240, 160)
+			before := bytes.Clone(tt.Image().Pix)
+			tt.Advance(time.Second)
+			tt.Frame()
+			if !bytes.Equal(before, tt.Image().Pix) {
+				t.Fatal("空闲时因其他内容重绘窗口，地球背景应保持静止")
+			}
+			if g.backdrop.renders != 1 {
+				t.Fatalf("静置窗口重绘重新着色 %d 次", g.backdrop.renders)
+			}
+		})
+	}
+}
+
 func TestEarthShader_PresetChangesDirectionalLighting(t *testing.T) {
 	for _, mode := range []struct {
 		name    string
@@ -136,60 +165,23 @@ func TestEarthShader_PresetChangesDirectionalLighting(t *testing.T) {
 	}
 }
 
-func TestEarthShader_SunColorTransition(t *testing.T) {
+func TestEarthShader_PresetReplacesRetainedFrameOnce(t *testing.T) {
 	var g earthGlobeRenderer
-	neon := theme.PresetLightColor(theme.PresetNeon)
-	amber := theme.PresetLightColor(theme.PresetAmber)
-	aurora := theme.PresetLightColor(theme.PresetAurora)
-	target := neon
-	var shown mygoui.Color
+	tint := theme.PresetLightColor(theme.PresetNeon)
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
-		root := mygoui.Column(c).Fill()
-		shown = animateEarthSunColor(root, target)
-		root.Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
-			g.draw(pt, r, shown, 0, 0, false, earthGeoScene{})
+		mygoui.Box(c).Fill().Draw(func(pt *mygoui.Painter, r mygoui.Rect) {
+			g.draw(pt, r, tint, 0, 0, false, earthGeoScene{})
 		})
 	}, 120, 80)
-	sample := func() [3]int {
-		img := tt.Image()
-		var result [3]int
-		for i, p := range []image.Point{{X: 48, Y: 8}, {X: 46, Y: 24}, {X: 42, Y: 16}} {
-			c := img.RGBAAt(p.X, p.Y)
-			result[i] = int(c.R) - int(c.B)
-		}
-		return result
-	}
-
-	start := sample()
-	target = amber
+	from := bytes.Clone(tt.Image().Pix)
+	tint = theme.PresetLightColor(theme.PresetAmber)
 	tt.Frame()
-	if shown != neon || sample() != start {
-		t.Fatal("启动光色过渡时应延续当前帧")
+	if bytes.Equal(from, tt.Image().Pix) || g.backdrop.renders != 2 {
+		t.Fatal("预设变化应更新一张定格帧")
 	}
-	tt.Advance(earthSunTransitionDuration / 2)
-	mid, midColor := sample(), shown
-	if midColor == neon || midColor == amber {
-		t.Fatalf("过渡中途应显示中间色，当前颜色 %v", midColor)
-	}
-
-	target = aurora
 	tt.Frame()
-	if shown != midColor {
-		t.Fatalf("连续切换应从当前光色继续过渡：%v → %v", midColor, shown)
-	}
-	tt.Advance(earthSunTransitionDuration + time.Second/60)
-	if shown != aurora {
-		t.Fatalf("连续切换应到达最新预设色，当前颜色 %v", shown)
-	}
-
-	target = amber
-	tt.Frame()
-	tt.Advance(earthSunTransitionDuration + time.Second/60)
-	end := sample()
-	for i, layer := range []string{"太阳", "球面", "大气"} {
-		if !(start[i] < mid[i] && mid[i] < end[i]) {
-			t.Fatalf("%s应同步由霓虹紫渐变为琥珀暖色，色温指标为 %d、%d、%d", layer, start[i], mid[i], end[i])
-		}
+	if g.backdrop.renders != 2 || tt.FramePending() {
+		t.Fatal("预设变化之后应重新定格")
 	}
 }
 

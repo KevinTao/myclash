@@ -248,7 +248,7 @@ func (a *App) failRun(kind errs.Kind, detail string) {
 	}
 }
 
-// SelectProxy 在策略组中选择节点：写回内核、刷新快照，并记住这次选择。
+// SelectProxy 在策略组中选择节点并更新快照。
 //
 // 自动测速、负载均衡、链式等组不允许手动选择：直接返回并给出原因，
 // 不向内核发起请求，避免把内核拒绝冒泡成失败提示。
@@ -256,14 +256,19 @@ func (a *App) SelectProxy(group, node string) {
 	a.selectProxy(group, node, "")
 }
 
+// SelectProxyRequest 选择节点并返回可用于关联快照结果的序号。拒绝请求时返回 0。
+func (a *App) SelectProxyRequest(group, node string) uint64 {
+	return a.selectProxy(group, node, "")
+}
+
 // selectProxy 允许链路管理器将选择限定在管理弹窗对应的实际运行配置。
-func (a *App) selectProxy(group, node, profileUID string) bool {
+func (a *App) selectProxy(group, node, profileUID string) uint64 {
 	if rules.IsFollowSelector(group) || rules.IsFollowSelector(node) {
-		return false
+		return 0
 	}
 	if g, ok := findGroup(a.Snapshot().Proxies.Groups, group); ok && !g.Selectable {
 		a.notify("info", "该策略组由内核自动选择", group+" 不支持手动选择节点。", "")
-		return false
+		return 0
 	}
 
 	a.mu.Lock()
@@ -271,13 +276,15 @@ func (a *App) selectProxy(group, node, profileUID string) bool {
 	runtime := a.proxyRuntime
 	if profileUID != "" && (runtime.uid != profileUID || cli == nil || !a.snap.CanSelectChain(group, node)) {
 		a.mu.Unlock()
-		return false
+		return 0
 	}
 	previous := a.proxySelectionTail
 	done := make(chan struct{})
 	a.proxySelectionTail = done
+	a.proxySelectionSeq++
+	seq := a.proxySelectionSeq
 	a.mu.Unlock()
-	status := ProxySelectionView{Group: group, Node: node, Pending: cli != nil, Failed: cli == nil}
+	status := ProxySelectionView{Seq: seq, Group: group, Node: node, Pending: cli != nil, Failed: cli == nil}
 	a.publish(func(s *Snapshot) {
 		if a.proxySelectionTail == done && a.proxyRuntime == runtime {
 			s.Proxies.Selection = status
@@ -347,7 +354,7 @@ func (a *App) selectProxy(group, node, profileUID string) bool {
 			a.maybeAutoCloseConnections("proxy:" + group)
 		}
 	}(status)
-	return true
+	return seq
 }
 
 // publishProxySelection 更新最新一次手动选择的成功或失败状态。

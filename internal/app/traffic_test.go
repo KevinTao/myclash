@@ -84,7 +84,7 @@ func TestPublishTraffic_FillsDisplayText(t *testing.T) {
 	var downMinutes, upMinutes [TrafficMinutes]float64
 	downMinutes[0] = 120 * 1024 * 1024
 	upMinutes[0] = 30 * 1024 * 1024
-	a.publishTraffic(client.Connections{DownloadTotal: 12 * 1024 * 1024, UploadTotal: 2 * 1024 * 1024, Active: 7}, 8*1024*1024, 1024*1024, down, up, 1, downMinutes, upMinutes, 1)
+	a.publishTraffic(client.Connections{DownloadTotal: 12 * 1024 * 1024, UploadTotal: 2 * 1024 * 1024, Active: 7}, 8*1024*1024, 1024*1024, down, up, 1, downMinutes, upMinutes, 1, true, true)
 	a.flush()
 
 	got := a.Snapshot().Traffic
@@ -220,5 +220,58 @@ func TestMinuteBuckets_SnapshotIncludesActiveMinute(t *testing.T) {
 	down, up, cnt = b.snapshot()
 	if cnt != 2 || down[0] != 1024 || down[1] != 512 || up[1] != 128 {
 		t.Fatalf("跨分钟快照 = count:%d down:%v/%v up:%v", cnt, down[0], down[1], up[1])
+	}
+}
+
+func TestPublishTraffic_InvalidatesMainOnlyWhenDashboardVisible(t *testing.T) {
+	t.Parallel()
+	a := New()
+	a.schedule = func(*App) {}
+	var dh, uh [TrafficSamples]float64
+	var md, mu [TrafficMinutes]float64
+
+	// 仪表盘不可见时，流量更新应静默提交（不请求主窗口重绘）。
+	a.SetDashboardVisible(false)
+	a.publishTraffic(client.Connections{Active: 3}, 1024, 512, dh, uh, 1, md, mu, 1, true, true)
+	committed, invalidate := a.commitPending()
+	if !committed || invalidate {
+		t.Fatalf("仪表盘不可见时 committed=%v invalidate=%v, want true/false", committed, invalidate)
+	}
+
+	// 仪表盘可见且窗口聚焦时，流量更新应触发主窗口重绘。
+	a.SetDashboardVisible(true)
+	a.SetWindowFocused(true)
+	md[0] = 4096
+	a.publishTraffic(client.Connections{DownloadTotal: 4096, Active: 4}, 2048, 1024, dh, uh, 2, md, mu, 1, true, true)
+	committed, invalidate = a.commitPending()
+	if !committed || !invalidate {
+		t.Fatalf("仪表盘可见且聚焦时 committed=%v invalidate=%v, want true/true", committed, invalidate)
+	}
+
+	// refreshVolume=false 时仅更新瞬时速率，保留上次底部 60 分钟流量图与总量字段，避免底部大卡片重绘。
+	md[0] = 99999
+	a.publishTraffic(client.Connections{DownloadTotal: 99999, Active: 9}, 3072, 1536, dh, uh, 3, md, mu, 1, false, true)
+	committed, invalidate = a.commitPending()
+	if !committed || !invalidate {
+		t.Fatalf("仅速率变化时 committed=%v invalidate=%v, want true/true", committed, invalidate)
+	}
+	got := a.Snapshot().Traffic
+	if got.Down != 3072 || got.TotalDown != 4096 || got.MinuteDown[0] != 4096 || got.Active != 4 {
+		t.Fatalf("refreshVolume=false 应保留旧柱状图/总量字段：got=%+v", got)
+	}
+
+	// visualChanged=false（如速率持续为 0 且未到柱状图刷新周期）时应静默提交。
+	a.publishTraffic(client.Connections{DownloadTotal: 99999, Active: 9}, 0, 0, dh, uh, 4, md, mu, 1, false, false)
+	committed, invalidate = a.commitPending()
+	if !committed || invalidate {
+		t.Fatalf("无视觉变化时 committed=%v invalidate=%v, want true/false", committed, invalidate)
+	}
+
+	// 窗口失焦时，即使仪表盘标记为可见也不应触发主窗口重绘。
+	a.SetWindowFocused(false)
+	a.publishTraffic(client.Connections{Active: 5}, 4096, 2048, dh, uh, 5, md, mu, 1, true, true)
+	committed, invalidate = a.commitPending()
+	if !committed || invalidate {
+		t.Fatalf("窗口失焦时 committed=%v invalidate=%v, want true/false", committed, invalidate)
 	}
 }
