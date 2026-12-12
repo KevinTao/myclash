@@ -54,6 +54,44 @@ func TestSolarSceneRouteAtlas(t *testing.T) {
 	}
 }
 
+// TestSolarFlightFramingAndPacing 按播放时间检查 56 个方向，避免几何路径合格但画面回摆或空场。
+func TestSolarFlightFramingAndPacing(t *testing.T) {
+	start := time.Unix(100, 0)
+	for _, route := range solarRoutes {
+		for _, from := range []solarBody{route.from, route.to} {
+			to := route.to
+			if from == to {
+				to = route.from
+			}
+			f := beginSolarFlight(start, from, to, solarStation(from), vec3d{}, false)
+			if f.duration < 360*time.Millisecond || f.duration > 620*time.Millisecond ||
+				route.kind != 'B' && f.duration > 410*time.Millisecond {
+				t.Fatalf("%d → %d 时长超出预算：%v", from, to, f.duration)
+			}
+			var turn float64
+			prev := f.begin
+			for i := 0; i <= 120; i++ {
+				pose, _, _ := f.sample(start.Add(f.duration * time.Duration(i) / 120))
+				turn += math.Abs(shortestAngleDelta(prev.yaw, pose.yaw))
+				for _, r := range []mygoui.Rect{{W: 900, H: 600}, {W: 1920, H: 600}} {
+					a, b := pose.project(r, from), pose.project(r, to)
+					if !a.onScreen(r, from) && !b.onScreen(r, to) {
+						t.Fatalf("%d → %d 第 %d 帧两端均未入镜：%+v", from, to, i, r)
+					}
+					limit := 1.15 * solarStationRadius(r, to)
+					if a.onScreen(r, from) && a.radius > limit || b.onScreen(r, to) && b.radius > limit {
+						t.Fatalf("%d → %d 第 %d 帧贴近球面：%+v %+v", from, to, i, a, b)
+					}
+				}
+				prev = pose
+			}
+			if prev != f.end || math.Abs(turn-math.Abs(shortestAngleDelta(f.begin.yaw, f.end.yaw))) > 1e-6 {
+				t.Fatalf("%d → %d 未沿最短转角落位：累计 %.2f 弧度，终点 %+v", from, to, turn, prev)
+			}
+		}
+	}
+}
+
 func TestSolarSceneRedirectKeepsPositionAndVelocity(t *testing.T) {
 	start := time.Unix(100, 0)
 	var c solarCamera
@@ -63,8 +101,7 @@ func TestSolarSceneRedirectKeepsPositionAndVelocity(t *testing.T) {
 	before, speed, _ := c.flight.sample(cut)
 	after, _, progress := c.advance(cut, solarMars, false)
 	_, newVelocity, _ := c.flight.sample(cut)
-	if progress != 0 || before != after || math.Abs(offsetSolar(speed, newVelocity).x)+
-		math.Abs(offsetSolar(speed, newVelocity).z) > 1e-6 {
+	if progress != 0 || before != after || lengthSolar(offsetSolar(speed, newVelocity)) > 1e-6 {
 		t.Fatalf("改线没有承接当前位置和速度：%+v → %+v，%+v → %+v", before, after, speed, newVelocity)
 	}
 	got, _, progress := c.advance(cut.Add(time.Second), solarMars, false)
@@ -73,8 +110,49 @@ func TestSolarSceneRedirectKeepsPositionAndVelocity(t *testing.T) {
 	}
 }
 
+// TestSolarRapidRedirects 用相邻采样的实际转速验证连续两次改线，含上一次惯性尚未消失的情况。
+func TestSolarRapidRedirects(t *testing.T) {
+	now := time.Unix(100, 0)
+	var c solarCamera
+	c.advance(now, solarMercury, false)
+	c.advance(now, solarNeptune, false)
+	now = now.Add(c.flight.duration * 3 / 10)
+	for _, to := range []solarBody{solarMars, solarSaturn} {
+		const dt = time.Microsecond
+		left, _, _ := c.flight.sample(now.Add(-dt))
+		at, _, _ := c.advance(now, to, false)
+		right, _, _ := c.flight.sample(now.Add(dt))
+		yawDiff := shortestAngleDelta(left.yaw, at.yaw) - shortestAngleDelta(at.yaw, right.yaw)
+		pitchDiff := at.pitch - left.pitch - (right.pitch - at.pitch)
+		if math.Hypot(yawDiff, pitchDiff)/dt.Seconds() > .002 {
+			t.Fatalf("改线到 %d 时角速度不连续：%+v → %+v → %+v", to, left, at, right)
+		}
+		for i := 0; i <= 100; i++ {
+			pose, _, _ := c.flight.sample(now.Add(c.flight.duration * time.Duration(i) / 100))
+			for _, obj := range solarObjects {
+				if lengthSolar(offsetSolar(pose.at, obj.center)) < obj.radius {
+					t.Fatalf("改线到 %d 时在 %d%% 穿过 %s", to, i, obj.name)
+				}
+			}
+		}
+		now = now.Add(35 * time.Millisecond)
+	}
+	pose, _, progress := c.advance(now, solarMoon, true)
+	if progress != 1 || pose != solarStation(solarMoon) || !c.flight.start.IsZero() {
+		t.Fatal("中途开启减少动态效果后应立即停在最后选中的机位")
+	}
+}
+
 func TestSolarSceneStationFitsShortWindow(t *testing.T) {
 	for _, w := range []mygoui.Rect{{W: 900, H: 600}, {W: 1180, H: 600}, {W: 1920, H: 600}} {
+		for body := solarEarth; body < solarSun; body++ {
+			projected := solarStation(body).project(w, body)
+			still := solarStationDisc(w, body)
+			if math.Hypot(float64(projected.x-still.x), float64(projected.y-still.y)) > .01 ||
+				math.Abs(float64(projected.radius-still.radius)) > .01 {
+				t.Fatalf("%s 到站投影和定格构图不一致：%+v → %+v", solarObjects[body].name, projected, still)
+			}
+		}
 		d := solarStationDisc(w, solarSaturn)
 		if d.x+d.radius*1.58 >= w.W || d.y-d.radius < 0 || d.y+d.radius > w.H {
 			t.Fatalf("土星环或行星超出窗口 %+v：%+v", w, d)

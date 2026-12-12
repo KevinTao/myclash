@@ -42,4 +42,4 @@ MyClash 以 GPL-3.0 发布。下列第三方组件随源码或构建产物分发
 `internal/ui/assets/solar_*.jpg` 的太阳、水星、金星大气、火星、木星、土星、
 海王星及月球等距柱状贴图由 [Solar System Scope / INOVE](https://cloud.solarsystemscope.com/textures/)
 制作，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
-内置版本从原始贴图缩放为 1024×512 并重新编码。星空和土星光环由应用绘制。
+内置使用 2048×1024 原始贴图。星空和土星光环由应用绘制。

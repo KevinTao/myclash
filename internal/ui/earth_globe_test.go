@@ -203,7 +203,8 @@ func TestEarthShader_NightLightsInShadow(t *testing.T) {
 		Color(u.sunColor, theme.PresetLightColor(theme.PresetNeon)).
 		Float(u.centerX, 60).
 		Float(u.centerY, 60).
-		Float(u.radius, 48)
+		Float(u.radius, 48).
+		Float(u.pixelRadius, 48)
 	night, clouds := black, black
 	tt := mygoui.NewTester(func(c *mygoui.Context) {
 		mygoui.Box(c).Fill().Draw(func(pt *mygoui.Painter, r mygoui.Rect) {

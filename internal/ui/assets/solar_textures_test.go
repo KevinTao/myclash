@@ -8,7 +8,7 @@ func TestSolarTexturesDecode(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if img.Bounds().Dx() != 1024 || img.Bounds().Dy() != 512 {
+		if img.Bounds().Dx() != 2048 || img.Bounds().Dy() != 1024 {
 			t.Fatalf("%s: 意外尺寸 %v", name, img.Bounds().Size())
 		}
 	}

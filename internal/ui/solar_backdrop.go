@@ -242,8 +242,12 @@ func solarSceneItems(r mygoui.Rect, cam solarLook, from, to solarBody, settled b
 // solarBodyOpacity softens the appearance or exit of a non-settled endpoint that already sits
 // inside the other station's frustum, preventing a single-frame pop at t=0 or t=1.
 func solarBodyOpacity(body, from, to solarBody, progress float32) float32 {
-	if progress == 1 || body == solarSun {
+	if progress == 1 || body == solarSun || from == to {
 		return 1
+	}
+	// 非地月直航时，月球随首页一起出入画，避免在远端机位突然出现或消失。
+	if body == solarMoon && from != solarMoon && to != solarMoon {
+		body = solarEarth
 	}
 	opacity := float32(1)
 	if body == to && !(from == solarEarth && to == solarMoon) && progress < .15 {
@@ -312,7 +316,7 @@ func (s *solarBackdrop) paint(
 			earthDisc, earthSeen = item.disc, true
 		}
 	}
-	draw := func(p *mygoui.Painter, withEarth bool) {
+	draw := func(p *mygoui.Painter, withEarth bool, scale float32) {
 		drawSolarSky(p, r, cam)
 		for _, item := range items {
 			if item.body == solarEarth && earth != nil {
@@ -330,18 +334,18 @@ func (s *solarBackdrop) paint(
 				s.textures[item.body].uploadPending = false
 				s.stats.uploadSubmissions++
 			}
-			drawSolarDisc(p, r, item.body, item.disc, maps[item.body], cam, opacity)
+			drawSolarDisc(p, r, item.body, item.disc, maps[item.body], cam, opacity, scale)
 		}
 	}
 	if !settled {
-		draw(pt, true)
+		draw(pt, true, pt.Scale())
 		if earth != nil && !earthSeen {
 			earth(pt, cam.project(r, solarEarth))
 		}
 		return
 	}
 	s.paintRetained(pt, solarFrameKey{r: r, scale: pt.Scale(), body: to, earthLayer: earth != nil, maps: maps},
-		func(p *mygoui.Painter) { draw(p, false) })
+		func(p *mygoui.Painter, scale float32) { draw(p, false, scale) })
 	if earth != nil {
 		if !earthSeen {
 			earthDisc = solarStation(to).project(r, solarEarth)
@@ -351,7 +355,9 @@ func (s *solarBackdrop) paint(
 }
 
 // paintRetained captures a settled background once and only composites it on subsequent frames.
-func (s *solarBackdrop) paintRetained(pt *mygoui.Painter, key solarFrameKey, draw func(*mygoui.Painter)) {
+func (s *solarBackdrop) paintRetained(
+	pt *mygoui.Painter, key solarFrameKey, draw func(*mygoui.Painter, float32),
+) {
 	r := key.r
 	if s.cache == nil || s.key != key {
 		w, h := earthFrameSize(r, key.scale)
@@ -365,7 +371,8 @@ func (s *solarBackdrop) paintRetained(pt *mygoui.Painter, key solarFrameKey, dra
 		}
 		s.cache.Draw(pt, func(p *mygoui.Painter) {
 			transform := mygoui.Translation(-r.X, -r.Y).Then(mygoui.Scaling(float32(w)/r.W, float32(h)/r.H))
-			p.Transform(transform, 0, 0, func() { draw(p) })
+			// Canvas 的 Scale 固定为 1，需显式传入定格面的实际像素比例。
+			p.Transform(transform, 0, 0, func() { draw(p, float32(w)/r.W) })
 		})
 		s.stats.surfaceRenders++
 		s.key = key
@@ -388,9 +395,11 @@ func Fragment(dst vec4, pos vec2) vec4 {
     return vec4(dark + lit*vec3(0.74,0.82,1.0),1.0)
 }`
 
+// solarDiscShader shades the mapped sphere and composites its rings or corona in one pass.
 const solarDiscShader = `package main
 var Center vec2
 var Radius float
+var PixelRadius float
 var Tint vec3
 var Light vec3
 var Angle float
@@ -398,69 +407,84 @@ var HasMap float
 var Sun float
 var Rings float
 var Opacity float
+
+// 在经度接缝处循环取样，南北极则停在最后一排像素。
+func sampleMap(uv vec2) vec3 {
+    size := image0Size()
+    coord := vec2(fract(uv.x), uv.y) * size
+    return image0Sample(clamp(coord, vec2(0.5), size-0.5)).rgb
+}
+
+// 仅在能分辨纹理的近景补偿双线性过滤，掠射角和小天体不放大噪点。
+func surfaceColor(n vec3, pixels float, facing float) vec3 {
+    if HasMap <= 0.0 { return Tint }
+    u := 0.5+(atan2(n.x,n.z)+Angle)/6.2831853
+    v := 0.5+asin(clamp(n.y,-1.0,1.0))/3.14159265
+    uv := vec2(u,v)
+    color := sampleMap(uv)
+    weight := smoothstep(100.0,300.0,pixels)*smoothstep(0.20,0.65,facing)
+    if weight > 0.0 {
+        stepUV := 1.5/image0Size()
+        dx := vec2(stepUV.x,0.0)
+        dy := vec2(0.0,stepUV.y)
+        avg := (sampleMap(uv+dx)+sampleMap(uv-dx)+sampleMap(uv+dy)+sampleMap(uv-dy))*0.25
+        contrast := dot(color-avg,vec3(0.24,0.65,0.11))
+        color = clamp(color+clamp(contrast,-0.07,0.07)*weight*0.65,0.0,1.0)
+    }
+    return color
+}
+
+// 与云带共享倾角。投回环面计算径向分带，再沿入射光方向求球体投影。
+func saturnRing(p vec2, rp vec2, pixels float) vec4 {
+    r := length(vec2(rp.x,rp.y*2.8))
+    aa := 1.8/pixels
+    if r < 1.05-aa || r > 1.56+aa { return vec4(0.0) }
+    inner := smoothstep(1.05-aa,1.17+aa,r)
+    outer := 1.0-smoothstep(1.56-aa,1.56+aa,r)
+    gap := smoothstep(0.007-aa,0.010+aa,abs(r-1.39))
+    density := mix(0.36,0.94,smoothstep(1.15,1.20,r))-0.17*smoothstep(1.38,1.41,r)
+    bands := 0.78+0.08*sin(r*57.0)+0.04*sin(r*103.0)
+    bands += smoothstep(140.0,320.0,pixels)*(0.045*sin(r*318.0)+0.03*sin(r*474.0))
+    ringPoint := vec3(p.x,-p.y,rp.y*2.615)
+    shadow := length(ringPoint-Light*min(dot(ringPoint,Light),0.0))
+    lighting := 0.24+0.76*smoothstep(0.97,1.03,shadow)
+    alpha := inner*outer*gap*density
+    return vec4(vec3(1.0,0.87,0.70)*bands*lighting*alpha,alpha)
+}
+
 func Fragment(dst vec4, pos vec2) vec4 {
     p := (pos-Center)/max(Radius,1.0)
-    d2 := dot(p,p)
-    d := sqrt(d2)
-    edge := 1.0-smoothstep(0.985,1.01,d)
-    ringColor := vec3(0.0)
-    ringAlpha := 0.0
-    ringFront := 0.0
+    d := length(p)
+    pixels := max(PixelRadius,1.0)
+    aa := 0.82/pixels
+    edge := 1.0-smoothstep(1.0-aa,1.0+aa,d)
+    z := sqrt(max(0.0,1.0-dot(p,p)))
+    n := vec3(p,z)
+    behind := vec4(0.0)
+    front := vec4(0.0)
     if Rings > 0.0 {
-        rp := vec2(p.x*0.966-p.y*0.259,p.x*0.259+p.y*0.966)
-        band := length(rp*vec2(1.0,2.8))
-        if band > 1.05 && band < 1.58 {
-            detail := 0.48 + 0.24*sin(band*79.0) + 0.18*sin(band*41.0)
-            gap := smoothstep(0.012,0.028,abs(band-1.38))
-            ringAlpha = gap * smoothstep(1.05,1.10,band) * (1.0-smoothstep(1.53,1.58,band)) * 0.87
-            ringColor = vec3(0.92,0.76,0.57) * detail
-            if rp.y > 0.0 { ringFront = 1.0 }
-        }
+        rp := vec2(p.x*0.965926-p.y*0.258819,p.x*0.258819+p.y*0.965926)
+        n = vec3(rp.x,rp.y*0.93405-z/2.8,rp.y/2.8+z*0.93405)
+        ring := saturnRing(p,rp,pixels)
+        if rp.y > 0.0 { front = ring } else { behind = ring }
     }
     if Sun > 0.0 {
-        corona := exp(-max(d-0.97,0.0)*5.2) * (1.0-smoothstep(1.32,1.50,d)) * 0.52
-        if edge <= 0.0 {
-            if corona <= 0.0 { return vec4(0.0) }
-            return vec4(vec3(1.0,0.58,0.18)*corona, corona) * Opacity
-        }
-        z := sqrt(max(0.0,1.0-d2))
-        lat := asin(clamp(-p.y,-1.0,1.0))
-        u := fract(0.5+(atan2(p.x,z)+Angle)/6.2831853)
-        v := clamp(0.5-lat/3.14159265,0.002,0.998)
-        surface := Tint
-        if HasMap > 0.0 {
-            surface = image0Sample(vec2(u,v)*image0Size()).rgb
-        }
-        lit := clamp(surface*1.13+vec3(0.17,0.06,0.012)+vec3(0.18,0.08,0.01)*pow(1.0-z,2.0), 0.0, 1.0)
-        outAlpha := edge + (1.0-edge)*corona
-        outColor := lit*edge + vec3(1.0,0.58,0.18)*corona*(1.0-edge)
-        return vec4(outColor, outAlpha) * Opacity
+        corona := exp(-max(d-0.97,0.0)*5.2)*(1.0-smoothstep(1.32,1.50,d))*0.52
+        behind = vec4(1.0,0.58,0.18,1.0)*corona
     }
-    if edge <= 0.0 {
-        if ringAlpha <= 0.0 { return vec4(0.0) }
-        return vec4(ringColor*ringAlpha, ringAlpha) * Opacity
+    if edge <= 0.0 { return (front+behind)*Opacity }
+    surface := surfaceColor(n,pixels,z)
+    lit := vec3(0.0)
+    if Sun > 0.0 {
+        lit = (surface+vec3(0.025,0.035,0.008))*(0.73+0.27*sqrt(z))
+    } else {
+        incidence := dot(vec3(p.x,-p.y,z),Light)
+        daylight := smoothstep(-0.28,1.0,incidence)
+        limb := pow(1.0-z,3.0)
+        lit = surface*(0.18+0.81*daylight)+Tint*limb*(0.035+0.08*daylight)
     }
-    z := sqrt(max(0.0,1.0-d2))
-    lat := asin(clamp(-p.y,-1.0,1.0))
-    u := fract(0.5+(atan2(p.x,z)+Angle)/6.2831853)
-    v := clamp(0.5-lat/3.14159265,0.002,0.998)
-    surface := Tint
-    if HasMap > 0.0 {
-        surface = image0Sample(vec2(u,v)*image0Size()).rgb
-    }
-    daylight := smoothstep(-0.22,0.75,dot(vec3(p.x,-p.y,z),Light))
-    lit := clamp(surface*(0.21+daylight*1.01) + Tint*pow(1.0-z,3.0)*(0.06+daylight*0.07), 0.0, 1.0)
-    if ringAlpha <= 0.0 {
-        return vec4(lit*edge, edge) * Opacity
-    }
-    if ringFront > 0.5 {
-        outAlpha := ringAlpha + edge*(1.0-ringAlpha)
-        outColor := ringColor*ringAlpha + lit*edge*(1.0-ringAlpha)
-        return vec4(outColor, outAlpha) * Opacity
-    }
-    outAlpha := edge + ringAlpha*(1.0-edge)
-    outColor := lit*edge + ringColor*ringAlpha*(1.0-edge)
-    return vec4(outColor, outAlpha) * Opacity
+    disc := vec4(clamp(lit,0.0,1.0)*edge,edge)+behind*(1.0-edge)
+    return (front+disc*(1.0-front.a))*Opacity
 }`
 
 var solarShaders = sync.OnceValues(func() (*shader.Shader, *shader.Shader) {
@@ -479,15 +503,16 @@ func drawSolarSky(p *mygoui.Painter, r mygoui.Rect, cam solarLook) {
 		return
 	}
 	p.FillGradient(r, mygoui.LinearGradient{Angle: 135, From: mygoui.RGB(4, 8, 20), To: mygoui.RGB(12, 21, 43)}, 0)
-	const step = 48
+	// 与着色器共用一周的宽度。机位从展开角回到 ±π 时，星空仍落在同一格。
+	const step = 46
+	const columns = skyWrap / step
 	x0, y0 := math.Floor(float64(shiftX)/step), math.Floor(float64(shiftY)/step)
 	for row := 0; row <= int(r.H)/step+1; row++ {
 		for col := 0; col <= int(r.W)/step+1; col++ {
 			x, y := int(x0)+col, int(y0)+row
-			// Spatial coordinates are wrapped for a periodic 32-bit hash.
-			const hashPeriod = 1 << 16
-			hx := uint32((x%hashPeriod + hashPeriod) % hashPeriod)
-			hy := uint32((y%hashPeriod + hashPeriod) % hashPeriod)
+			const rows = 1 << 16
+			hx := uint32((x%columns + columns) % columns)
+			hy := uint32((y%rows + rows) % rows)
 			seed := hx*1973 ^ hy*9277
 			seed = (seed ^ (seed >> 9)) * 2246822519
 			if seed%5 == 0 {
@@ -503,7 +528,10 @@ func drawSolarSky(p *mygoui.Painter, r mygoui.Rect, cam solarLook) {
 }
 
 // drawSolarDisc clips each shader invocation to the planet's projected screen bounds.
-func drawSolarDisc(p *mygoui.Painter, viewport mygoui.Rect, id solarBody, d solarDisc, bitmap *mygoui.Bitmap, cam solarLook, opacity float32) {
+func drawSolarDisc(
+	p *mygoui.Painter, viewport mygoui.Rect, id solarBody, d solarDisc,
+	bitmap *mygoui.Bitmap, cam solarLook, opacity, scale float32,
+) {
 	extent := d.radius * solarExtent(id)
 	rings, sun, mapped := float32(0), float32(0), float32(0)
 	if id == solarSaturn {
@@ -524,7 +552,7 @@ func drawSolarDisc(p *mygoui.Painter, viewport mygoui.Rect, id solarBody, d sola
 	obj := solarObjects[id]
 	if _, shaderProgram := solarShaders(); shaderProgram != nil && p.Accelerated() {
 		shaderProgram.Draw(p, area, shader.Options{Uniforms: map[string]any{
-			"Center": [2]float32{d.x - left, d.y - top}, "Radius": d.radius,
+			"Center": [2]float32{d.x - left, d.y - top}, "Radius": d.radius, "PixelRadius": d.radius * scale,
 			"Tint": obj.tint, "Light": cam.solarLight(id), "Angle": cam.surfaceAngle(id),
 			"HasMap": mapped, "Sun": sun, "Rings": rings, "Opacity": opacity,
 		}, Images: [4]*mygoui.Bitmap{bitmap}})

@@ -58,7 +58,7 @@ func earthFrameSize(r mygoui.Rect, scale float32) (int, int) {
 
 // paint redraws the retained image only after a background input changes.
 func (b *earthBackdrop) paint(
-	pt *mygoui.Painter, key earthFrameKey, geo earthGeoScene, draw func(*mygoui.Painter),
+	pt *mygoui.Painter, key earthFrameKey, geo earthGeoScene, draw func(*mygoui.Painter, float32),
 ) {
 	if b.canvas == nil || b.key != key || !sameEarthGeo(b.geo, geo) {
 		w, h := earthFrameSize(key.rect, key.scale)
@@ -73,7 +73,7 @@ func (b *earthBackdrop) paint(
 		b.canvas.Draw(pt, func(cp *mygoui.Painter) {
 			scale := mygoui.Scaling(float32(w)/key.rect.W, float32(h)/key.rect.H)
 			offset := mygoui.Translation(-key.rect.X, -key.rect.Y)
-			cp.Transform(offset.Then(scale), 0, 0, func() { draw(cp) })
+			cp.Transform(offset.Then(scale), 0, 0, func() { draw(cp, float32(w)/key.rect.W) })
 		})
 		b.key, b.geo = key, geo
 		b.renders++

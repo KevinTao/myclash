@@ -26,6 +26,7 @@ var SunColor vec3
 var CenterX float
 var CenterY float
 var Radius float
+var PixelRadius float
 
 func hash21(p vec2) float {
 	p = fract(p * vec2(123.34, 456.21))
@@ -89,10 +90,11 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	halo := (thinHalo*0.74 + broadHalo*0.26)*rimStrength
 	atmosColor := mix(atmosBlue, SunColor, 0.84*rimLight)
 	bg += atmosColor*halo*mix(0.52, 0.88, Connect)
-	// 外缘覆盖率在 1.003 处已经归零。
-	if dist >= 1.003 {
+	// 将轮廓过渡限制在约两个物理像素内，拉近地平线时仍保持清晰。
+	edgeWidth := 0.82/max(PixelRadius, 1.0)
+	if dist >= 1.0+edgeWidth {
 		if Layer > 0.0 {
-			return vec4(clamp(bg, 0.0, 1.0)*Connect, Connect)
+			return vec4(clamp(bg, 0.0, 1.0)*Connect, Connect) * Layer
 		}
 		return vec4(clamp(bg, 0.0, 1.0), 1.0)
 	}
@@ -149,11 +151,11 @@ func Fragment(dst vec4, pos vec2) vec4 {
 		city *= night*(1.0-clouds*0.92)
 		planet += vec3(1.0, 0.73, 0.41)*city*0.88
 	}
-	edge := 1.0-smoothstep(0.995, 1.003, dist)
+	edge := 1.0-smoothstep(1.0-edgeWidth, 1.0+edgeWidth, dist)
 	if Layer > 0.0 {
 		alpha := edge+(1.0-edge)*Connect
 		color := clamp(planet,0.0,1.0)*edge+clamp(bg,0.0,1.0)*(1.0-edge)*Connect
-		return vec4(color,alpha)
+		return vec4(color,alpha) * Layer
 	}
 	return vec4(clamp(mix(bg, planet, edge), 0.0, 1.0), 1.0)
 }
@@ -167,14 +169,15 @@ var (
 
 // earthShaderUniforms 缓存 3D 地球着色器的所有 Uniform 句柄。
 type earthShaderUniforms struct {
-	yaw      shader.Uniform
-	pitch    shader.Uniform
-	connect  shader.Uniform
-	layer    shader.Uniform
-	sunColor shader.Uniform
-	centerX  shader.Uniform
-	centerY  shader.Uniform
-	radius   shader.Uniform
+	yaw         shader.Uniform
+	pitch       shader.Uniform
+	connect     shader.Uniform
+	layer       shader.Uniform
+	sunColor    shader.Uniform
+	centerX     shader.Uniform
+	centerY     shader.Uniform
+	radius      shader.Uniform
+	pixelRadius shader.Uniform
 }
 
 // compiledEarthShader 惰性编译并缓存 3D 地球 GPU 片段着色器。
@@ -186,14 +189,15 @@ func compiledEarthShader() (*shader.Shader, earthShaderUniforms) {
 		}
 		earthShaderProg = prog
 		earthUniforms = earthShaderUniforms{
-			yaw:      prog.Uniform("Yaw"),
-			pitch:    prog.Uniform("Pitch"),
-			connect:  prog.Uniform("Connect"),
-			layer:    prog.Uniform("Layer"),
-			sunColor: prog.Uniform("SunColor"),
-			centerX:  prog.Uniform("CenterX"),
-			centerY:  prog.Uniform("CenterY"),
-			radius:   prog.Uniform("Radius"),
+			yaw:         prog.Uniform("Yaw"),
+			pitch:       prog.Uniform("Pitch"),
+			connect:     prog.Uniform("Connect"),
+			layer:       prog.Uniform("Layer"),
+			sunColor:    prog.Uniform("SunColor"),
+			centerX:     prog.Uniform("CenterX"),
+			centerY:     prog.Uniform("CenterY"),
+			radius:      prog.Uniform("Radius"),
+			pixelRadius: prog.Uniform("PixelRadius"),
 		}
 	})
 	return earthShaderProg, earthUniforms
@@ -454,12 +458,25 @@ func (g *earthGlobeRenderer) draw(
 	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color,
 	connect, moduleCamera float32, animate bool, geo earthGeoScene,
 ) bool {
-	return g.drawAt(pt, r, sunColor, connect, moduleCamera, animate, geo, nil, false)
+	return g.drawAt(pt, r, sunColor, connect, moduleCamera, animate, geo, earthPlacement{opacity: 1})
 }
 
-// drawAt paints Earth as a layer in the solar scene and expands that projection into the original horizon.
-func (g *earthGlobeRenderer) drawAt(pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect, moduleCamera float32,
-	animate bool, geo earthGeoScene, disc *solarDisc, dynamic bool,
+// earthPlacement 描述切页镜头中地球的位置与可见度。独立地平线不传投影圆盘。
+type earthPlacement struct {
+	disc     *solarDisc
+	inFlight bool
+	opacity  float32
+}
+
+// moving 判断当前帧是否仍在变化。所有镜头停稳后才能复用地球缓存。
+func (p earthPlacement) moving(focusing bool, connect, moduleCamera float32) bool {
+	return p.inFlight || focusing || connect > 0 && connect < 1 || moduleCamera > 0 && moduleCamera < 1
+}
+
+// drawAt 绘制地球或地平线。独立地球层的透明度跟随切页，完整背景使用原有着色。
+func (g *earthGlobeRenderer) drawAt(
+	pt *mygoui.Painter, r mygoui.Rect, sunColor mygoui.Color, connect, moduleCamera float32,
+	animate bool, geo earthGeoScene, placement earthPlacement,
 ) bool {
 	prog, u := compiledEarthShader()
 	if prog == nil {
@@ -473,7 +490,7 @@ func (g *earthGlobeRenderer) drawAt(pt *mygoui.Painter, r mygoui.Rect, sunColor 
 	}
 
 	now := pt.Now()
-	pose, focusing := g.poseForFrame(now, r, connect, animate, geo, disc)
+	pose, focusing := g.poseForFrame(now, r, connect, animate, geo, placement.disc)
 	pose = frameModuleEarth(pose, r, moduleCamera)
 	if g.values == nil {
 		g.values = prog.NewValues()
@@ -482,33 +499,24 @@ func (g *earthGlobeRenderer) drawAt(pt *mygoui.Painter, r mygoui.Rect, sunColor 
 		g.releaseEarthUploadPixels(pt, now)
 	}
 	layer := float32(0)
-	if disc != nil {
-		layer = 1
+	if placement.disc != nil {
+		layer = placement.opacity
 	}
-
+	key := earthFrameKey{
+		rect: r, scale: pt.Scale(), pose: pose, color: sunColor, blend: connect, layer: layer,
+	}
 	projection := newEarthProjection(pose)
-	g.values.
-		Vec2(u.yaw, float32(projection.cy), float32(projection.sy)).
-		Vec2(u.pitch, float32(projection.cp), float32(projection.sp)).
-		Float(u.connect, clamp01(connect)).
-		Float(u.layer, layer).
-		Color(u.sunColor, sunColor).
-		Float(u.centerX, pose.centerX-r.X).
-		Float(u.centerY, pose.centerY-r.Y).
-		Float(u.radius, pose.radius)
-
-	draw := func(painter *mygoui.Painter) {
+	g.setEarthUniforms(u, key, projection)
+	draw := func(painter *mygoui.Painter, scale float32) {
+		g.values.Float(u.pixelRadius, pose.radius*scale)
 		g.shades++
-		prog.Draw(painter, r, shader.Options{
-			Values: g.values,
-			Images: [4]*mygoui.Bitmap{dayBmp, nightBmp, cloudsBmp},
-		})
-		drawEarthGeoOverlay(painter, r, projection, geo, connect)
+		images := [4]*mygoui.Bitmap{dayBmp, nightBmp, cloudsBmp}
+		prog.Draw(painter, r, shader.Options{Values: g.values, Images: images})
+		drawEarthGeoOverlay(painter, r, projection, geo, connect, placement.opacity)
 	}
-	if dynamic || focusing || connect > 0 && connect < 1 || moduleCamera > 0 && moduleCamera < 1 {
-		draw(pt)
+	if placement.moving(focusing, connect, moduleCamera) {
+		draw(pt, key.scale)
 	} else {
-		key := earthFrameKey{rect: r, scale: pt.Scale(), pose: pose, color: sunColor, blend: connect, layer: layer}
 		g.backdrop.paint(pt, key, geo, draw)
 	}
 
@@ -517,6 +525,21 @@ func (g *earthGlobeRenderer) drawAt(pt *mygoui.Painter, r mygoui.Rect, sunColor 
 		pt.AnimationFrameRate(60)
 	}
 	return true
+}
+
+// setEarthUniforms 让运动帧与定格缓存使用同一组机位、光照和透明度参数。
+func (g *earthGlobeRenderer) setEarthUniforms(
+	u earthShaderUniforms, key earthFrameKey, projection earthProjection,
+) {
+	g.values.
+		Vec2(u.yaw, float32(projection.cy), float32(projection.sy)).
+		Vec2(u.pitch, float32(projection.cp), float32(projection.sp)).
+		Float(u.connect, clamp01(key.blend)).
+		Float(u.layer, key.layer).
+		Color(u.sunColor, key.color).
+		Float(u.centerX, key.pose.centerX-key.rect.X).
+		Float(u.centerY, key.pose.centerY-key.rect.Y).
+		Float(u.radius, key.pose.radius)
 }
 
 // releaseEarthUploadPixels drops the CPU copy after the first native draw has had time to upload it.

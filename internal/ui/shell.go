@@ -338,7 +338,7 @@ func (s *Shell) View(c *mygoui.Context) {
 	})
 	if connecting && earthInFlight || flightProgress < 1 {
 		s.solar.stats.frameRequests++
-		c.Invalidate()
+		c.AnimationFrame()
 	}
 	root.Children(func() {
 		s.topbar(c, snap, p)
@@ -409,10 +409,16 @@ func (s *Shell) paintWindowBackdrop(
 	var drawEarth func(*mygoui.Painter, solarDisc)
 	if earthLayer {
 		drawEarth = func(p *mygoui.Painter, d solarDisc) {
+			opacity := solarBodyOpacity(solarEarth, from, to, progress)
+			if opacity <= 0 {
+				return
+			}
 			if d.radius <= 0 {
 				d = solarStationDisc(r, solarEarth)
 			}
-			s.earth.drawAt(p, r, sunColor, horizon, 0, animateEarth, geo, &d, progress < 1)
+			s.earth.drawAt(p, r, sunColor, horizon, 0, animateEarth, geo, earthPlacement{
+				disc: &d, inFlight: progress < 1, opacity: opacity,
+			})
 		}
 	}
 	s.solar.paint(pt, r, cam, from, to, progress, drawEarth)

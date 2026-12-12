@@ -26,10 +26,10 @@ const (
 	// solarLens is both the station distance in body radii and the focal length in station radii,
 	// so every target lands with the same screen size through one constant lens.
 	solarLens = 3.0
-	// solarAnchorX and solarAnchorY place the optical axis, and so each station target, on screen.
-	solarAnchorX, solarAnchorY = .66, .49
+	// 光轴落在右侧略偏下，给顶部导航、左侧日冕和土星环留出空间。
+	solarAnchorX, solarAnchorY = .64, .52
 	// solarStationTilt raises every station above the orbital plane so farther bodies sit higher.
-	solarStationTilt = .13
+	solarStationTilt = .20
 	// solarNearPlane culls objects at or behind the camera.
 	solarNearPlane = .02
 	// solarSunBase and solarSunGrowth compress the Sun: its visual radius grows with camera distance,
@@ -174,26 +174,26 @@ func solarVisualRadius(body solarBody, camera vec3d) float64 {
 	return solarObjects[body].radius
 }
 
-// projectSphere maps a world sphere to the window. Objects at or behind the near plane are culled.
-func (cam solarLook) projectSphere(r mygoui.Rect, center vec3d, radius float64) solarDisc {
+// project 用真实深度投影和排序。大角度擦过视口时，限制圆形贴图的边缘放大率，
+// 避免改线时位于相机侧面的星球因深度接近零而突然铺满屏幕。
+func (cam solarLook) project(r mygoui.Rect, body solarBody) solarDisc {
 	forward, right, up := cam.axes()
-	rel := offsetSolar(center, cam.at)
+	rel := offsetSolar(solarObjects[body].center, cam.at)
 	depth := dotSolar(rel, forward)
 	if depth <= solarNearPlane {
 		return solarDisc{depth: -1}
+	}
+	sizeDepth := depth
+	if body != solarSun {
+		sizeDepth = max(depth, .8*lengthSolar(rel))
 	}
 	fx, fy := solarFocal(r)
 	return solarDisc{
 		x:      r.X + r.W*solarAnchorX + float32(fx*dotSolar(rel, right)/depth),
 		y:      r.Y + r.H*solarAnchorY - float32(fy*dotSolar(rel, up)/depth),
-		radius: float32(fy * radius / depth),
+		radius: float32(fy * solarVisualRadius(body, cam.at) / sizeDepth),
 		depth:  float32(depth),
 	}
-}
-
-// project uses the camera optical axis to determine screen position and depth independently of the path tangent.
-func (cam solarLook) project(r mygoui.Rect, body solarBody) solarDisc {
-	return cam.projectSphere(r, solarObjects[body].center, solarVisualRadius(body, cam.at))
 }
 
 // solarLight is the view-space light direction for a body. The true Sun direction is pulled toward
@@ -211,7 +211,15 @@ func (cam solarLook) solarLight(body solarBody) [3]float32 {
 // surfaceAngle turns a body's map so the face toward the camera follows the viewing direction.
 func (cam solarLook) surfaceAngle(body solarBody) float32 {
 	c := solarObjects[body].center
-	return float32(math.Mod(-math.Atan2(cam.at.z-c.z, cam.at.x-c.x), 2*math.Pi))
+	angle := -math.Atan2(cam.at.z-c.z, cam.at.x-c.x)
+	// 固定本初经线，让到站时的大红斑和海王星风暴落在向阳面，途中沿用同一朝向。
+	switch body {
+	case solarJupiter:
+		angle -= math.Pi
+	case solarNeptune:
+		angle += 1
+	}
+	return float32(angle)
 }
 
 // solarSunExposure is the share of the Sun's diameter shown at a station. Inner orbits see a larger

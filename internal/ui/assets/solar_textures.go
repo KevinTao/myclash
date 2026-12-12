@@ -12,7 +12,7 @@ import (
 //go:embed solar_*.jpg
 var solarMaps embed.FS
 
-// DecodeSolarTexture prepares one offline map for a reusable 1024×512 GPU texture.
+// DecodeSolarTexture prepares one offline map for a reusable 2048×1024 GPU texture.
 func DecodeSolarTexture(name string) (*image.RGBA, error) {
 	file, err := solarMaps.Open("solar_" + name + ".jpg")
 	if err != nil {

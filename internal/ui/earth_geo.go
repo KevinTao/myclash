@@ -602,10 +602,10 @@ func resolveHorizonRouteLayout(
 	return layout
 }
 
-// drawEarthGeoOverlay 依次绘制航线、次级地点与沿途标点。
+// drawEarthGeoOverlay 依次绘制航线、次级地点与沿途标点，远端标点随地球层一起淡出。
 func drawEarthGeoOverlay(
 	pt *mygoui.Painter, r mygoui.Rect, projection earthProjection, scene earthGeoScene,
-	connect float32,
+	connect, opacity float32,
 ) {
 	if projection.radius < 20 {
 		return
@@ -632,7 +632,8 @@ func drawEarthGeoOverlay(
 		}
 		for _, node := range scene.nodes {
 			if !node.active && !node.relay {
-				drawEarthMarker(pt, r, projection, node, geoToUnitVec(node.lat, node.lon), false, 0)
+				u := geoToUnitVec(node.lat, node.lon)
+				drawEarthMarker(pt, r, projection, node, u, false, 0, opacity)
 			}
 		}
 		for _, node := range scene.nodes {
@@ -641,11 +642,11 @@ func drawEarthGeoOverlay(
 				if !ok {
 					u = geoToUnitVec(node.lat, node.lon)
 				}
-				drawEarthMarker(pt, r, projection, node, u, false, connect)
+				drawEarthMarker(pt, r, projection, node, u, false, connect, opacity)
 			}
 		}
 		if scene.hasOrig {
-			drawEarthMarker(pt, r, projection, scene.origin, layout.originVec, true, connect)
+			drawEarthMarker(pt, r, projection, scene.origin, layout.originVec, true, connect, opacity)
 		}
 	})
 }
@@ -850,7 +851,7 @@ func drawEarthArc(
 // drawEarthMarker 在地球表面对应位置绘制节点光点、光晕与胶囊标签。
 func drawEarthMarker(
 	pt *mygoui.Painter, r mygoui.Rect, projection earthProjection, m earthNodeMarker, u vec3d,
-	isOrigin bool, connect float32,
+	isOrigin bool, connect, opacity float32,
 ) {
 	pr := projection.project(u, 1.004)
 	isRelay := m.relay && connect > 0.1
@@ -862,6 +863,7 @@ func drawEarthMarker(
 	if onRoute {
 		vis = max(0.60, vis)
 	}
+	vis *= opacity
 
 	var coreCol, haloCol mygoui.Color
 	coreR := float32(2.0)

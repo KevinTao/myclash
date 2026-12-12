@@ -4,13 +4,47 @@ import (
 	"crypto/sha256"
 	"errors"
 	"image"
+	"image/color"
 	"testing"
 	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/shader"
 
 	"github.com/myclash/myclash/internal/app"
 )
+
+func TestSolarMaterialPreservesBrightBands(t *testing.T) {
+	// 在朝向光源的球心两侧放置两条浅色云带，过曝时两者会同时变为纯白。
+	img := image.NewRGBA(image.Rect(0, 0, 32, 16))
+	for y := range 16 {
+		for x := range 32 {
+			v := uint8(220)
+			if x >= 16 {
+				v = 248
+			}
+			img.SetRGBA(x, y, color.RGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	bitmap := mygoui.NewBitmap(img)
+	_, prog := solarShaders()
+	if prog == nil {
+		t.Fatal("星球着色器编译失败")
+	}
+	tt := mygoui.NewTester(func(c *mygoui.Context) {
+		mygoui.Box(c).Fill().Draw(func(p *mygoui.Painter, r mygoui.Rect) {
+			prog.Draw(p, r, shader.Options{Uniforms: map[string]any{
+				"Center": [2]float32{40, 40}, "Radius": float32(32), "PixelRadius": float32(32),
+				"Light": [3]float32{0, 0, 1}, "Opacity": float32(1), "HasMap": float32(1),
+			}, Images: [4]*mygoui.Bitmap{bitmap}})
+		})
+	}, 80, 80)
+	frame := tt.Image()
+	left, right := frame.RGBAAt(32, 40).R, frame.RGBAAt(47, 40).R
+	if left < 190 || right == 255 || int(right)-int(left) < 18 {
+		t.Fatalf("亮部应保留两条云带的层次，实际为 %d 和 %d", left, right)
+	}
+}
 
 func TestSolarBackdropClipsProjectedBodiesAndKeepsEarthMoonException(t *testing.T) {
 	r := mygoui.Rect{W: 900, H: 600}
@@ -58,6 +92,24 @@ func TestSolarBackdropClipsProjectedBodiesAndKeepsEarthMoonException(t *testing.
 	}
 	if endpointDraws > 2 {
 		t.Fatal("一帧最多绘制两颗切页端点天体")
+	}
+}
+
+func TestSolarBodyOpacityOnReturn(t *testing.T) {
+	for _, p := range []float32{0, .08, .5, .92, 1} {
+		if solarBodyOpacity(solarMars, solarMars, solarMars, p) != 1 {
+			t.Fatal("快速返回原页面时，仍在画面里的天体不应闪烁")
+		}
+		if solarBodyOpacity(solarMoon, solarEarth, solarMoon, p) != 1 ||
+			solarBodyOpacity(solarMoon, solarMoon, solarEarth, p) != 1 {
+			t.Fatal("地月直航时月球应保持可见")
+		}
+	}
+	for _, body := range []solarBody{solarEarth, solarMoon} {
+		if solarBodyOpacity(body, solarJupiter, solarEarth, 0) != 0 ||
+			solarBodyOpacity(body, solarEarth, solarJupiter, .99) >= .02 {
+			t.Fatal("木星机位可见的远端地月应在切页边界平滑出入画")
+		}
 	}
 }
 

@@ -5,43 +5,46 @@ import (
 	"time"
 )
 
-// solarRoute records the atlas direction, arc kind and intermediate camera and aim points.
+// solarRoute 的两个控制柄分别相对出发、抵达机位，单位与场景一致。
+// yawBias 是二次曲线控制角相对最短转角中线的偏移（弧度）。
 type solarRoute struct {
-	from, to solarBody
-	kind     byte
-	via, aim vec3d
+	from, to       solarBody
+	kind           byte
+	depart, arrive vec3d
+	yawBias        float64
 }
 
-// solarRoutes follows the atlas numbering 01–28. A reverse flight reuses the same arc.
+// solarRoutes 沿用图册 01–28 的编号。分别调整两端切线，控制近景的入画速度和放大倍率。
+// 往返时交换控制柄，镜头沿同一条弧线反向运动。
 var solarRoutes = [...]solarRoute{
-	{0, 1, 'A', vec3d{x: 1.43, z: 1.24}, vec3d{x: 1.28, z: .57}},
-	{0, 2, 'B', vec3d{x: 2.06, z: -.65}, vec3d{x: .25, z: -.03}},
-	{0, 3, 'B', vec3d{x: -.44, z: 1.54}, vec3d{x: -.35, z: .22}},
-	{0, 4, 'B', vec3d{x: 2.57, z: -.57}, vec3d{x: 1.54, z: -.35}},
-	{0, 5, 'B', vec3d{x: -.97, z: .43}, vec3d{x: -.51, z: -.38}},
-	{0, 6, 'B', vec3d{x: 3.71, z: .98}, vec3d{x: 2.60, z: .61}},
-	{0, 7, 'C', vec3d{x: 2.38, z: .76}, vec3d{x: 2.02, z: -.18}},
-	{1, 2, 'B', vec3d{x: 1.28, z: -.51}, vec3d{x: .13, z: -.55}},
-	{1, 3, 'B', vec3d{x: -1.02, z: 1.47}, vec3d{x: -.89, z: .31}},
-	{1, 4, 'B', vec3d{x: 2.16, z: -.73}, vec3d{x: 1.25, z: -.54}},
-	{1, 5, 'B', vec3d{x: -1.16, z: .58}, vec3d{x: -.53, z: -.16}},
-	{1, 6, 'B', vec3d{x: 2.58, z: .86}, vec3d{x: 1.83, z: .03}},
-	{1, 7, 'B', vec3d{x: 1.91, z: .56}, vec3d{x: 1.24, z: .06}},
-	{2, 3, 'B', vec3d{x: -1.75, z: -.65}, vec3d{x: -.84, z: -.42}},
-	{2, 4, 'B', vec3d{x: 1.23, z: -2.42}, vec3d{x: 1.07, z: -1.45}},
-	{2, 5, 'A', vec3d{x: -1.03, z: -1.98}, vec3d{x: -.77, z: -1.34}},
-	{2, 6, 'B', vec3d{x: 1.94, z: -.96}, vec3d{x: 1.42, z: -.22}},
-	{2, 7, 'B', vec3d{x: 1.24, z: -.84}, vec3d{x: .84, z: -.13}},
-	{3, 4, 'B', vec3d{x: -.82, z: -1.12}, vec3d{x: -.04, z: -.54}},
-	{3, 5, 'B', vec3d{x: -2.43, z: -.20}, vec3d{x: -1.51, z: -.11}},
-	{3, 6, 'B', vec3d{x: .89, z: 1.56}, vec3d{x: .51, z: .62}},
-	{3, 7, 'B', vec3d{x: -.02, z: 1.66}, vec3d{x: -.55, z: .89}},
-	{4, 5, 'B', vec3d{x: .28, z: -2.40}, vec3d{x: .52, z: -1.68}},
-	{4, 6, 'A', vec3d{x: 3.20, z: -1.93}, vec3d{x: 2.37, z: -1.66}},
-	{4, 7, 'B', vec3d{x: 2.81, z: -1.24}, vec3d{x: 2.34, z: -.52}},
-	{5, 6, 'B', vec3d{x: .86, z: -2.70}, vec3d{x: .83, z: -1.74}},
-	{5, 7, 'B', vec3d{x: .52, z: -1.34}, vec3d{x: .87, z: -.62}},
-	{6, 7, 'A', vec3d{x: 3.21, z: -.69}, vec3d{x: 2.44, z: -.36}},
+	{solarEarth, solarMercury, 'A', vec3d{x: -0.28, z: 0.22}, vec3d{x: 0.29, z: 0.51}, 0.06},
+	{solarEarth, solarVenus, 'B', vec3d{x: 2.55, z: 0.19}, vec3d{x: 1.01, z: 0.65}, 0.36},
+	{solarEarth, solarJupiter, 'B', vec3d{x: -0.84, z: 1.59}, vec3d{x: -2.43, z: 2.42}, 0.36},
+	{solarEarth, solarSaturn, 'B', vec3d{x: 1.92, z: 0.75}, vec3d{x: 1.38, z: -0.35}, -0.44},
+	{solarEarth, solarMars, 'B', vec3d{x: 3.79, z: 0.69}, vec3d{x: 2.27, z: -2.21}, 0.23},
+	{solarEarth, solarNeptune, 'B', vec3d{x: 1.38, z: 0.85}, vec3d{x: 0.87, z: 1.26}, -0.05},
+	{solarEarth, solarMoon, 'C', vec3d{x: 0.70, z: -0.15}, vec3d{x: 0.36, z: 0.73}, -0.22},
+	{solarMercury, solarVenus, 'B', vec3d{x: 1.37, z: 0.07}, vec3d{x: 1.01, z: 0.25}, -0.44},
+	{solarMercury, solarJupiter, 'B', vec3d{x: -0.29, z: 1.66}, vec3d{x: -2.21, z: 2.32}, 0.44},
+	{solarMercury, solarSaturn, 'B', vec3d{x: 1.81, z: 1.36}, vec3d{x: 0.05, z: 0.40}, -0.04},
+	{solarMercury, solarMars, 'B', vec3d{x: 1.71, z: 0.19}, vec3d{x: 1.86, z: -0.89}, -0.44},
+	{solarMercury, solarNeptune, 'B', vec3d{x: 0.58, z: 0.89}, vec3d{x: 1.04, z: 1.63}, -0.44},
+	{solarMercury, solarMoon, 'B', vec3d{x: 0.53, z: 0.60}, vec3d{x: 0.30, z: 0.75}, -0.25},
+	{solarVenus, solarJupiter, 'B', vec3d{x: -0.83, z: -2.01}, vec3d{x: -0.44, z: -0.96}, -0.44},
+	{solarVenus, solarSaturn, 'B', vec3d{x: 0.77, z: -0.82}, vec3d{x: 1.05, z: -2.08}, 0.06},
+	{solarVenus, solarMars, 'A', vec3d{x: -0.37, z: -0.65}, vec3d{x: 0.28, z: -0.30}, -0.23},
+	{solarVenus, solarNeptune, 'B', vec3d{x: 0.50, z: -1.38}, vec3d{x: 1.98, z: -1.80}, -0.15},
+	{solarVenus, solarMoon, 'B', vec3d{x: 0.84, z: 0.01}, vec3d{x: 1.78, z: -0.33}, 0.39},
+	{solarJupiter, solarSaturn, 'B', vec3d{x: -1.35, z: -3.22}, vec3d{x: 2.00, z: -3.40}, 0.25},
+	{solarJupiter, solarMars, 'B', vec3d{x: -0.18, z: -0.25}, vec3d{x: -1.65, z: -1.16}, -0.44},
+	{solarJupiter, solarNeptune, 'B', vec3d{x: -1.32, z: -4.52}, vec3d{x: 3.13, z: -2.55}, 0.44},
+	{solarJupiter, solarMoon, 'B', vec3d{x: -2.82, z: 2.88}, vec3d{x: 0.38, z: 3.19}, 0.34},
+	{solarSaturn, solarMars, 'B', vec3d{x: 1.43, z: -2.64}, vec3d{x: 0.42, z: -0.64}, -0.12},
+	{solarSaturn, solarNeptune, 'A', vec3d{x: 0.64, z: -0.59}, vec3d{x: 0.72, z: -0.67}, -0.08},
+	{solarSaturn, solarMoon, 'B', vec3d{x: -0.36, z: 0.49}, vec3d{x: 1.32, z: -0.30}, -0.18},
+	{solarMars, solarNeptune, 'B', vec3d{x: 0.43, z: -1.42}, vec3d{x: 2.50, z: -2.06}, 0.08},
+	{solarMars, solarMoon, 'B', vec3d{x: 1.26, z: -1.12}, vec3d{x: 2.28, z: -0.45}, 0.11},
+	{solarNeptune, solarMoon, 'A', vec3d{x: 0.49, z: 0.53}, vec3d{x: 0.84, z: 0.14}, -0.15},
 }
 
 // findSolarRoute resolves a route in either direction and preserves its atlas number.
@@ -56,8 +59,10 @@ func findSolarRoute(from, to solarBody) (solarRoute, int) {
 
 // Flight timing. Durations follow the travelled distance and the turn of the optical axis.
 const (
-	solarFlightMin = 470 * time.Millisecond
-	solarFlightMax = 780 * time.Millisecond
+	solarFlightMin = 360 * time.Millisecond
+	solarFlightMax = 620 * time.Millisecond
+	// 改线只在短时间内保留惯性，避免把上一段的高速带到新路线中段。
+	solarCarryTime = 100 * time.Millisecond
 	// solarMaxLift bounds the altitude added to clear a body.
 	solarMaxLift = .7
 )
@@ -73,7 +78,8 @@ type solarFlight struct {
 	yaw, pitch [3]float64
 	lift       float64
 	homeStart  float32
-	redirected bool
+	// carry 保存改线瞬间的线速度和角速度，单位分别为场景单位/秒和弧度/秒。
+	carry solarLook
 }
 
 // solarCamera keeps only the latest flight and acts as the synchronous owner of its destination.
@@ -100,26 +106,31 @@ func (f solarFlight) cubic(t float64) (vec3d, vec3d) {
 		addSolar(scaleSolar(f.p2, 3*u*t*t), scaleSolar(f.end.at, t*t*t)))
 	v := addSolar(addSolar(scaleSolar(offsetSolar(f.p1, f.begin.at), 3*u*u),
 		scaleSolar(offsetSolar(f.p2, f.p1), 6*u*t)), scaleSolar(offsetSolar(f.end.at, f.p2), 3*t*t))
-	wave := math.Sin(math.Pi * t)
-	at.y += f.lift * wave * wave
-	v.y += 2 * math.Pi * f.lift * wave * math.Cos(math.Pi*t)
+	height, slope := solarLiftProfile(t)
+	at.y += f.lift * height
+	v.y += f.lift * slope
 	return at, v
 }
 
-// solarClearance is the radius a passing camera keeps from a body. Endpoints only need to avoid
-// their own surface, other bodies keep enough room not to fill the frame as they pass.
+// solarLiftProfile 在改线初段就让出净空。实际起停速度由时间曲线控制。
+func solarLiftProfile(t float64) (height, slope float64) {
+	x := 1 - 2*t
+	return 1 - x*x*x*x, 8 * x * x * x
+}
+
+// solarClearance 为入镜的端点留出更大的净空，避免贴近球面或掠过土星环。
 func solarClearance(body solarBody, at vec3d, from, to solarBody) float64 {
 	radius := solarVisualRadius(body, at)
 	switch {
 	case body == solarSun:
-		return radius * 1.3
+		return max(solarObjects[body].radius, radius*1.3)
 	case body == from || body == to:
-		radius *= 1.25
+		radius *= 2.1
 	default:
 		radius *= 1.9
 	}
 	if body == solarSaturn {
-		radius *= 1.35
+		radius *= 1.18
 	}
 	return radius
 }
@@ -130,191 +141,128 @@ func (f solarFlight) clearanceLift() float64 {
 	for i := 1; i < 96; i++ {
 		t := float64(i) / 96
 		at, _ := f.cubic(t)
-		wave := math.Sin(math.Pi * t)
+		height, _ := solarLiftProfile(t)
 		for id := range solarObjects {
 			body := solarBody(id)
 			c, center := solarClearance(body, at, f.from, f.to), solarObjects[id].center
 			d := math.Hypot(at.x-center.x, at.z-center.z)
 			if need := math.Sqrt(max(0, c*c-d*d)) - (at.y - center.y); d < c && need > 0 {
-				rise = max(rise, need/(wave*wave))
+				rise = max(rise, need/height)
 			}
 		}
 	}
 	return min(rise, solarMaxLift)
 }
 
-// solarEase front-loads the motion so a click responds at once and the arrival settles slowly.
-func solarEase(t float64) (eased, rate float64) {
-	const k = 1.3
-	s := 1 - math.Pow(1-t, k)
-	ds := k * math.Pow(1-t, k-1)
-	return s * s * (3 - 2*s), 6 * s * (1 - s) * ds
+// solarRedirectHandle 以当前绕日角度生成改线切线，并在靠近机位时缩短控制柄。
+// 圆弧的三次贝塞尔控制柄长度为 4r/3 · tan(θ/4)，两站半径之差沿径向补齐。
+func solarRedirectHandle(at, other vec3d, sweep float64) vec3d {
+	r := math.Hypot(at.x, at.z)
+	radial := (math.Hypot(other.x, other.z) - r) / (3 * max(r, solarNearPlane))
+	tangent := 4.0 / 3 * math.Tan(sweep/4)
+	return vec3d{x: at.x*radial - at.z*tangent, z: at.z*radial + at.x*tangent}
 }
 
-// solarQuadratic evaluates a quadratic curve that passes through its middle key at t = 0.5.
-func solarQuadratic(keys [3]float64, t float64) float64 {
-	u := 1 - t
-	return u*u*keys[0] + 2*u*t*keys[1] + t*t*keys[2]
-}
-
-// solarAngleKeys unwraps begin, middle and end angles and returns the curve controls.
-func solarAngleKeys(begin, middle, end float64) [3]float64 {
-	middle = begin + shortestAngleDelta(begin, middle)
-	end = middle + shortestAngleDelta(middle, end)
-	return [3]float64{begin, 2*middle - (begin+end)/2, end}
-}
-
-// pushControlAround deflects a Bézier control point horizontally around a planet so the
-// departure or arrival leg curves around the body instead of cutting through it.
-func pushControlAround(anchor, ctrl, via, center vec3d, clearance float64) vec3d {
-	for range 3 {
-		ax, az := anchor.x-center.x, anchor.z-center.z
-		dx, dz := ctrl.x-anchor.x, ctrl.z-anchor.z
-		len2 := dx*dx + dz*dz
-		if len2 < 1e-9 {
-			return ctrl
-		}
-		s := min(1, max(0, -(ax*dx+az*dz)/len2))
-		cx, cz := ax+s*dx, az+s*dz
-		dist := math.Hypot(cx, cz)
-		if dist >= clearance {
-			return ctrl
-		}
-		nx, nz := cx, cz
-		if dist < 1e-6 {
-			nx, nz = -dz, dx
-			if nx*(via.x-center.x)+nz*(via.z-center.z) < 0 {
-				nx, nz = -nx, -nz
-			}
-		}
-		nLen := math.Hypot(nx, nz)
-		need := (clearance - dist) * 1.5
-		ctrl.x += nx / nLen * need
-		ctrl.z += nz / nLen * need
+// handles 按飞行方向取控制柄。改线时相机已离开原机位，改用实时位置规划短弧。
+func (r solarRoute) handles(
+	from solarBody, a, b vec3d, turn float64, redirected bool,
+) (vec3d, vec3d) {
+	if redirected {
+		sweep := turn + shortestAngleDelta(math.Atan2(a.z, a.x)+turn, math.Atan2(b.z, b.x))
+		return solarRedirectHandle(a, b, sweep), solarRedirectHandle(b, a, -sweep)
 	}
-	return ctrl
+	if from == r.to {
+		return r.arrive, r.depart
+	}
+	return r.depart, r.arrive
 }
 
-// clearEndpoints symmetrically keeps both ends of a non-redirected arc clear of their own planets
-// in the XZ plane so routes curve smoothly around departure/arrival bodies without artificial lift.
-func (f *solarFlight) clearEndpoints(via vec3d) {
-	cFrom := solarClearance(f.from, f.begin.at, f.from, f.to) * 1.25
-	cTo := solarClearance(f.to, f.end.at, f.from, f.to) * 1.25
-	f.p1 = pushControlAround(f.begin.at, f.p1, via, solarObjects[f.from].center, cFrom)
-	f.p2 = pushControlAround(f.end.at, f.p2, via, solarObjects[f.to].center, cTo)
-
-	// Refine against the actual cubic curve symmetrically so forward and backward paths match.
-	nudge := func(lo, hi int, center vec3d, clearance float64) vec3d {
-		var worstDist float64 = clearance
-		var worstAt vec3d
-		var worstW float64
-		for i := lo; i <= hi; i++ {
-			t := float64(i) / 96
-			at, _ := f.cubic(t)
-			d := math.Hypot(at.x-center.x, at.z-center.z)
-			if d < worstDist {
-				worstDist, worstAt = d, at
-				u := 1 - t
-				if lo < 48 {
-					worstW = 3 * u * u * t
-				} else {
-					worstW = 3 * u * t * t
-				}
-			}
-		}
-		if worstDist >= clearance || worstW < 1e-4 {
-			return vec3d{}
-		}
-		nx, nz := worstAt.x-center.x, worstAt.z-center.z
-		if worstDist < 1e-6 {
-			nx, nz = via.x-center.x, via.z-center.z
-		}
-		nLen := max(math.Hypot(nx, nz), 1e-6)
-		need := (clearance - worstDist) / worstW * 1.15
-		return vec3d{x: nx / nLen * need, z: nz / nLen * need}
-	}
-	for range 4 {
-		d1 := nudge(2, 36, solarObjects[f.from].center, cFrom)
-		d2 := nudge(60, 94, solarObjects[f.to].center, cTo)
-		if d1 == (vec3d{}) && d2 == (vec3d{}) {
-			break
-		}
-		f.p1 = addSolar(f.p1, d1)
-		f.p2 = addSolar(f.p2, d2)
-	}
-}
-
-// beginSolarFlight anchors the new path at the live pose and preserves an in-flight tangent.
-func beginSolarFlight(now time.Time, from, to solarBody, origin solarLook, speed vec3d, redirected bool) solarFlight {
+// beginSolarFlight 先确定实际路径和净空，再按路程和最短转角分配时间。
+func beginSolarFlight(
+	now time.Time, from, to solarBody, origin solarLook, speed vec3d, redirected bool,
+) solarFlight {
 	route, _ := findSolarRoute(from, to)
 	end := solarStation(to)
-	middle := scaleSolar(addSolar(origin.at, end.at), .5)
-	via, aim := route.via, route.aim
-	if from == to || route.kind == 0 {
-		via, aim = middle, solarObjects[to].center
-	}
+	turn := shortestAngleDelta(origin.yaw, end.yaw)
+	d1, d2 := route.handles(from, origin.at, end.at, turn, redirected)
+	d1.y = (end.at.y - origin.at.y) / 3
+	d2.y = -d1.y
+	f := solarFlight{start: now, from: from, to: to, begin: origin, end: end,
+		p1: addSolar(origin.at, d1), p2: addSolar(end.at, d2)}
+	f.lift = f.clearanceLift()
+	// 控制角留在首尾朝向之间，避免先转过头再回摆。改线不再追逐原路线的取景。
+	bias := route.yawBias
 	if redirected {
-		// A redirect starts away from the atlas station, so only half of the atlas bend is kept.
-		via = addSolar(middle, scaleSolar(offsetSolar(via, middle), .5))
+		bias = 0
+		f.carry.at = speed
 	}
-	// Keep the cruise altitude of both stations rather than diving to the orbital plane.
-	via.y = middle.y
-	shift := scaleSolar(offsetSolar(via, middle), 4.0/3)
-	delta := offsetSolar(end.at, origin.at)
-	f := solarFlight{start: now, from: from, to: to, begin: origin, end: end, redirected: redirected,
-		p1: addSolar(addSolar(origin.at, scaleSolar(delta, 1.0/3)), shift),
-		p2: addSolar(addSolar(origin.at, scaleSolar(delta, 2.0/3)), shift)}
-	if !redirected {
-		f.clearEndpoints(via)
-	}
-	f.aimAt(aim)
+	limit := math.Abs(turn) * .4
+	midYaw := origin.yaw + turn/2 + min(limit, max(-limit, bias))
+	f.yaw = [3]float64{origin.yaw, midYaw, origin.yaw + turn}
+	// 巡航时稍微抬起视线，最终回到俯视机位。短距离折返无需再次抬头。
+	travel := min(1, lengthSolar(offsetSolar(end.at, origin.at)))
+	pitch := (origin.pitch+end.pitch)/2 - .16*travel + min(.32, f.lift)
+	f.pitch = [3]float64{origin.pitch, pitch, end.pitch}
 	f.duration = f.timing()
-	if redirected {
-		// Keep the inherited tangent for the chosen time and steer the second control toward the waypoint.
-		f.p1 = addSolar(origin.at, scaleSolar(speed, f.duration.Seconds()/3))
-		f.p2 = scaleSolar(offsetSolar(scaleSolar(via, 8),
-			addSolar(addSolar(origin.at, scaleSolar(f.p1, 3)), end.at)), 1.0/3)
-		f.aimAt(aim)
-	}
 	return f
 }
 
-// aimAt lifts the path where needed and sets the optical axis keys for its middle.
-func (f *solarFlight) aimAt(aim vec3d) {
-	f.lift = 0
-	f.lift = f.clearanceLift()
-	top, _ := f.cubic(.5)
-	look := offsetSolar(aim, top)
-	midYaw := math.Atan2(look.z, look.x)
-	midPitch := math.Atan2(-look.y, math.Hypot(look.x, look.z))
-	f.yaw = solarAngleKeys(f.begin.yaw, midYaw, f.end.yaw)
-	f.pitch = [3]float64{f.begin.pitch, 2*midPitch - (f.begin.pitch+f.end.pitch)/2, f.end.pitch}
-}
-
-// timing derives a duration from path length and the total turn of the optical axis.
+// timing 让短弧接近前景切换的 394 ms，跨区路线按距离平方根和转角增加时间。
 func (f solarFlight) timing() time.Duration {
 	var length float64
-	prev, _ := f.cubic(0)
+	prev := f.begin.at
 	for i := 1; i <= 32; i++ {
 		at, _ := f.cubic(float64(i) / 32)
 		length += lengthSolar(offsetSolar(at, prev))
 		prev = at
 	}
-	turn := math.Abs(f.yaw[1]-f.yaw[0]) + math.Abs(f.yaw[2]-f.yaw[1])
-	d := 360*time.Millisecond + time.Duration((150*math.Sqrt(length)+45*turn)*float64(time.Millisecond))
-	return min(solarFlightMax, max(solarFlightMin, d))
+	turn := math.Abs(f.yaw[2] - f.yaw[0])
+	ms := 250 + 90*math.Sqrt(length) + 45*turn
+	return min(solarFlightMax, max(solarFlightMin, time.Duration(ms*float64(time.Millisecond))))
 }
 
-// sample reports a pose, its world velocity, and the fraction of the selected route.
-func (f solarFlight) sample(now time.Time) (solarLook, vec3d, float32) {
-	t := min(1, max(0, now.Sub(f.start).Seconds()/f.duration.Seconds()))
-	eased, rate := solarEase(t)
-	if f.redirected {
-		eased, rate = t+t*t-t*t*t, 1+2*t-3*t*t
+// solarPhase 保存平滑进度、惯性位移的时间系数，以及二者对秒的导数。
+type solarPhase struct {
+	progress, rate   float64
+	carry, carryRate float64
+}
+
+// phase 两端平滑起停。改线叠加的 t(1-t/T)³ 在起点接续速度，在 T 时位移和速度归零。
+func (f solarFlight) phase(now time.Time) solarPhase {
+	elapsed := max(0, now.Sub(f.start).Seconds())
+	t := min(1, elapsed/f.duration.Seconds())
+	u := min(1, elapsed/solarCarryTime.Seconds())
+	return solarPhase{
+		progress: t * t * (3 - 2*t), rate: 6 * t * (1 - t) / f.duration.Seconds(),
+		carry: elapsed * (1 - u) * (1 - u) * (1 - u), carryRate: (1 - 4*u) * (1 - u) * (1 - u),
 	}
-	at, v := f.cubic(eased)
-	look := solarLook{at: at, yaw: solarQuadratic(f.yaw, eased), pitch: solarQuadratic(f.pitch, eased)}
-	return look, scaleSolar(v, rate/f.duration.Seconds()), float32(eased)
+}
+
+// angle 在连续展开的弧度上插值，避免越过 ±π 时突然翻转。
+func (s solarPhase) angle(keys [3]float64, speed float64) float64 {
+	t, u := s.progress, 1-s.progress
+	return u*u*keys[0] + 2*u*t*keys[1] + t*t*keys[2] + speed*s.carry
+}
+
+// angularRate 仅在改线时求光轴曲线的导数，包含上次改线尚未消失的惯性。
+func (s solarPhase) angularRate(keys [3]float64, speed float64) float64 {
+	t, u := s.progress, 1-s.progress
+	return 2*(u*(keys[1]-keys[0])+t*(keys[2]-keys[1]))*s.rate + speed*s.carryRate
+}
+
+// sample 返回实时机位、世界速度和进度。到站复用静态机位，消除角度绕回造成的尾帧差异。
+func (f solarFlight) sample(now time.Time) (solarLook, vec3d, float32) {
+	s := f.phase(now)
+	if s.progress >= 1 {
+		return f.end, vec3d{}, 1
+	}
+	at, v := f.cubic(s.progress)
+	look := solarLook{
+		at:  addSolar(at, scaleSolar(f.carry.at, s.carry)),
+		yaw: s.angle(f.yaw, f.carry.yaw), pitch: s.angle(f.pitch, f.carry.pitch),
+	}
+	speed := addSolar(scaleSolar(v, s.rate), scaleSolar(f.carry.at, s.carryRate))
+	return look, speed, float32(s.progress)
 }
 
 // horizonWeight composes the original horizon at either end without replaying a full-Earth stop.
@@ -349,8 +297,15 @@ func (c *solarCamera) advance(now time.Time, target solarBody, instant bool) (so
 	}
 	if target != c.target {
 		// Keep the visible origin on a redirect, including a redirect back to that page.
-		c.flight = beginSolarFlight(now, from, target, pose, speed, progress < 1)
-		c.flight.homeStart = c.earthWeight
+		next := beginSolarFlight(now, from, target, pose, speed, progress < 1)
+		if progress < 1 {
+			f := c.flight
+			phase := f.phase(now)
+			next.carry.yaw = phase.angularRate(f.yaw, f.carry.yaw)
+			next.carry.pitch = phase.angularRate(f.pitch, f.carry.pitch)
+		}
+		next.homeStart = c.earthWeight
+		c.flight = next
 		c.target = target
 		progress = 0
 	}
