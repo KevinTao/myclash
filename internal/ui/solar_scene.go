@@ -32,6 +32,9 @@ const (
 	solarStationTilt = .20
 	// solarNearPlane culls objects at or behind the camera.
 	solarNearPlane = .02
+	// solarOrbitScale expands the orbital spacing uniformly from the atlas coordinates while
+	// keeping planet sizes, Earth-Moon framing, and route geometry intact.
+	solarOrbitScale = 1.8
 	// solarSunBase and solarSunGrowth compress the Sun: its visual radius grows with camera distance,
 	// so its apparent size still shrinks with orbit, but far more gently than a physical Sun.
 	solarSunBase   = .33
@@ -68,8 +71,16 @@ var solarStations [solarSun]solarLook
 // solarReferenceFrame is the 3:2 frame, in station-radius units, used to solve the stations.
 var solarReferenceFrame = mygoui.Rect{W: 5, H: 5.0 / 1.5}
 
-// init solves the fixed page stations and places the Moon relative to the home Earth frame.
+// init expands planet orbits proportionally, solves the fixed page stations, and places the Moon
+// relative to the home Earth frame.
 func init() {
+	for body := solarEarth; body < solarSun; body++ {
+		if body != solarMoon {
+			solarObjects[body].center.x *= solarOrbitScale
+			solarObjects[body].center.z *= solarOrbitScale
+		}
+	}
+	solarObjects[solarSun].radius *= solarOrbitScale
 	for body := solarEarth; body < solarSun; body++ {
 		if body != solarMoon {
 			solarStations[body] = solveSolarStation(body)
@@ -163,7 +174,7 @@ func solarFocal(r mygoui.Rect) (fx, fy float64) {
 
 // solarSunRadius is the compressed visual radius of the Sun seen from a camera distance.
 func solarSunRadius(distance float64) float64 {
-	return solarSunBase * math.Pow(max(distance, .25), solarSunGrowth)
+	return solarOrbitScale * solarSunBase * math.Pow(max(distance/solarOrbitScale, .25), solarSunGrowth)
 }
 
 // solarVisualRadius is the world radius used for projection and clearance.
@@ -225,7 +236,7 @@ func (cam solarLook) surfaceAngle(body solarBody) float32 {
 // solarSunExposure is the share of the Sun's diameter shown at a station. Inner orbits see a larger
 // Sun and show a smaller share of it; outer orbits see a smaller Sun and show more.
 func solarSunExposure(orbit float64) float64 {
-	return .24 + .18*float64(clamp01(float32((orbit-.9)/2.5)))
+	return .24 + .18*float64(clamp01(float32((orbit/solarOrbitScale-.9)/2.5)))
 }
 
 // solarOrbitLook places a camera around a center and aims it back at that center.

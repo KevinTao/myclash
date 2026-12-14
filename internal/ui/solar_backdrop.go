@@ -496,8 +496,8 @@ var solarShaders = sync.OnceValues(func() (*shader.Shader, *shader.Shader) {
 // drawSolarSky renders one star field whose origin moves with the camera.
 func drawSolarSky(p *mygoui.Painter, r mygoui.Rect, cam solarLook) {
 	const skyWrap = 128.0 * 23.0
-	shiftX := float32(math.Mod(cam.yaw/(2*math.Pi)*skyWrap+cam.at.x*18, skyWrap))
-	shiftY := float32(cam.pitch*468 - cam.at.y*24 + cam.at.z*14)
+	shiftX := float32(math.Mod(cam.yaw/(2*math.Pi)*skyWrap+cam.at.x*18/solarOrbitScale, skyWrap))
+	shiftY := float32(cam.pitch*468 - cam.at.y*24 + cam.at.z*14/solarOrbitScale)
 	if sky, _ := solarShaders(); sky != nil && p.Accelerated() {
 		sky.Draw(p, r, shader.Options{Uniforms: map[string]any{"Shift": [2]float32{shiftX, shiftY}}})
 		return

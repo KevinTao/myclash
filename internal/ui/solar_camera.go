@@ -18,21 +18,21 @@ type solarRoute struct {
 // 往返时交换控制柄，镜头沿同一条弧线反向运动。
 var solarRoutes = [...]solarRoute{
 	{solarEarth, solarMercury, 'A', vec3d{x: -0.28, z: 0.22}, vec3d{x: 0.29, z: 0.51}, 0.06},
-	{solarEarth, solarVenus, 'B', vec3d{x: 2.55, z: 0.19}, vec3d{x: 1.01, z: 0.65}, 0.36},
+	{solarEarth, solarVenus, 'B', vec3d{x: 2.55, z: 0.19}, vec3d{x: 1.01, z: 0.65}, 0.88},
 	{solarEarth, solarJupiter, 'B', vec3d{x: -0.84, z: 1.59}, vec3d{x: -2.43, z: 2.42}, 0.36},
 	{solarEarth, solarSaturn, 'B', vec3d{x: 1.92, z: 0.75}, vec3d{x: 1.38, z: -0.35}, -0.44},
 	{solarEarth, solarMars, 'B', vec3d{x: 3.79, z: 0.69}, vec3d{x: 2.27, z: -2.21}, 0.23},
 	{solarEarth, solarNeptune, 'B', vec3d{x: 1.38, z: 0.85}, vec3d{x: 0.87, z: 1.26}, -0.05},
 	{solarEarth, solarMoon, 'C', vec3d{x: 0.70, z: -0.15}, vec3d{x: 0.36, z: 0.73}, -0.22},
-	{solarMercury, solarVenus, 'B', vec3d{x: 1.37, z: 0.07}, vec3d{x: 1.01, z: 0.25}, -0.44},
+	{solarMercury, solarVenus, 'B', vec3d{x: 1.37, z: 0.07}, vec3d{x: 1.01, z: 0.25}, 0.88},
 	{solarMercury, solarJupiter, 'B', vec3d{x: -0.29, z: 1.66}, vec3d{x: -2.21, z: 2.32}, 0.44},
-	{solarMercury, solarSaturn, 'B', vec3d{x: 1.81, z: 1.36}, vec3d{x: 0.05, z: 0.40}, -0.04},
-	{solarMercury, solarMars, 'B', vec3d{x: 1.71, z: 0.19}, vec3d{x: 1.86, z: -0.89}, -0.44},
-	{solarMercury, solarNeptune, 'B', vec3d{x: 0.58, z: 0.89}, vec3d{x: 1.04, z: 1.63}, -0.44},
+	{solarMercury, solarSaturn, 'B', vec3d{x: 1.81, z: 1.36}, vec3d{x: 0.05, z: 0.40}, 0.56},
+	{solarMercury, solarMars, 'B', vec3d{x: 1.71, z: 0.19}, vec3d{x: 1.86, z: -0.89}, 0.46},
+	{solarMercury, solarNeptune, 'B', vec3d{x: 0.64, z: 0.98}, vec3d{x: 1.14, z: 1.79}, -0.44},
 	{solarMercury, solarMoon, 'B', vec3d{x: 0.53, z: 0.60}, vec3d{x: 0.30, z: 0.75}, -0.25},
-	{solarVenus, solarJupiter, 'B', vec3d{x: -0.83, z: -2.01}, vec3d{x: -0.44, z: -0.96}, -0.44},
+	{solarVenus, solarJupiter, 'B', vec3d{x: -0.83, z: -2.01}, vec3d{x: -0.44, z: -0.96}, 0.50},
 	{solarVenus, solarSaturn, 'B', vec3d{x: 0.77, z: -0.82}, vec3d{x: 1.05, z: -2.08}, 0.06},
-	{solarVenus, solarMars, 'A', vec3d{x: -0.37, z: -0.65}, vec3d{x: 0.28, z: -0.30}, -0.23},
+	{solarVenus, solarMars, 'A', vec3d{x: -0.32, z: -1.46}, vec3d{x: 0.36, z: -0.74}, -0.50},
 	{solarVenus, solarNeptune, 'B', vec3d{x: 0.50, z: -1.38}, vec3d{x: 1.98, z: -1.80}, -0.15},
 	{solarVenus, solarMoon, 'B', vec3d{x: 0.84, z: 0.01}, vec3d{x: 1.78, z: -0.33}, 0.39},
 	{solarJupiter, solarSaturn, 'B', vec3d{x: -1.35, z: -3.22}, vec3d{x: 2.00, z: -3.40}, 0.25},
@@ -41,10 +41,10 @@ var solarRoutes = [...]solarRoute{
 	{solarJupiter, solarMoon, 'B', vec3d{x: -2.82, z: 2.88}, vec3d{x: 0.38, z: 3.19}, 0.34},
 	{solarSaturn, solarMars, 'B', vec3d{x: 1.43, z: -2.64}, vec3d{x: 0.42, z: -0.64}, -0.12},
 	{solarSaturn, solarNeptune, 'A', vec3d{x: 0.64, z: -0.59}, vec3d{x: 0.72, z: -0.67}, -0.08},
-	{solarSaturn, solarMoon, 'B', vec3d{x: -0.36, z: 0.49}, vec3d{x: 1.32, z: -0.30}, -0.18},
+	{solarSaturn, solarMoon, 'B', vec3d{x: -0.36, z: 0.49}, vec3d{x: 1.32, z: -0.30}, 0.34},
 	{solarMars, solarNeptune, 'B', vec3d{x: 0.43, z: -1.42}, vec3d{x: 2.50, z: -2.06}, 0.08},
 	{solarMars, solarMoon, 'B', vec3d{x: 1.26, z: -1.12}, vec3d{x: 2.28, z: -0.45}, 0.11},
-	{solarNeptune, solarMoon, 'A', vec3d{x: 0.49, z: 0.53}, vec3d{x: 0.84, z: 0.14}, -0.15},
+	{solarNeptune, solarMoon, 'A', vec3d{x: 1.64, z: 0.55}, vec3d{x: 1.61, z: 1.26}, -0.20},
 }
 
 // findSolarRoute resolves a route in either direction and preserves its atlas number.
@@ -171,10 +171,15 @@ func (r solarRoute) handles(
 		sweep := turn + shortestAngleDelta(math.Atan2(a.z, a.x)+turn, math.Atan2(b.z, b.x))
 		return solarRedirectHandle(a, b, sweep), solarRedirectHandle(b, a, -sweep)
 	}
-	if from == r.to {
-		return r.arrive, r.depart
+	scale := solarOrbitScale
+	if r.kind == 'C' {
+		// 地月局部弧相对地球机位定位，不随太阳系轨道倍增。
+		scale = 1
 	}
-	return r.depart, r.arrive
+	if from == r.to {
+		return scaleSolar(r.arrive, scale), scaleSolar(r.depart, scale)
+	}
+	return scaleSolar(r.depart, scale), scaleSolar(r.arrive, scale)
 }
 
 // beginSolarFlight 先确定实际路径和净空，再按路程和最短转角分配时间。
@@ -200,7 +205,7 @@ func beginSolarFlight(
 	midYaw := origin.yaw + turn/2 + min(limit, max(-limit, bias))
 	f.yaw = [3]float64{origin.yaw, midYaw, origin.yaw + turn}
 	// 巡航时稍微抬起视线，最终回到俯视机位。短距离折返无需再次抬头。
-	travel := min(1, lengthSolar(offsetSolar(end.at, origin.at)))
+	travel := min(1, lengthSolar(offsetSolar(end.at, origin.at))/solarOrbitScale)
 	pitch := (origin.pitch+end.pitch)/2 - .16*travel + min(.32, f.lift)
 	f.pitch = [3]float64{origin.pitch, pitch, end.pitch}
 	f.duration = f.timing()
@@ -216,9 +221,17 @@ func (f solarFlight) timing() time.Duration {
 		length += lengthSolar(offsetSolar(at, prev))
 		prev = at
 	}
+	scale := solarOrbitScale
+	if f.from == solarEarth && f.to == solarMoon || f.from == solarMoon && f.to == solarEarth {
+		scale = 1
+	}
 	turn := math.Abs(f.yaw[2] - f.yaw[0])
-	ms := 250 + 90*math.Sqrt(length) + 45*turn
-	return min(solarFlightMax, max(solarFlightMin, time.Duration(ms*float64(time.Millisecond))))
+	ms := 240 + 82*math.Sqrt(length/scale) + 45*turn
+	maxDur := solarFlightMax
+	if route, _ := findSolarRoute(f.from, f.to); route.kind != 0 && route.kind != 'B' {
+		maxDur = 410 * time.Millisecond
+	}
+	return min(maxDur, max(solarFlightMin, time.Duration(ms*float64(time.Millisecond))))
 }
 
 // solarPhase 保存平滑进度、惯性位移的时间系数，以及二者对秒的导数。
