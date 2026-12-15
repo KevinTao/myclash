@@ -150,9 +150,8 @@ golangci-lint run ./...
 go run ./tools/buildhelper          # 当前平台；追加 -all 编译五平台发布目标
 go tool mygo build
 
-# 重新生成脱敏界面预览图（无需启动窗口与内核）
-go run ./tools/preview -out docs/design-preview -page home
-go run ./tools/preview -out docs/design-preview -page proxies
+# 重新生成脱敏界面预览图（-native 使用原生 GPU 窗口保留 2K 行星贴图与着色器）
+go run ./tools/preview -native -out docs/design-preview -page all
 ```
 
 ### 服务模式与 TUN 说明

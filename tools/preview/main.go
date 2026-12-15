@@ -35,6 +35,8 @@ type previewOptions struct {
 	width, height int
 	// name 是输出文件名（不含 .png）。
 	name string
+	// native 使用真实 GPU 原生窗口截图，使 2K 太阳系贴图与 3D 地球着色器生效。
+	native bool
 }
 
 // parseFlags 解析命令行参数。
@@ -42,23 +44,28 @@ func parseFlags() previewOptions {
 	out := flag.String("out", ".", "输出目录")
 	page := flag.String(
 		"page", "proxies",
-		"页面：home / proxies / profiles / connections / rules / logs / settings / tables",
+		"页面：home / proxies / profiles / connections / rules / logs / unlock / settings / tables / all",
 	)
 	disconnected := flag.Bool("disconnected", false, "渲染未开启代理的待机态")
 	width := flag.Int("width", 1180, "窗口宽度")
 	height := flag.Int("height", 760, "窗口高度")
 	name := flag.String(
 		"name", "", "输出文件名（不含 .png）；留空按页面生成，如 proxies-dark")
+	native := flag.Bool("native", false, "使用原生 GPU 窗口截图（保留 2K 行星贴图与着色器）")
 	flag.Parse()
 	return previewOptions{
 		out: *out, page: *page, disconnected: *disconnected,
-		width: *width, height: *height, name: *name,
+		width: *width, height: *height, name: *name, native: *native,
 	}
 }
 
 // main 按参数渲染一页并写出 PNG。
 func main() {
 	opts := parseFlags()
+	if opts.native {
+		renderNative(opts)
+		return
+	}
 	if opts.page == "tables" {
 		renderTables(opts.out, opts.width, opts.height)
 		return
