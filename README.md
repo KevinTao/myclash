@@ -1,141 +1,185 @@
+<div align="center">
+
+<img src="resources/icon.png" alt="MyClash Logo" width="88" height="88" />
+
 # MyClash
 
-用 [mygo](https://github.com/egoist/mygo)（Go 原生 UI 桌面框架）重写 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) 的跨平台代理客户端。
+**纯 Go 原生跨平台代理客户端 · 无 WebView · Liquid Glass 界面 · 内嵌 Mihomo 内核**
 
-- **界面**：mygo 原生 UI（Go + GPU 绘制），无 WebView、无 HTML/CSS/JS
-- **后端**：纯 Go、无 cgo，单二进制
-- **内核**：mihomo（进程内嵌入，TUN 场景走提权服务 + sidecar）
-- **许可**：GPL-3.0（因链接 mihomo）
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![Go Version](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](#快速开始与构建)
+[![CGO](https://img.shields.io/badge/CGO-0%20(Pure%20Go)-brightgreen)](#技术架构)
 
-## 文档
+</div>
 
-| 文档 | 内容 |
-|---|---|
-| [docs/01 功能需求](docs/01-product-requirements.md) | 141 条功能需求 + 16 条非功能需求，91 命令覆盖矩阵 |
-| [docs/02 技术架构](docs/02-technical-architecture.md) | 分层、包结构、状态与刷新模型、页面控件映射、内核与提权 |
-| [docs/03 开发规则](docs/03-development-rules.md) | 分支/提交/评审、质量门禁、性能预算、安全与发布 |
-| [docs/04 代码规范](docs/04-coding-standards.md) | 目录归属、类型与接口、注释强制、原生 UI 规范、静态检查 |
-| [项目宪章](.specify/memory/constitution.md) | 六条核心原则（最高约束） |
+---
 
-## 环境要求
+## 项目说明
 
-**Go ≥ 1.27.4**（mygo v0.10.0 与 goglass 的硬性要求）。仓库用 `.mise.toml` 固定版本：
+**MyClash** 是一款使用纯 Go（`CGO_ENABLED=0`）与原生 GPU 渲染框架 [mygo](https://github.com/egoist/mygo) 从零构建的跨平台代理客户端，在设计理念与配置格式上兼容 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)，彻底移除 WebView、Electron 与前端打包栈，以单二进制交付原生桌面体验。
 
-```bash
-mise install          # 装了 mise 的话，进目录即为 1.27.4
-go version            # 应显示 go1.27.4
-```
+### 核心特性
 
-未使用 mise 时，`go.mod` 的 `go 1.27.4` 会让 Go 自动切换到该工具链（`GOTOOLCHAIN=auto`），
-首次构建需联网下载。详见 [quickstart](specs/001-core-shell-proxy/quickstart.md#安装-go-1273三选一)。
+- **原生高性能单进程**：基于 `mygo` GPU 原生绘制与 `goglass` Liquid Glass 组件库，无 WebView 内存开销，冷启动迅速，支持轻量模式（关闭窗口仅驻留托盘）。
+- **太阳系三维动态背景与地球地平线**：八大页面对应太阳系八个天体固定机位，支持 28 条双向空间运镜（56 个方向）与真实三维深度遮挡；开启代理接管后，首页 3D 地球平滑展开为大弧度地平线并实时绘制当前代理航线与节点聚焦；静置后自动复用定格画布，后台零无效着色。
+- **完整代理工作台**：
+  - **首页仪表盘**：接管方式（关闭 / 系统代理 / TUN）、分流模式、实时速率仪表盘、60 分钟流量柱图、代理链路快速切节点、订阅配额与网络诊断卡片。
+  - **代理页**：双栏主从工作台，支持多策略组、紧凑/详细视图、延迟排序、地区筛选、收藏与链式代理可视化编辑。
+  - **配置与覆写**：多订阅管理、远程/本地导入、自动更新、内置 YAML 编辑器（行号/语法诊断/格式化），以及固定 13 阶段配置管道与 `goja` JS 脚本沙箱（3s / 128 MiB 隔离）。
+  - **实时观测**：虚拟化连接表（搜索/过滤/自定义列/自动断连）、万级规则与规则集更新、双端脱敏日志流。
+  - **站点连通检测**：内置 12 项常见流媒体与 AI 服务检测，支持自定义站点、单项/全量测试、首页固定与报告复制。
+  - **服务模式与 TUN**：随应用分发的轻量提权服务（`myclash-helper`），支持 macOS LaunchDaemon / Linux systemd / Windows Service，失败自动回滚与降级，内置代理守卫与网络变化监视。
+  - **更多能力**：系统托盘快捷面板、WebDAV 备份恢复、中英双语（`locales/`）、全局热键与无障碍「减少动态效果」支持。
 
-> **受限环境注意**：若 `go run` / `go build` 报 `open .../go-build/...: operation not permitted`，
-> 说明默认构建缓存不可写。`mise` 会按本仓库 `.mise.toml` 的 `[env]` 自动使用 `.tmp/`；
-> 未使用 mise 时手动设置：
->
-> ```bash
-> export GOCACHE="$PWD/.tmp/go-cache"
-> export GOLANGCI_LINT_CACHE="$PWD/.tmp/golangci-cache"
-> ```
+---
 
-## 参与开发前
+## 界面示例
 
-```bash
-git config core.hooksPath .githooks
-git config commit.template .gitmessage
-```
+> 以下预览图均由 [`tools/preview`](tools/preview/main.go) 使用脱敏示例数据离线渲染生成，不含任何真实订阅、域名或凭据。
 
-提交信息需包含正文（问题 / 方案 / 影响面 / 验证）与 `Refs: <需求编号>`，钩子与 CI 会校验。
+### 首页仪表盘（已接管 · 3D 地球地平线）
+![首页仪表盘](docs/design-preview/home-dark.png)
 
-## 界面
-
-界面由 mygo 原生 UI 绘制，风格参考 [设计稿](docs/desgin/index.html)
-（Apple 风格、毛玻璃卡片），应用统一使用深色外观。
-
+### 代理页（双栏策略组与节点网格）
 ![代理页](docs/design-preview/proxies-dark.png)
 
-代理页是双栏工作台：左栏是组总览，右栏是当前组的节点网格（可切密度、排序
-与地区筛选）。窗口窄到放不下两栏时组栏折叠成头部的组选择下拉。
+### 站点连通检测与设置页
+| 站点连通检测（流媒体 / AI / 自定义站点） | 系统设置与提权服务 |
+| :---: | :---: |
+| ![站点连通检测](docs/design-preview/unlock-dark.png) | ![设置页](docs/design-preview/settings-dark.png) |
 
-表格组件（连接表与规则表）的走查图：
+<details>
+<summary>查看更多页面预览（配置、连接、规则、日志、首页待机态）</summary>
 
-![表格组件](docs/design-preview/tables-dark.png)
+| 配置管理 | 实时连接 |
+| :---: | :---: |
+| ![配置页](docs/design-preview/profiles-dark.png) | ![连接页](docs/design-preview/connections-dark.png) |
 
-设置页（系统与权限：运行模式、提权服务、TUN、代理守卫、网络监视、待处理）：
+| 分流规则 | 运行日志 |
+| :---: | :---: |
+| ![规则页](docs/design-preview/rules-dark.png) | ![日志页](docs/design-preview/logs-dark.png) |
 
-![设置页](docs/design-preview/settings-dark.png)
+**首页待机态（完整地球）**
+![首页待机态](docs/design-preview/home-standby-dark.png)
 
-重新生成预览图（不需要窗口、不需要内核）：
+</details>
 
-```bash
-go run ./tools/preview -out docs/design-preview -page proxies
-go run ./tools/preview -out docs/design-preview -page proxies -width 900 -name proxies-900-dark
-go run ./tools/preview -out docs/design-preview -page proxies -width 760 -name proxies-760-dark
-go run ./tools/preview -out docs/design-preview -page home
-go run ./tools/preview -out docs/design-preview -page tables
-go run ./tools/preview -out docs/design-preview -page settings
+---
+
+## 项目结构
+
+```text
+myclash/
+├── main.go                     # 应用入口、主窗口生命周期、单实例与 --core 模式
+├── tray.go                     # 系统托盘菜单与快捷面板入口
+├── mygo.json                   # mygo 应用打包与元数据配置
+├── cmd/
+│   └── myclash-helper/         # 跨平台提权辅助服务（用于服务模式与 TUN 网卡托管）
+├── internal/
+│   ├── app/                    # 应用状态机、用例编排、快照发布与采样调度
+│   ├── backup/                 # 本地与 WebDAV 配置备份/恢复
+│   ├── config/                 # Clash / Verge 配置模型与保真 YAML 读写
+│   ├── core/                   # 进程内与服务模式内核生命周期管理
+│   ├── enhance/                # 13 阶段配置增强管道与 goja JS 脚本沙箱
+│   ├── errs/                   # 统一错误分类与本地化诊断
+│   ├── mihomo/                 # mihomo 内核适配与控制接口封装
+│   ├── net/                    # 系统代理、PAC、网络状态监视与测速
+│   ├── privilege/              # 提权服务安装/修复/卸载与进程通信鉴权
+│   ├── profile/                # 订阅抓取、校验、配额解析与定时更新
+│   ├── ui/                     # mygo 原生 UI：外壳、八大页面、太阳系 3D 着色器、弹窗、主题与组件
+│   ├── unlock/                 # 流媒体 / AI / 自定义站点连通检测引擎
+│   └── updater/                # 应用版本检查与更新
+├── locales/                    # 中英双语国际化文案（zh-Hans / en）
+├── resources/                  # 应用图标、托盘图标与各平台打包资源目录
+├── tools/
+│   ├── buildhelper/            # 交叉编译多平台 myclash-helper 工具
+│   ├── checkdoc/               # Go 代码注释完整性静态检查工具
+│   └── preview/                # 无窗口离线 UI 截图生成器
+├── docs/                       # 需求规格、技术架构、开发规则、代码规范、ADR 与界面预览图
+├── specs/                      # 按功能迭代归档的设计规格、任务清单与验收记录
+├── LICENSE                     # GNU General Public License v3.0
+└── THIRD_PARTY_NOTICES.md      # 第三方开源组件与贴图素材许可声明
 ```
 
-列表与表格共用一套 Liquid Glass 面板：
+---
 
-- [`internal/ui/widget/list.go`](internal/ui/widget/list.go)：通用列表，
-  配置页与代理页已经迁移过来，保留多选、拖拽排序、右键菜单、分组与测速；
-- [`internal/ui/widget/table.go`](internal/ui/widget/table.go)：表格，
-  固定表头 + 列 + 虚拟化数据行，表体文本、等宽内容与规则类型徽标分别由
-  `TableText` / `TableMono` / `TableBadge` 统一。
+## 技术架构
 
-两者都按内容取高，超过父容器剩余高度才滚动；系统开启「减少透明度」时
-退回不透明卡片。设计对照与约定见 [`docs/ui/list.md`](docs/ui/list.md)、
-[`docs/ui/table.md`](docs/ui/table.md)。
+| 层次 | 选型与说明 |
+|---|---|
+| 语言与运行时 | Go `1.27.4`、`CGO_ENABLED=0` 纯 Go 单二进制 |
+| 桌面 UI | [`mygo`](https://github.com/egoist/mygo) v0.10.0（原生窗口/GPU 绘制/托盘/i18n）+ [`goglass`](https://github.com/kevintao/goglass) v0.1.5（Liquid Glass 组件） |
+| 代理内核 | [`mihomo`](https://github.com/metacubex/mihomo) v1.19.33（进程内 Go 库直连嵌入；服务模式下通过 `--core` 复用主程序托管） |
+| 脚本与配置 | [`goja`](https://github.com/dop251/goja) 子进程隔离沙箱 + `gopkg.in/yaml.v3` 注释保真写回 |
+| 系统集成 | [`purego`](https://github.com/ebitengine/purego) 无 cgo 系统调用 + `myclash-helper` 跨平台提权服务 |
 
-## 常用命令
+详细分层与设计决策见：
+- [01 功能需求](docs/01-product-requirements.md) · [02 技术架构](docs/02-technical-architecture.md) · [03 开发规则](docs/03-development-rules.md) · [04 代码规范](docs/04-coding-standards.md)
+- [ADR 架构决策记录](docs/adr/) · [项目宪章](.specify/memory/constitution.md)
+
+---
+
+## 快速开始与构建
+
+### 环境要求
+
+- **Go ≥ 1.27.4**（`go.mod` 与 `.mise.toml` 已锁定版本）。
+- 如已安装 [mise](https://mise.jdx.dev/)，进入仓库目录执行 `mise install` 即可自动配置环境；否则 Go 会通过 `GOTOOLCHAIN=auto` 自动拉取对应工具链。
+
+### 常用开发命令
 
 ```bash
-go tool mygo dev         # 启动应用（热重载）
-go test ./...            # 单元 + 视图测试
+# 启用仓库提交钩子与提交模板（推荐贡献者执行）
+git config core.hooksPath .githooks
+git config commit.template .gitmessage
+
+# 热重载启动桌面应用
+go tool mygo dev
+
+# 运行单元与无窗口视图测试
+go test ./...
 go test -race ./internal/...
-go run ./tools/checkdoc -root .   # 注释完整性
-golangci-lint run ./...           # 静态检查
-go run ./tools/buildhelper        # 交叉编译 helper 到 resources/<goos>-<goarch>/bin/
-go run ./tools/buildhelper -all   # 五个发布目标
-go tool mygo build                # 打包当前平台（必须在 buildhelper 之后，资源才在包里）
+
+# 代码规范与静态检查
+go vet ./...
+go run ./tools/checkdoc -root .
+golangci-lint run ./...
+
+# 编译提权服务并打包当前平台安装包（必须先 buildhelper 再 mygo build）
+go run ./tools/buildhelper          # 当前平台；追加 -all 编译五平台发布目标
+go tool mygo build
+
+# 重新生成脱敏界面预览图（无需启动窗口与内核）
+go run ./tools/preview -out docs/design-preview -page home
+go run ./tools/preview -out docs/design-preview -page proxies
 ```
 
-## 状态
+### 服务模式与 TUN 说明
 
-M1（外壳 + 代理 + 系统代理）、M2（配置与内核）、M3（连接/规则/日志观测）与
-M4（接管与提权）均已实现，自动化门禁全绿：
+- 开启 TUN 需要创建虚拟网卡，可在「设置 → 系统与权限」中一键安装随应用分发的提权服务（macOS LaunchDaemon / Linux systemd / Windows Service），随时可无残留卸载。
+- 仅修改白名单内的 TUN 配置字段，失败自动回滚；服务不可用时应用自动降级回进程内模式。
+- 代理守卫默认每 30 秒核验系统代理状态并在切换网络或系统唤醒后自动复检。
 
-- **配置页**：多配置列表、URL/文件导入、切换、拖拽排序、单选/多选删除与空态；
-- **订阅**：字段持久化、单条/全部更新、自动更新调度、失败保留旧正文、解锁编辑暂停更新；
-- **编辑**：内置 YAML 编辑器（行号/高亮/诊断/格式化）、只读解锁、四类未保存拦截；
-- **覆写**：全局/配置级 Merge 与 Script，固定 13 阶段管道，运行时配置只读核对与丢弃键提示；
-- **观测**：连接表（虚拟化、列管理与自动断连）、规则页（万级规则、规则集更新）、日志页（双端脱敏、暂停与正倒序）；
-- **接管（M4）**：提权服务安装/修复/重装/卸载、服务模式内核托管与自动降级、TUN 开关与回滚、系统代理守卫与网络监视、迁移向导与零残留清理。
+---
 
-脚本在隐藏子进程沙箱中执行（goja，3s/128MiB 上限），详见
-[ADR-0002](docs/adr/0002-config-pipeline-and-script-sandbox.md)；服务模式与 TUN
-的托管边界、协议与鉴权见 [ADR-0004](docs/adr/0004-service-mode-and-tun.md)。
+## 开源声明与免责声明
 
-### 服务模式与 TUN
+1. **开源协议**：本项目基于 **GNU General Public License v3.0（GPL-3.0）** 开源，完整条款见 [LICENSE](LICENSE)。任何分发、修改或基于本项目衍生发布的作品均须遵守 GPL-3.0 协议要求。
+2. **第三方组件与素材许可**：本项目包含的直接/传递开源依赖及行星/地球贴图素材来源与许可清单详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)：
+   - 地球地表、云层与夜景灯光贴图源自 **NASA Earth Observatory**（Blue Marble: Next Generation / Black Marble）。
+   - 太阳、月球及六大行星 2K 贴图源自 **Solar System Scope / INOVE**，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
+3. **合规与免责声明**：本项目仅为开源网络代理客户端软件，**不提供、不内置、不推荐任何代理节点或订阅服务**。请严格遵守所在国家与地区的法律法规，仅将本软件用于合法合规的网络开发、测试与科研用途；因不当使用产生的一切后果由使用者自行承担。
 
-- **需要什么**：TUN 需要创建虚拟网卡，因此要在设置页安装随应用分发的提权服务
-  （macOS LaunchDaemon / Linux systemd / Windows 服务）。安装会请求一次管理员授权，
-  可随时卸载；拒绝授权不会留下任何系统改动。
-- **运行模式**：可在「进程内」与「服务模式」之间切换。服务模式由 helper 以 root
-  托管内核，应用退出/崩溃后内核会被回收；服务不可用时应用自动退回进程内并关闭 TUN。
-- **TUN**：只写入白名单字段（`stack`/`device`/`auto-route`/`route-exclude-address`/
-  `strict-route`/`auto-detect-interface`/`dns-hijack`/`dns-mode`/`mtu`，Linux 另有
-  `auto-redirect`），失败自动回滚；接管状态以 `GET /configs` 与网卡核实为准。
-- **守卫与网络监视**：默认每 30 秒比对并重写系统代理（可调 5–300 秒）；切换网络或
-  唤醒后 5 秒内重校验。连续失败会停止并提示，不无限重试。
-- **包体积**：应用仍为单二进制（复用 `--core` 模式托管内核，不打包第二份 mihomo）；
-  helper 约 5.9 MB（`CGO_ENABLED=0`，`-trimpath`），由 `tools/buildhelper` 生成并随应用签名。
+---
 
-开发时如需验证服务/TUN，先运行 `go run ./tools/buildhelper`，再用 `go tool mygo dev`
-启动，然后在设置页点击「安装服务」。未安装时探测器会报
-`ping: dial unix .../helper.sock: no such file or directory`，属正常状态（界面只展示
-「未安装」，不回显这条原始错误）。真机验收清单见
-[quickstart](specs/005-service-tun-takeover/quickstart.md) §5。
+## 致谢
 
-剩余工作：真机验收（S1–S12）、M5 设置全量、M6 备份/解锁/更新、M7 打磨发布。
+MyClash 的实现离不开以下优秀开源项目与公开科学数据团队的贡献，谨致以诚挚感谢：
+
+- **[mihomo (Clash Meta)](https://github.com/MetaCubeX/mihomo)** — 强大且活跃的开源代理内核。
+- **[Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)** — 提供了成熟的产品体验参考与配置生态约定。
+- **[mygo](https://github.com/egoist/mygo)** — 纯 Go 跨平台原生 GPU UI 桌面框架。
+- **[goglass](https://github.com/kevintao/goglass)** — 精致的 Liquid Glass 原生界面组件库。
+- **[goja](https://github.com/dop251/goja)** & **[purego](https://github.com/ebitengine/purego)** — 纯 Go JavaScript 引擎与无 cgo 动态库调用能力。
+- **[NASA Earth Observatory](https://earthobservatory.nasa.gov/)** & **[Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)** — 高精度地球与太阳系天体贴图素材。

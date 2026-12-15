@@ -72,6 +72,7 @@ logs/
 # DSH（DeepSeek Harness）本地技能与运行状态，不属于项目源码
 .dsh/
 # AI 助手的本地缓存
+.agents/
 .claude/
 .cursor/
 # Impeccable 设计技能下载的引擎缓存（可重建，不入库）

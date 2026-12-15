@@ -65,14 +65,33 @@ func main() {
 	}
 
 	tt := previewTester(opts)
-	if err := tt.Click(tabLabel(opts.page)); err != nil {
-		log.Fatalf("切换到 %s: %v", opts.page, err)
-	}
 	path := filepath.Join(opts.out, outputName(opts.page, opts.name)+".png")
 	if err := writePNG(path, tt.Image()); err != nil {
 		log.Fatalf("写出 %s: %v", path, err)
 	}
 	log.Printf("已渲染 %s", path)
+}
+
+// pagePath 返回页面名对应的路由路径。
+func pagePath(page string) string {
+	switch page {
+	case "home":
+		return "/"
+	case "profiles":
+		return "/profiles"
+	case "connections":
+		return "/connections"
+	case "rules":
+		return "/rules"
+	case "logs":
+		return "/logs"
+	case "unlock":
+		return "/unlock"
+	case "settings":
+		return "/settings"
+	default:
+		return "/proxies"
+	}
 }
 
 // previewTester 构造带壁纸与外壳的测试渲染器。
@@ -81,6 +100,7 @@ func previewTester(opts previewOptions) *mygoui.Tester {
 	if opts.page == "settings" {
 		snap = sampleSettingsSnapshot()
 	}
+	snap.Settings.Config.ReduceMotion = true
 	if opts.disconnected {
 		snap.Sysproxy.Enabled = false
 		snap.System.Tun.Enabled = false
@@ -88,6 +108,7 @@ func previewTester(opts previewOptions) *mygoui.Tester {
 	}
 
 	shell := appui.New(app.NewWithState(snap))
+	shell.Navigate(pagePath(opts.page))
 	// 真实窗口用系统材质透出桌面；预览画一张壁纸模拟桌面，再套上窗口材质，
 	// 玻璃列表才有可模糊、折射的内容。只影响预览，应用本身不画壁纸。
 	view := func(c *mygoui.Context) {
@@ -151,7 +172,7 @@ func tabLabel(page string) string {
 func sampleSnapshot() app.Snapshot {
 	snap := app.DefaultSnapshot()
 	snap.Home.Profile = app.ProfileView{
-		HasProfile: true, Name: "xb1821.com", UpdatedAt: "2026-11-11 12:09", Usable: true,
+		HasProfile: true, Name: "Example · 主订阅", UpdatedAt: "2026-11-11 12:09", Usable: true,
 		Usage: app.ProfileUsage{
 			Used: "42.5 GiB", Total: "200.0 GiB", Remaining: "157.5 GiB",
 			Expire: "2026-12-13", Fraction: 0.2125, HasQuota: true, Has: true, ResetDays: 16,
@@ -494,7 +515,7 @@ func sampleProfiles(snap *app.Snapshot) {
 		Current: "a",
 		Rows: []app.ProfileRow{
 			{
-				UID: "a", Name: "xb1821.com", Type: "remote", Status: "active",
+				UID: "a", Name: "Example · 主订阅", Type: "remote", Status: "active",
 				IsCurrent: true, UpdatedAt: "3 分钟前", NextUpdate: "23 小时后",
 				Usage: app.ProfileUsage{
 					Used: "68.4 GB", Total: "200 GB", Expire: "2026-12-30", Has: true,
